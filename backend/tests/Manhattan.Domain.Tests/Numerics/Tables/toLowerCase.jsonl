@@ -1,0 +1,17 @@
+{"id":"toLowerCase#0001","src":"node:make-tables.mjs","args":[""],"ok":""}
+{"id":"toLowerCase#0002","src":"node:make-tables.mjs","args":["ABC"],"ok":"abc"}
+{"id":"toLowerCase#0003","src":"node:make-tables.mjs","args":["abc"],"ok":"abc"}
+{"id":"toLowerCase#0004","src":"node:make-tables.mjs","args":["R1"],"ok":"r1"}
+{"id":"toLowerCase#0005","src":"node:make-tables.mjs","args":["GND"],"ok":"gnd"}
+{"id":"toLowerCase#0006","src":"node:make-tables.mjs","args":["Net-(Q1-C)"],"ok":"net-(q1-c)"}
+{"id":"toLowerCase#0007","src":"node:make-tables.mjs","args":["I"],"ok":"i"}
+{"id":"toLowerCase#0008","src":"node:make-tables.mjs","args":["İ"],"ok":"i̇"}
+{"id":"toLowerCase#0009","src":"node:make-tables.mjs","args":["İstanbul"],"ok":"i̇stanbul"}
+{"id":"toLowerCase#0010","src":"node:make-tables.mjs","args":["Σ"],"ok":"σ"}
+{"id":"toLowerCase#0011","src":"node:make-tables.mjs","args":["ΑΣ"],"ok":"ας"}
+{"id":"toLowerCase#0012","src":"node:make-tables.mjs","args":["ΟΔΟΣ"],"ok":"οδος"}
+{"id":"toLowerCase#0013","src":"node:make-tables.mjs","args":["ẞ"],"ok":"ß"}
+{"id":"toLowerCase#0014","src":"node:make-tables.mjs","args":["Ω"],"ok":"ω"}
+{"id":"toLowerCase#0015","src":"node:make-tables.mjs","args":["K"],"ok":"k"}
+{"id":"toLowerCase#0016","src":"node:make-tables.mjs","args":["ÀÉÎ"],"ok":"àéî"}
+{"id":"toLowerCase#0017","src":"node:make-tables.mjs","args":["𐐀"],"ok":"𐐨"}

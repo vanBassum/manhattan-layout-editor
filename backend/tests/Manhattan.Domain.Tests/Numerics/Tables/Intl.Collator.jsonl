@@ -1,0 +1,28 @@
+{"id":"Intl.Collator#0001","src":"node:make-tables.mjs","args":["02","2"],"ok":0}
+{"id":"Intl.Collator#0002","src":"node:make-tables.mjs","args":["1","01"],"ok":0}
+{"id":"Intl.Collator#0003","src":"node:make-tables.mjs","args":["a","A"],"ok":-1}
+{"id":"Intl.Collator#0004","src":"node:make-tables.mjs","args":["A","a"],"ok":1}
+{"id":"Intl.Collator#0005","src":"node:make-tables.mjs","args":["R1","R10"],"ok":-1}
+{"id":"Intl.Collator#0006","src":"node:make-tables.mjs","args":["R2","R10"],"ok":-1}
+{"id":"Intl.Collator#0007","src":"node:make-tables.mjs","args":["R10","R9"],"ok":1}
+{"id":"Intl.Collator#0008","src":"node:make-tables.mjs","args":["Q1","q1"],"ok":1}
+{"id":"Intl.Collator#0009","src":"node:make-tables.mjs","args":["_a","-a"],"ok":-1}
+{"id":"Intl.Collator#0010","src":"node:make-tables.mjs","args":["a.b","a~b"],"ok":-1}
+{"id":"Intl.Collator#0011","src":"node:make-tables.mjs","args":["a+b","a/b"],"ok":1}
+{"id":"Intl.Collator#0012","src":"node:make-tables.mjs","args":["+5V","-5V"],"ok":1}
+{"id":"Intl.Collator#0013","src":"node:make-tables.mjs","args":["/x",".x"],"ok":1}
+{"id":"Intl.Collator#0014","src":"node:make-tables.mjs","args":["","a"],"ok":-1}
+{"id":"Intl.Collator#0015","src":"node:make-tables.mjs","args":["",""],"ok":0}
+{"id":"Intl.Collator#0016","src":"node:make-tables.mjs","args":["GND","gnd"],"ok":1}
+{"id":"Intl.Collator#0017","src":"node:make-tables.mjs","args":["10","9"],"ok":1}
+{"id":"Intl.Collator#0018","src":"node:make-tables.mjs","args":["a1b2","a1b10"],"ok":-1}
+{"id":"Intl.Collator#0019","src":"node:make-tables.mjs","args":["N$1","N$10"],"ok":-1}
+{"id":"Intl.Collator#0020","src":"node:make-tables.mjs","args":["Net-(R1-Pad1)","Net-(R1-Pad2)"],"ok":-1}
+{"id":"Intl.Collator#0021","src":"node:make-tables.mjs","args":["123456789012345678901","123456789012345678902"],"ok":-1}
+{"id":"Intl.Collator#0022","src":"node:make-tables.mjs","args":["9007199254740993","9007199254740992"],"ok":1}
+{"id":"Intl.Collator#0023","src":"node:make-tables.mjs","args":["٣","3"],"ok":0}
+{"id":"Intl.Collator#0024","src":"node:make-tables.mjs","args":["R١٠","R2"],"ok":1}
+{"id":"Intl.Collator#0025","src":"node:make-tables.mjs","args":["a b","ab"],"ok":-1}
+{"id":"Intl.Collator#0026","src":"node:make-tables.mjs","args":["ab","a b"],"ok":1}
+{"id":"Intl.Collator#0027","src":"node:make-tables.mjs","args":["é","e"],"ok":1}
+{"id":"Intl.Collator#0028","src":"node:make-tables.mjs","args":["e","f"],"ok":-1}

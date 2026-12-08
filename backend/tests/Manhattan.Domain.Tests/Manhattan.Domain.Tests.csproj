@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="FsCheck.Xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Manhattan.Domain\Manhattan.Domain.csproj" />
+    <ProjectReference Include="..\Manhattan.Golden\Manhattan.Golden.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Numerics\Tables\*.jsonl" CopyToOutputDirectory="PreserveNewest" LinkBase="Numerics\Tables" />
+    <None Include="Numerics\make-tables.mjs" CopyToOutputDirectory="PreserveNewest" LinkBase="Numerics" />
+    <None Include="Documents\CanonicalJsonCases\*.json" CopyToOutputDirectory="PreserveNewest" LinkBase="Documents\CanonicalJsonCases" />
+  </ItemGroup>
+
+</Project>

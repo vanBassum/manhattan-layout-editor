@@ -1,0 +1,2 @@
+# The canonical project files and reference tables are compared byte for byte, so never convert line endings.
+* text=auto eol=lf

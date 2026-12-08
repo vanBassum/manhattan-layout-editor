@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- No packages: the domain stays pure (main plan §3.2). -->
+  <ItemGroup>
+    <AdditionalFiles Include="BannedSymbols.Domain.txt" />
+  </ItemGroup>
+
+</Project>

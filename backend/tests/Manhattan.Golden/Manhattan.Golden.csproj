@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The golden codec, corpus reader and adapters; shared by the replay tests and tools/Manhattan.Parity. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Manhattan.Domain\Manhattan.Domain.csproj" />
+  </ItemGroup>
+
+</Project>
