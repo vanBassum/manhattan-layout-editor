@@ -9,6 +9,8 @@ Basis voor dit plan:
 
 Feiten die nog niet in de praktijk zijn gecontroleerd, zijn gemarkeerd met **(verifiëren)**.
 
+De uitvoering, verdeeld over parallelle Foreman-sessies (werkpakketten, DAG, eigendom, contracten, startprompts), staat in [`parallelle-werkpakketten.md`](parallelle-werkpakketten.md).
+
 ---
 
 ## 0. Samenvatting
@@ -726,6 +728,7 @@ Dry-run is de standaard. De definitieve import met `dryRun=false` verwijst naar 
 | 18 | `JSON.parse` van oude bestanden | Bij dubbele keys wint in JS de laatste; .NET `JsonObject` gooit een exception. Getallen als `1.0` en `-0` | `JsonDocument` met eigen walk (de laatste wint), doubles via `GetDouble` | Corpus met dubbele keys en handbewerkte bestanden |
 | 19 | GUID's (`crypto.randomUUID`) en tijd | Niet-deterministisch | Injecteren als parameter; in goldens genormaliseerd | — |
 | 20 | ngspice-versie en -build | eecircuit is een Emscripten-build van (waarschijnlijk) 45.2; native draait een andere compiler, libm en eventueel een andere versie | Dezelfde tag vastzetten (§7.2); tolerantievergelijking | §7.3 |
+| 21 | `checkedProject` (`projectFormat.ts:122`): `const { name, schematic, ...project } = data` en daarna object-spreads | De keyvolgorde van `projectToFile` volgt die van het ingelezen bestand (een nieuwe key komt achteraan), en onbekende velden blijven behouden. Een C#-record schrijft een vaste volgorde en laat onbekende velden weg | Eén canonieke volgorde: die van een vers bestand uit de huidige app, vastgelegd in het golden-manifest. "Byte-gelijk" geldt voor bestanden in die volgorde. Onbekende velden vallen weg, maar `verify-import` meldt ze per bestand | `verify-import` in drie klassen: byte-gelijk, gelijk op de keyvolgorde na (geaccepteerd), inhoudelijk anders (blokkerend). Zie `parallelle-werkpakketten.md` §3.7 |
 
 **Valt mee (geen speciale aanpak):** `+ - * / sqrt` (IEEE, deterministisch in V8 en RyuJIT; .NET contracteert niet automatisch naar FMA), `%` op doubles (allebei fmod met het teken van de deler), string-indexering (allebei UTF-16) en de immutable spreads (records met `with`).
 
@@ -810,7 +813,7 @@ Groottes zijn relatief: S ≈ dagen, M ≈ 1–2 weken, L ≈ 2–4 weken partti
 | **3: API, revisies en auth** | REST, de command-catalogus, revisies, undo/redo, BFF met Authentik (blueprint `97-manhattan` als voorstel), view en view-delta | API-tests groen (409, undo-semantiek met settings, atomaire batch, dry-run); CSRF- en Origin-tests; alleen de eigenaar komt binnen | M |
 | **4: simulatie** | ngspice-buildstage (vastgezette versie), runner, policy, rawfile, simulatie-endpoint, de UI-SimulationPanel op de API | Tolerantie-goldens tegen eecircuit groen; timeout- en kill-test (oneindige `.tran`) binnen 6 s opgeruimd; geheugenlimiet getest; policy weigert alle verboden kaarten | M |
 | **5: MCP en OAuth** | tools, annotaties, screenshot-render, AS met DCR, CIMD, `iss` en `resource` | Pariteit-goldens 100 % (met de lijst schemaniveau-uitzonderingen); structurele test groen; koppelen in ChatGPT en claude.ai lukt, en een lees- en schrijfscenario werkt in beide; Claude Code via loopback | M |
-| **6: frontend omzetten en data migreren** | de UI rendert alleen nog de ProjectView; domeinimports eruit (de lintregel); de importpijplijn; `verify-import` | Geen import uit `model`, `simulation` of `agent` meer in `frontend/`; alle bestaande UI-functies werken (handmatige checklist per menu); verify-import 100 % byte-gelijk op alle zips van fase M en de Drive-export; het TS-domein verwijderd; het corpus bevroren | L |
+| **6: frontend omzetten en data migreren** | de UI rendert alleen nog de ProjectView; domeinimports eruit (de lintregel); de importpijplijn; `verify-import` | Geen import uit `model`, `simulation` of `agent` meer in `frontend/`; alle bestaande UI-functies werken (handmatige checklist per menu); verify-import op alle zips van fase M en de Drive-export: elk bestand byte-gelijk of alleen anders in keyvolgorde (§11.2 punt 21), en onbekende velden goedgekeurd; het TS-domein verwijderd; het corpus bevroren | L |
 | **7: livegang** | stack in strato-stack, DNS, blueprint, backup-regel; Watchtower; MCP-bridge verwijderd | Draait op `manhattan.vanbassum.com`; een restore-test geslaagd; Backrest bevat de nightly dump; e2e drag-latency gemeten op productie volgens §4.4 | S |
 | **8: uitfasering** | stappen 2–6 uit §13.1 | Twee weken alleen de nieuwe omgeving gebruikt zonder dataverlies; de eigenaar heeft Pages uitgezet en de repo en het package private gemaakt | S |
 
@@ -819,6 +822,8 @@ Groottes zijn relatief: S ≈ dagen, M ≈ 1–2 weken, L ≈ 2–4 weken partti
 - 1 gaat vóór 6: de interactiearchitectuur bepaalt de frontend.
 - 3 gaat vóór 4, 5 en 6.
 - 2 en 3 kunnen deels parallel lopen.
+
+De verdeling van deze fasen over werkpakketten en sessies, met de echte afhankelijkheden per pakket, staat in [`parallelle-werkpakketten.md`](parallelle-werkpakketten.md) §4 en §9.
 
 ---
 
