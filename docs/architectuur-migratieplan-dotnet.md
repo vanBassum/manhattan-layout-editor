@@ -483,7 +483,7 @@ Undo is gedeeld per project, dus UI en MCP zien dezelfde stack. Dat is gelijk aa
 
 **Binary**
 - Een Docker-buildstage bouwt ngspice uit de broncode, met de tag vastgezet op de versie die eecircuit 1.9.0 aantoonbaar gebruikt.
-- Configuratie: `--with-ngshared=no --enable-xspice --disable-debug --without-x`.
+- Configuratie: zonder `--with-ngshared` (we hebben alleen de CLI nodig), met `--enable-xspice --disable-debug --without-x`.
 - Daarna kopiëren we alleen `bin/ngspice` en `share/ngspice` (spinit, codemodels) naar de runtime-stage.
 - Voordelen: de versie hangt niet af van de distro, en de golden-vergelijking start bij gelijke engineversies.
 - Een upgrade naar 47 is later een bewuste stap, met het golden-rapport als poort.
