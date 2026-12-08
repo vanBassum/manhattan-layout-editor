@@ -22,9 +22,12 @@ Then open the site; the status bar shows **Agent connected**. Agents given only 
 
 ## Run locally
 
+The app is in `frontend/`; the .NET backend that replaces it is being built in `backend/`
+([plan](docs/architectuur-migratieplan-dotnet.md)).
+
 ```
-pnpm install
-pnpm dev
+pnpm -C frontend install
+pnpm -C frontend dev
 ```
 
 ## Google Drive (optional)
@@ -50,5 +53,5 @@ Google Drive is only offered in builds with a Google OAuth client id and an API 
 4. Create an API key, restricted to the Google Picker API and to the websites `https://vanbassum.github.io/*`
    and `http://localhost:5173/*`.
 5. Put both in the repository variables `GOOGLE_CLIENT_ID` and `GOOGLE_API_KEY` (Settings → Secrets and
-   variables → Actions → Variables), and locally in `.env.local` as `VITE_GOOGLE_CLIENT_ID=...` and
+   variables → Actions → Variables), and locally in `frontend/.env.local` as `VITE_GOOGLE_CLIENT_ID=...` and
    `VITE_GOOGLE_API_KEY=...`.

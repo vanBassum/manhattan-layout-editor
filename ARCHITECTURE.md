@@ -1,7 +1,7 @@
 # Architecture
 
-The editor is a single-page React app. The browser holds all state; the MCP server in `mcp/`
-only forwards an agent's tool calls to the page. This file fixes which part of the code may
+The editor is a single-page React app in `frontend/`. The browser holds all state; the MCP server in
+`frontend/mcp/` only forwards an agent's tool calls to the page. This file fixes which part of the code may
 depend on which, and where each file is headed. Files move into their folder while their domain
 is being refactored, not all at once.
 
@@ -9,11 +9,11 @@ is being refactored, not all at once.
 
 | Domain | Folder | What it is | May import |
 | --- | --- | --- | --- |
-| model | `src/model/` | The project's data and every pure rule about it: types, geometry, netlist parsing, footprints, definitions, build styles, layout, schematic, selection, undo history, and migrations of old stored data. No React, DOM, storage or network. | model |
-| export | `src/export/` | Pure conversions of a layout to files to cut with (SVG, DXF). Returns text; saving it is up to the caller. | model |
-| documents | `src/documents/` | Where projects live: the project file format, the recovery copies and open tabs in IndexedDB, files on this computer, Google Drive, share links. | model |
-| agent | `src/agent/` | The page side of the MCP bridge: the WebSocket connection and the commands an agent can run on a project. Gets the project and its effects (change, undo, screenshot) passed in. | model |
-| ui | `src/ui/` | React components, from `App` down; the only place that renders, reads the DOM or wires the other domains together. Sub-folders per view: `ui/pcb/`, `ui/schematic/`, `ui/dialogs/`. | everything |
+| model | `frontend/src/model/` | The project's data and every pure rule about it: types, geometry, netlist parsing, footprints, definitions, build styles, layout, schematic, selection, undo history, and migrations of old stored data. No React, DOM, storage or network. | model |
+| export | `frontend/src/export/` | Pure conversions of a layout to files to cut with (SVG, DXF). Returns text; saving it is up to the caller. | model |
+| documents | `frontend/src/documents/` | Where projects live: the project file format, the recovery copies and open tabs in IndexedDB, files on this computer, Google Drive, share links. | model |
+| agent | `frontend/src/agent/` | The page side of the MCP bridge: the WebSocket connection and the commands an agent can run on a project. Gets the project and its effects (change, undo, screenshot) passed in. | model |
+| ui | `frontend/src/ui/` | React components, from `App` down; the only place that renders, reads the DOM or wires the other domains together. Sub-folders per view: `ui/pcb/`, `ui/schematic/`, `ui/dialogs/`. | everything |
 
 Rules that follow from the table:
 
@@ -21,8 +21,8 @@ Rules that follow from the table:
   `model` imports nothing outside `model`.
 - A shared type lives with the concept it belongs to, not in the component that happened to use it
   first: `FootprintDefinition` in `model/types.ts`, layer settings in `ui/layers.ts` rather than in `Canvas`.
-- No import cycles: `npx madge --circular --extensions ts,tsx src` stays empty.
-- `src/` itself keeps only `main.tsx`, `index.css` and `errorText.ts`, which every domain may use.
+- No import cycles: `npx madge --circular --extensions ts,tsx frontend/src` stays empty.
+- `frontend/src/` itself keeps only `main.tsx`, `index.css` and `errorText.ts`, which every domain may use.
 - Tests sit next to the module they test.
 
 ## Where today's files go

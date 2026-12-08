@@ -28,5 +28,6 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
       # The API tests start PostgreSQL 17 with Testcontainers on the runner's Docker.
       - run: scripts/ci.sh all

@@ -7,9 +7,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 backend="$root/backend"
-# Until the repo is split into frontend/ and backend/ (WP-R), the frontend lives in the root.
 frontend="$root/frontend"
-[ -f "$frontend/package.json" ] || frontend="$root"
 # dotnet reads backend/global.json (SDK, and the Microsoft.Testing.Platform runner for dotnet test) from the working directory.
 cd "$backend"
 

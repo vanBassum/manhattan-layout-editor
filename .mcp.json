@@ -2,7 +2,7 @@
   "mcpServers": {
     "manhattan": {
       "command": "node",
-      "args": ["mcp/server.mjs"]
+      "args": ["frontend/mcp/server.mjs"]
     }
   }
 }
