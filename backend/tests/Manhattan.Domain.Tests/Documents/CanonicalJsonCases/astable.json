@@ -1,0 +1,1108 @@
+{
+  "format": "manhattan-layout-editor",
+  "version": 10,
+  "project": {
+    "guid": "00000000-0000-4000-8000-000000000001",
+    "netlist": {
+      "components": [
+        {
+          "ref": "C1",
+          "value": "10uF",
+          "footprint": "CAP-TH_BD5.0-P2.00",
+          "pins": [
+            {
+              "number": "1",
+              "net": "C1"
+            },
+            {
+              "number": "2",
+              "net": "B2"
+            }
+          ],
+          "definition": "electrolytic"
+        },
+        {
+          "ref": "C2",
+          "value": "10uF",
+          "footprint": "CAP-TH_BD5.0-P2.00",
+          "pins": [
+            {
+              "number": "1",
+              "net": "C2"
+            },
+            {
+              "number": "2",
+              "net": "B1"
+            }
+          ],
+          "definition": "electrolytic"
+        },
+        {
+          "ref": "D1",
+          "value": "LED",
+          "footprint": "LED-TH_RADIAL_BD5.0-P2.54",
+          "pins": [
+            {
+              "number": "1",
+              "net": "LED1_A"
+            },
+            {
+              "number": "2",
+              "net": "C1"
+            }
+          ],
+          "definition": "led"
+        },
+        {
+          "ref": "D2",
+          "value": "LED",
+          "footprint": "LED-TH_RADIAL_BD5.0-P2.54",
+          "pins": [
+            {
+              "number": "1",
+              "net": "LED2_A"
+            },
+            {
+              "number": "2",
+              "net": "C2"
+            }
+          ],
+          "definition": "led"
+        },
+        {
+          "ref": "Q1",
+          "value": "BC546",
+          "footprint": "TO-92-3_L4.9-W3.7-P2.54-L",
+          "pins": [
+            {
+              "number": "1",
+              "net": "C1"
+            },
+            {
+              "number": "2",
+              "net": "B1"
+            },
+            {
+              "number": "3",
+              "net": "GND"
+            }
+          ],
+          "definition": "npn-cbe"
+        },
+        {
+          "ref": "Q2",
+          "value": "BC546",
+          "footprint": "TO-92-3_L4.9-W3.7-P2.54-L",
+          "pins": [
+            {
+              "number": "1",
+              "net": "C2"
+            },
+            {
+              "number": "2",
+              "net": "B2"
+            },
+            {
+              "number": "3",
+              "net": "GND"
+            }
+          ],
+          "definition": "npn-cbe"
+        },
+        {
+          "ref": "R1",
+          "value": "1k",
+          "footprint": "R1206",
+          "pins": [
+            {
+              "number": "1",
+              "net": "VCC"
+            },
+            {
+              "number": "2",
+              "net": "LED1_A"
+            }
+          ],
+          "definition": "resistor"
+        },
+        {
+          "ref": "R2",
+          "value": "1k",
+          "footprint": "R1206",
+          "pins": [
+            {
+              "number": "1",
+              "net": "VCC"
+            },
+            {
+              "number": "2",
+              "net": "LED2_A"
+            }
+          ],
+          "definition": "resistor"
+        },
+        {
+          "ref": "R3",
+          "value": "100k",
+          "footprint": "R1206",
+          "pins": [
+            {
+              "number": "1",
+              "net": "VCC"
+            },
+            {
+              "number": "2",
+              "net": "B1"
+            }
+          ],
+          "definition": "resistor"
+        },
+        {
+          "ref": "R4",
+          "value": "100k",
+          "footprint": "R1206",
+          "pins": [
+            {
+              "number": "1",
+              "net": "VCC"
+            },
+            {
+              "number": "2",
+              "net": "B2"
+            }
+          ],
+          "definition": "resistor"
+        }
+      ],
+      "nets": [
+        "B1",
+        "B2",
+        "C1",
+        "C2",
+        "GND",
+        "LED1_A",
+        "LED2_A",
+        "VCC"
+      ]
+    },
+    "layout": {
+      "islands": [
+        {
+          "net": "B1",
+          "rects": [
+            {
+              "x": 0,
+              "y": 0,
+              "w": 12,
+              "h": 8
+            }
+          ]
+        },
+        {
+          "net": "B2",
+          "rects": [
+            {
+              "x": 16,
+              "y": 0,
+              "w": 12,
+              "h": 8
+            }
+          ]
+        },
+        {
+          "net": "C1",
+          "rects": [
+            {
+              "x": 32,
+              "y": 0,
+              "w": 12,
+              "h": 8
+            }
+          ]
+        },
+        {
+          "net": "C2",
+          "rects": [
+            {
+              "x": 0,
+              "y": 12,
+              "w": 12,
+              "h": 8
+            }
+          ]
+        },
+        {
+          "net": "GND",
+          "rects": [
+            {
+              "x": 16,
+              "y": 12,
+              "w": 12,
+              "h": 8
+            }
+          ]
+        },
+        {
+          "net": "LED1_A",
+          "rects": [
+            {
+              "x": 32,
+              "y": 12,
+              "w": 12,
+              "h": 8
+            }
+          ]
+        },
+        {
+          "net": "LED2_A",
+          "rects": [
+            {
+              "x": 0,
+              "y": 24,
+              "w": 12,
+              "h": 8
+            }
+          ]
+        },
+        {
+          "net": "VCC",
+          "rects": [
+            {
+              "x": 16,
+              "y": 24,
+              "w": 12,
+              "h": 8
+            }
+          ]
+        }
+      ],
+      "placements": [
+        {
+          "ref": "C1",
+          "x": 66,
+          "y": 6,
+          "rotation": 0
+        },
+        {
+          "ref": "C2",
+          "x": 82,
+          "y": 6,
+          "rotation": 0
+        },
+        {
+          "ref": "D1",
+          "x": 98,
+          "y": 6,
+          "rotation": 0
+        },
+        {
+          "ref": "D2",
+          "x": 114,
+          "y": 6,
+          "rotation": 0
+        },
+        {
+          "ref": "Q1",
+          "x": 66,
+          "y": 18,
+          "rotation": 0
+        },
+        {
+          "ref": "Q2",
+          "x": 82,
+          "y": 18,
+          "rotation": 0
+        },
+        {
+          "ref": "R1",
+          "x": 98,
+          "y": 18,
+          "rotation": 0
+        },
+        {
+          "ref": "R2",
+          "x": 114,
+          "y": 18,
+          "rotation": 0
+        },
+        {
+          "ref": "R3",
+          "x": 66,
+          "y": 30,
+          "rotation": 0
+        },
+        {
+          "ref": "R4",
+          "x": 82,
+          "y": 30,
+          "rotation": 0
+        }
+      ]
+    },
+    "definitions": {
+      "electrolytic": {
+        "name": "Electrolytic capacitor",
+        "pins": [
+          {
+            "number": "1",
+            "name": "+"
+          },
+          {
+            "number": "2",
+            "name": "-"
+          }
+        ],
+        "symbol": {
+          "pins": [
+            {
+              "number": "1",
+              "x": -2.54,
+              "y": 0,
+              "dx": -1,
+              "dy": 0
+            },
+            {
+              "number": "2",
+              "x": 2.54,
+              "y": 0,
+              "dx": 1,
+              "dy": 0
+            }
+          ],
+          "graphics": [
+            {
+              "type": "line",
+              "points": [
+                [
+                  -2.54,
+                  0
+                ],
+                [
+                  -0.6,
+                  0
+                ]
+              ]
+            },
+            {
+              "type": "line",
+              "points": [
+                [
+                  0.6,
+                  0
+                ],
+                [
+                  2.54,
+                  0
+                ]
+              ]
+            },
+            {
+              "type": "rect",
+              "x": -0.95,
+              "y": -1.9,
+              "w": 0.5,
+              "h": 3.8,
+              "fill": "open"
+            },
+            {
+              "type": "rect",
+              "x": 0.45,
+              "y": -1.9,
+              "w": 0.5,
+              "h": 3.8,
+              "fill": "solid"
+            },
+            {
+              "type": "text",
+              "x": -1.9,
+              "y": -1.1,
+              "text": "+",
+              "anchor": "middle",
+              "style": "mark"
+            }
+          ],
+          "label": {
+            "x": -2.54,
+            "y": -5.2
+          }
+        },
+        "footprints": {
+          "CAP-TH_BD5.0-P2.00": {
+            "shape": "radial",
+            "body": {
+              "x": -2.5,
+              "y": -2.5,
+              "w": 5,
+              "h": 5
+            },
+            "pins": [
+              {
+                "number": "1",
+                "x": -1,
+                "y": 0,
+                "dx": -1,
+                "dy": 0
+              },
+              {
+                "number": "2",
+                "x": 1,
+                "y": 0,
+                "dx": 1,
+                "dy": 0
+              }
+            ],
+            "leadLength": 2.54,
+            "maxLeadLength": 15
+          }
+        }
+      },
+      "led": {
+        "name": "LED",
+        "pins": [
+          {
+            "number": "1",
+            "name": "K"
+          },
+          {
+            "number": "2",
+            "name": "A"
+          }
+        ],
+        "symbol": {
+          "pins": [
+            {
+              "number": "1",
+              "x": 5.08,
+              "y": 0,
+              "dx": 1,
+              "dy": 0
+            },
+            {
+              "number": "2",
+              "x": -5.08,
+              "y": 0,
+              "dx": -1,
+              "dy": 0
+            }
+          ],
+          "graphics": [
+            {
+              "type": "line",
+              "points": [
+                [
+                  -5.08,
+                  0
+                ],
+                [
+                  -1.27,
+                  0
+                ]
+              ]
+            },
+            {
+              "type": "line",
+              "points": [
+                [
+                  1.27,
+                  0
+                ],
+                [
+                  5.08,
+                  0
+                ]
+              ]
+            },
+            {
+              "type": "polygon",
+              "points": [
+                [
+                  -1.27,
+                  -1.27
+                ],
+                [
+                  -1.27,
+                  1.27
+                ],
+                [
+                  1.27,
+                  0
+                ]
+              ],
+              "fill": "solid"
+            },
+            {
+              "type": "rect",
+              "x": 1.1,
+              "y": -1.27,
+              "w": 0.35,
+              "h": 2.54,
+              "fill": "solid"
+            },
+            {
+              "type": "line",
+              "points": [
+                [
+                  -0.2,
+                  -1.5
+                ],
+                [
+                  0.9,
+                  -2.6
+                ]
+              ]
+            },
+            {
+              "type": "polygon",
+              "fill": "solid",
+              "points": [
+                [
+                  1.3,
+                  -3
+                ],
+                [
+                  1.003,
+                  -2.307
+                ],
+                [
+                  0.607,
+                  -2.703
+                ]
+              ]
+            },
+            {
+              "type": "line",
+              "points": [
+                [
+                  0.8,
+                  -1.5
+                ],
+                [
+                  1.9,
+                  -2.6
+                ]
+              ]
+            },
+            {
+              "type": "polygon",
+              "fill": "solid",
+              "points": [
+                [
+                  2.3,
+                  -3
+                ],
+                [
+                  2.003,
+                  -2.307
+                ],
+                [
+                  1.607,
+                  -2.703
+                ]
+              ]
+            }
+          ],
+          "label": {
+            "x": -2.54,
+            "y": -5.6
+          }
+        },
+        "footprints": {
+          "LED-TH_RADIAL_BD5.0-P2.54": {
+            "shape": "radial",
+            "body": {
+              "x": -2.5,
+              "y": -2.5,
+              "w": 5,
+              "h": 5
+            },
+            "pins": [
+              {
+                "number": "1",
+                "x": -1.27,
+                "y": 0,
+                "dx": -1,
+                "dy": 0
+              },
+              {
+                "number": "2",
+                "x": 1.27,
+                "y": 0,
+                "dx": 1,
+                "dy": 0
+              }
+            ],
+            "leadLength": 2.54,
+            "maxLeadLength": 15,
+            "led": true
+          }
+        }
+      },
+      "npn-cbe": {
+        "name": "NPN transistor (C B E)",
+        "pins": [
+          {
+            "number": "1",
+            "name": "C"
+          },
+          {
+            "number": "2",
+            "name": "B"
+          },
+          {
+            "number": "3",
+            "name": "E"
+          }
+        ],
+        "symbol": {
+          "pins": [
+            {
+              "number": "1",
+              "x": 2.54,
+              "y": -5.08,
+              "dx": 0,
+              "dy": -1
+            },
+            {
+              "number": "2",
+              "x": -5.08,
+              "y": 0,
+              "dx": -1,
+              "dy": 0
+            },
+            {
+              "number": "3",
+              "x": 2.54,
+              "y": 5.08,
+              "dx": 0,
+              "dy": 1
+            }
+          ],
+          "graphics": [
+            {
+              "type": "circle",
+              "x": 0.64,
+              "y": 0,
+              "r": 3.4,
+              "fill": "none"
+            },
+            {
+              "type": "line",
+              "points": [
+                [
+                  -5.08,
+                  0
+                ],
+                [
+                  -1.27,
+                  0
+                ]
+              ]
+            },
+            {
+              "type": "rect",
+              "x": -1.52,
+              "y": -2.03,
+              "w": 0.5,
+              "h": 4.06,
+              "fill": "solid"
+            },
+            {
+              "type": "line",
+              "points": [
+                [
+                  -1.27,
+                  -0.76
+                ],
+                [
+                  2.54,
+                  -2.54
+                ],
+                [
+                  2.54,
+                  -5.08
+                ]
+              ]
+            },
+            {
+              "type": "line",
+              "points": [
+                [
+                  -1.27,
+                  0.76
+                ],
+                [
+                  2.54,
+                  2.54
+                ],
+                [
+                  2.54,
+                  5.08
+                ]
+              ]
+            },
+            {
+              "type": "polygon",
+              "fill": "solid",
+              "points": [
+                [
+                  2,
+                  2.29
+                ],
+                [
+                  0.925,
+                  2.227
+                ],
+                [
+                  1.265,
+                  1.503
+                ]
+              ]
+            }
+          ],
+          "label": {
+            "x": 4.6,
+            "y": -1.4
+          }
+        },
+        "footprints": {
+          "TO-92-3_L4.9-W3.7-P2.54-L": {
+            "shape": "to92",
+            "body": {
+              "x": -2.45,
+              "y": -2.22,
+              "w": 4.9,
+              "h": 3.7
+            },
+            "pins": [
+              {
+                "number": "1",
+                "x": -1.27,
+                "y": 0,
+                "dx": 0,
+                "dy": 1
+              },
+              {
+                "number": "2",
+                "x": 0,
+                "y": 0,
+                "dx": 0,
+                "dy": 1
+              },
+              {
+                "number": "3",
+                "x": 1.27,
+                "y": 0,
+                "dx": 0,
+                "dy": 1
+              }
+            ],
+            "leadLength": 2.54,
+            "maxLeadLength": 14
+          }
+        }
+      },
+      "resistor": {
+        "name": "Resistor",
+        "pins": [
+          {
+            "number": "1"
+          },
+          {
+            "number": "2"
+          }
+        ],
+        "symbol": {
+          "pins": [
+            {
+              "number": "1",
+              "x": -5.08,
+              "y": 0,
+              "dx": -1,
+              "dy": 0
+            },
+            {
+              "number": "2",
+              "x": 5.08,
+              "y": 0,
+              "dx": 1,
+              "dy": 0
+            }
+          ],
+          "graphics": [
+            {
+              "type": "line",
+              "points": [
+                [
+                  -5.08,
+                  0
+                ],
+                [
+                  -2.54,
+                  0
+                ]
+              ]
+            },
+            {
+              "type": "line",
+              "points": [
+                [
+                  2.54,
+                  0
+                ],
+                [
+                  5.08,
+                  0
+                ]
+              ]
+            },
+            {
+              "type": "rect",
+              "x": -2.54,
+              "y": -0.9,
+              "w": 5.08,
+              "h": 1.8,
+              "fill": "body"
+            }
+          ],
+          "label": {
+            "x": -2.54,
+            "y": -4.2
+          }
+        },
+        "footprints": {
+          "R1206": {
+            "shape": "smd",
+            "body": {
+              "x": -1.6,
+              "y": -0.8,
+              "w": 3.2,
+              "h": 1.6
+            },
+            "pins": [
+              {
+                "number": "1",
+                "x": -1.6,
+                "y": 0,
+                "dx": -1,
+                "dy": 0
+              },
+              {
+                "number": "2",
+                "x": 1.6,
+                "y": 0,
+                "dx": 1,
+                "dy": 0
+              }
+            ],
+            "leadLength": 0,
+            "maxLeadLength": 0.5
+          }
+        }
+      }
+    },
+    "settings": {
+      "snap": 0.5,
+      "isolation": 0.4,
+      "buildStyle": "knife"
+    },
+    "schematic": {
+      "placements": [
+        {
+          "ref": "C1",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "ref": "C2",
+          "x": 25.4,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "ref": "D1",
+          "x": 50.8,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "ref": "D2",
+          "x": 76.19999999999999,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "ref": "Q1",
+          "x": 0,
+          "y": 17.78,
+          "rotation": 0
+        },
+        {
+          "ref": "Q2",
+          "x": 25.4,
+          "y": 17.78,
+          "rotation": 0
+        },
+        {
+          "ref": "R1",
+          "x": 50.8,
+          "y": 17.78,
+          "rotation": 0
+        },
+        {
+          "ref": "R2",
+          "x": 76.19999999999999,
+          "y": 17.78,
+          "rotation": 0
+        },
+        {
+          "ref": "R3",
+          "x": 0,
+          "y": 35.56,
+          "rotation": 0
+        },
+        {
+          "ref": "R4",
+          "x": 25.4,
+          "y": 35.56,
+          "rotation": 0
+        }
+      ],
+      "wires": [],
+      "labels": [
+        {
+          "x": -2.54,
+          "y": 0,
+          "name": "C1",
+          "symbol": "net"
+        },
+        {
+          "x": 2.54,
+          "y": 0,
+          "name": "B2",
+          "symbol": "net"
+        },
+        {
+          "x": 22.86,
+          "y": 0,
+          "name": "C2",
+          "symbol": "net"
+        },
+        {
+          "x": 27.94,
+          "y": 0,
+          "name": "B1",
+          "symbol": "net"
+        },
+        {
+          "x": 55.88,
+          "y": 0,
+          "name": "LED1_A",
+          "symbol": "net"
+        },
+        {
+          "x": 45.72,
+          "y": 0,
+          "name": "C1",
+          "symbol": "net"
+        },
+        {
+          "x": 81.28,
+          "y": 0,
+          "name": "LED2_A",
+          "symbol": "net"
+        },
+        {
+          "x": 71.12,
+          "y": 0,
+          "name": "C2",
+          "symbol": "net"
+        },
+        {
+          "x": 2.54,
+          "y": 12.7,
+          "name": "C1",
+          "symbol": "net"
+        },
+        {
+          "x": -5.08,
+          "y": 17.78,
+          "name": "B1",
+          "symbol": "net"
+        },
+        {
+          "x": 2.54,
+          "y": 22.86,
+          "name": "GND",
+          "symbol": "ground"
+        },
+        {
+          "x": 27.94,
+          "y": 12.7,
+          "name": "C2",
+          "symbol": "net"
+        },
+        {
+          "x": 20.32,
+          "y": 17.78,
+          "name": "B2",
+          "symbol": "net"
+        },
+        {
+          "x": 27.94,
+          "y": 22.86,
+          "name": "GND",
+          "symbol": "ground"
+        },
+        {
+          "x": 45.72,
+          "y": 17.78,
+          "name": "VCC",
+          "symbol": "power"
+        },
+        {
+          "x": 55.88,
+          "y": 17.78,
+          "name": "LED1_A",
+          "symbol": "net"
+        },
+        {
+          "x": 71.12,
+          "y": 17.78,
+          "name": "VCC",
+          "symbol": "power"
+        },
+        {
+          "x": 81.28,
+          "y": 17.78,
+          "name": "LED2_A",
+          "symbol": "net"
+        },
+        {
+          "x": -5.08,
+          "y": 35.56,
+          "name": "VCC",
+          "symbol": "power"
+        },
+        {
+          "x": 5.08,
+          "y": 35.56,
+          "name": "B1",
+          "symbol": "net"
+        },
+        {
+          "x": 20.32,
+          "y": 35.56,
+          "name": "VCC",
+          "symbol": "power"
+        },
+        {
+          "x": 30.48,
+          "y": 35.56,
+          "name": "B2",
+          "symbol": "net"
+        }
+      ]
+    }
+  }
+}

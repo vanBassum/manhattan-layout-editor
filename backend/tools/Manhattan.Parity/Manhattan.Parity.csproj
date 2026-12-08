@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Manhattan.Domain\Manhattan.Domain.csproj" />
+    <ProjectReference Include="..\..\tests\Manhattan.Golden\Manhattan.Golden.csproj" />
+  </ItemGroup>
+
+</Project>

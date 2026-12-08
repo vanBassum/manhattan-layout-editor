@@ -1,0 +1,2220 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Manhattan.Api | v1",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost/"
+    }
+  ],
+  "paths": { },
+  "components": {
+    "schemas": {
+      "AddComponentCommand": {
+        "required": [
+          "ref"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "add_component"
+            ],
+            "type": "string"
+          },
+          "ref": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "footprint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "definition": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pins": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PinArgs"
+            }
+          },
+          "x": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "y": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "rotation": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "mirrored": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "AssignDefinitionCommand": {
+        "required": [
+          "refs",
+          "definition"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "assign_definition"
+            ],
+            "type": "string"
+          },
+          "refs": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "definition": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "Axis": {
+        "enum": [
+          "x",
+          "y"
+        ]
+      },
+      "BoundaryDragSpec": {
+        "required": [
+          "axis",
+          "at",
+          "from",
+          "to",
+          "alignTolerance"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "boundary"
+            ],
+            "type": "string"
+          },
+          "axis": {
+            "$ref": "#/components/schemas/Axis"
+          },
+          "at": {
+            "type": "number",
+            "format": "double"
+          },
+          "from": {
+            "type": "number",
+            "format": "double"
+          },
+          "to": {
+            "type": "number",
+            "format": "double"
+          },
+          "alignTolerance": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "CircleGraphic": {
+        "required": [
+          "x",
+          "y",
+          "r",
+          "fill"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "circle"
+            ],
+            "type": "string"
+          },
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          },
+          "r": {
+            "type": "number",
+            "format": "double"
+          },
+          "fill": {
+            "type": "string"
+          }
+        }
+      },
+      "CommandBatch": {
+        "required": [
+          "expectedRevision",
+          "dryRun",
+          "commands"
+        ],
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectCommand"
+            }
+          }
+        }
+      },
+      "CommandResult": {
+        "required": [
+          "revision",
+          "results",
+          "view",
+          "problems"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "results": {
+            "type": "array"
+          },
+          "view": {
+            "$ref": "#/components/schemas/ViewDelta"
+          },
+          "problems": {
+            "$ref": "#/components/schemas/ProblemList"
+          }
+        }
+      },
+      "DragModifiers": {
+        "required": [
+          "shift",
+          "ctrl",
+          "alt"
+        ],
+        "type": "object",
+        "properties": {
+          "shift": {
+            "type": "boolean"
+          },
+          "ctrl": {
+            "type": "boolean"
+          },
+          "alt": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DragPreviewMessage": {
+        "required": [
+          "dragId",
+          "seq",
+          "view",
+          "appliedDelta"
+        ],
+        "type": "object",
+        "properties": {
+          "dragId": {
+            "type": "string"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "view": {
+            "$ref": "#/components/schemas/ViewDelta"
+          },
+          "appliedDelta": {
+            "$ref": "#/components/schemas/Point"
+          },
+          "guide": {
+            "$ref": "#/components/schemas/Segment"
+          }
+        }
+      },
+      "DragSpec": {
+        "required": [
+          "kind"
+        ],
+        "type": "object",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/BoundaryDragSpec"
+          },
+          {
+            "$ref": "#/components/schemas/IslandDragSpec"
+          },
+          {
+            "$ref": "#/components/schemas/ResizeDragSpec"
+          },
+          {
+            "$ref": "#/components/schemas/LeadDragSpec"
+          },
+          {
+            "$ref": "#/components/schemas/PartDragSpec"
+          },
+          {
+            "$ref": "#/components/schemas/GroupDragSpec"
+          },
+          {
+            "$ref": "#/components/schemas/SchematicDragSpec"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "boundary": "#/components/schemas/DragSpecBoundaryDragSpec",
+            "island": "#/components/schemas/DragSpecIslandDragSpec",
+            "resize": "#/components/schemas/DragSpecResizeDragSpec",
+            "lead": "#/components/schemas/DragSpecLeadDragSpec",
+            "part": "#/components/schemas/DragSpecPartDragSpec",
+            "group": "#/components/schemas/DragSpecGroupDragSpec",
+            "schematic": "#/components/schemas/DragSpecSchematicDragSpec"
+          }
+        }
+      },
+      "GroupDragSpec": {
+        "required": [
+          "refs",
+          "nets",
+          "withLeads"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "group"
+            ],
+            "type": "string"
+          },
+          "refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "withLeads": {
+            "type": "boolean"
+          }
+        }
+      },
+      "HandleKind": {
+        "enum": [
+          "pin",
+          "wire-segment",
+          "wire-end",
+          "label",
+          "part",
+          "island-edge",
+          "resize"
+        ]
+      },
+      "HandleView": {
+        "required": [
+          "id",
+          "kind",
+          "targetId",
+          "bounds"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/HandleKind"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "bounds": {
+            "$ref": "#/components/schemas/Rect"
+          },
+          "axis": {
+            "$ref": "#/components/schemas/Axis"
+          }
+        }
+      },
+      "IslandDragSpec": {
+        "required": [
+          "net"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "island"
+            ],
+            "type": "string"
+          },
+          "net": {
+            "type": "string"
+          }
+        }
+      },
+      "IslandEdgeView": {
+        "required": [
+          "axis",
+          "at",
+          "from",
+          "to",
+          "handleId"
+        ],
+        "type": "object",
+        "properties": {
+          "axis": {
+            "$ref": "#/components/schemas/Axis"
+          },
+          "at": {
+            "type": "number",
+            "format": "double"
+          },
+          "from": {
+            "type": "number",
+            "format": "double"
+          },
+          "to": {
+            "type": "number",
+            "format": "double"
+          },
+          "handleId": {
+            "type": "string"
+          }
+        }
+      },
+      "IslandSelection": {
+        "required": [
+          "net",
+          "rectIndex"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "island"
+            ],
+            "type": "string"
+          },
+          "net": {
+            "type": "string"
+          },
+          "rectIndex": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "IslandView": {
+        "required": [
+          "id",
+          "net",
+          "plane",
+          "rects",
+          "outline",
+          "edges"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "net": {
+            "type": "string"
+          },
+          "plane": {
+            "type": "boolean"
+          },
+          "rects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Rect"
+            }
+          },
+          "outline": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Point"
+              }
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IslandEdgeView"
+            }
+          }
+        }
+      },
+      "JsonElement": { },
+      "JunctionView": {
+        "required": [
+          "id",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Point"
+          }
+        }
+      },
+      "LabelArgs": {
+        "required": [
+          "x",
+          "y",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "y": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "symbol": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rotation": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "LabelView": {
+        "required": [
+          "id",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/components/schemas/NetLabel"
+          }
+        }
+      },
+      "LeadDragSpec": {
+        "required": [
+          "ref",
+          "pin"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "lead"
+            ],
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "pin": {
+            "type": "string"
+          }
+        }
+      },
+      "LeadStatus": {
+        "enum": [
+          "ok",
+          "open",
+          "short",
+          "unused"
+        ]
+      },
+      "LeadView": {
+        "required": [
+          "number",
+          "net",
+          "anchor",
+          "end",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "net": {
+            "type": "string"
+          },
+          "anchor": {
+            "$ref": "#/components/schemas/Point"
+          },
+          "end": {
+            "$ref": "#/components/schemas/Point"
+          },
+          "status": {
+            "$ref": "#/components/schemas/LeadStatus"
+          },
+          "missLine": {
+            "$ref": "#/components/schemas/Segment"
+          }
+        }
+      },
+      "LineGraphic": {
+        "required": [
+          "points"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "line"
+            ],
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              }
+            }
+          }
+        }
+      },
+      "MoveComponentCommand": {
+        "required": [
+          "ref"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "move_component"
+            ],
+            "type": "string"
+          },
+          "ref": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "x": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "y": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "rotation": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "MoveIslandCommand": {
+        "required": [
+          "net",
+          "dx",
+          "dy"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "move_island"
+            ],
+            "type": "string"
+          },
+          "net": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dx": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "dy": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "MultiSelection": {
+        "required": [
+          "refs",
+          "nets"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "multi"
+            ],
+            "type": "string"
+          },
+          "refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "wiring": {
+            "$ref": "#/components/schemas/WiringSelection"
+          }
+        }
+      },
+      "NetLabel": {
+        "required": [
+          "x",
+          "y",
+          "name",
+          "symbol"
+        ],
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          },
+          "name": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "rotation": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "NetView": {
+        "required": [
+          "name",
+          "pins",
+          "isGround"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "pins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "isGround": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PadView": {
+        "required": [
+          "number",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Point"
+          }
+        }
+      },
+      "PartDragSpec": {
+        "required": [
+          "ref",
+          "withLeads"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "part"
+            ],
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "withLeads": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PartSelection": {
+        "required": [
+          "ref"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "part"
+            ],
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          }
+        }
+      },
+      "PartView": {
+        "required": [
+          "ref",
+          "value",
+          "footprint",
+          "placement",
+          "body",
+          "pads",
+          "pins"
+        ],
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "footprint": {
+            "type": "string"
+          },
+          "placement": {
+            "$ref": "#/components/schemas/Placement"
+          },
+          "body": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            }
+          },
+          "pads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PadView"
+            }
+          },
+          "pins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeadView"
+            }
+          }
+        }
+      },
+      "PinArgs": {
+        "required": [
+          "number"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "net": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PinIssueCount": {
+        "required": [
+          "open",
+          "short",
+          "refsWithIssues"
+        ],
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "short": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "refsWithIssues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Placement": {
+        "required": [
+          "ref",
+          "x",
+          "y",
+          "rotation"
+        ],
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          },
+          "rotation": {
+            "type": "number",
+            "format": "double"
+          },
+          "leads": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Point"
+            }
+          }
+        }
+      },
+      "Point": {
+        "required": [
+          "x",
+          "y"
+        ],
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "PolygonGraphic": {
+        "required": [
+          "fill",
+          "points"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "polygon"
+            ],
+            "type": "string"
+          },
+          "fill": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": { }
+          }
+        }
+      },
+      "ProblemList": {
+        "required": [
+          "openPins",
+          "shortedPins",
+          "netsTooClose",
+          "splitNets",
+          "pinIssues",
+          "spacingViolations",
+          "unconnectedPins",
+          "pinsWithOtherNet",
+          "labelConflicts"
+        ],
+        "type": "object",
+        "properties": {
+          "openPins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "shortedPins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "netsTooClose": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "splitNets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pinIssues": {
+            "$ref": "#/components/schemas/PinIssueCount"
+          },
+          "spacingViolations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unconnectedPins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pinsWithOtherNet": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "labelConflicts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ProjectChangedMessage": {
+        "required": [
+          "projectId",
+          "revision",
+          "source",
+          "view"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "source": {
+            "type": "string"
+          },
+          "view": {
+            "$ref": "#/components/schemas/ViewDelta"
+          }
+        }
+      },
+      "ProjectCommand": {
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/MoveComponentCommand"
+          },
+          {
+            "$ref": "#/components/schemas/SetLeadEndCommand"
+          },
+          {
+            "$ref": "#/components/schemas/ResetLeadsCommand"
+          },
+          {
+            "$ref": "#/components/schemas/SetIslandCommand"
+          },
+          {
+            "$ref": "#/components/schemas/MoveIslandCommand"
+          },
+          {
+            "$ref": "#/components/schemas/SetResistorFootprintCommand"
+          },
+          {
+            "$ref": "#/components/schemas/SetFootprintCommand"
+          },
+          {
+            "$ref": "#/components/schemas/SetSchematicCommand"
+          },
+          {
+            "$ref": "#/components/schemas/SetWiresCommand"
+          },
+          {
+            "$ref": "#/components/schemas/SetLabelsCommand"
+          },
+          {
+            "$ref": "#/components/schemas/UpdatePcbCommand"
+          },
+          {
+            "$ref": "#/components/schemas/SetDefinitionCommand"
+          },
+          {
+            "$ref": "#/components/schemas/AssignDefinitionCommand"
+          },
+          {
+            "$ref": "#/components/schemas/SetValuesCommand"
+          },
+          {
+            "$ref": "#/components/schemas/SetSimulationCommand"
+          },
+          {
+            "$ref": "#/components/schemas/AddComponentCommand"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "move_component": "#/components/schemas/ProjectCommandMoveComponentCommand",
+            "set_lead_end": "#/components/schemas/ProjectCommandSetLeadEndCommand",
+            "reset_leads": "#/components/schemas/ProjectCommandResetLeadsCommand",
+            "set_island": "#/components/schemas/ProjectCommandSetIslandCommand",
+            "move_island": "#/components/schemas/ProjectCommandMoveIslandCommand",
+            "set_resistor_footprint": "#/components/schemas/ProjectCommandSetResistorFootprintCommand",
+            "set_footprint": "#/components/schemas/ProjectCommandSetFootprintCommand",
+            "set_schematic": "#/components/schemas/ProjectCommandSetSchematicCommand",
+            "set_wires": "#/components/schemas/ProjectCommandSetWiresCommand",
+            "set_labels": "#/components/schemas/ProjectCommandSetLabelsCommand",
+            "update_pcb": "#/components/schemas/ProjectCommandUpdatePcbCommand",
+            "set_definition": "#/components/schemas/ProjectCommandSetDefinitionCommand",
+            "assign_definition": "#/components/schemas/ProjectCommandAssignDefinitionCommand",
+            "set_values": "#/components/schemas/ProjectCommandSetValuesCommand",
+            "set_simulation": "#/components/schemas/ProjectCommandSetSimulationCommand",
+            "add_component": "#/components/schemas/ProjectCommandAddComponentCommand"
+          }
+        }
+      },
+      "ProjectView": {
+        "required": [
+          "revision",
+          "settings",
+          "parts",
+          "islands",
+          "schematic",
+          "nets",
+          "problems",
+          "handles"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/Settings"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartView"
+            }
+          },
+          "islands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IslandView"
+            }
+          },
+          "schematic": {
+            "$ref": "#/components/schemas/SchematicView"
+          },
+          "nets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NetView"
+            }
+          },
+          "problems": {
+            "$ref": "#/components/schemas/ProblemList"
+          },
+          "handles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HandleView"
+            }
+          }
+        }
+      },
+      "Rect": {
+        "required": [
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          },
+          "w": {
+            "type": "number",
+            "format": "double"
+          },
+          "h": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "RectGraphic": {
+        "required": [
+          "x",
+          "y",
+          "w",
+          "h",
+          "fill"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "rect"
+            ],
+            "type": "string"
+          },
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          },
+          "w": {
+            "type": "number",
+            "format": "double"
+          },
+          "h": {
+            "type": "number",
+            "format": "double"
+          },
+          "fill": {
+            "type": "string"
+          }
+        }
+      },
+      "RectSide": {
+        "enum": [
+          "left",
+          "right",
+          "top",
+          "bottom"
+        ]
+      },
+      "RefValue": {
+        "required": [
+          "ref",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ResetLeadsCommand": {
+        "required": [
+          "ref"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "reset_leads"
+            ],
+            "type": "string"
+          },
+          "ref": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ResizeDragSpec": {
+        "required": [
+          "net",
+          "rectIndex",
+          "sides"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "resize"
+            ],
+            "type": "string"
+          },
+          "net": {
+            "type": "string"
+          },
+          "rectIndex": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sides": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RectSide"
+            }
+          }
+        }
+      },
+      "SchematicDragSpec": {
+        "required": [
+          "moving",
+          "keepConnections"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "schematic"
+            ],
+            "type": "string"
+          },
+          "moving": {
+            "$ref": "#/components/schemas/Selection"
+          },
+          "keepConnections": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SchematicPlacementArgs": {
+        "required": [
+          "ref",
+          "x",
+          "y"
+        ],
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "x": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "y": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "rotation": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "mirrored": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "SchematicView": {
+        "required": [
+          "placements",
+          "wires",
+          "labels",
+          "junctions"
+        ],
+        "type": "object",
+        "properties": {
+          "placements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SymbolView"
+            }
+          },
+          "wires": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WireView"
+            }
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabelView"
+            }
+          },
+          "junctions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JunctionView"
+            }
+          }
+        }
+      },
+      "Segment": {
+        "required": [
+          "a",
+          "b"
+        ],
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "#/components/schemas/Point"
+          },
+          "b": {
+            "$ref": "#/components/schemas/Point"
+          }
+        }
+      },
+      "SelectInRectResult": {
+        "required": [
+          "refs",
+          "nets",
+          "wiring"
+        ],
+        "type": "object",
+        "properties": {
+          "refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "wiring": {
+            "$ref": "#/components/schemas/WiringSelection"
+          }
+        }
+      },
+      "Selection": {
+        "required": [
+          "kind"
+        ],
+        "type": "object",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/IslandSelection"
+          },
+          {
+            "$ref": "#/components/schemas/PartSelection"
+          },
+          {
+            "$ref": "#/components/schemas/MultiSelection"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "island": "#/components/schemas/SelectionIslandSelection",
+            "part": "#/components/schemas/SelectionPartSelection",
+            "multi": "#/components/schemas/SelectionMultiSelection"
+          }
+        }
+      },
+      "SelectionArea": {
+        "enum": [
+          "pcb",
+          "schematic"
+        ]
+      },
+      "SetDefinitionCommand": {
+        "required": [
+          "id",
+          "definition"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_definition"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "definition": {
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "SetFootprintCommand": {
+        "required": [
+          "refs",
+          "footprint"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_footprint"
+            ],
+            "type": "string"
+          },
+          "refs": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "footprint": {
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "SetIslandCommand": {
+        "required": [
+          "net",
+          "rects"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_island"
+            ],
+            "type": "string"
+          },
+          "net": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rects": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Rect"
+            }
+          }
+        }
+      },
+      "SetLabelsCommand": {
+        "required": [
+          "labels"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_labels"
+            ],
+            "type": "string"
+          },
+          "labels": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/LabelArgs"
+            }
+          }
+        }
+      },
+      "SetLeadEndCommand": {
+        "required": [
+          "ref",
+          "pin",
+          "x",
+          "y"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_lead_end"
+            ],
+            "type": "string"
+          },
+          "ref": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pin": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "x": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "y": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "SetResistorFootprintCommand": {
+        "required": [
+          "footprint"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_resistor_footprint"
+            ],
+            "type": "string"
+          },
+          "footprint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SetSchematicCommand": {
+        "required": [
+          "placements"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_schematic"
+            ],
+            "type": "string"
+          },
+          "placements": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SchematicPlacementArgs"
+            }
+          }
+        }
+      },
+      "SetSimulationCommand": {
+        "required": [
+          "sources",
+          "models",
+          "trimmers"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_simulation"
+            ],
+            "type": "string"
+          },
+          "sources": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "models": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "trimmers": {
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "Settings": {
+        "required": [
+          "snap",
+          "isolation",
+          "buildStyle"
+        ],
+        "type": "object",
+        "properties": {
+          "snap": {
+            "type": "number",
+            "format": "double"
+          },
+          "isolation": {
+            "type": "number",
+            "format": "double"
+          },
+          "buildStyle": {
+            "type": "string"
+          }
+        }
+      },
+      "SetValuesCommand": {
+        "required": [
+          "values"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_values"
+            ],
+            "type": "string"
+          },
+          "values": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RefValue"
+            }
+          }
+        }
+      },
+      "SetWiresCommand": {
+        "required": [
+          "wires"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_wires"
+            ],
+            "type": "string"
+          },
+          "wires": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "format": "double"
+                }
+              }
+            }
+          }
+        }
+      },
+      "SymbolGraphic": {
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/LineGraphic"
+          },
+          {
+            "$ref": "#/components/schemas/PolygonGraphic"
+          },
+          {
+            "$ref": "#/components/schemas/RectGraphic"
+          },
+          {
+            "$ref": "#/components/schemas/CircleGraphic"
+          },
+          {
+            "$ref": "#/components/schemas/TextGraphic"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "line": "#/components/schemas/SymbolGraphicLineGraphic",
+            "polygon": "#/components/schemas/SymbolGraphicPolygonGraphic",
+            "rect": "#/components/schemas/SymbolGraphicRectGraphic",
+            "circle": "#/components/schemas/SymbolGraphicCircleGraphic",
+            "text": "#/components/schemas/SymbolGraphicTextGraphic"
+          }
+        }
+      },
+      "SymbolPinView": {
+        "required": [
+          "number",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Point"
+          },
+          "net": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SymbolView": {
+        "required": [
+          "ref",
+          "symbol",
+          "pins"
+        ],
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SymbolGraphic"
+            }
+          },
+          "pins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SymbolPinView"
+            }
+          }
+        }
+      },
+      "TextGraphic": {
+        "required": [
+          "x",
+          "y",
+          "text",
+          "anchor",
+          "style"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "text"
+            ],
+            "type": "string"
+          },
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          },
+          "text": {
+            "type": "string"
+          },
+          "anchor": {
+            "type": "string"
+          },
+          "style": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdatePcbCommand": {
+        "properties": {
+          "type": {
+            "enum": [
+              "update_pcb"
+            ],
+            "type": "string"
+          }
+        }
+      },
+      "ViewChangesOfHandleView": {
+        "required": [
+          "upsert",
+          "remove"
+        ],
+        "type": "object",
+        "properties": {
+          "upsert": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HandleView"
+            }
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ViewChangesOfIslandView": {
+        "required": [
+          "upsert",
+          "remove"
+        ],
+        "type": "object",
+        "properties": {
+          "upsert": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IslandView"
+            }
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ViewChangesOfJunctionView": {
+        "required": [
+          "upsert",
+          "remove"
+        ],
+        "type": "object",
+        "properties": {
+          "upsert": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JunctionView"
+            }
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ViewChangesOfLabelView": {
+        "required": [
+          "upsert",
+          "remove"
+        ],
+        "type": "object",
+        "properties": {
+          "upsert": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabelView"
+            }
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ViewChangesOfPartView": {
+        "required": [
+          "upsert",
+          "remove"
+        ],
+        "type": "object",
+        "properties": {
+          "upsert": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartView"
+            }
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ViewChangesOfSymbolView": {
+        "required": [
+          "upsert",
+          "remove"
+        ],
+        "type": "object",
+        "properties": {
+          "upsert": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SymbolView"
+            }
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ViewChangesOfWireView": {
+        "required": [
+          "upsert",
+          "remove"
+        ],
+        "type": "object",
+        "properties": {
+          "upsert": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WireView"
+            }
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ViewDelta": {
+        "required": [
+          "revision",
+          "parts",
+          "islands",
+          "symbols",
+          "wires",
+          "labels",
+          "junctions",
+          "handles",
+          "problems"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "parts": {
+            "$ref": "#/components/schemas/ViewChangesOfPartView"
+          },
+          "islands": {
+            "$ref": "#/components/schemas/ViewChangesOfIslandView"
+          },
+          "symbols": {
+            "$ref": "#/components/schemas/ViewChangesOfSymbolView"
+          },
+          "wires": {
+            "$ref": "#/components/schemas/ViewChangesOfWireView"
+          },
+          "labels": {
+            "$ref": "#/components/schemas/ViewChangesOfLabelView"
+          },
+          "junctions": {
+            "$ref": "#/components/schemas/ViewChangesOfJunctionView"
+          },
+          "handles": {
+            "$ref": "#/components/schemas/ViewChangesOfHandleView"
+          },
+          "problems": {
+            "$ref": "#/components/schemas/ProblemList"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/Settings"
+          },
+          "nets": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/NetView"
+            }
+          }
+        }
+      },
+      "WireView": {
+        "required": [
+          "id",
+          "a",
+          "b"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "a": {
+            "$ref": "#/components/schemas/Point"
+          },
+          "b": {
+            "$ref": "#/components/schemas/Point"
+          },
+          "net": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "WiringSelection": {
+        "required": [
+          "wires",
+          "labels",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "wires": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            }
+          }
+        }
+      }
+    }
+  }
+}

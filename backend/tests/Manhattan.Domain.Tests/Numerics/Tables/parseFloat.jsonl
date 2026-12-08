@@ -1,0 +1,80 @@
+{"id":"parseFloat#0001","src":"node:make-tables.mjs","args":[""],"ok":{"$n":"NaN"}}
+{"id":"parseFloat#0002","src":"node:make-tables.mjs","args":[" "],"ok":{"$n":"NaN"}}
+{"id":"parseFloat#0003","src":"node:make-tables.mjs","args":[" 12 "],"ok":12}
+{"id":"parseFloat#0004","src":"node:make-tables.mjs","args":["12"],"ok":12}
+{"id":"parseFloat#0005","src":"node:make-tables.mjs","args":["-12"],"ok":-12}
+{"id":"parseFloat#0006","src":"node:make-tables.mjs","args":["+12"],"ok":12}
+{"id":"parseFloat#0007","src":"node:make-tables.mjs","args":["0"],"ok":0}
+{"id":"parseFloat#0008","src":"node:make-tables.mjs","args":["-0"],"ok":{"$n":"-0"}}
+{"id":"parseFloat#0009","src":"node:make-tables.mjs","args":["+0"],"ok":0}
+{"id":"parseFloat#0010","src":"node:make-tables.mjs","args":["00012"],"ok":12}
+{"id":"parseFloat#0011","src":"node:make-tables.mjs","args":["0.0000001"],"ok":1e-7}
+{"id":"parseFloat#0012","src":"node:make-tables.mjs","args":["1e3"],"ok":1000}
+{"id":"parseFloat#0013","src":"node:make-tables.mjs","args":["1E3"],"ok":1000}
+{"id":"parseFloat#0014","src":"node:make-tables.mjs","args":["1e+3"],"ok":1000}
+{"id":"parseFloat#0015","src":"node:make-tables.mjs","args":["1e-3"],"ok":0.001}
+{"id":"parseFloat#0016","src":"node:make-tables.mjs","args":["1e"],"ok":1}
+{"id":"parseFloat#0017","src":"node:make-tables.mjs","args":["1e+"],"ok":1}
+{"id":"parseFloat#0018","src":"node:make-tables.mjs","args":[".5"],"ok":0.5}
+{"id":"parseFloat#0019","src":"node:make-tables.mjs","args":["5."],"ok":5}
+{"id":"parseFloat#0020","src":"node:make-tables.mjs","args":["."],"ok":{"$n":"NaN"}}
+{"id":"parseFloat#0021","src":"node:make-tables.mjs","args":["+"],"ok":{"$n":"NaN"}}
+{"id":"parseFloat#0022","src":"node:make-tables.mjs","args":["-"],"ok":{"$n":"NaN"}}
+{"id":"parseFloat#0023","src":"node:make-tables.mjs","args":["+.5"],"ok":0.5}
+{"id":"parseFloat#0024","src":"node:make-tables.mjs","args":["-.5e3"],"ok":-500}
+{"id":"parseFloat#0025","src":"node:make-tables.mjs","args":["0x10"],"ok":0}
+{"id":"parseFloat#0026","src":"node:make-tables.mjs","args":["0X1f"],"ok":0}
+{"id":"parseFloat#0027","src":"node:make-tables.mjs","args":["0x"],"ok":0}
+{"id":"parseFloat#0028","src":"node:make-tables.mjs","args":["-0x10"],"ok":{"$n":"-0"}}
+{"id":"parseFloat#0029","src":"node:make-tables.mjs","args":["+0x10"],"ok":0}
+{"id":"parseFloat#0030","src":"node:make-tables.mjs","args":["0x1fffffffffffff1"],"ok":0}
+{"id":"parseFloat#0031","src":"node:make-tables.mjs","args":["0o17"],"ok":0}
+{"id":"parseFloat#0032","src":"node:make-tables.mjs","args":["0O17"],"ok":0}
+{"id":"parseFloat#0033","src":"node:make-tables.mjs","args":["0o8"],"ok":0}
+{"id":"parseFloat#0034","src":"node:make-tables.mjs","args":["0b101"],"ok":0}
+{"id":"parseFloat#0035","src":"node:make-tables.mjs","args":["0B2"],"ok":0}
+{"id":"parseFloat#0036","src":"node:make-tables.mjs","args":["Infinity"],"ok":{"$n":"Infinity"}}
+{"id":"parseFloat#0037","src":"node:make-tables.mjs","args":["-Infinity"],"ok":{"$n":"-Infinity"}}
+{"id":"parseFloat#0038","src":"node:make-tables.mjs","args":["+Infinity"],"ok":{"$n":"Infinity"}}
+{"id":"parseFloat#0039","src":"node:make-tables.mjs","args":["infinity"],"ok":{"$n":"NaN"}}
+{"id":"parseFloat#0040","src":"node:make-tables.mjs","args":["INFINITY"],"ok":{"$n":"NaN"}}
+{"id":"parseFloat#0041","src":"node:make-tables.mjs","args":["NaN"],"ok":{"$n":"NaN"}}
+{"id":"parseFloat#0042","src":"node:make-tables.mjs","args":["4k7"],"ok":4}
+{"id":"parseFloat#0043","src":"node:make-tables.mjs","args":["12px"],"ok":12}
+{"id":"parseFloat#0044","src":"node:make-tables.mjs","args":["1.5.3"],"ok":1.5}
+{"id":"parseFloat#0045","src":"node:make-tables.mjs","args":["1_000"],"ok":1}
+{"id":"parseFloat#0046","src":"node:make-tables.mjs","args":["1,5"],"ok":1}
+{"id":"parseFloat#0047","src":"node:make-tables.mjs","args":["e5"],"ok":{"$n":"NaN"}}
+{"id":"parseFloat#0048","src":"node:make-tables.mjs","args":["Infinityx"],"ok":{"$n":"Infinity"}}
+{"id":"parseFloat#0049","src":"node:make-tables.mjs","args":["+-1"],"ok":{"$n":"NaN"}}
+{"id":"parseFloat#0050","src":"node:make-tables.mjs","args":["--1"],"ok":{"$n":"NaN"}}
+{"id":"parseFloat#0051","src":"node:make-tables.mjs","args":["1e400"],"ok":{"$n":"Infinity"}}
+{"id":"parseFloat#0052","src":"node:make-tables.mjs","args":["-1e400"],"ok":{"$n":"-Infinity"}}
+{"id":"parseFloat#0053","src":"node:make-tables.mjs","args":["1e-400"],"ok":0}
+{"id":"parseFloat#0054","src":"node:make-tables.mjs","args":["0.1"],"ok":0.1}
+{"id":"parseFloat#0055","src":"node:make-tables.mjs","args":["123456789012345678901234567890"],"ok":1.2345678901234568e+29}
+{"id":"parseFloat#0056","src":"node:make-tables.mjs","args":["9007199254740993"],"ok":9007199254740992}
+{"id":"parseFloat#0057","src":"node:make-tables.mjs","args":["1.7976931348623159e308"],"ok":{"$n":"Infinity"}}
+{"id":"parseFloat#0058","src":"node:make-tables.mjs","args":["2.4703282292062328e-324"],"ok":5e-324}
+{"id":"parseFloat#0059","src":"node:make-tables.mjs","args":["\t5\t"],"ok":5}
+{"id":"parseFloat#0060","src":"node:make-tables.mjs","args":["\n5\n"],"ok":5}
+{"id":"parseFloat#0061","src":"node:make-tables.mjs","args":["\u000b5\u000b"],"ok":5}
+{"id":"parseFloat#0062","src":"node:make-tables.mjs","args":["\f5\f"],"ok":5}
+{"id":"parseFloat#0063","src":"node:make-tables.mjs","args":["\r5\r"],"ok":5}
+{"id":"parseFloat#0064","src":"node:make-tables.mjs","args":[" 5 "],"ok":5}
+{"id":"parseFloat#0065","src":"node:make-tables.mjs","args":[" 5 "],"ok":5}
+{"id":"parseFloat#0066","src":"node:make-tables.mjs","args":[" 5 "],"ok":5}
+{"id":"parseFloat#0067","src":"node:make-tables.mjs","args":[" 5 "],"ok":5}
+{"id":"parseFloat#0068","src":"node:make-tables.mjs","args":[" 5 "],"ok":5}
+{"id":"parseFloat#0069","src":"node:make-tables.mjs","args":[" 5 "],"ok":5}
+{"id":"parseFloat#0070","src":"node:make-tables.mjs","args":[" 5 "],"ok":5}
+{"id":"parseFloat#0071","src":"node:make-tables.mjs","args":[" 5 "],"ok":5}
+{"id":"parseFloat#0072","src":"node:make-tables.mjs","args":[" 5 "],"ok":5}
+{"id":"parseFloat#0073","src":"node:make-tables.mjs","args":[" 5 "],"ok":5}
+{"id":"parseFloat#0074","src":"node:make-tables.mjs","args":["　5　"],"ok":5}
+{"id":"parseFloat#0075","src":"node:make-tables.mjs","args":["﻿5﻿"],"ok":5}
+{"id":"parseFloat#0076","src":"node:make-tables.mjs","args":["5"],"ok":{"$n":"NaN"}}
+{"id":"parseFloat#0077","src":"node:make-tables.mjs","args":["᠎5᠎"],"ok":{"$n":"NaN"}}
+{"id":"parseFloat#0078","src":"node:make-tables.mjs","args":["​5​"],"ok":{"$n":"NaN"}}
+{"id":"parseFloat#0079","src":"node:make-tables.mjs","args":["١٢"],"ok":{"$n":"NaN"}}
+{"id":"parseFloat#0080","src":"node:make-tables.mjs","args":["１"],"ok":{"$n":"NaN"}}

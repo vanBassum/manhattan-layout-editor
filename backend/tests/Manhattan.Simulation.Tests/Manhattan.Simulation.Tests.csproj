@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Manhattan.Domain\Manhattan.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Manhattan.Simulation\Manhattan.Simulation.csproj" />
+  </ItemGroup>
+
+</Project>

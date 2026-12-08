@@ -1,0 +1,17 @@
+<Project>
+
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!-- Manhattan.Golden is a library shared with tools/Manhattan.Parity; Manhattan.Benchmarks is a console app. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'Manhattan.Golden'">
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Manhattan.Golden' and '$(MSBuildProjectName)' != 'Manhattan.Benchmarks'">
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

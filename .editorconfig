@@ -1,0 +1,11 @@
+root = true
+
+[*.cs]
+# The domain must give the same answer on every machine and under every culture
+# (docs/architectuur-migratieplan-dotnet.md §3.2, §11.2 #4, #7, #8).
+dotnet_diagnostic.CA1304.severity = error
+dotnet_diagnostic.CA1305.severity = error
+dotnet_diagnostic.CA1307.severity = error
+dotnet_diagnostic.CA1309.severity = error
+dotnet_diagnostic.CA1310.severity = error
+dotnet_diagnostic.CA1311.severity = error
