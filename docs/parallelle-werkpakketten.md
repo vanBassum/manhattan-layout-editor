@@ -1684,3 +1684,38 @@ Eén rol: de eigenaar zelf, of één langlopende Foreman-sessie "Integratie" met
 | 8: uitfasering | stappen van de eigenaar uit het draaiboek van LIVE |
 
 De fasen uit het hoofdplan blijven de mijlpalen voor de eigenaar. Dit document beschrijft hoe het werk binnen die fasen over sessies wordt verdeeld. Het verschil met de oorspronkelijke volgorde is dat fase 3 en fase 4 (simulatie) al direct na C1 kunnen starten, en niet pas na de hele port.
+
+---
+
+## 10. Integratiestatus (bijgehouden door de integrator)
+
+**8 december 2026, integratiebranch `foreman/58a0abfe`** (niet op `main`; niets gedeployd):
+
+| WP | Commit | Status |
+|---|---|---|
+| plan | `5564985` (`foreman/e1002654`) | geïntegreerd |
+| WP-0 | `3b267c9` (`foreman/38849d9d`) | geïntegreerd |
+| WP-R | deze branch | uitgevoerd door de integrator |
+| WP-M | `da7ad33` (`foreman/56e0825b`) | **niet beschikbaar**: alleen lokaal op een andere worker, niet op GitHub |
+| WP-G | `48a743a` (`foreman/1c40ebdd`) | **niet beschikbaar**, idem |
+| WP-S1 | `8fe1b2a` (`foreman/4df2163a`) | **niet beschikbaar**, idem |
+
+**Afwijkingen van WP-R**, omdat WP-M nog niet geïntegreerd is:
+- `.github/workflows/pages.yml` blijft staan en bouwt uit `frontend/`, in plaats van te verdwijnen. Zonder de branch `legacy-pages` zou Pages anders niet meer opnieuw te deployen zijn. Bij de integratie van WP-M wordt hij alsnog van deze branch verwijderd, nadat `legacy-pages` bestaat en de eigenaar die branch in de deployment-branch-policy van `github-pages` heeft toegestaan.
+- In de root blijft een kleine `package.json` met alleen de MCP-server (`bin` → `frontend/mcp/server.mjs`). De live site en `llms.txt` laten gebruikers `npx github:vanBassum/manhattan-layout-editor` draaien; npx zoekt het package in de root van de defaultbranch. Weg in WP-Z, als de MCP-server in de backend zit.
+
+**WP-0 wijkt af op één punt:** de WASM-compile-check van `Manhattan.Domain` zit niet in `ci.yml` (§2.4: geen WASM zonder besluit). Geaccepteerd.
+
+**C1, stand van de checks:**
+
+| Check | Stand |
+|---|---|
+| `scripts/ci.sh all` groen in de CI | zie de CI-run van de integratiebranch |
+| Numerics-tabellen 100 % groen (invariant, nl-NL, tr-TR) | groen (521 tests per cultuur) |
+| Round-trip `CanonicalJson` byte-gelijk | groen (in de Domain-tests) |
+| Parity antwoordt `missing` | groen |
+| OpenAPI-snapshot bestaat | ja |
+| `fuzz-diff` praat met Parity ("0 van N geporteerd") | open: wacht op WP-G |
+| Classificatie in het manifest goedgekeurd | open: wacht op WP-G |
+| Tag `golden-baseline` op `main` | open: wacht op WP-G en de merge naar `main` |
+| C0: `legacy-pages` deployt met exportknop | open: wacht op WP-M |
