@@ -139,6 +139,11 @@ Alle andere bestanden hebben precies één eigenaar.
 - **De contracten uit §3.5 zijn bevroren vanaf C1.**
   - De eigenaar van een contractbestand mag het additief uitbreiden: een nieuw optioneel veld, een nieuw command of een nieuwe foutslug.
   - Een brekende wijziging gaat via de integrator, die de afhankelijke WP's informeert.
+- **Geen WASM-terugvaloptie zonder expliciet besluit van de eigenaar.** Het standaardpad is server-autoritatief. WP-L mag alleen in zijn rapport beschrijven wat de terugvaloptie (hoofdplan §4.6) kost. Geen enkel WP bouwt die optie, of laadt `Manhattan.Domain` in de browser, zolang het besluit bij C3 er niet expliciet om vraagt. De WASM-compile-check uit WP-0 is alleen een build-check en levert niets aan de frontend.
+- **De frontend krijgt geen domeinlogica.** Geen enkel WP voegt in `frontend/` nieuwe aanroepen toe naar `frontend/src/{model,simulation,agent,documents,export}`, en ook geen eigen geometrie, connectiviteit, validatie, routing, parsing of simulatie.
+  - De bestaande imports in de UI-bestanden verdwijnen per F-pakket; elk F-pakket laat in zijn eigen bestanden er nul over.
+  - Tijdens de overgang (F1 gemerged, F2–F4 nog niet) mogen de nog niet omgezette canvassen de bevroren TS-code alleen gebruiken om het serverdocument te tekenen. Mutaties lopen dan al via commands.
+  - Vanaf C6 dwingt de importcheck dit af zonder uitzonderingen.
 
 ### 2.5 Kwaliteit
 
@@ -456,6 +461,18 @@ De vaste slotalinea "Afronden" luidt in elke prompt:
 
 > **Afronden:** merge `origin/main` in je branch, los conflicten op volgens §2.3, draai `scripts/ci.sh all` (vóór WP-0 bestaat: de genoemde tests), commit, en geef het eindrapport volgens §2.7. Niet pushen, niet deployen, niets op een server of in GitHub-instellingen wijzigen.
 
+**Zolang dit plan niet op `main` staat:** een nieuwe sessie heeft `docs/parallelle-werkpakketten.md` en `docs/architectuur-migratieplan-dotnet.md` dan niet in haar eigen branch. Ze leest ze van de remote planbranch:
+
+```
+git fetch origin foreman/e1002654
+git show origin/foreman/e1002654:docs/parallelle-werkpakketten.md
+git show origin/foreman/e1002654:docs/architectuur-migratieplan-dotnet.md
+```
+
+Ze kopieert ze niet naar haar eigen branch; de integrator brengt het plan naar `main`.
+
+**Paden vóór WP-R:** zolang R niet gemerged is, staat de huidige app in de root (`src/`, `package.json` …) en nog niet in `frontend/`. Lees `frontend/src/…` dan als `src/…`.
+
 ---
 
 ### WP-M: Data veiligstellen en Pages bevriezen
@@ -512,7 +529,7 @@ Doel: de huidige app verhuist naar frontend/, zonder dat er inhoudelijk iets ver
 1. Verplaats met git mv naar frontend/: src, public, index.html, vite.config.ts, tsconfig.json, package.json, pnpm-lock.yaml en mcp.
 2. Pas de paden in README.md en ARCHITECTURE.md aan.
 3. Verwijder .github/workflows/pages.yml van deze branch. Pages draait vanaf de branch legacy-pages, die zijn eigen kopie heeft.
-4. Voeg aan .gitignore de .NET-mappen toe (bin/, obj/, *.user).
+4. Pas .gitignore alleen aan voor de verhuisde frontend-paden (bijv. node_modules en dist onder frontend/). De .NET-regels (bin/, obj/) voegt WP-0 toe, dat .gitignore bezit.
 
 Niet aanraken: de inhoud van bestanden in frontend/src. Alleen verplaatsen; imports zijn relatief en blijven werken.
 
