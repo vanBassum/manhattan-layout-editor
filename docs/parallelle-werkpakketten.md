@@ -1710,7 +1710,7 @@ De fasen uit het hoofdplan blijven de mijlpalen voor de eigenaar. Dit document b
 
 | Check | Stand |
 |---|---|
-| `scripts/ci.sh all` groen in de CI | zie de CI-run van de integratiebranch |
+| `scripts/ci.sh all` groen in de CI | groen op de integratiebranch (run 48125683821: Domain 521 tests ×3 culturen, Api 3 tegen PostgreSQL 17, golden, frontend 28 bestanden/249 tests) |
 | Numerics-tabellen 100 % groen (invariant, nl-NL, tr-TR) | groen (521 tests per cultuur) |
 | Round-trip `CanonicalJson` byte-gelijk | groen (in de Domain-tests) |
 | Parity antwoordt `missing` | groen |
