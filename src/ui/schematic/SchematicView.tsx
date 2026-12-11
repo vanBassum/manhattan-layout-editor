@@ -48,7 +48,8 @@ import {
   type PanDrag,
 } from '../viewport'
 import type { OperatingPoint } from '../../simulation/spiceNetlist'
-import { ProbePopup, ProbeTags } from './ProbeOverlay'
+import { probePart } from '../../simulation/probe'
+import { HoverReadings, ProbePopup, ProbeTags } from './ProbeOverlay'
 import { LabelMark, SchematicPart, textOffsetOf } from './SchematicDrawing'
 
 /**
@@ -170,6 +171,31 @@ export function SchematicView({
   const probing = tool === 'probe' && operatingPoint !== undefined
   const probedPart = parts.find((p) => p.placement.ref === probed)
 
+  // Once the operating point is known, resting the pointer on a wire shows its net's voltage and on a
+  // part its readings. The probe tool shows them all at once instead.
+  const [hover, setHover] = useState<{ item: { kind: 'wire'; index: number } | { kind: 'part'; ref: string }; at: Point } | null>(null)
+  const hovering = operatingPoint !== undefined && tool !== 'probe' && !draft
+  const pointerInView = (e: { clientX: number; clientY: number }): Point => {
+    const box = svgRef.current!.getBoundingClientRect()
+    return { x: e.clientX - box.left, y: e.clientY - box.top }
+  }
+  const hoverOver = (item: { kind: 'wire'; index: number } | { kind: 'part'; ref: string }) => ({
+    onPointerEnter: (e: ReactPointerEvent) => hovering && !dragRef.current && setHover({ item, at: pointerInView(e) }),
+    onPointerLeave: () => setHover(null),
+  })
+  const hoverReadings = (() => {
+    if (!hovering || !hover) return undefined
+    if (hover.item.kind === 'wire') {
+      const net = nets.wireNets[hover.item.index]
+      const volts = net ? operatingPoint.volts.get(net) : undefined
+      return volts === undefined ? undefined : { title: net, rows: [{ name: 'V', value: volts, unit: 'V' }] }
+    }
+    const { ref } = hover.item
+    const part = parts.find((p) => p.placement.ref === ref)
+    const rows = part && probePart(part.component, operatingPoint)
+    return part && rows ? { title: `${ref} – ${part.component.value}`, rows } : undefined
+  })()
+
   const toWorld = (e: { clientX: number; clientY: number }): Point => screenToWorld(svgRef.current!, view, e)
 
   const beginDrag = (e: ReactPointerEvent, drag: Drag) => {
@@ -212,6 +238,7 @@ export function SchematicView({
 
   /** Runs before the parts' and wires' own handlers: drafts and pin/wire ends take precedence over them. */
   const onPointerDownCapture = (e: ReactPointerEvent) => {
+    setHover(null)
     if (e.button !== 0) return
     const p = toWorld(e)
     const press = { startX: e.clientX, startY: e.clientY, moved: false }
@@ -334,6 +361,8 @@ export function SchematicView({
     moveDraftCursor(p)
     if (!drag) {
       setOverPoint(tool === 'select' && grabAt(schematic.wires, parts, p, grabRadius) !== null)
+      // The readings follow the pointer.
+      if (hoverReadings) setHover({ ...hover!, at: pointerInView(e) })
       return
     }
     if (drag.kind === 'pan') {
@@ -466,6 +495,7 @@ export function SchematicView({
                 key={k}
                 className={selected ? 'sch-wire-item selected' : 'sch-wire-item'}
                 onPointerDown={(e) => pressItem(e, { kind: 'wire', index: k })}
+                {...hoverOver({ kind: 'wire', index: k })}
               >
                 <line className="sch-wire-hit" x1={w.x1} y1={w.y1} x2={w.x2} y2={w.y2} strokeWidth={8 * px} />
                 <line className="sch-wire" x1={w.x1} y1={w.y1} x2={w.x2} y2={w.y2} />
@@ -473,15 +503,18 @@ export function SchematicView({
             )
           })}
           {parts.map(({ component, placement, pins }) => (
-            <SchematicPart
-              key={placement.ref}
-              component={component}
-              placement={placement}
-              pins={pins}
-              selected={highlightedRefs.has(placement.ref)}
-              onPointerDown={(e) => (tool === 'probe' ? probe(e, placement.ref) : pressItem(e, { kind: 'part', ref: placement.ref }))}
-              onTextPointerDown={(e) => pressPartText(e, component, placement)}
-            />
+            <g key={placement.ref} {...hoverOver({ kind: 'part', ref: placement.ref })}>
+              <SchematicPart
+                component={component}
+                placement={placement}
+                pins={pins}
+                selected={highlightedRefs.has(placement.ref)}
+                // The readings replace the browser's own tooltip.
+                showTitle={!hovering}
+                onPointerDown={(e) => (tool === 'probe' ? probe(e, placement.ref) : pressItem(e, { kind: 'part', ref: placement.ref }))}
+                onTextPointerDown={(e) => pressPartText(e, component, placement)}
+              />
+            </g>
           ))}
           {nets.junctions.map((p) => (
             <circle key={pointKey(p)} className="sch-junction" cx={p.x} cy={p.y} r={0.55} />
@@ -526,6 +559,7 @@ export function SchematicView({
         </div>
       )}
       {parts.length === 0 && <p className="schematic-empty">Import a netlist to see its schematic.</p>}
+      {hover && hoverReadings && <HoverReadings {...hoverReadings} at={hover.at} viewWidth={size.width} />}
       {probing && probedPart && (
         <ProbePopup
           part={probedPart}

@@ -32,6 +32,7 @@ const ICON_PATHS = {
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   schematic: 'M2 12h4 M6 9h8v6H6z M14 12h4 M18 7v10 M20 9v6',
   split: 'M3 5h18v14H3z M12 5v14',
+  sidebar: 'M3 5h18v14H3z M9 5v14 M5 9h2 M5 12h2',
   wave: 'M2 12h3l2-6 4 12 3-9 2 3h6',
   bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
   probe: 'M14 3l7 7 M16 5l-9 9 M9 12l3 3 M8 16l-5 5',

@@ -194,6 +194,15 @@ input:focus-visible {
   min-height: 0;
 }
 
+/* With the left panel folded away the canvas takes its room; the header's left side keeps only its buttons. */
+.workspace.left-closed {
+  grid-template-columns: minmax(0, 1fr) 260px;
+}
+
+.header.left-closed {
+  grid-template-columns: auto minmax(0, 1fr) 260px;
+}
+
 /* Segmented PCB layout / Simulation toggle in the header. */
 .view-switch {
   display: flex;
@@ -1769,6 +1778,24 @@ details.card > summary.card-title {
   border-radius: var(--radius);
   background: var(--panel);
   box-shadow: 0 4px 14px var(--backdrop);
+}
+
+.hover-readings {
+  position: absolute;
+  z-index: 2;
+  min-width: 130px;
+  padding: 6px 8px;
+  border: 1px solid var(--ok);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 4px 14px var(--backdrop);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.hover-readings-title {
+  margin-bottom: 4px;
+  font-weight: 600;
 }
 
 .probe-popup-title {

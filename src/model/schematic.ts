@@ -165,6 +165,8 @@ export interface SchematicNets {
   conflicts: { names: string[]; points: Point[] }[]
   /** Points where three or more connections meet; drawn as dots. */
   junctions: Point[]
+  /** The net each wire is on, by its index in the schematic; '' for a wire that reaches no pin or label. */
+  wireNets: string[]
 }
 
 /**
@@ -248,7 +250,8 @@ export function deriveNets(netlist: Netlist, parts: PlacedPart[], wiring: Pick<S
   }))
   const nets = new Set(components.flatMap((c) => c.pins.map((p) => p.net)).filter(isRealNet))
   const junctions = [...distinctPoints.values()].filter((p) => (degree.get(pointKey(p)) ?? 0) >= 3)
-  return { netlist: { components, nets: [...nets].sort(naturalCompare) }, conflicts, junctions }
+  const wireNets = wires.map((w) => netOf(wireEnds(w)[0]))
+  return { netlist: { components, nets: [...nets].sort(naturalCompare) }, conflicts, junctions, wireNets }
 }
 
 /**

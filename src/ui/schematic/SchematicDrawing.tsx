@@ -159,13 +159,15 @@ interface PartProps {
   placement: SchematicPlacement
   pins: PinEnd[]
   selected: boolean
+  /** Whether the browser shows the part's reference and value as a tooltip; default true. */
+  showTitle?: boolean
   onPointerDown: (e: ReactPointerEvent) => void
   /** Pressing the reference or value text: it can be dragged on its own. */
   onTextPointerDown: (e: ReactPointerEvent) => void
 }
 
 /** The body rotates with the part; reference and value stay upright. Unconnected pins get an open circle. */
-export function SchematicPart({ component, placement, pins, selected, onPointerDown, onTextPointerDown }: PartProps) {
+export function SchematicPart({ component, placement, pins, selected, showTitle = true, onPointerDown, onTextPointerDown }: PartProps) {
   const { symbol } = component
   const { x, y, rotation } = placement
   const mirrored = placement.mirrored ?? false
@@ -173,7 +175,7 @@ export function SchematicPart({ component, placement, pins, selected, onPointerD
   const label = { x: x + textOffset.x, y: y + textOffset.y }
   return (
     <g className={selected ? 'sch-part selected' : 'sch-part'} onPointerDown={onPointerDown}>
-      <title>{`${component.ref} ${component.value}`}</title>
+      {showTitle && <title>{`${component.ref} ${component.value}`}</title>}
       <g transform={`translate(${x} ${y}) rotate(${rotation})${mirrored ? ' scale(-1 1)' : ''}`}>
         {symbol.graphics.map((graphic, k) => (
           <SymbolHitShape key={`hit${k}`} graphic={graphic} />

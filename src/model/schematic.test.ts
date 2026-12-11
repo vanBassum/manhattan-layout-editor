@@ -95,6 +95,20 @@ describe('deriveNets', () => {
 
     expect(() => deriveNets(project.netlist, placedParts(withoutR1, built), schematic)).toThrow('R1.1 is not placed in the schematic')
   })
+
+  it('names the net of every wire: the net of the pins it reaches, else none', () => {
+    const parts = placedParts(schematic.placements, built)
+    const r1 = parts.find((p) => p.component.ref === 'R1')!
+    const [end] = r1.pins
+    const stray = { x1: -100, y1: -100, x2: -90, y2: -100 }
+    const withWires = { ...schematic, wires: [...schematic.wires, { x1: end.x, y1: end.y, x2: end.x - 2.54, y2: end.y }, stray] }
+    const nets = deriveNets(project.netlist, parts, withWires)
+
+    const pinNet = nets.netlist.components.find((c) => c.ref === 'R1')!.pins[0].net
+    expect(nets.wireNets).toHaveLength(withWires.wires.length)
+    expect(nets.wireNets.at(-2)).toBe(pinNet)
+    expect(nets.wireNets.at(-1)).toBe('')
+  })
 })
 
 describe('withSchematicMoved', () => {

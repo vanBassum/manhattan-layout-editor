@@ -1,12 +1,12 @@
 import { isGroundNet, isRealNet } from '../../model/netlist'
 import type { PlacedPart } from '../../model/schematic'
 import type { Point } from '../../model/types'
-import { probePart } from '../../simulation/probe'
+import { probePart, type ProbeRow } from '../../simulation/probe'
 import type { OperatingPoint } from '../../simulation/spiceNetlist'
 import { formatQuantity } from '../quantity'
 
 // The operating point drawn onto the schematic: a voltage tag on every net and a current tag on
-// every transistor, and the readings of the part clicked.
+// every transistor, the readings of the part clicked, and those of whatever the pointer rests on.
 
 /** Where a net's tag points: the first pin end on it, in the order parts are drawn. */
 function netAnchors(parts: PlacedPart[]): Map<string, Point> {
@@ -60,6 +60,36 @@ export function ProbeTags({ parts, point, px }: { parts: PlacedPart[]; point: Op
         return <Tag key={t.ref} at={{ x: placement.x, y: placement.y + 3 }} text={formatQuantity(Math.abs(t.ic), 'A')} kind="current" px={px} />
       })}
     </g>
+  )
+}
+
+interface HoverReadingsProps {
+  title: string
+  rows: ProbeRow[]
+  /** The pointer, relative to the schematic view. */
+  at: Point
+  /** The schematic view's width in pixels: near its right edge the readings go left of the pointer. */
+  viewWidth: number
+}
+
+/** Room the hover readings need beside the pointer, in pixels. */
+const HOVER_ROOM = 180
+
+/** The operating point of the net or part under the pointer, beside it; it lets the pointer through. */
+export function HoverReadings({ title, rows, at, viewWidth }: HoverReadingsProps) {
+  const side = at.x + 16 + HOVER_ROOM <= viewWidth ? { left: at.x + 16 } : { right: Math.max(8, viewWidth - at.x + 16) }
+  return (
+    <div className="hover-readings" style={{ ...side, top: at.y + 16 }} role="tooltip">
+      <div className="hover-readings-title">{title}</div>
+      <dl className="probe-readings">
+        {rows.map((row) => (
+          <div key={row.name}>
+            <dt>{row.name}</dt>
+            <dd>{formatQuantity(row.value, row.unit)}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   )
 }
 

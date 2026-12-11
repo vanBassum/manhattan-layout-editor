@@ -14,6 +14,7 @@ export const SCHEMATIC_GRID_KEY = 'manhattan-layout-editor/schematic-grid-lines-
 export const THEME_KEY = 'manhattan-layout-editor/theme'
 export const RIGHT_PANE_KEY = 'manhattan-layout-editor/right-pane'
 export const SPLIT_KEY = 'manhattan-layout-editor/split'
+export const LEFT_PANEL_KEY = 'manhattan-layout-editor/left-panel'
 
 /** How far the divider between the schematic and the right pane may go, as the schematic's share of the width. */
 export const SPLIT_RANGE = { min: 0.15, max: 0.85 }
@@ -51,6 +52,11 @@ export function usePreference<Value>(key: string, parse: (stored: string | null)
 export function parseGridLinesPerMajor(stored: string | null, fallback: number): number {
   const linesPerMajor = Number(stored)
   return GRID_LINES_PER_MAJOR_OPTIONS.includes(linesPerMajor) ? linesPerMajor : fallback
+}
+
+/** Whether the left panel (components, properties, electrical check) is shown; open unless it was folded away. */
+export function parseLeftPanelOpen(stored: string | null): boolean {
+  return stored !== 'false'
 }
 
 export function parseRightPane(stored: string | null): RightPane {

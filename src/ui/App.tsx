@@ -49,6 +49,8 @@ import {
   parseTheme,
   parseRightPane,
   parseSplit,
+  parseLeftPanelOpen,
+  LEFT_PANEL_KEY,
   RIGHT_PANE_KEY,
   SPLIT_KEY,
   PCB_GRID_KEY,
@@ -59,6 +61,7 @@ import {
 } from './preferences'
 import { SchematicToolRail } from './SchematicToolRail'
 import { SimulationResults, SimulationSidebar, useSimulation } from './SimulationPanel'
+import { Icon } from './icons'
 import { RightPaneSwitch } from './RightPaneSwitch'
 import { PaneDivider } from './PaneDivider'
 import { useShortcuts } from './shortcuts'
@@ -92,6 +95,7 @@ export function App() {
   const [schematicTool, setSchematicTool] = useState<SchematicTool>('select')
   const [rightPane, setRightPane] = usePreference(RIGHT_PANE_KEY, parseRightPane)
   const [split, setSplit] = usePreference(SPLIT_KEY, parseSplit)
+  const [leftPanelOpen, setLeftPanelOpen] = usePreference(LEFT_PANEL_KEY, parseLeftPanelOpen)
   const [fitRequest, setFitRequest] = useState(1)
   const refit = () => setFitRequest((n) => n + 1)
   const [error, setError] = useState(() => restoreErrors.join(' '))
@@ -162,9 +166,11 @@ export function App() {
   // The probe shows the operating point, so it keeps one for the schematic as it is now.
   const ensureOperatingPoint = useRef(simulationSession.ensureOperatingPoint)
   ensureOperatingPoint.current = simulationSession.ensureOperatingPoint
+  // Once anything ran, the readings shown on hover in the schematic follow its changes too.
+  const hasRun = Object.keys(simulationSession.runs).length > 0
   useEffect(() => {
-    if (schematicTool === 'probe') ensureOperatingPoint.current()
-  }, [schematicTool, simulationSession.circuit, simulationSession.running])
+    if (schematicTool === 'probe' || hasRun) ensureOperatingPoint.current()
+  }, [schematicTool, hasRun, simulationSession.circuit, simulationSession.running])
   const probeProblems = schematicTool === 'probe' && 'problems' in simulationSession.circuit ? simulationSession.circuit.problems : undefined
   const schematicOpenPins = useMemo(() => unconnectedPins(schematicNets.netlist), [schematicNets])
 
@@ -467,7 +473,7 @@ export function App() {
   return (
     <div className="app">
       {/* Same columns as the workspace below, so the project tabs start where the canvas does. */}
-      <header className="header">
+      <header className={leftPanelOpen ? 'header' : 'header left-closed'}>
         <div className="header-start">
           <AppMenu
             agentConnected={agentConnected}
@@ -502,6 +508,15 @@ export function App() {
             hidden
             onChange={(e) => onFileChosen(e.target.files?.[0])}
           />
+          <button
+            className="icon-button"
+            onClick={() => setLeftPanelOpen(!leftPanelOpen)}
+            title={leftPanelOpen ? 'Hide the left panel' : 'Show the left panel'}
+            aria-label={leftPanelOpen ? 'Hide the left panel' : 'Show the left panel'}
+            aria-pressed={leftPanelOpen}
+          >
+            <Icon name="sidebar" />
+          </button>
         </div>
         <ProjectTabs
           tabs={tabs.map((tab) => ({
@@ -518,7 +533,8 @@ export function App() {
       </header>
 
       {/* The simulation takes the PCB's place, sidebar included. */}
-      <div className="workspace">
+      <div className={leftPanelOpen ? 'workspace' : 'workspace left-closed'}>
+          {leftPanelOpen && (
           <aside className="sidebar">
             {/* The schematic panel has the most room, so the shared list lives here and takes the rest of its height. */}
             <Section title={`Components (${schematicNetlist.components.length})`} fill>
@@ -549,6 +565,7 @@ export function App() {
               />
             </Section>
           </aside>
+          )}
 
         <main className="canvas-area">
           <CanvasBanners
