@@ -394,7 +394,29 @@ forward(
   },
 )
 
-const source = z.discriminatedUnion('shape', [
+forward(
+  'remove_component',
+  'Removes parts from the project, as one undo step: from the netlist, the PCB and the schematic, with their ' +
+    'trimmer positions in the simulation. A net no remaining part is on goes too, with its island; wires and labels ' +
+    'stay in the schematic. Returns the references left and the PCB problems.',
+  {
+    refs: z.array(z.string().min(1)).min(1).describe('references of the parts to remove, e.g. ["U1"]'),
+  },
+)
+
+forward(
+  'rename_component',
+  'Gives a part another reference, as one undo step, everywhere the project names it: netlist, PCB, schematic and ' +
+    'trimmer position. Its pins, nets, value and definition stay. The reference prefix decides how a part is ' +
+    'simulated (Q = transistor, D = diode, R/C/L = passive), so renaming U1 to D1 lets a two-terminal reference be ' +
+    'simulated as a diode. Returns the references and the PCB problems.',
+  {
+    ref: z.string().min(1).describe('the part\'s reference now, e.g. "U1"'),
+    new_ref: z.string().min(1).describe('new, unused reference: letters first, no spaces, e.g. "D1"'),
+  },
+)
+
+const source =z.discriminatedUnion('shape', [
   z.object({ net: z.string(), shape: z.literal('dc'), volts: z.number() }),
   z.object({ net: z.string(), shape: z.literal('sine'), volts: z.number().describe('peak'), hertz: z.number().positive() }),
   z.object({

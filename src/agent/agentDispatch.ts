@@ -21,6 +21,7 @@ import { changedSimulation, describeSimulation, runSimulation } from './agentSim
 import { buildNetlist, builtProject, checkedDefinition, withAssignedDefinition } from '../model/definitions'
 import { chooseResistors } from '../model/layout'
 import { withValues } from '../model/netlist'
+import { withoutParts, withRenamedPart } from '../model/parts'
 import {
   agentPlacements,
   labelsFromAgent,
@@ -171,6 +172,18 @@ const COMMANDS: Record<string, (tab: AgentTab, args: Args) => unknown> = {
     const updated = tab.change(addComponent(tab.project, args))
     const part = describeSchematic(updated).parts.find((p) => p.ref === args.ref)
     return { part, ...projectProblems(updated) }
+  },
+  remove_component: (tab, args) => {
+    const refs = args.refs
+    if (!Array.isArray(refs) || refs.length === 0 || refs.some((ref) => typeof ref !== 'string')) {
+      throw new Error('"refs" must be a non-empty array of component references')
+    }
+    const updated = tab.change(snapshotOf(withoutParts(tab.project, refs as string[])))
+    return { components: updated.netlist.components.map((c) => c.ref), ...projectProblems(updated) }
+  },
+  rename_component: (tab, args) => {
+    const updated = tab.change(snapshotOf(withRenamedPart(tab.project, stringArg(args, 'ref'), stringArg(args, 'new_ref'))))
+    return { components: updated.netlist.components.map((c) => c.ref), ...projectProblems(updated) }
   },
 }
 

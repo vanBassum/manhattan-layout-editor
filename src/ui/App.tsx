@@ -13,6 +13,7 @@ import { FootprintDialog } from './FootprintDialog'
 import { boundsOf } from '../model/geometry'
 import { chooseFootprints, createLayout, findPinIssues, findSpacingViolations, findSplitNets } from '../model/layout'
 import { withValues } from '../model/netlist'
+import { withoutParts, withRenamedPart } from '../model/parts'
 import { findBuildStyle } from '../model/buildStyles'
 import { AiHelpDialog, HelpDialog, QuestionDialog, type Question } from './dialogs'
 import { ComponentList, PartProperties, SchematicCheck, Section, SelectionDetails, Validation } from './panels'
@@ -374,6 +375,25 @@ export function App() {
   const changeValue = (ref: string, value: string) =>
     commitEdit((p) => ({ ...p, netlist: withValues(p.netlist, [{ ref, value }]) }))
 
+  /** Calls the part `newRef` everywhere; a reference that is taken or malformed shows as an error and changes nothing. */
+  const renamePart = (ref: string, newRef: string) => {
+    try {
+      withRenamedPart(project, ref, newRef)
+    } catch (e) {
+      setError(errorText(e))
+      return
+    }
+    commitEdit((p) => withRenamedPart(p, ref, newRef))
+    setSelection({ kind: 'part', ref: newRef.trim() })
+  }
+
+  /** Takes the parts out of the schematic, the PCB and the simulation, as one undo step. */
+  const removeParts = (refs: string[]) => {
+    if (refs.length === 0) return
+    commitEdit((p) => withoutParts(p, refs))
+    setSelection(null)
+  }
+
   const changeSimulation = (next: Simulation) => commitEdit((p) => ({ ...p, simulation: next }))
 
   const selectAll = () => {
@@ -424,7 +444,8 @@ export function App() {
     selectAll,
     rotate: () => rotateSelected(90, activePane),
     rotateFine: () => rotateSelected(15, activePane),
-    removeRect,
+    // Delete: selected parts in the schematic (wires and labels go first, in SchematicView), a rectangle of an island on the PCB.
+    removeRect: () => (activePane === 'schematic' ? removeParts(refsToEdit) : removeRect()),
     clearSelection: () => setSelection(null),
     fit: refit,
     selectTool: () => {
@@ -514,6 +535,8 @@ export function App() {
                 labels={schematic.labels}
                 selection={selection}
                 onValueChange={changeValue}
+                onRefChange={renamePart}
+                onRemoveParts={removeParts}
                 onLabelChange={changeLabel}
               />
             </Section>

@@ -23,8 +23,9 @@ Safari is not supported for this connection.
   footprint for chosen parts, or null for the netlist footprint).
 - Schematic, which decides the nets: get_schematic, set_schematic (place symbols), set_wires,
   set_labels, update_pcb (give the PCB the schematic's nets).
-- Parts: add_component (a new part, optionally with the nets its pins join), set_values,
-  get_definitions, set_definition, assign_definition (symbol and footprints of a part).
+- Parts: add_component (a new part, optionally with the nets its pins join), remove_component,
+  rename_component (another reference, e.g. U1 to D1), set_values, get_definitions,
+  set_definition, assign_definition (symbol and footprints of a part).
 - Simulation of the schematic with ngspice: get_simulation (sources, SPICE models, trimmer
   positions, and what is still missing), set_simulation, run_simulation (DC operating point, or a
   transient with measurements and optional waveform samples per net).
@@ -33,7 +34,7 @@ Safari is not supported for this connection.
 The editor has project tabs. Every tool takes an optional "project" (tab name or id from
 list_projects); without it, tools work on the tab shown on screen.
 All coordinates are millimetres, y points down. Layout tools only change geometry; parts and nets
-change through add_component and the schematic (update_pcb).
+change through add_component, remove_component and the schematic (update_pcb).
 Islands of different nets touch edge to edge, with no gaps: the shared edge is the cut line, and the
 isolation (settings.isolation) is burned centred on it. The copper is each island shrunk by
 isolation/2, so a lead end must lie at least isolation/2 inside its island. Islands of different nets

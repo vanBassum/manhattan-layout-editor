@@ -316,6 +316,8 @@ interface PartPropertiesProps {
   labels: NetLabel[]
   selection: Selection
   onValueChange: (ref: string, value: string) => void
+  onRefChange: (ref: string, newRef: string) => void
+  onRemoveParts: (refs: string[]) => void
   onLabelChange: (index: number, changes: Partial<NetLabel>) => void
 }
 
@@ -343,20 +345,40 @@ function LabelProperties({ label, onChange }: { label: NetLabel; onChange: (chan
 }
 
 /** The schematic side of the selection: what the part is and how the schematic connects it. */
-export function PartProperties({ netlist, labels, selection, onValueChange, onLabelChange }: PartPropertiesProps) {
+export function PartProperties({ netlist, labels, selection, onValueChange, onRefChange, onRemoveParts, onLabelChange }: PartPropertiesProps) {
   const wiring = selectedWiring(selection)
-  const loneLabel = selectedRefs(selection).length === 0 && wiring.wires.length === 0 && wiring.points.length === 0 && wiring.labels.length === 1
+  const refs = selectedRefs(selection)
+  const loneLabel = refs.length === 0 && wiring.wires.length === 0 && wiring.points.length === 0 && wiring.labels.length === 1
   if (loneLabel && labels[wiring.labels[0]]) {
     const index = wiring.labels[0]
     return <LabelProperties label={labels[index]} onChange={(changes) => onLabelChange(index, changes)} />
   }
-  if (selection?.kind === 'multi') return <MultiSelection refs={selection.refs} nets={selection.nets} />
+  const removeButton = refs.length > 0 && (
+    <button className="remove-parts" onClick={() => onRemoveParts(refs)} title="Remove from the schematic and the PCB (Delete; can be undone)">
+      Remove {refs.length === 1 ? refs[0] : `${refs.length} parts`}
+    </button>
+  )
+  if (selection?.kind === 'multi') {
+    return (
+      <>
+        <MultiSelection refs={selection.refs} nets={selection.nets} />
+        {removeButton}
+      </>
+    )
+  }
   const component = selection?.kind === 'part' ? netlist.components.find((c) => c.ref === selection.ref) : undefined
   if (!component) return <p className="muted">Nothing selected. Click a part in the schematic or the list.</p>
   return (
     <>
       <PartCard component={component} />
       <div className="field-list">
+        <span className="field-label">Reference</span>
+        <TextField
+          value={component.ref}
+          label="Reference"
+          placeholder="e.g. D1"
+          onCommit={(newRef) => newRef && onRefChange(component.ref, newRef)}
+        />
         <span className="field-label">Value</span>
         <TextField
           value={component.value}
@@ -365,6 +387,7 @@ export function PartProperties({ netlist, labels, selection, onValueChange, onLa
           onCommit={(value) => onValueChange(component.ref, value)}
         />
       </div>
+      {removeButton}
     </>
   )
 }

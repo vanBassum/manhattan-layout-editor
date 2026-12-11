@@ -652,6 +652,11 @@ input:focus-visible {
   justify-content: center;
 }
 
+.remove-parts {
+  margin-top: 10px;
+  width: 100%;
+}
+
 .check-list {
   margin: 8px 0;
   padding: 0;
