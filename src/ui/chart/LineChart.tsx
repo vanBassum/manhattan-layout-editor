@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { extent } from '../../simulation/waveform'
 import { formatQuantity, unitFor } from '../quantity'
 import { nearestIndex, niceTicks, panned, visibleSlice, zoomed, type Range } from './axis'
 
@@ -80,9 +81,7 @@ export function LineChart({ x, xUnit, xLabel, yUnit, series, cursors, height = 3
   const bottom = height - MARGIN.bottom
   const shown = view ?? full
   const { start, end } = visibleSlice(x, shown)
-  const inView = series.flatMap((s) => s.values.slice(start, end))
-  const low = Math.min(...inView)
-  const high = Math.max(...inView)
+  const { min: low, max: high } = extent(series.flatMap((s) => s.values.slice(start, end)))
   // A flat series still needs a visible span.
   const pad = Math.max((high - low) * 0.08, Math.abs(high) * 1e-3, 1e-9)
   const yRange: Range = { min: low - pad, max: high + pad }

@@ -24,10 +24,24 @@ export function resample(time: number[], values: number[], count: number): { tim
   return { time: times, values: sampled }
 }
 
+/**
+ * The lowest and highest of `values` (Infinity and -Infinity when there are none). A loop, not
+ * Math.min(...values): a square wave's edges give ngspice tens of thousands of time steps, more
+ * arguments than a browser lets one call take.
+ */
+export function extent(values: Iterable<number>): { min: number; max: number } {
+  let min = Infinity
+  let max = -Infinity
+  for (const value of values) {
+    if (value < min) min = value
+    if (value > max) max = value
+  }
+  return { min, max }
+}
+
 /** Max, min, peak-to-peak and time-weighted average of a waveform sampled at `time` (seconds, rising). */
 export function measure(time: number[], volts: number[]): Measurements {
-  const max = Math.max(...volts)
-  const min = Math.min(...volts)
+  const { min, max } = extent(volts)
   let area = 0
   for (let k = 1; k < time.length; k++) area += ((volts[k] + volts[k - 1]) / 2) * (time[k] - time[k - 1])
   const duration = time[time.length - 1] - time[0]

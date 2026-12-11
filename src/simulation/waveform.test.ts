@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { measure, resample } from './waveform'
+import { extent, measure, resample } from './waveform'
+
+describe('extent', () => {
+  it('finds the lowest and highest of more values than one call can take as arguments', () => {
+    // A square wave's edges give ngspice this many time steps; Math.min(...values) throws on them.
+    const values = Array.from({ length: 500_000 }, (_, k) => (k === 123_456 ? 7 : k === 400_000 ? -5 : k % 3))
+    expect(extent(values)).toEqual({ min: -5, max: 7 })
+    expect(measure(values.map((_, k) => k), values)).toMatchObject({ max: 7, min: -5, peakToPeak: 12 })
+  })
+})
 
 describe('resample', () => {
   it('reads an unevenly stepped waveform at even times, between its steps', () => {
