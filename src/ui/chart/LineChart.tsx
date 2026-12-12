@@ -23,6 +23,15 @@ export interface ChartSeries {
   slot: SeriesSlot
 }
 
+/**
+ * A run to compare with, drawn dashed in the colour of the series it compares with. It has x values
+ * of its own, as another run sampled at other times or frequencies.
+ */
+export interface ReferenceSeries extends ChartSeries {
+  /** Rising, as the chart's own x. */
+  x: number[]
+}
+
 /** The colour of a marker or arrow: phase margin (orange) or gain margin (aqua), apart from the series' blue. */
 export type Tone = 'pm' | 'gm'
 
@@ -43,6 +52,8 @@ interface LineChartProps {
   xLabel: string
   yUnit: string
   series: ChartSeries[]
+  /** Runs to compare with, drawn dashed; the x-axis spans them too. */
+  references?: ReferenceSeries[]
   /** x on a logarithmic scale, as frequencies on a Bode plot; every x must be above 0. */
   logX?: boolean
   /** How a value reads in the tooltip; by default with the prefix that fits, e.g. "3.84 mV". */
@@ -90,6 +101,7 @@ export function LineChart({
   xLabel,
   yUnit,
   series,
+  references = [],
   logX = false,
   formatValue,
   yTickSteps,
@@ -103,7 +115,11 @@ export function LineChart({
   const svgRef = useRef<SVGSVGElement>(null)
   /** Where each x sits along the axis: log10 of it on a logarithmic one. Views, zoom and pan work in these. */
   const along = useMemo(() => (logX ? x.map(Math.log10) : x), [x, logX])
-  const full: Range = { min: along[0], max: along[along.length - 1] }
+  const referenceAlong = useMemo(() => references.map((r) => (logX ? r.x.map(Math.log10) : r.x)), [references, logX])
+  const full: Range = {
+    min: Math.min(along[0], ...referenceAlong.map((a) => a[0])),
+    max: Math.max(along[along.length - 1], ...referenceAlong.map((a) => a[a.length - 1])),
+  }
   /** The x-range in view; null shows all of it. */
   const [view, setView] = useState<Range | null>(null)
   const [hovered, setHovered] = useState<number | null>(null)
@@ -118,8 +134,13 @@ export function LineChart({
   const bottom = height - MARGIN.bottom
   const shown = view ?? full
   const { start, end } = visibleSlice(along, shown)
+  const referenceSlices = referenceAlong.map((a) => visibleSlice(a, shown))
   // Guides stay in view: how far a curve is from 0 dB or -180° is what they are for.
-  const { min: low, max: high } = extent([...series.flatMap((s) => s.values.slice(start, end)), ...guides])
+  const { min: low, max: high } = extent([
+    ...series.flatMap((s) => s.values.slice(start, end)),
+    ...references.flatMap((r, k) => r.values.slice(referenceSlices[k].start, referenceSlices[k].end)),
+    ...guides,
+  ])
   const yTickCount = Math.max(3, Math.round(height / 40))
   // A flat series still needs a visible span.
   const pad = Math.max((high - low) * 0.08, Math.abs(high) * 1e-3, 1e-9)
@@ -180,6 +201,13 @@ export function LineChart({
   const xTitle = logX ? `${xLabel} (${xUnit})` : `${xLabel} (${xUnitPrefix.prefix}${xUnit})`
   const valueText = formatValue ?? ((value: number) => formatQuantity(value, yUnit))
   const hoveredX = hovered === null ? 0 : toX(along[hovered])
+  // Each reference read where the crosshair is, if its run reaches there.
+  const referenceAt = (k: number): number | undefined => {
+    if (hovered === null) return undefined
+    const a = referenceAlong[k]
+    const at = along[hovered]
+    return at < a[0] || at > a[a.length - 1] ? undefined : nearestIndex(a, at)
+  }
   // The tooltip sits beside the crosshair, on the side with room.
   const tooltipSide = hoveredX < width / 2 ? { left: hoveredX + 10 } : { right: width - hoveredX + 10 }
   const clipId = useRef(`chart-clip-${Math.random().toString(36).slice(2)}`).current
@@ -235,6 +263,16 @@ export function LineChart({
                 d={s.values
                   .slice(start, end)
                   .map((value, k) => `${k ? 'L' : 'M'}${toX(along[start + k]).toFixed(1)} ${toY(value).toFixed(1)}`)
+                  .join('')}
+              />
+            ))}
+            {references.map((r, k) => (
+              <path
+                key={`reference ${r.name}`}
+                className={`chart-line chart-reference series-${r.slot}`}
+                d={r.values
+                  .slice(referenceSlices[k].start, referenceSlices[k].end)
+                  .map((value, i) => `${i ? 'L' : 'M'}${toX(referenceAlong[k][referenceSlices[k].start + i]).toFixed(1)} ${toY(value).toFixed(1)}`)
                   .join('')}
               />
             ))}
@@ -309,6 +347,17 @@ export function LineChart({
                 {s.name} = <strong>{valueText(s.values[hovered])}</strong>
               </div>
             ))}
+            {references.map((r, k) => {
+              const at = referenceAt(k)
+              return (
+                at !== undefined && (
+                  <div key={`reference ${r.name}`}>
+                    <span className={`line-key reference series-${r.slot}`} aria-hidden="true" />
+                    {r.name} = <strong>{valueText(r.values[at])}</strong>
+                  </div>
+                )
+              )
+            })}
           </div>
         )}
         {view && (
@@ -322,6 +371,12 @@ export function LineChart({
           <li key={s.name}>
             <span className={`line-key series-${s.slot}`} aria-hidden="true" />
             {s.name}
+          </li>
+        ))}
+        {references.map((r) => (
+          <li key={`reference ${r.name}`}>
+            <span className={`line-key reference series-${r.slot}`} aria-hidden="true" />
+            {r.name}
           </li>
         ))}
       </ul>

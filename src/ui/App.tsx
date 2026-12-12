@@ -162,8 +162,9 @@ export function App() {
   )
   const pinsNotInPcb = useMemo(() => pinsWithOtherNet(netlist, schematicNets.netlist), [netlist, schematicNets])
   const simulation = project.simulation ?? NO_SIMULATION
-  // The schematic is what gets simulated; runs belong to the tab's project.
-  const simulationSession = useSimulation(schematicNets.netlist, project.definitions, simulation, activeId)
+  // The schematic is what gets simulated; runs belong to the tab's project, and can be compared with other tabs' runs.
+  const simulationTabs = tabs.map((t) => ({ id: t.id, name: tabName(t.id) }))
+  const simulationSession = useSimulation(schematicNets.netlist, project.definitions, simulation, activeId, simulationTabs)
   // The probe shows the operating point, so it keeps one for the schematic as it is now.
   const ensureOperatingPoint = useRef(simulationSession.ensureOperatingPoint)
   ensureOperatingPoint.current = simulationSession.ensureOperatingPoint

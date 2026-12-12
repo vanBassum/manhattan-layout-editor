@@ -29,6 +29,7 @@ import { NumberField, Section, TextField } from './panels'
 import { formatQuantity } from './quantity'
 import { LineChart, type Cursors, type SeriesSlot } from './chart/LineChart'
 import { measure, measureBode, stabilityMargins } from '../simulation/waveform'
+import { referencesFor, runsOf, withOpenTabsOnly, withRun, type Reference, type RunStore } from './simulationRuns'
 
 type Analysis = 'operating point' | 'transient' | 'bode plot'
 
@@ -46,6 +47,9 @@ type Outcome =
 
 /** What a run gave, with the netlist it ran, so the panel can tell when the schematic has changed since. */
 type Run = { analysis: Analysis; netlist: string; milliseconds: number } & Outcome
+
+/** A failed run has nothing to compare with. */
+const comparable = (run: Run) => !('error' in run)
 
 /** A Bode plot's two sweeps: from the input source to every net, and around the loop where it is broken. */
 interface BodeOutcome {
@@ -89,6 +93,11 @@ export interface SimulationSession {
   circuit: { circuit: SpiceCircuit } | { problems: string[] }
   /** The last run of each analysis. */
   runs: Partial<Record<Analysis, Run>>
+  /** What the last run of the tab shown can be laid over: its previous run, or another project tab's last run. */
+  references: Reference<Run>[]
+  /** The reference laid over the tab shown, if any. */
+  reference: Reference<Run> | undefined
+  compareWith: (key: string | undefined) => void
   running: boolean
   /** Whether the tab shown can run now. */
   canRun: boolean
@@ -105,14 +114,27 @@ export interface SimulationSession {
 }
 
 /**
- * Runs analyses of the schematic and keeps the last run of each. Runs belong to the project they
- * ran: another `projectId` starts without any.
+ * Runs analyses of the schematic and keeps the last run of each, and the one before it. Runs belong to
+ * the project tab they ran in, `projectId`, and stay while that tab is open: switching back to a tab
+ * shows its runs again. `tabs` are the open tabs, whose runs can be compared with.
  */
-export function useSimulation(netlist: Netlist, definitions: Record<string, ComponentDefinition> | undefined, simulation: Simulation, projectId: string): SimulationSession {
+export function useSimulation(
+  netlist: Netlist,
+  definitions: Record<string, ComponentDefinition> | undefined,
+  simulation: Simulation,
+  projectId: string,
+  tabs: { id: string; name: string }[],
+): SimulationSession {
   const [tab, setTab] = useState<Analysis>('operating point')
-  const [stored, setStored] = useState<{ projectId: string; runs: Partial<Record<Analysis, Run>> }>({ projectId, runs: {} })
+  const [store, setStore] = useState<RunStore<Analysis, Run>>({})
+  // Per analysis, the key of the reference laid over it.
+  const [compare, setCompare] = useState<Partial<Record<Analysis, string>>>({})
   const [running, setRunning] = useState(false)
-  const runs = stored.projectId === projectId ? stored.runs : {}
+  const runs = runsOf(store, projectId).latest
+  const openIds = tabs.map((t) => t.id).join('\n')
+  // A closed tab's runs go with it.
+  useEffect(() => setStore((previous) => withOpenTabsOnly(previous, openIds.split('\n'))), [openIds])
+  const references = runs[tab] ? referencesFor(store, projectId, tab, tabs, comparable) : []
 
   // The circuit as it stands; its problems are shown before anything runs.
   const circuit = useMemo((): SimulationSession['circuit'] => {
@@ -154,7 +176,7 @@ export function useSimulation(netlist: Netlist, definitions: Record<string, Comp
       outcome = { error: errorText(e) }
     }
     const run: Run = { analysis, netlist: text, milliseconds: performance.now() - started, ...outcome }
-    setStored((previous) => ({ projectId, runs: { ...(previous.projectId === projectId ? previous.runs : {}), [analysis]: run } }))
+    setStore((previous) => withRun(previous, projectId, analysis, run, comparable))
     setRunning(false)
   }
 
@@ -170,6 +192,9 @@ export function useSimulation(netlist: Netlist, definitions: Record<string, Comp
     setTab,
     circuit,
     runs,
+    references,
+    reference: references.find((r) => r.key === compare[tab]),
+    compareWith: (key) => setCompare({ ...compare, [tab]: key }),
     running,
     canRun,
     runTab: () => {
@@ -265,7 +290,7 @@ export function SimulationSidebar({ session, netlist, definitions, simulation, o
 
 /** The simulation's pane: a tab per analysis with its last run. */
 export function SimulationResults({ session }: { session: SimulationSession }) {
-  const { tab, setTab, runs } = session
+  const { tab, setTab, runs, references, reference } = session
   const run = runs[tab]
   return (
     <div className="simulation-results">
@@ -276,8 +301,20 @@ export function SimulationResults({ session }: { session: SimulationSession }) {
           </button>
         ))}
       </div>
+      {run && tab !== 'operating point' && references.length > 0 && (
+        <label className="compare-select">
+          Compare with
+          <select value={reference?.key ?? ''} onChange={(e) => session.compareWith(e.target.value || undefined)}>
+            <option value="">nothing</option>
+            {references.map((r) => (
+              <option key={r.key} value={r.key}>{r.label}</option>
+            ))}
+          </select>
+          {reference && <span>dashed</span>}
+        </label>
+      )}
       {run ? (
-        <RunResult run={run} outdated={session.currentNetlist(run.analysis) !== run.netlist} />
+        <RunResult run={run} reference={reference} outdated={session.currentNetlist(run.analysis) !== run.netlist} />
       ) : (
         <p className="muted">Press Run to see the {tab} here.</p>
       )}
@@ -523,13 +560,22 @@ function ModelText({ value, placeholder, onCommit }: { value: string; placeholde
   )
 }
 
-function RunResult({ run, outdated }: { run: Run; outdated: boolean }) {
+/** A run laid over another to compare: its data, and the name the legend gives it. */
+interface Compared<T> {
+  label: string
+  data: T
+}
+
+function RunResult({ run, reference, outdated }: { run: Run; reference: Reference<Run> | undefined; outdated: boolean }) {
+  const compared = <T,>(data: T | undefined): Compared<T> | undefined => (reference && data !== undefined ? { label: reference.label, data } : undefined)
   return (
     <div className="simulation-result">
       {outdated && <p className="warn">The circuit changed since this run.</p>}
       {'point' in run && <OperatingPointResult point={run.point} />}
-      {'trace' in run && <TransientResult trace={run.trace} sourceNet={run.sourceNet} />}
-      {'bode' in run && <BodeResult bode={run.bode} />}
+      {'trace' in run && (
+        <TransientResult trace={run.trace} sourceNet={run.sourceNet} reference={compared(reference && 'trace' in reference.run ? reference.run.trace : undefined)} />
+      )}
+      {'bode' in run && <BodeResult bode={run.bode} reference={compared(reference && 'bode' in reference.run ? reference.run.bode : undefined)} />}
       <SimulationLog run={run} />
     </div>
   )
@@ -660,12 +706,19 @@ function NetChips({ nets, shown, onToggle }: { nets: string[]; shown: Map<string
  * The transient: the nets shown (the wave source's net and an output to start with), the plot with
  * cursors A and B, and measurements of every shown net.
  */
-function TransientResult({ trace, sourceNet }: { trace: Transient; sourceNet: string }) {
+function TransientResult({ trace, sourceNet, reference }: { trace: Transient; sourceNet: string; reference?: Compared<Transient> }) {
   const nets = [...trace.volts.keys()].sort(naturalCompare)
   const output = likelyOutput(nets, sourceNet)
   const { shown, toggle } = useShownNets(output ? [sourceNet, output] : [sourceNet])
   const [cursors, setCursors] = useState<Cursors>({})
   const traces = [...shown].map(([net, series]) => ({ net, series, volts: trace.volts.get(net)! }))
+  // The shown nets the compared run has too.
+  const compared = reference
+    ? traces.flatMap((t) => {
+        const volts = reference.data.volts.get(t.net)
+        return volts ? [{ net: t.net, series: t.series, volts, name: `V(${t.net}) · ${reference.label}` }] : []
+      })
+    : []
   const end = trace.time[trace.time.length - 1]
   const setCursor = (cursor: keyof Cursors, text: string) => {
     const seconds = partValue(text)
@@ -685,6 +738,7 @@ function TransientResult({ trace, sourceNet }: { trace: Transient; sourceNet: st
             xLabel="t"
             yUnit="V"
             series={traces.map((t) => ({ name: `V(${t.net})`, values: t.volts, slot: t.series }))}
+            references={compared.map((c) => ({ name: c.name, x: reference!.data.time, values: c.volts, slot: c.series }))}
             cursors={{ values: cursors, onChange: (cursor, seconds) => setCursors({ ...cursors, [cursor]: seconds }) }}
           />
         )}
@@ -716,11 +770,14 @@ function TransientResult({ trace, sourceNet }: { trace: Transient; sourceNet: st
               <tr><th>Net</th><th>max</th><th>min</th><th>pk-pk</th><th>avg</th></tr>
             </thead>
             <tbody>
-              {traces.map((t) => {
-                const m = measure(trace.time, t.volts)
+              {[
+                ...traces.map((t) => ({ ...t, key: t.net, time: trace.time, reference: false })),
+                ...compared.map((c) => ({ ...c, key: c.name, net: c.name, time: reference!.data.time, reference: true })),
+              ].map((t) => {
+                const m = measure(t.time, t.volts)
                 return (
-                  <tr key={t.net}>
-                    <td><span className={`line-key series-${t.series}`} aria-hidden="true" />{t.net}</td>
+                  <tr key={t.key}>
+                    <td><span className={`line-key ${t.reference ? 'reference ' : ''}series-${t.series}`} aria-hidden="true" />{t.net}</td>
                     <td>{formatQuantity(m.max, 'V')}</td>
                     <td>{formatQuantity(m.min, 'V')}</td>
                     <td>{formatQuantity(m.peakToPeak, 'V')}</td>
@@ -749,7 +806,7 @@ const hertzText = (value: number | undefined) => (value === undefined ? '–' : 
  * The Bode plot, of either sweep: the response of the nets to the input source, or the loop gain
  * with its phase and gain margins.
  */
-function BodeResult({ bode }: { bode: BodeOutcome }) {
+function BodeResult({ bode, reference }: { bode: BodeOutcome; reference?: Compared<BodeOutcome> }) {
   const [view, setView] = useState<'response' | 'loop'>(bode.loop ? 'loop' : 'response')
   const shown = view === 'loop' && bode.loop ? 'loop' : bode.response ? 'response' : 'loop'
   const output = bode.response && likelyOutput([...bode.response.nets.keys()].sort(naturalCompare), bode.response.inputNet)
@@ -779,14 +836,16 @@ function BodeResult({ bode }: { bode: BodeOutcome }) {
           </button>
         </div>
       </div>
-      {shown === 'response' && bode.response && <ResponsePlot response={bode.response} />}
-      {shown === 'loop' && bode.loop && <LoopGainPlot loop={bode.loop} />}
+      {shown === 'response' && bode.response && (
+        <ResponsePlot response={bode.response} reference={reference?.data.response && { label: reference.label, data: reference.data.response }} />
+      )}
+      {shown === 'loop' && bode.loop && <LoopGainPlot loop={bode.loop} reference={reference?.data.loop && { label: reference.label, data: reference.data.loop }} />}
     </section>
   )
 }
 
 /** Gain and phase of the nets shown (an output to start with) against the input source, with their peak and -3 dB points. */
-function ResponsePlot({ response }: { response: FrequencyResponse }) {
+function ResponsePlot({ response, reference }: { response: FrequencyResponse; reference?: Compared<FrequencyResponse> }) {
   const { hertz, inputNet } = response
   // The input is 0 dB and 0° throughout: nothing to see.
   const nets = [...response.nets.keys()].filter((net) => net !== inputNet).sort(naturalCompare)
@@ -797,6 +856,13 @@ function ResponsePlot({ response }: { response: FrequencyResponse }) {
     const { decibels, degrees } = response.nets.get(net)!
     return { net, slot, decibels, degrees, ...measureBode(hertz, decibels) }
   })
+  // The shown nets the compared run has too.
+  const compared = reference
+    ? curves.flatMap((c) => {
+        const net = reference.data.nets.get(c.net)
+        return net ? [{ net: c.net, slot: c.slot, ...net, name: `V(${c.net}) · ${reference.label}`, ...measureBode(reference.data.hertz, net.decibels) }] : []
+      })
+    : []
   // The -3 dB points of the first net shown, when asked for.
   const first = curves[0]
   const marked = cutoffs && first ? [first.lowCutoffHertz, first.highCutoffHertz].filter((f): f is number => f !== undefined) : []
@@ -824,6 +890,7 @@ function ResponsePlot({ response }: { response: FrequencyResponse }) {
             guides={cutoffs && first ? [first.peakDecibels - 3] : []}
             markers={marked.map((f) => ({ x: f, label: formatQuantity(f, 'Hz') }))}
             series={curves.map((c) => ({ name: `V(${c.net})`, values: c.decibels, slot: c.slot }))}
+            references={compared.map((c) => ({ name: c.name, x: reference!.data.hertz, values: c.decibels, slot: c.slot }))}
           />
           <h4 className="chart-title">Phase (°)</h4>
           <LineChart
@@ -837,6 +904,7 @@ function ResponsePlot({ response }: { response: FrequencyResponse }) {
             markers={marked.map((f) => ({ x: f }))}
             height={220}
             series={curves.map((c) => ({ name: `V(${c.net})`, values: c.degrees, slot: c.slot }))}
+            references={compared.map((c) => ({ name: c.name, x: reference!.data.hertz, values: c.degrees, slot: c.slot }))}
           />
         </>
       )}
@@ -846,9 +914,9 @@ function ResponsePlot({ response }: { response: FrequencyResponse }) {
           <tr><th>Net</th><th>peak</th><th>at</th><th>-3 dB low</th><th>-3 dB high</th></tr>
         </thead>
         <tbody>
-          {curves.map((c) => (
-            <tr key={c.net}>
-              <td><span className={`line-key series-${c.slot}`} aria-hidden="true" />{c.net}</td>
+          {[...curves.map((c) => ({ ...c, key: c.net, name: c.net, reference: false })), ...compared.map((c) => ({ ...c, key: c.name, reference: true }))].map((c) => (
+            <tr key={c.key}>
+              <td><span className={`line-key ${c.reference ? 'reference ' : ''}series-${c.slot}`} aria-hidden="true" />{c.name}</td>
               <td>{decibelText(c.peakDecibels)}</td>
               <td>{formatQuantity(c.peakHertz, 'Hz')}</td>
               <td>{hertzText(c.lowCutoffHertz)}</td>
@@ -865,9 +933,11 @@ function ResponsePlot({ response }: { response: FrequencyResponse }) {
  * The loop gain, with its margins drawn where they are read: the phase margin above -180° where the
  * gain crosses 0 dB, the gain margin below 0 dB where the phase crosses -180°.
  */
-function LoopGainPlot({ loop }: { loop: LoopGain }) {
+function LoopGainPlot({ loop, reference }: { loop: LoopGain; reference?: Compared<LoopGain> }) {
   const { hertz, decibels, degrees, at } = loop
   const m = stabilityMargins(hertz, decibels, degrees)
+  const r = reference && stabilityMargins(reference.data.hertz, reference.data.decibels, reference.data.degrees)
+  const compared = (values: number[]) => (reference ? [{ name: `Loop gain · ${reference.label}`, x: reference.data.hertz, values, slot: 1 as const }] : [])
   const { unityHertz: unity, phaseCrossoverHertz: crossover, phaseMargin, gainMargin } = m
   const markers = [
     ...(unity === undefined ? [] : [{ x: unity, tone: 'pm' as const }]),
@@ -889,6 +959,7 @@ function LoopGainPlot({ loop }: { loop: LoopGain }) {
         markers={markers}
         arrows={crossover === undefined ? [] : [{ x: crossover, from: -gainMargin!, to: 0, label: `GM ${gainMargin!.toFixed(0)} dB`, tone: 'gm' }]}
         series={series(decibels)}
+        references={compared(reference?.data.decibels ?? [])}
       />
       <h4 className="chart-title">Phase (°)</h4>
       <LineChart
@@ -904,13 +975,16 @@ function LoopGainPlot({ loop }: { loop: LoopGain }) {
         arrows={unity === undefined ? [] : [{ x: unity, from: -180, to: phaseMargin! - 180, label: `PM ${phaseMargin!.toFixed(0)}°`, tone: 'pm' }]}
         height={260}
         series={series(degrees)}
+        references={compared(reference?.data.degrees ?? [])}
       />
       <div className="margin-summary">
         <div className="tone-pm" title={unity === undefined ? 'The loop gain never falls through 0 dB in this sweep' : `At ${formatQuantity(unity, 'Hz')}`}>
           Phase margin <strong>{phaseMargin === undefined ? '–' : `${phaseMargin.toFixed(0)}°`}</strong>
+          {r && <span className="muted">{reference!.label}: {r.phaseMargin === undefined ? '–' : `${r.phaseMargin.toFixed(0)}°`}</span>}
         </div>
         <div className="tone-gm" title={crossover === undefined ? 'The phase never falls through -180° in this sweep' : `At ${formatQuantity(crossover, 'Hz')}`}>
           Gain margin <strong>{gainMargin === undefined ? '–' : `${gainMargin.toFixed(1)} dB`}</strong>
+          {r && <span className="muted">{reference!.label}: {r.gainMargin === undefined ? '–' : `${r.gainMargin.toFixed(1)} dB`}</span>}
         </div>
       </div>
       <p className="muted hint">
