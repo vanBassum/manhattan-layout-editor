@@ -83,3 +83,17 @@ export function logTicks({ min, max }: Range): number[] {
   }
   return ticks
 }
+
+/**
+ * Ticks for `range` in the first of `steps` (rising) that gives at most `count` of them, or the
+ * last step doubled until it does; the axis then runs from tick to tick, so it starts and ends on a
+ * round value, e.g. -45 dB to 15 dB in steps of 3 or 6, never 2.37 dB. A flat range gets one step.
+ */
+export function steppedTicks({ min, max }: Range, count: number, steps: number[]): { ticks: number[]; step: number; range: Range } {
+  let step = steps.find((s) => (max - min) / s <= count) ?? steps[steps.length - 1]
+  while ((max - min) / step > count) step *= 2
+  const low = Math.floor(min / step + 1e-9)
+  const high = Math.max(Math.ceil(max / step - 1e-9), low + 1)
+  const ticks = Array.from({ length: high - low + 1 }, (_, k) => Number(((low + k) * step).toPrecision(12)))
+  return { ticks, step, range: { min: low * step, max: high * step } }
+}

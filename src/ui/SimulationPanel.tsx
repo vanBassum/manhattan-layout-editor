@@ -25,7 +25,7 @@ import { Icon } from './icons'
 import { NumberField, Section, TextField } from './panels'
 import { formatQuantity } from './quantity'
 import { LineChart, type Cursors, type SeriesSlot } from './chart/LineChart'
-import { measure, measureBode } from '../simulation/waveform'
+import { measure, measureBode, stabilityMargins } from '../simulation/waveform'
 
 type Analysis = 'operating point' | 'transient' | 'bode plot'
 
@@ -662,6 +662,10 @@ function TransientResult({ trace, sourceNet }: { trace: Transient; sourceNet: st
 
 const decibelText = (value: number) => `${value.toFixed(2)} dB`
 const degreeText = (value: number) => `${value.toFixed(1)}°`
+/** Steps the gain axis takes: 3 dB is half power, 6 dB half voltage, 20 dB a factor ten. */
+const DECIBEL_STEPS = [1, 3, 6, 10, 20, 40]
+/** Steps the phase axis takes: fractions of a half turn. */
+const DEGREE_STEPS = [15, 30, 45, 90, 180]
 
 /**
  * The Bode plot: gain and phase of the nets shown (an output to start with) against the input source,
@@ -673,8 +677,15 @@ function BodeResult({ response }: { response: FrequencyResponse }) {
   const nets = [...response.nets.keys()].filter((net) => net !== inputNet).sort(naturalCompare)
   const output = likelyOutput(nets, inputNet)
   const { shown, toggle } = useShownNets(output ? [output] : [])
-  const curves = [...shown].map(([net, slot]) => ({ net, slot, ...response.nets.get(net)! }))
+  const curves = [...shown].map(([net, slot]) => {
+    const { decibels, degrees } = response.nets.get(net)!
+    return { net, slot, decibels, degrees, ...measureBode(hertz, decibels), ...stabilityMargins(hertz, decibels, degrees) }
+  })
   const cutoff = (value: number | undefined) => (value === undefined ? '–' : formatQuantity(value, 'Hz'))
+  // The margins of the first net shown are marked on the plots: where it crosses 0 dB and -180°.
+  const first = curves[0]
+  const unity = first?.unityHertz
+  const crossover = first?.phaseCrossoverHertz
 
   return (
     <>
@@ -690,6 +701,12 @@ function BodeResult({ response }: { response: FrequencyResponse }) {
               yUnit="dB"
               logX
               formatValue={decibelText}
+              yTickSteps={DECIBEL_STEPS}
+              guides={[0]}
+              markers={[
+                ...(unity === undefined ? [] : [{ x: unity }]),
+                ...(crossover === undefined ? [] : [{ x: crossover, label: `GM ${first.gainMargin!.toFixed(1)} dB` }]),
+              ]}
               series={curves.map((c) => ({ name: `V(${c.net})`, values: c.decibels, slot: c.slot }))}
             />
             <LineChart
@@ -699,32 +716,44 @@ function BodeResult({ response }: { response: FrequencyResponse }) {
               yUnit="°"
               logX
               formatValue={degreeText}
+              yTickSteps={DEGREE_STEPS}
+              guides={[-180]}
+              markers={[
+                ...(unity === undefined ? [] : [{ x: unity, label: `PM ${first.phaseMargin!.toFixed(0)}°` }]),
+                ...(crossover === undefined ? [] : [{ x: crossover }]),
+              ]}
               height={220}
               series={curves.map((c) => ({ name: `V(${c.net})`, values: c.degrees, slot: c.slot }))}
             />
           </>
         )}
-        <p className="muted hint">Gain and phase against a 1 V sine on {inputNet}. Scroll to zoom in frequency, drag to pan, double-click to show all.</p>
+        <p className="muted hint">
+          Gain and phase against a 1 V sine on {inputNet}. Scroll to zoom in frequency, drag to pan, double-click to show all. Phase margin
+          (PM) and gain margin (GM) read the curve as a loop gain: they tell about stability when it is one.
+        </p>
       </section>
       <section className="card">
         <h3 className="card-title">Measurements</h3>
         <table className="measurement-table">
           <thead>
-            <tr><th>Net</th><th>peak</th><th>at</th><th>-3 dB low</th><th>-3 dB high</th></tr>
+            <tr><th>Net</th><th>peak</th><th>at</th><th>-3 dB low</th><th>-3 dB high</th><th>PM</th><th>GM</th></tr>
           </thead>
           <tbody>
-            {curves.map((c) => {
-              const m = measureBode(hertz, c.decibels)
-              return (
-                <tr key={c.net}>
-                  <td><span className={`line-key series-${c.slot}`} aria-hidden="true" />{c.net}</td>
-                  <td>{decibelText(m.peakDecibels)}</td>
-                  <td>{formatQuantity(m.peakHertz, 'Hz')}</td>
-                  <td>{cutoff(m.lowCutoffHertz)}</td>
-                  <td>{cutoff(m.highCutoffHertz)}</td>
-                </tr>
-              )
-            })}
+            {curves.map((c) => (
+              <tr key={c.net}>
+                <td><span className={`line-key series-${c.slot}`} aria-hidden="true" />{c.net}</td>
+                <td>{decibelText(c.peakDecibels)}</td>
+                <td>{formatQuantity(c.peakHertz, 'Hz')}</td>
+                <td>{cutoff(c.lowCutoffHertz)}</td>
+                <td>{cutoff(c.highCutoffHertz)}</td>
+                <td title={c.unityHertz === undefined ? 'Never falls through 0 dB' : `At ${formatQuantity(c.unityHertz, 'Hz')}`}>
+                  {c.phaseMargin === undefined ? '–' : `${c.phaseMargin.toFixed(0)}°`}
+                </td>
+                <td title={c.phaseCrossoverHertz === undefined ? 'Never falls through -180°' : `At ${formatQuantity(c.phaseCrossoverHertz, 'Hz')}`}>
+                  {c.gainMargin === undefined ? '–' : `${c.gainMargin.toFixed(1)} dB`}
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </section>

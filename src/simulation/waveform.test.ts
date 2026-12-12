@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extent, measure, measureBode, resample } from './waveform'
+import { extent, measure, measureBode, resample, stabilityMargins } from './waveform'
 
 describe('extent', () => {
   it('finds the lowest and highest of more values than one call can take as arguments', () => {
@@ -40,5 +40,21 @@ describe('measureBode', () => {
 
   it('leaves out a cutoff the sweep does not reach', () => {
     expect(measureBode([10, 100, 1000], [0, -1, -10])).toEqual({ peakDecibels: 0, peakHertz: 10, highCutoffHertz: expect.any(Number) })
+  })
+})
+
+describe('stabilityMargins', () => {
+  it('reads the phase at the 0 dB crossing and the gain at the -180° crossing', () => {
+    const hertz = [1e3, 1e4, 1e5, 1e6]
+    const m = stabilityMargins(hertz, [40, 20, 0, -20], [-90, -100, -120, -200])
+    expect(m.unityHertz).toBeCloseTo(1e5, 6)
+    expect(m.phaseMargin).toBeCloseTo(60, 9)
+    // -180° lies three quarters of the way from 1e5 to 1e6, where the gain is 15 dB below 0.
+    expect(m.phaseCrossoverHertz).toBeCloseTo(10 ** 5.75, 3)
+    expect(m.gainMargin).toBeCloseTo(15, 9)
+  })
+
+  it('leaves out a margin the sweep does not cross into', () => {
+    expect(stabilityMargins([1, 10], [-1, -2], [0, -10])).toEqual({})
   })
 })

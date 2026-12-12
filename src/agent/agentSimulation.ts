@@ -20,7 +20,7 @@ import {
   valuesNeedingModels,
   waveSources,
 } from '../simulation/spiceNetlist'
-import { measure, measureBode, resample } from '../simulation/waveform'
+import { measure, measureBode, resample, stabilityMargins } from '../simulation/waveform'
 import type { Args } from './agentCommands'
 
 const NO_SIMULATION: Simulation = { sources: [], models: {} }
@@ -112,6 +112,7 @@ export async function runSimulation(project: Project, args: Args) {
       return {
         net,
         ...measureBode(response.hertz, decibels),
+        ...stabilityMargins(response.hertz, decibels, degrees),
         ...(samples ? { decibels: resample(logHertz, decibels, samples).values, degrees: resample(logHertz, degrees, samples).values } : {}),
       }
     })

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { extent } from '../../simulation/waveform'
 import { formatQuantity, formatTick, unitFor } from '../quantity'
-import { logTicks, nearestIndex, niceTicks, panned, visibleSlice, zoomed, type Range } from './axis'
+import { logTicks, nearestIndex, niceTicks, panned, steppedTicks, visibleSlice, zoomed, type Range } from './axis'
 
 // A line chart of a few series against one shared x, e.g. voltages against time. Scrolling zooms
 // the x-axis around the pointer, dragging pans, a double click shows everything again; the y-axis
@@ -41,6 +41,15 @@ interface LineChartProps {
   logX?: boolean
   /** How a value reads in the tooltip; by default with the prefix that fits, e.g. "3.84 mV". */
   formatValue?: (value: number) => string
+  /**
+   * The steps the y-axis may take, rising, e.g. 3 and 6 dB: the axis then runs from tick to tick
+   * in the finest that fits. Without them it picks 1, 2 or 5 times a power of ten and pads the data.
+   */
+  yTickSteps?: number[]
+  /** Dashed horizontal lines at these values, e.g. 0 dB. */
+  guides?: number[]
+  /** Dashed vertical lines at these x, e.g. where a Bode plot crosses 0 dB, each with an optional label. */
+  markers?: { x: number; label?: string }[]
   /** Given, clicking places cursor A and Shift+click cursor B. */
   cursors?: { values: Cursors; onChange: (cursor: keyof Cursors, x: number) => void }
   height?: number
@@ -67,7 +76,20 @@ function useWidth() {
 /** Tick labels with as many decimals as the step needs, e.g. 2.02 for a step of 0.02. */
 const tickLabel = (value: number, step: number) => value.toFixed(Math.max(0, Math.ceil(-Math.log10(step) - 1e-9)))
 
-export function LineChart({ x, xUnit, xLabel, yUnit, series, logX = false, formatValue, cursors, height = 300 }: LineChartProps) {
+export function LineChart({
+  x,
+  xUnit,
+  xLabel,
+  yUnit,
+  series,
+  logX = false,
+  formatValue,
+  yTickSteps,
+  guides = [],
+  markers = [],
+  cursors,
+  height = 300,
+}: LineChartProps) {
   const { ref, width: measured } = useWidth()
   const svgRef = useRef<SVGSVGElement>(null)
   /** Where each x sits along the axis: log10 of it on a logarithmic one. Views, zoom and pan work in these. */
@@ -87,10 +109,14 @@ export function LineChart({ x, xUnit, xLabel, yUnit, series, logX = false, forma
   const bottom = height - MARGIN.bottom
   const shown = view ?? full
   const { start, end } = visibleSlice(along, shown)
-  const { min: low, max: high } = extent(series.flatMap((s) => s.values.slice(start, end)))
+  // Guides stay in view: how far a curve is from 0 dB or -180° is what they are for.
+  const { min: low, max: high } = extent([...series.flatMap((s) => s.values.slice(start, end)), ...guides])
+  const yTickCount = Math.max(3, Math.round(height / 40))
   // A flat series still needs a visible span.
   const pad = Math.max((high - low) * 0.08, Math.abs(high) * 1e-3, 1e-9)
-  const yRange: Range = { min: low - pad, max: high + pad }
+  const padded: Range = { min: low - pad, max: high + pad }
+  const yTicks = yTickSteps ? steppedTicks({ min: low, max: high }, yTickCount, yTickSteps) : { ...niceTicks(padded, yTickCount), range: padded }
+  const yRange = yTicks.range
   const toX = (value: number) => MARGIN.left + ((value - shown.min) / (shown.max - shown.min)) * (right - MARGIN.left)
   const toY = (value: number) => bottom - ((value - yRange.min) / (yRange.max - yRange.min)) * (bottom - MARGIN.top)
   const xAt = (clientX: number) => {
@@ -137,7 +163,6 @@ export function LineChart({ x, xUnit, xLabel, yUnit, series, logX = false, forma
   }
 
   const linearTicks = niceTicks(shown, Math.max(4, Math.round(width / 80)))
-  const yTicks = niceTicks(yRange, Math.max(3, Math.round(height / 40)))
   const xUnitPrefix = unitFor(Math.max(Math.abs(shown.min), Math.abs(shown.max)))
   // A logarithmic axis labels each tick with its own prefix, "100", "1k", "10k"; a linear one shares the prefix in its title.
   const xTicks = logX
@@ -204,6 +229,22 @@ export function LineChart({ x, xUnit, xLabel, yUnit, series, logX = false, forma
                   .join('')}
               />
             ))}
+            {guides.map((value) => (
+              <line key={`guide${value}`} className="chart-guide" x1={MARGIN.left} x2={right} y1={toY(value)} y2={toY(value)} />
+            ))}
+            {markers.map((marker, k) => {
+              const at = toX(logX ? Math.log10(marker.x) : marker.x)
+              return (
+                <g key={`marker${k}`}>
+                  <line className="chart-guide" x1={at} x2={at} y1={MARGIN.top} y2={bottom} />
+                  {marker.label && (
+                    <text className="chart-marker-label" x={at + 4} y={MARGIN.top + 12}>
+                      {marker.label}
+                    </text>
+                  )}
+                </g>
+              )
+            })}
             {cursors &&
               (['a', 'b'] as const).map((cursor) => {
                 const value = cursors.values[cursor]

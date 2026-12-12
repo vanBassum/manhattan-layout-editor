@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { logTicks, nearestIndex, niceTicks, panned, visibleSlice, zoomed } from './axis'
+import { logTicks, nearestIndex, niceTicks, panned, steppedTicks, visibleSlice, zoomed } from './axis'
 
 const full = { min: 0, max: 10 }
 
@@ -56,5 +56,22 @@ describe('logTicks', () => {
   it('marks every decade over a wide range, and 2 and 5 over a narrower one', () => {
     expect(logTicks({ min: 0, max: 7 })).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
     expect(logTicks({ min: 1, max: 3 }).map((t) => Math.round(10 ** t))).toEqual([10, 20, 50, 100, 200, 500, 1000])
+  })
+})
+
+describe('steppedTicks', () => {
+  const decibels = [1, 3, 6, 10, 20]
+
+  it('takes the finest step that fits and runs the axis from tick to tick', () => {
+    expect(steppedTicks({ min: -13.2, max: 2.5 }, 8, decibels)).toEqual({
+      ticks: [-15, -12, -9, -6, -3, 0, 3],
+      step: 3,
+      range: { min: -15, max: 3 },
+    })
+  })
+
+  it('gives a flat curve one step, and a huge range a larger step than any listed', () => {
+    expect(steppedTicks({ min: 0.2, max: 0.2 }, 8, decibels).range).toEqual({ min: 0, max: 1 })
+    expect(steppedTicks({ min: -300, max: 0 }, 6, decibels).step).toBe(80)
   })
 })

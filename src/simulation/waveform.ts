@@ -85,3 +85,41 @@ export function measureBode(hertz: number[], decibels: number[]): BodeMeasuremen
     ...(high === undefined ? {} : { highCutoffHertz: high }),
   }
 }
+
+export interface StabilityMargins {
+  /** Where the gain first falls through 0 dB, and how far the phase there is from -180°. */
+  unityHertz?: number
+  phaseMargin?: number
+  /** Where the phase first falls through -180°, and how far the gain there is below 0 dB. */
+  phaseCrossoverHertz?: number
+  gainMargin?: number
+}
+
+/**
+ * Where `values` first falls through `level`, between which two sweep points and how far between
+ * them on the logarithmic frequency axis; undefined when it never does.
+ */
+function fallingThrough(hertz: number[], values: number[], level: number) {
+  for (let k = 0; k + 1 < values.length; k++) {
+    if (values[k] < level || values[k + 1] >= level) continue
+    const share = (values[k] - level) / (values[k] - values[k + 1])
+    return { k, share, hertz: 10 ** (Math.log10(hertz[k]) + share * (Math.log10(hertz[k + 1]) - Math.log10(hertz[k]))) }
+  }
+  return undefined
+}
+
+const between = (values: number[], at: { k: number; share: number }) => values[at.k] + at.share * (values[at.k + 1] - values[at.k])
+
+/**
+ * The phase and gain margins of a response, read as a loop gain: the phase above -180° where the
+ * gain falls through 0 dB, and the gain below 0 dB where the phase falls through -180°. Each is
+ * missing when the sweep does not cross there.
+ */
+export function stabilityMargins(hertz: number[], decibels: number[], degrees: number[]): StabilityMargins {
+  const unity = fallingThrough(hertz, decibels, 0)
+  const crossover = fallingThrough(hertz, degrees, -180)
+  return {
+    ...(unity && { unityHertz: unity.hertz, phaseMargin: between(degrees, unity) + 180 }),
+    ...(crossover && { phaseCrossoverHertz: crossover.hertz, gainMargin: -between(decibels, crossover) }),
+  }
+}

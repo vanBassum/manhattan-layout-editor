@@ -528,7 +528,8 @@ forward(
     'that many evenly spaced times (sampleTimes). "bode": the small-signal response to a 1 V sine on the slowest ' +
     'wave source\'s net ("input"), swept over the set-up\'s "bode" range at 20 points per decade; for each net its ' +
     'peakDecibels and peakHertz and, where the sweep reaches them, lowCutoffHertz and highCutoffHertz (-3 dB from the ' +
-    'peak), plus, when "samples" is given, decibels and degrees (phase) at that many frequencies evenly spaced on a ' +
+    'peak), and, read as a loop gain, phaseMargin at unityHertz (0 dB crossing) and gainMargin at phaseCrossoverHertz ' +
+    '(-180° crossing) where the sweep crosses there; plus, when "samples" is given, decibels and degrees (phase) at that many frequencies evenly spaced on a ' +
     'log scale (sampleHertz). Also returns ngspice\'s warnings. Runs in the editor, which ' +
     'loads ngspice on first use (a second or two).',
   {
