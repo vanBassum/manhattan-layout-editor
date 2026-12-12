@@ -26,9 +26,25 @@ import {
 } from '../simulation/spiceNetlist'
 import { Icon } from './icons'
 import { NumberField, Section, TextField } from './panels'
-import { formatQuantity } from './quantity'
+import { formatQuantity, formatTick } from './quantity'
 import { LineChart, type Cursors, type SeriesSlot } from './chart/LineChart'
 import { measure, measureBode, stabilityMargins } from '../simulation/waveform'
+import {
+  autoScale,
+  couplingShift,
+  DIVISIONS,
+  MAX_CHANNELS,
+  newChannel,
+  nextNet,
+  parseVolts,
+  sharedScale,
+  startChannels,
+  toDivisions,
+  VOLTS_PER_DIV,
+  withCoupling,
+  type Channel,
+  type Coupling,
+} from './scope'
 import { referencesFor, runsOf, withOpenTabsOnly, withRun, type Reference, type RunStore } from './simulationRuns'
 
 type Analysis = 'operating point' | 'transient' | 'bode plot'
@@ -703,22 +719,48 @@ function NetChips({ nets, shown, onToggle }: { nets: string[]; shown: Map<string
 }
 
 /**
- * The transient: the nets shown (the wave source's net and an output to start with), the plot with
- * cursors A and B, and measurements of every shown net.
+ * The transient as on an oscilloscope: the plot with cursors A and B, a card per channel (the wave
+ * source's net and an output to start with) that sets its net, volts per division, offset and
+ * coupling, and measurements of every channel shown.
  */
 function TransientResult({ trace, sourceNet, reference }: { trace: Transient; sourceNet: string; reference?: Compared<Transient> }) {
   const nets = [...trace.volts.keys()].sort(naturalCompare)
   const output = likelyOutput(nets, sourceNet)
-  const { shown, toggle } = useShownNets(output ? [sourceNet, output] : [sourceNet])
+  const [channels, setChannels] = useState<Channel[]>(() => startChannels(nets, output ? [sourceNet, output] : [sourceNet], trace.time, trace.volts))
   const [cursors, setCursors] = useState<Cursors>({})
-  const traces = [...shown].map(([net, series]) => ({ net, series, volts: trace.volts.get(net)! }))
-  // The shown nets the compared run has too.
+  const change = (slot: SeriesSlot, changes: Partial<Channel>) => setChannels(channels.map((c) => (c.slot === slot ? { ...c, ...changes } : c)))
+  const add = () => {
+    const net = nextNet(nets, channels)
+    const channel = net === undefined ? undefined : newChannel(channels, net, trace.time, trace.volts.get(net))
+    if (channel) setChannels([...channels, channel].sort((a, b) => a.slot - b.slot))
+  }
+
+  // Each channel drawn: shown, and on a net this run has. Its wave in divisions; the tooltip reads volts.
+  const drawn = channels.flatMap((channel) => {
+    const volts = channel.visible ? trace.volts.get(channel.net) : undefined
+    return volts ? [{ channel, volts, name: `CH${channel.slot} V(${channel.net})` }] : []
+  })
+  const series = drawn.map(({ channel, volts, name }) => ({
+    name,
+    values: toDivisions(channel, volts, couplingShift(channel.coupling, trace.time, volts)),
+    readout: volts,
+    slot: channel.slot,
+  }))
+  // The drawn channels the compared run has too, on the same scale.
   const compared = reference
-    ? traces.flatMap((t) => {
-        const volts = reference.data.volts.get(t.net)
-        return volts ? [{ net: t.net, series: t.series, volts, name: `V(${t.net}) · ${reference.label}` }] : []
+    ? drawn.flatMap(({ channel, name }) => {
+        const volts = reference.data.volts.get(channel.net)
+        if (!volts) return []
+        const values = toDivisions(channel, volts, couplingShift(channel.coupling, reference.data.time, volts))
+        return [{ name: `${name} · ${reference.label}`, x: reference.data.time, values, readout: volts, slot: channel.slot }]
       })
     : []
+  // Grid lines read in volts when every channel drawn shares its scale, else in divisions.
+  const shared = sharedScale(drawn.map((d) => d.channel))
+  const half = DIVISIONS / 2
+  // Where each channel has 0 V (with AC coupling: where its wave averages).
+  const levels = drawn.map(({ channel }) => ({ y: -channel.offset / channel.voltsPerDiv, slot: channel.slot }))
+
   const end = trace.time[trace.time.length - 1]
   const setCursor = (cursor: keyof Cursors, text: string) => {
     const seconds = partValue(text)
@@ -729,20 +771,60 @@ function TransientResult({ trace, sourceNet, reference }: { trace: Transient; so
   return (
     <>
       <section className="card">
-        <h3 className="card-title">Transient — {traces.map((t) => `V(${t.net})`).join(', ') || 'no nets shown'}</h3>
-        <NetChips nets={nets} shown={shown} onToggle={toggle} />
-        {traces.length > 0 && (
-          <LineChart
-            x={trace.time}
-            xUnit="s"
-            xLabel="t"
-            yUnit="V"
-            series={traces.map((t) => ({ name: `V(${t.net})`, values: t.volts, slot: t.series }))}
-            references={compared.map((c) => ({ name: c.name, x: reference!.data.time, values: c.volts, slot: c.series }))}
-            cursors={{ values: cursors, onChange: (cursor, seconds) => setCursors({ ...cursors, [cursor]: seconds }) }}
-          />
-        )}
-        <p className="muted hint">Scroll to zoom in time, drag to pan, double-click to show all. Click places cursor A, Shift+click B.</p>
+        <h3 className="card-title">Transient — {drawn.map((d) => `V(${d.channel.net})`).join(', ') || 'no channels shown'}</h3>
+        <LineChart
+          x={trace.time}
+          xUnit="s"
+          xLabel="t"
+          yUnit={shared ? 'V' : 'div'}
+          formatValue={(volts) => formatQuantity(volts, 'V')}
+          yFixed={{
+            min: -half,
+            max: half,
+            step: 1,
+            label: (div) => (shared ? formatTick(shared.offset + div * shared.voltsPerDiv) : String(div)),
+          }}
+          levels={levels}
+          series={series}
+          references={compared}
+          cursors={{ values: cursors, onChange: (cursor, seconds) => setCursors({ ...cursors, [cursor]: seconds }) }}
+        />
+        <p className="muted hint">
+          Scroll to zoom in time, drag to pan, double-click to show all. Click places cursor A, Shift+click B. The arrows on the left are each channel's 0 V.
+        </p>
+      </section>
+      <section className="card">
+        <div className="channels-head">
+          <h3 className="card-title">Channels</h3>
+          <button
+            className="header-button"
+            onClick={add}
+            disabled={channels.length >= MAX_CHANNELS}
+            title={channels.length >= MAX_CHANNELS ? `At most ${MAX_CHANNELS} channels: more colours would no longer stay apart` : 'Add a channel'}
+          >
+            <Icon name="plus" />
+            Add channel
+          </button>
+        </div>
+        <div className="channel-cards">
+          {channels.map((channel) => (
+            <ChannelCard
+              key={channel.slot}
+              channel={channel}
+              nets={nets}
+              missing={!trace.volts.has(channel.net)}
+              onChange={(changes) =>
+                changes.coupling ? change(channel.slot, withCoupling(channel, changes.coupling, trace.time, trace.volts.get(channel.net))) : change(channel.slot, changes)
+              }
+              onAutoScale={() => {
+                const volts = trace.volts.get(channel.net)
+                if (volts) change(channel.slot, autoScale(trace.time, volts, channel.coupling))
+              }}
+              onRemove={() => setChannels(channels.filter((c) => c.slot !== channel.slot))}
+            />
+          ))}
+          {channels.length === 0 && <p className="muted">No channels: add one to see a net.</p>}
+        </div>
       </section>
       <div className="card-row">
         <section className="card">
@@ -767,17 +849,17 @@ function TransientResult({ trace, sourceNet, reference }: { trace: Transient; so
           <h3 className="card-title">Measurements</h3>
           <table className="measurement-table">
             <thead>
-              <tr><th>Net</th><th>max</th><th>min</th><th>pk-pk</th><th>avg</th></tr>
+              <tr><th>Channel</th><th>max</th><th>min</th><th>pk-pk</th><th>avg</th></tr>
             </thead>
             <tbody>
               {[
-                ...traces.map((t) => ({ ...t, key: t.net, time: trace.time, reference: false })),
-                ...compared.map((c) => ({ ...c, key: c.name, net: c.name, time: reference!.data.time, reference: true })),
+                ...drawn.map((d) => ({ key: d.name, name: d.name, slot: d.channel.slot, time: trace.time, volts: d.volts, reference: false })),
+                ...compared.map((c) => ({ key: c.name, name: c.name, slot: c.slot, time: c.x, volts: c.readout, reference: true })),
               ].map((t) => {
                 const m = measure(t.time, t.volts)
                 return (
                   <tr key={t.key}>
-                    <td><span className={`line-key ${t.reference ? 'reference ' : ''}series-${t.series}`} aria-hidden="true" />{t.net}</td>
+                    <td><span className={`line-key ${t.reference ? 'reference ' : ''}series-${t.slot}`} aria-hidden="true" />{t.name}</td>
                     <td>{formatQuantity(m.max, 'V')}</td>
                     <td>{formatQuantity(m.min, 'V')}</td>
                     <td>{formatQuantity(m.peakToPeak, 'V')}</td>
@@ -790,6 +872,88 @@ function TransientResult({ trace, sourceNet, reference }: { trace: Transient; so
         </section>
       </div>
     </>
+  )
+}
+
+/** One scope channel: which net, how many volts per division, where 0 V sits, DC or AC; shown or hidden, fitted, removed. */
+function ChannelCard({
+  channel,
+  nets,
+  missing,
+  onChange,
+  onAutoScale,
+  onRemove,
+}: {
+  channel: Channel
+  nets: string[]
+  /** Its net is not in this run, e.g. after the schematic changed. */
+  missing: boolean
+  onChange: (changes: Partial<Channel>) => void
+  onAutoScale: () => void
+  onRemove: () => void
+}) {
+  const name = `CH${channel.slot}`
+  const steps = VOLTS_PER_DIV.includes(channel.voltsPerDiv) ? VOLTS_PER_DIV : [...VOLTS_PER_DIV, channel.voltsPerDiv].sort((a, b) => a - b)
+  return (
+    <div className={`channel-card series-${channel.slot}`}>
+      <div className="channel-card-head">
+        <span className={`channel-badge series-${channel.slot}`}>{name}</span>
+        <button
+          className="icon-button"
+          aria-pressed={channel.visible}
+          aria-label={channel.visible ? `Hide ${name}` : `Show ${name}`}
+          title={channel.visible ? 'Hide this channel' : 'Show this channel'}
+          onClick={() => onChange({ visible: !channel.visible })}
+        >
+          <Icon name={channel.visible ? 'eye' : 'eyeOff'} />
+        </button>
+        <span className="channel-card-spacer" />
+        <button className="channel-auto" onClick={onAutoScale} disabled={missing} title="Fit this channel's wave to the screen">
+          Auto scale
+        </button>
+        <button className="icon-button" aria-label={`Remove ${name}`} title="Remove this channel" onClick={onRemove}>
+          <Icon name="trash" />
+        </button>
+      </div>
+      <div className="channel-card-fields">
+        <label>
+          <span>Net</span>
+          <select value={channel.net} onChange={(e) => onChange({ net: e.target.value })} aria-label={`${name} net`}>
+            {missing && <option value={channel.net}>{channel.net} (not in this run)</option>}
+            {nets.map((net) => (
+              <option key={net} value={net}>{net}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span>Scale</span>
+          <select value={channel.voltsPerDiv} onChange={(e) => onChange({ voltsPerDiv: Number(e.target.value) })} aria-label={`${name} volts per division`}>
+            {steps.map((step) => (
+              <option key={step} value={step}>{formatQuantity(step, 'V')}/div</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span>Offset</span>
+          <TextField
+            value={formatQuantity(channel.offset, 'V')}
+            label={`${name} offset`}
+            placeholder="0 V"
+            onCommit={(text) => {
+              const volts = parseVolts(text)
+              if (volts !== undefined) onChange({ offset: volts })
+            }}
+          />
+        </label>
+        <label>
+          <span>Coupling</span>
+          <select value={channel.coupling} onChange={(e) => onChange({ coupling: e.target.value as Coupling })} aria-label={`${name} coupling`}>
+            <option value="dc">DC</option>
+            <option value="ac">AC</option>
+          </select>
+        </label>
+      </div>
+    </div>
   )
 }
 

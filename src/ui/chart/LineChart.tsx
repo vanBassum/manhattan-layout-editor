@@ -21,6 +21,8 @@ export interface ChartSeries {
   values: number[]
   /** A series keeps its slot while it is shown, so its colour never changes under the reader. */
   slot: SeriesSlot
+  /** What the tooltip reads, one per x, when `values` are drawn scaled, e.g. volts of a wave drawn in divisions. */
+  readout?: number[]
 }
 
 /**
@@ -69,6 +71,13 @@ interface LineChartProps {
   markers?: { x: number; label?: string; tone?: Tone }[]
   /** Arrows up or down at `x`, from `from` to `to` in y, with a label beside them, e.g. a phase margin. */
   arrows?: { x: number; from: number; to: number; label: string; tone: Tone }[]
+  /**
+   * A y-axis that stays put, as an oscilloscope's screen: from `min` to `max` with a grid line every
+   * `step`, each labelled by `label`. Without it the y-axis fits what is in view.
+   */
+  yFixed?: { min: number; max: number; step: number; label: (value: number) => string }
+  /** Small arrows on the left edge at these y, each in its series' colour, e.g. where a scope channel has 0 V; one beyond the axis sits at its edge. */
+  levels?: { y: number; slot: SeriesSlot }[]
   /** Given, clicking places cursor A and Shift+click cursor B. */
   cursors?: { values: Cursors; onChange: (cursor: keyof Cursors, x: number) => void }
   height?: number
@@ -108,6 +117,8 @@ export function LineChart({
   guides = [],
   markers = [],
   arrows = [],
+  yFixed,
+  levels = [],
   cursors,
   height = 300,
 }: LineChartProps) {
@@ -145,8 +156,13 @@ export function LineChart({
   // A flat series still needs a visible span.
   const pad = Math.max((high - low) * 0.08, Math.abs(high) * 1e-3, 1e-9)
   const padded: Range = { min: low - pad, max: high + pad }
-  const yTicks = yTickSteps ? steppedTicks({ min: low, max: high }, yTickCount, yTickSteps) : { ...niceTicks(padded, yTickCount), range: padded }
+  const yTicks = yFixed
+    ? { ticks: Array.from({ length: Math.round((yFixed.max - yFixed.min) / yFixed.step) + 1 }, (_, k) => yFixed.min + k * yFixed.step), step: yFixed.step, range: { min: yFixed.min, max: yFixed.max } }
+    : yTickSteps
+      ? steppedTicks({ min: low, max: high }, yTickCount, yTickSteps)
+      : { ...niceTicks(padded, yTickCount), range: padded }
   const yRange = yTicks.range
+  const yTickText = (value: number) => (yFixed ? yFixed.label(value) : tickLabel(value, yTicks.step))
   const toX = (value: number) => MARGIN.left + ((value - shown.min) / (shown.max - shown.min)) * (right - MARGIN.left)
   const toY = (value: number) => bottom - ((value - yRange.min) / (yRange.max - yRange.min)) * (bottom - MARGIN.top)
   const xAt = (clientX: number) => {
@@ -236,7 +252,7 @@ export function LineChart({
             <g key={`y${value}`}>
               <line className="chart-grid" x1={MARGIN.left} x2={right} y1={toY(value)} y2={toY(value)} />
               <text className="chart-tick" x={MARGIN.left - 6} y={toY(value)} textAnchor="end" dominantBaseline="middle">
-                {tickLabel(value, yTicks.step)}
+                {yTickText(value)}
               </text>
             </g>
           ))}
@@ -255,6 +271,17 @@ export function LineChart({
           <text className="chart-axis-title" x={(MARGIN.left + right) / 2} y={height - 4} textAnchor="middle">
             {xTitle}
           </text>
+          {levels.map((level) => {
+              // Off the screen, it waits at the edge it is beyond.
+              const at = toY(Math.min(yRange.max, Math.max(yRange.min, level.y)))
+              return (
+                <polygon
+                  key={`level${level.slot}`}
+                  className={`chart-level series-${level.slot}`}
+                  points={`${MARGIN.left},${at - 5} ${MARGIN.left + 7},${at} ${MARGIN.left},${at + 5}`}
+                />
+              )
+            })}
           <g clipPath={`url(#${clipId})`}>
             {series.map((s) => (
               <path
@@ -344,7 +371,7 @@ export function LineChart({
             {series.map((s) => (
               <div key={s.name}>
                 <span className={`dot-key series-${s.slot}`} aria-hidden="true" />
-                {s.name} = <strong>{valueText(s.values[hovered])}</strong>
+                {s.name} = <strong>{valueText((s.readout ?? s.values)[hovered])}</strong>
               </div>
             ))}
             {references.map((r, k) => {
@@ -353,7 +380,7 @@ export function LineChart({
                 at !== undefined && (
                   <div key={`reference ${r.name}`}>
                     <span className={`line-key reference series-${r.slot}`} aria-hidden="true" />
-                    {r.name} = <strong>{valueText(r.values[at])}</strong>
+                    {r.name} = <strong>{valueText((r.readout ?? r.values)[at])}</strong>
                   </div>
                 )
               )

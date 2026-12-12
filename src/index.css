@@ -987,6 +987,100 @@ details.card > summary.card-title {
   background: var(--panel-muted);
 }
 
+/* The transient's scope channels: a card each, with a band and badge in the channel's colour. */
+.channels-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.channels-head .card-title {
+  margin: 0;
+}
+
+.channel-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.channel-card {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--channel);
+  border-radius: 8px;
+}
+
+.channel-card.series-1,
+.channel-badge.series-1 { --channel: var(--series-1); }
+.channel-card.series-2,
+.channel-badge.series-2 { --channel: var(--series-2); }
+.channel-card.series-3,
+.channel-badge.series-3 { --channel: var(--series-3); }
+
+.channel-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.channel-card-head .icon-button {
+  width: 28px;
+  height: 28px;
+  color: var(--text-muted);
+}
+
+.channel-card-spacer {
+  flex: 1;
+}
+
+.channel-badge {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--channel);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.channel-auto {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.channel-card-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+}
+
+.channel-card-fields label {
+  display: grid;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.channel-card-fields select,
+.channel-card-fields input {
+  min-width: 0;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.chart-level {
+  stroke: none;
+}
+
+.chart-level.series-1 { fill: var(--series-1); }
+.chart-level.series-2 { fill: var(--series-2); }
+.chart-level.series-3 { fill: var(--series-3); }
+
 /* A chart with its legend to the right; the legend drops below on a narrow pane. */
 .chart {
   display: flex;
