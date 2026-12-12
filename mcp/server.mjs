@@ -1,19 +1,20 @@
 #!/usr/bin/env node
 // MCP server that lets an AI agent inspect and edit the layout open in the browser editor.
 //
-// Claude Code starts this over stdio (see .mcp.json). The editor page connects to the WebSocket
-// below; every tool call is forwarded to the page, which applies it to its own state (with undo)
+// Claude Code starts this over stdio (see .mcp.json), one per session. The editor page connects to
+// the WebSocket below, of one of them (see "Bridge to the editor page"); every tool call is forwarded to the page, which applies it to its own state (with undo)
 // and answers. The browser stays the single source of truth, so nothing here keeps layout state.
 //
 // stdout belongs to the MCP protocol: log to stderr only.
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
-import { WebSocketServer } from 'ws'
+import { WebSocket, WebSocketServer } from 'ws'
 import { z } from 'zod'
 
 // Fixed: the editor page, also the published one, connects to this port (src/agent/agentBridge.ts).
-const BRIDGE_PORT = 5174
+// MANHATTAN_BRIDGE_PORT changes it, for tests only: the editor keeps connecting to 5174.
+const BRIDGE_PORT = Number(process.env.MANHATTAN_BRIDGE_PORT) || 5174
 // Pages that may act as the editor: the local dev server, plus the published GitHub Pages site.
 // MANHATTAN_ALLOWED_ORIGINS (comma separated) replaces the published-site entry.
 const ALLOWED_ORIGINS = (process.env.MANHATTAN_ALLOWED_ORIGINS ?? 'https://vanbassum.github.io')
@@ -26,100 +27,161 @@ const REQUEST_TIMEOUT_MS = 30_000
 const log = (...args) => console.error('[manhattan-mcp]', ...args)
 
 // ---------- Bridge to the editor page ----------
+//
+// Every Claude Code session runs a server of its own, and they all share the one editor. The first
+// to get the port is the hub: the editor connects to it. The others connect to the hub as peers, on
+// PEER_PATH, and send their tool calls through it; the hub passes each to the editor and the answer
+// back. When the hub's session ends, a peer takes the port and the editor reconnects to it.
+
+const PEER_PATH = '/peer'
+// A browser page always sends an Origin; a peer, a Node process, sends none. So no page can pose as a peer.
+const isPeerRequest = (request) => request.url === PEER_PATH && !request.headers.origin
+/** How long a peer waits before trying to become the hub, or to join the new one, once its hub is gone. */
+const REJOIN_MS = 300
+/** A peer waits a little longer than the hub, so the hub's own timeout reaches it as an answer. */
+const PEER_TIMEOUT_MS = REQUEST_TIMEOUT_MS + 5_000
+
+/** 'hub' while this server holds the port, 'peer' while it works through another session's hub, else null. */
+let role = null
+/** The hub's socket, while a peer. */
+let hub = null
 
 // Every open editor tab stays connected (closing one would make it reconnect and push the other
 // out, endlessly); commands go to the tab that connected most recently.
 const editors = []
 const activeEditor = () => editors[editors.length - 1] ?? null
 let nextId = 1
+/** Requests sent to an editor or to the hub, by id, each with the socket that owes the answer. */
 const pending = new Map()
-
-// Another Claude Code session may already run this server and hold the port. Keep retrying so this
-// session takes over the editor as soon as that one exits.
-const BIND_RETRY_MS = 5_000
-let portInUse = false
 
 function startBridge() {
   const bridge = new WebSocketServer({
     host: '127.0.0.1',
     port: BRIDGE_PORT,
     // Only known pages may act as the editor: a page that connects gets to answer the agent's tool calls.
-    verifyClient: ({ origin }) => isAllowedOrigin(origin),
+    verifyClient: ({ origin, req }) => (req.url === PEER_PATH ? isPeerRequest(req) : isAllowedOrigin(origin)),
   })
   bridge.on('listening', () => {
-    portInUse = false
+    role = 'hub'
     log(`bridge listening on port ${BRIDGE_PORT}`)
   })
-  bridge.on('connection', acceptEditor)
+  bridge.on('connection', (socket, request) => (isPeerRequest(request) ? acceptPeer(socket) : acceptEditor(socket)))
   bridge.on('error', (error) => {
     if (error.code !== 'EADDRINUSE') {
       log('bridge error:', error.message)
       return
     }
-    if (!portInUse) log(`port ${BRIDGE_PORT} is in use, retrying every ${BIND_RETRY_MS / 1000} s`)
-    portInUse = true
     bridge.close()
-    setTimeout(startBridge, BIND_RETRY_MS)
+    joinHub()
   })
+}
+
+/** Connects to the server that holds the port; when that connection ends, tries to become the hub again. */
+function joinHub() {
+  const socket = new WebSocket(`ws://127.0.0.1:${BRIDGE_PORT}${PEER_PATH}`)
+  socket.on('open', () => {
+    hub = socket
+    role = 'peer'
+    log(`port ${BRIDGE_PORT} is held by another session's server; working through it`)
+  })
+  socket.on('message', settle)
+  // An error is always followed by close.
+  socket.on('error', () => {})
+  socket.on('close', () => {
+    if (hub === socket) {
+      hub = null
+      role = null
+      log('the server this one worked through has stopped; taking over or joining the next one')
+    }
+    failPending(socket, (command) => `The server of the session this one works through stopped before answering "${command}". Try again.`)
+    setTimeout(startBridge, REJOIN_MS + Math.random() * REJOIN_MS)
+  })
+}
+
+/** Settles the request an answer is for: `{id, result}` or `{id, error}`, from an editor or the hub. */
+function settle(data) {
+  let message
+  try {
+    message = JSON.parse(String(data))
+  } catch {
+    log('ignored a message that is not JSON')
+    return
+  }
+  // A request, not an answer: a server from before peers mistook this one for an editor.
+  if (message?.command !== undefined) return
+  const request = pending.get(message?.id)
+  if (!request) return
+  pending.delete(message.id)
+  clearTimeout(request.timer)
+  if (message.error) request.reject(new Error(message.error))
+  else request.resolve(message.result)
+}
+
+/** Fails every request `socket` still owes an answer to, now instead of at the timeout. */
+function failPending(socket, reason) {
+  for (const [id, request] of pending) {
+    if (request.socket !== socket) continue
+    pending.delete(id)
+    clearTimeout(request.timer)
+    request.reject(new Error(reason(request.command)))
+  }
 }
 
 function acceptEditor(socket) {
   editors.push(socket)
   log(`editor connected (${editors.length} open)`)
-  socket.on('message', (data) => {
+  socket.on('message', settle)
+  socket.on('close', () => {
+    editors.splice(editors.indexOf(socket), 1)
+    log(`editor disconnected (${editors.length} open)`)
+    failPending(socket, (command) => `The editor closed before answering "${command}".`)
+  })
+}
+
+/** Another session's server: each of its requests goes to the editor as this server's own, and the answer back to it. */
+function acceptPeer(socket) {
+  log('another session connected')
+  socket.on('message', async (data) => {
     let message
     try {
       message = JSON.parse(String(data))
     } catch {
-      log('ignored a message from the editor that is not JSON')
+      log('ignored a message from another session that is not JSON')
       return
     }
-    const request = pending.get(message?.id)
-    if (!request) return
-    pending.delete(message.id)
-    clearTimeout(request.timer)
-    if (message.error) request.reject(new Error(message.error))
-    else request.resolve(message.result)
-  })
-  socket.on('close', () => {
-    editors.splice(editors.indexOf(socket), 1)
-    log(`editor disconnected (${editors.length} open)`)
-    // Its answers will never come: fail now instead of at the timeout.
-    for (const [id, request] of pending) {
-      if (request.editor !== socket) continue
-      pending.delete(id)
-      clearTimeout(request.timer)
-      request.reject(new Error(`The editor closed before answering "${request.command}".`))
+    const { id, command, args } = message ?? {}
+    let answer
+    try {
+      answer = { id, result: await callEditor(command, args) }
+    } catch (error) {
+      answer = { id, error: error.message }
     }
+    if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(answer))
   })
+  socket.on('close', () => log('another session disconnected'))
 }
 
 startBridge()
 
 function callEditor(command, args = {}) {
-  const editor = activeEditor()
-  if (!editor && portInUse) {
-    return Promise.reject(
-      new Error(
-        `Port ${BRIDGE_PORT} is held by another Manhattan MCP server, probably from another Claude Code session, ` +
-          'so the editor talks to that one. Close that session; this server takes over within a few seconds ' +
-          'and the editor reconnects on its own.',
-      ),
-    )
+  const socket = role === 'peer' ? hub : activeEditor()
+  if (!socket && role === null) {
+    return Promise.reject(new Error('The connection to the editor is still being set up (another session may just have ended). Try again in a moment.'))
   }
-  if (!editor) {
+  if (!socket) {
     return Promise.reject(
       new Error('The layout editor is not connected. Open it in a browser (pnpm dev, http://localhost:5173) and try again.'),
     )
   }
   const id = nextId++
+  const timeout = role === 'peer' ? PEER_TIMEOUT_MS : REQUEST_TIMEOUT_MS
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       pending.delete(id)
-      reject(new Error(`The editor did not answer "${command}" within ${REQUEST_TIMEOUT_MS / 1000} s.`))
-    }, REQUEST_TIMEOUT_MS)
-    pending.set(id, { resolve, reject, timer, editor, command })
-    editor.send(JSON.stringify({ id, command, args }))
+      reject(new Error(`The editor did not answer "${command}" within ${timeout / 1000} s.`))
+    }, timeout)
+    pending.set(id, { resolve, reject, timer, socket, command })
+    socket.send(JSON.stringify({ id, command, args }))
   })
 }
 

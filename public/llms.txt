@@ -12,7 +12,9 @@ Register the MCP server, then ask the user to open or reload this site:
   `{"mcpServers": {"manhattan": {"command": "npx", "args": ["-y", "github:vanBassum/manhattan-layout-editor"]}}}`
 
 Requires Node.js 18+. The server listens on ws://127.0.0.1:5174; the page connects to it and the
-status bar shows "Agent connected". Chrome may ask the user to allow local network access.
+status bar shows "Agent connected". Several sessions can work with the editor at once: the first
+server holds the port and the others send their tool calls through it, taking over when it stops.
+Chrome may ask the user to allow local network access.
 Safari is not supported for this connection.
 
 ## Tools
