@@ -50,7 +50,9 @@ import {
   parseRightPane,
   parseSplit,
   parseLeftPanelOpen,
+  parseRightPanelOpen,
   LEFT_PANEL_KEY,
+  RIGHT_PANEL_KEY,
   RIGHT_PANE_KEY,
   SPLIT_KEY,
   PCB_GRID_KEY,
@@ -58,12 +60,13 @@ import {
   SCHEMATIC_LAYERS_KEY,
   THEME_KEY,
   usePreference,
+  type RightPane,
 } from './preferences'
 import { SchematicToolRail } from './SchematicToolRail'
 import { SimulationResults, SimulationSidebar, useSimulation } from './SimulationPanel'
-import { Icon } from './icons'
 import { RightPaneSwitch } from './RightPaneSwitch'
 import { PaneDivider } from './PaneDivider'
+import { SidePanel } from './SidePanel'
 import { useShortcuts } from './shortcuts'
 import { useDocuments } from './useDocuments'
 import { useTabs, type UndoDirection } from './useTabs'
@@ -96,6 +99,7 @@ export function App() {
   const [rightPane, setRightPane] = usePreference(RIGHT_PANE_KEY, parseRightPane)
   const [split, setSplit] = usePreference(SPLIT_KEY, parseSplit)
   const [leftPanelOpen, setLeftPanelOpen] = usePreference(LEFT_PANEL_KEY, parseLeftPanelOpen)
+  const [rightPanelOpen, setRightPanelOpen] = usePreference(RIGHT_PANEL_KEY, parseRightPanelOpen)
   const [fitRequest, setFitRequest] = useState(1)
   const refit = () => setFitRequest((n) => n + 1)
   const [error, setError] = useState(() => restoreErrors.join(' '))
@@ -473,10 +477,22 @@ export function App() {
     toggleMoveMode: () => setMoveMode((mode) => (mode === 'part' ? 'body' : 'part')),
   })
 
+  // A panel is 260 px wide, a folded one a strip; without a right pane there is no right panel at all.
+  const leftColumn = leftPanelOpen ? 'var(--panel-width)' : 'var(--strip-width)'
+  const rightColumn = rightPane === 'none' ? undefined : rightPanelOpen ? 'var(--panel-width)' : 'var(--strip-width)'
+  const workspaceColumns = [leftColumn, 'minmax(0, 1fr)', rightColumn].filter(Boolean).join(' ')
+  // The header's sides take the panels' widths where they are open, and only what their buttons need where not.
+  const headerColumns = [leftPanelOpen ? 'var(--panel-width)' : 'auto', 'minmax(0, 1fr)', rightColumn === 'var(--panel-width)' ? rightColumn : 'auto'].join(' ')
+  const changeRightPane = (pane: RightPane) => {
+    setRightPane(pane)
+    // Keys act on the schematic when the board is not in view.
+    if (pane !== 'pcb') setActivePane('schematic')
+  }
+
   return (
     <div className="app">
       {/* Same columns as the workspace below, so the project tabs start where the canvas does. */}
-      <header className={leftPanelOpen ? 'header' : 'header left-closed'}>
+      <header className="header" style={{ gridTemplateColumns: headerColumns }}>
         <div className="header-start">
           <AppMenu
             agentConnected={agentConnected}
@@ -512,15 +528,6 @@ export function App() {
             hidden
             onChange={(e) => onFileChosen(e.target.files?.[0])}
           />
-          <button
-            className="icon-button"
-            onClick={() => setLeftPanelOpen(!leftPanelOpen)}
-            title={leftPanelOpen ? 'Hide the left panel' : 'Show the left panel'}
-            aria-label={leftPanelOpen ? 'Hide the left panel' : 'Show the left panel'}
-            aria-pressed={leftPanelOpen}
-          >
-            <Icon name="sidebar" />
-          </button>
         </div>
         <ProjectTabs
           tabs={tabs.map((tab) => ({
@@ -533,13 +540,12 @@ export function App() {
           onSwitch={switchTab}
           onClose={closeTab}
         />
-        <RightPaneSwitch pane={rightPane} onChange={setRightPane} />
+        <RightPaneSwitch pane={rightPane} onChange={changeRightPane} />
       </header>
 
       {/* The simulation takes the PCB's place, sidebar included. */}
-      <div className={leftPanelOpen ? 'workspace' : 'workspace left-closed'}>
-          {leftPanelOpen && (
-          <aside className="sidebar">
+      <div className="workspace" style={{ gridTemplateColumns: workspaceColumns }}>
+        <SidePanel side="left" title="Schematic" open={leftPanelOpen} onOpenChange={setLeftPanelOpen}>
             {/* The schematic panel has the most room, so the shared list lives here and takes the rest of its height. */}
             <Section title={`Components (${schematicNetlist.components.length})`} fill>
               <ComponentList
@@ -568,8 +574,7 @@ export function App() {
                 onUpdatePcb={updatePcb}
               />
             </Section>
-          </aside>
-          )}
+        </SidePanel>
 
         <main className="canvas-area">
           <CanvasBanners
@@ -587,7 +592,7 @@ export function App() {
             onUpdatePcb={updatePcb}
           />
           <div className="canvas-panes">
-            <section className="canvas-pane" style={{ flexGrow: split }} onPointerDownCapture={() => setActivePane('schematic')}>
+            <section className="canvas-pane" style={{ flexGrow: rightPane === 'none' ? 1 : split }} onPointerDownCapture={() => setActivePane('schematic')}>
               <SchematicToolRail
                 tool={schematicTool}
                 onToolChange={setSchematicTool}
@@ -622,8 +627,8 @@ export function App() {
                 </p>
               )}
             </section>
-            <PaneDivider share={split} onChange={setSplit} />
-            {rightPane === 'simulation' ? (
+            {rightPane !== 'none' && <PaneDivider share={split} onChange={setSplit} />}
+            {rightPane === 'none' ? null : rightPane === 'simulation' ? (
               <section className="canvas-pane" style={{ flexGrow: 1 - split }}>
                 <div className="simulation-frame">
                   <SimulationResults session={simulationSession} />
@@ -671,7 +676,7 @@ export function App() {
         </main>
 
         {rightPane === 'simulation' && (
-          <aside className="sidebar">
+          <SidePanel side="right" title="Simulation" open={rightPanelOpen} onOpenChange={setRightPanelOpen}>
             <SimulationSidebar
               session={simulationSession}
               netlist={schematicNets.netlist}
@@ -679,10 +684,10 @@ export function App() {
               simulation={simulation}
               onChange={changeSimulation}
             />
-          </aside>
+          </SidePanel>
         )}
         {rightPane === 'pcb' && (
-          <aside className="sidebar">
+          <SidePanel side="right" title="PCB" open={rightPanelOpen} onOpenChange={setRightPanelOpen}>
             <Section title="Placement">
               <SelectionDetails
                 netlist={builtNetlist}
@@ -703,7 +708,7 @@ export function App() {
                 netsSplit={splitNets.size}
               />
             </Section>
-          </aside>
+          </SidePanel>
         )}
       </div>
 

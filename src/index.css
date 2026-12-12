@@ -1,4 +1,7 @@
 :root {
+  /* A side panel, and the strip it folds into. */
+  --panel-width: 260px;
+  --strip-width: 28px;
   --bg: #eef0f3;
   --panel: #ffffff;
   --panel-muted: #f6f7f9;
@@ -150,12 +153,12 @@ input:focus-visible {
 
 /*
  * Columns and padding match .workspace, so the menu buttons span the left panel, the project tabs
- * line up with the canvas and the view switch spans the right panel. A view without a panel on
- * one side gives that side only the room its buttons need.
+ * line up with the canvas and the view switch spans the right panel. A side whose panel is folded
+ * or gone gives its buttons only the room they need. The app sets the columns of both.
  */
 .header {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr) 260px;
+  grid-template-columns: var(--panel-width) minmax(0, 1fr) var(--panel-width);
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
@@ -188,19 +191,75 @@ input:focus-visible {
 /* Schematic panel left; right, the panel of what the right pane shows (PCB or simulation). */
 .workspace {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr) 260px;
+  grid-template-columns: var(--panel-width) minmax(0, 1fr) var(--panel-width);
   gap: 8px;
   padding: 8px;
   min-height: 0;
 }
 
-/* With the left panel folded away the canvas takes its room; the header's left side keeps only its buttons. */
-.workspace.left-closed {
-  grid-template-columns: minmax(0, 1fr) 260px;
+/* A side panel's head: its title, and the button that folds it towards its edge. */
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 0 2px 0 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
-.header.left-closed {
-  grid-template-columns: auto minmax(0, 1fr) 260px;
+.sidebar-head.right {
+  flex-direction: row-reverse;
+  padding: 0 10px 0 2px;
+}
+
+.sidebar-head-title {
+  flex: 1;
+}
+
+.sidebar-head.right .sidebar-head-title {
+  text-align: right;
+}
+
+.sidebar-head .icon-button {
+  width: 26px;
+  height: 26px;
+  border: none;
+  background: none;
+}
+
+/* A folded side panel: a strip the height of the workspace that opens it again. */
+.sidebar-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-height: 0;
+  padding: 8px 0;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.sidebar-strip:hover {
+  color: var(--accent);
+}
+
+.sidebar-strip-title {
+  writing-mode: vertical-rl;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sidebar-strip.left .sidebar-strip-title {
+  transform: rotate(180deg);
 }
 
 /* Segmented PCB layout / Simulation toggle in the header. */
@@ -219,6 +278,7 @@ input:focus-visible {
   gap: 6px;
   height: 28px;
   padding: 0 10px;
+  white-space: nowrap;
   border: none;
   border-radius: 0;
   background: transparent;

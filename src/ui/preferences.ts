@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { SHOWN, type LayerView } from './layers'
 import { GRID_LINES_PER_MAJOR_OPTIONS } from './panels'
 
-/** What the pane beside the schematic shows: the board, or the simulation of the schematic. */
-export type RightPane = 'pcb' | 'simulation'
+/** What the pane beside the schematic shows: the board, the simulation of the schematic, or nothing, so the schematic has the width. */
+export type RightPane = 'pcb' | 'simulation' | 'none'
 export type Theme = 'light' | 'dark'
 
 // Layer visibility is a per-browser view preference, deliberately not part of the project.
@@ -15,6 +15,7 @@ export const THEME_KEY = 'manhattan-layout-editor/theme'
 export const RIGHT_PANE_KEY = 'manhattan-layout-editor/right-pane'
 export const SPLIT_KEY = 'manhattan-layout-editor/split'
 export const LEFT_PANEL_KEY = 'manhattan-layout-editor/left-panel'
+export const RIGHT_PANEL_KEY = 'manhattan-layout-editor/right-panel'
 
 /** How far the divider between the schematic and the right pane may go, as the schematic's share of the width. */
 export const SPLIT_RANGE = { min: 0.15, max: 0.85 }
@@ -59,8 +60,11 @@ export function parseLeftPanelOpen(stored: string | null): boolean {
   return stored !== 'false'
 }
 
+/** Whether the right panel (the PCB's or the simulation's settings) is shown; open unless it was folded away. */
+export const parseRightPanelOpen = parseLeftPanelOpen
+
 export function parseRightPane(stored: string | null): RightPane {
-  return stored === 'simulation' ? 'simulation' : 'pcb'
+  return stored === 'simulation' || stored === 'none' ? stored : 'pcb'
 }
 
 /** The schematic's stored share of the width, kept within SPLIT_RANGE; half when none was stored. */

@@ -48,6 +48,7 @@ describe('parseGridLinesPerMajor', () => {
 describe('parseRightPane', () => {
   it('takes the simulation when stored and shows the board otherwise', () => {
     expect(parseRightPane('simulation')).toBe('simulation')
+    expect(parseRightPane('none')).toBe('none')
     expect(parseRightPane('layout')).toBe('pcb')
     expect(parseRightPane(null)).toBe('pcb')
   })
