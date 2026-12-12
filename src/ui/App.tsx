@@ -124,6 +124,7 @@ export function App() {
     switchTab,
     openInNewTab,
     newProject,
+    duplicateTab,
     closeSavedTab,
     updateProject,
     beginEdit,
@@ -212,6 +213,7 @@ export function App() {
       tabs: tabsRef.current.map((t) => ({ id: t.id, name: tabName(t.id) })),
       shownId: activeIdRef.current,
       tab: agentTab,
+      duplicate: duplicateTab,
     })
 
   useEffect(
@@ -484,6 +486,7 @@ export function App() {
             onSave={() => saveTab(activeId)}
             onSaveAs={() => saveTab(activeId, true)}
             onOpenInNewTab={openInNewTab}
+            onDuplicate={() => duplicateTab(activeIdRef.current)}
             onImportNetlist={() => fileInputRef.current!.click()}
             onExportSvg={exportLayout}
             onExportDxf={exportLayoutDxf}

@@ -476,6 +476,13 @@ forward(
   },
 )
 
+forward(
+  'duplicate_project',
+  'Opens a copy of a project tab, as it is now, in a new tab, which the editor then shows: a project of its own ' +
+    'called "<name> (copy)", saved nowhere, with no undo history. Returns the new tab\'s id and name; pass it as ' +
+    '"project" to work on the copy.',
+)
+
 forward('undo', 'Undoes the last layout change (the same history as Ctrl+Z in the editor).')
 forward('redo', 'Redoes the last undone layout change.')
 

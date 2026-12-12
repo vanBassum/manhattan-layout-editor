@@ -6,8 +6,12 @@ import { AGENT_COMMANDS, agentTargetId, runAgentCommand, type AgentEditor, type 
 import example from '../examples/Astable multivibrator.json?raw'
 import { emptyProject, projectFromFile } from '../documents/projectFormat'
 
+const noDuplicate = () => {
+  throw new Error('nothing to duplicate here')
+}
+
 /** An editor with `tab` as its only, shown tab. */
-const editorWith = (tab: AgentTab): AgentEditor => ({ tabs: [{ id: 't1', name: 'Test' }], shownId: 't1', tab: () => tab })
+const editorWith = (tab: AgentTab): AgentEditor => ({ tabs: [{ id: 't1', name: 'Test' }], shownId: 't1', tab: () => tab, duplicate: noDuplicate })
 
 const serverTools = [...server.matchAll(/(?:forward|registerTool)\(\s*'([a-z_]+)'/g)].map((m) => m[1])
 
@@ -31,6 +35,7 @@ describe('agent commands', () => {
       tab: () => {
         throw new Error('list_projects works on no tab')
       },
+      duplicate: noDuplicate,
     }
     expect(runAgentCommand('list_projects', {}, editor)).toEqual({
       projects: [
@@ -40,9 +45,24 @@ describe('agent commands', () => {
     })
   })
 
+  it('duplicate the tab "project" names, else the shown one, and answer with the new tab', () => {
+    const duplicated: string[] = []
+    const editor: AgentEditor = {
+      tabs: [{ id: 'a1', name: 'Amp' }, { id: 'b2', name: 'Buffer' }],
+      shownId: 'b2',
+      tab: () => {
+        throw new Error('duplicate_project works on the editor')
+      },
+      duplicate: (id) => (duplicated.push(id), { id: 'c3', name: 'copy' }),
+    }
+    expect(runAgentCommand('duplicate_project', { project: 'Amp' }, editor)).toEqual({ project: { id: 'c3', name: 'copy' } })
+    runAgentCommand('duplicate_project', {}, editor)
+    expect(duplicated).toEqual(['a1', 'b2'])
+  })
+
   it('work on the tab their "project" argument names', () => {
     const tabs: Record<string, AgentTab> = { a1: { project: projectFromFile(example) } as AgentTab, b2: { project: emptyProject() } as AgentTab }
-    const editor: AgentEditor = { tabs: [{ id: 'a1', name: 'Amp' }, { id: 'b2', name: 'Buffer' }], shownId: 'b2', tab: (id) => tabs[id] }
+    const editor: AgentEditor = { tabs: [{ id: 'a1', name: 'Amp' }, { id: 'b2', name: 'Buffer' }], shownId: 'b2', tab: (id) => tabs[id], duplicate: noDuplicate }
     const parts = (result: unknown) => (result as { parts: unknown[] }).parts.length
     expect(parts(runAgentCommand('get_definitions', { project: 'amp' }, editor))).toBeGreaterThan(0)
     expect(parts(runAgentCommand('get_definitions', {}, editor))).toBe(0)

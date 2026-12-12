@@ -17,7 +17,7 @@ Safari is not supported for this connection.
 
 ## Tools
 
-- Projects: list_projects.
+- Projects: list_projects, duplicate_project (a copy in a new tab).
 - PCB layout: get_layout, screenshot, move_component, set_lead_end, reset_leads, set_island,
   move_island, batch (several edits as one undo step), set_resistor_footprint, set_footprint (any
   footprint for chosen parts, or null for the netlist footprint).

@@ -31,6 +31,7 @@ interface AppMenuProps {
   onSave: () => void
   onSaveAs: () => void
   onOpenInNewTab: (project: Project, name: string) => void
+  onDuplicate: () => void
   onImportNetlist: () => void
   onExportSvg: () => void
   onExportDxf: () => void
@@ -71,6 +72,9 @@ export function AppMenu(props: AppMenuProps) {
           </button>
           <button onClick={props.onSaveAs} title="Save under another name or somewhere else; the tab continues there">
             <Icon name="save" />Save as…<kbd>Ctrl+Shift+S</kbd>
+          </button>
+          <button onClick={props.onDuplicate} title="A copy of this tab's project, as it is now, in a new tab; save it to keep it">
+            <Icon name="newFile" />Duplicate
           </button>
           <MenuGroup icon="sample" label="Examples">
             {EXAMPLES.map((example) => (

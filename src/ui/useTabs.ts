@@ -172,6 +172,16 @@ export function useTabs(onEnterTab: () => void) {
 
   const newProject = () => openInNewTab(emptyProject(projectRef.current.settings), UNTITLED)
 
+  /**
+   * A copy of tab `id`'s project as it is now, in a new tab that is shown: a project of its own (its
+   * own guid), saved nowhere, with no undo history. Returns the new tab.
+   */
+  const duplicateTab = (id: string): { id: string; name: string } => {
+    const tab = { id: newTabId(), name: `${tabName(id)} (copy)` }
+    addTab({ ...shownProject(id), guid: crypto.randomUUID() }, tab)
+    return tab
+  }
+
   /** Closes tab `id` without asking: its unsaved changes are lost. */
   const closeSavedTab = (id: string) => {
     // The latest tabs: the question whether to save first may have taken a while.
@@ -238,6 +248,7 @@ export function useTabs(onEnterTab: () => void) {
     openInNewTab,
     openDocumentInNewTab,
     newProject,
+    duplicateTab,
     closeSavedTab,
     updateProject,
     beginEdit,

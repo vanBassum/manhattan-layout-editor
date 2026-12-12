@@ -1,5 +1,5 @@
 // Runs an AI agent's command, as forwarded by the MCP server (mcp/server.mjs) through agentBridge:
-// list_projects on the editor, every other one on one project tab. Every tool of the server is a
+// list_projects and duplicate_project on the editor, every other one on one project tab. Every tool of the server is a
 // command here.
 
 import {
@@ -55,6 +55,8 @@ export interface AgentEditor {
   tabs: { id: string; name: string }[]
   shownId: string
   tab: (id: string) => AgentTab
+  /** Opens a copy of tab `id`'s project in a new tab, which is then shown; returns the new tab. */
+  duplicate: (id: string) => { id: string; name: string }
 }
 
 /** The tab a command is for: its "project" argument, a tab id or name, else the shown tab. */
@@ -192,10 +194,11 @@ const listProjects = (editor: AgentEditor) => ({
 })
 
 /** The commands this module runs; the MCP server offers the same ones (see agentDispatch.test.ts). */
-export const AGENT_COMMANDS = ['list_projects', ...Object.keys(COMMANDS)]
+export const AGENT_COMMANDS = ['list_projects', 'duplicate_project', ...Object.keys(COMMANDS)]
 
 export function runAgentCommand(command: string, args: Args, editor: AgentEditor): unknown {
   if (command === 'list_projects') return listProjects(editor)
+  if (command === 'duplicate_project') return { project: editor.duplicate(agentTargetId(editor.tabs, editor.shownId, args.project)) }
   if (!Object.hasOwn(COMMANDS, command)) throw new Error(`Unknown command "${command}"`)
   const tab = editor.tab(agentTargetId(editor.tabs, editor.shownId, args.project))
   return COMMANDS[command](tab, args)
