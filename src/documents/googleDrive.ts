@@ -15,6 +15,8 @@ const SCOPES = ['https://www.googleapis.com/auth/drive.file']
 const SIGN_IN_SCRIPT = 'https://accounts.google.com/gsi/client'
 const API = 'https://www.googleapis.com'
 const TOKEN_KEY = 'manhattan-layout-editor/drive-token'
+/** The Google account last signed in with, so signing in again goes without choosing it. */
+const ACCOUNT_KEY = 'manhattan-layout-editor/drive-account'
 const SIGN_IN_CHECK_MS = 30_000
 
 interface TokenResponse {
@@ -29,6 +31,10 @@ interface GoogleOAuth {
   initTokenClient(config: {
     client_id: string
     scope: string
+    /** Empty: Google asks for consent only the first time, after that the window closes by itself. */
+    prompt?: string
+    /** The account to sign in with, by e-mail address, so Google does not ask which. */
+    login_hint?: string
     callback: (response: TokenResponse) => void
     error_callback: (error: { type: string; message?: string }) => void
   }): { requestAccessToken(): void }
@@ -48,7 +54,8 @@ interface StoredToken {
 }
 
 // The token is in localStorage so all browser tabs share one sign-in, and a reload keeps it. Google
-// gives browser apps no refresh token: after an hour the user signs in again with a click.
+// gives browser apps no refresh token: after an hour the next Drive action signs in again. With the
+// account remembered and consent already given, that is a window that opens and closes by itself.
 function readToken(): StoredToken | null {
   try {
     return JSON.parse(localStorage.getItem(TOKEN_KEY) ?? 'null') as StoredToken | null
@@ -83,6 +90,23 @@ export function onSignInChange(listener: () => void) {
   return () => void signInListeners.delete(listener)
 }
 
+function readAccount(): string | undefined {
+  try {
+    return localStorage.getItem(ACCOUNT_KEY) ?? undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Remembers which account `token` belongs to, for the next sign-in; without it that sign-in just asks. */
+async function rememberAccount(token: string) {
+  try {
+    const response = await fetch(`${API}/drive/v3/about?fields=user(emailAddress)`, { headers: { Authorization: `Bearer ${token}` } })
+    const email = response.ok ? ((await response.json()) as { user?: { emailAddress?: string } }).user?.emailAddress : undefined
+    if (email) localStorage.setItem(ACCOUNT_KEY, email)
+  } catch {}
+}
+
 function forgetToken() {
   try {
     localStorage.removeItem(TOKEN_KEY)
@@ -111,11 +135,14 @@ function loadSignInScript(): Promise<GoogleOAuth> {
 export async function signIn() {
   if (!CLIENT_ID) throw new Error('this build has no Google client id')
   const oauth = await loadSignInScript()
+  const hint = readAccount()
   const response = await new Promise<TokenResponse>((resolve, reject) =>
     oauth
       .initTokenClient({
         client_id: CLIENT_ID,
         scope: SCOPES.join(' '),
+        prompt: '',
+        ...(hint ? { login_hint: hint } : {}),
         callback: resolve,
         error_callback: (error) => reject(new Error(error.message ?? error.type)),
       })
@@ -128,11 +155,15 @@ export async function signIn() {
   const token: StoredToken = { accessToken: response.access_token, expiresAt: Date.now() + (response.expires_in - 60) * 1000, scope: response.scope }
   localStorage.setItem(TOKEN_KEY, JSON.stringify(token))
   notifySignIn()
+  void rememberAccount(token.accessToken)
 }
 
-/** Forgets the token here and tells Google to revoke it. */
+/** Forgets the token and the account here and tells Google to revoke it: the next sign-in asks again. */
 export function signOut() {
   const token = readToken()?.accessToken
+  try {
+    localStorage.removeItem(ACCOUNT_KEY)
+  } catch {}
   forgetToken()
   if (token) fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(token)}`, { method: 'POST' }).catch(() => {})
 }
