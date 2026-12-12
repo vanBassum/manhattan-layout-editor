@@ -1,4 +1,5 @@
 import { BUILD_STYLES, findBuildStyle } from '../model/buildStyles'
+import { HelpHint } from './HelpHint'
 import { Icon } from './icons'
 import { Section } from './panels'
 import type { Rect, Settings } from '../model/types'
@@ -36,16 +37,16 @@ export function PcbSettings({ settings, onChange, onResetToGrid, boardSize }: Pc
   return (
     <Section title="Board settings">
       <div className="settings">
-        <label title={buildStyle.description}>
-          Build style
-          <select value={settings.buildStyle} title={buildStyle.description} onChange={(e) => onChange({ buildStyle: findBuildStyle(e.target.value).id })}>
+        <label>
+          <HelpHint help={{ title: buildStyle.label, icon: 'grid', text: buildStyle.description }}>Build style</HelpHint>
+          <select value={settings.buildStyle} onChange={(e) => onChange({ buildStyle: findBuildStyle(e.target.value).id })}>
             {BUILD_STYLES.map((s) => (
               <option key={s.id} value={s.id} title={s.description}>{s.label}</option>
             ))}
           </select>
         </label>
         <label>
-          Snap
+          <HelpHint help={{ title: 'Snap', text: 'Parts and leads moved by hand land on multiples of this step; off places them freely.' }}>Snap</HelpHint>
           <select value={settings.snap} onChange={(e) => onChange({ snap: Number(e.target.value) })}>
             {SNAP_OPTIONS.map((s) => (
               <option key={s} value={s}>{s === 0 ? 'off' : `${s} mm`}</option>
@@ -53,7 +54,7 @@ export function PcbSettings({ settings, onChange, onResetToGrid, boardSize }: Pc
           </select>
         </label>
         <label>
-          Isolation
+          <HelpHint help={{ title: 'Isolation', text: 'The narrowest copper gap between two nets. The design rule check marks nets closer than this.' }}>Isolation</HelpHint>
           <MmInput value={settings.isolation} min={0.05} step={0.05} onChange={(isolation) => onChange({ isolation })} />
         </label>
         <button className="reset-grid" onClick={onResetToGrid}><Icon name="grid" />Reset to grid</button>

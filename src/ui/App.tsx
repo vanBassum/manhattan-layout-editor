@@ -48,9 +48,10 @@ import {
   parseGridLinesPerMajor,
   parseLayerViews,
   parseTheme,
-  parseRightPanelOpen,
+  parsePanelOpen,
   parseView,
   RIGHT_PANEL_KEY,
+  LEFT_PANEL_KEY,
   VIEW_KEY,
   PCB_GRID_KEY,
   SCHEMATIC_GRID_KEY,
@@ -101,7 +102,8 @@ export function App() {
     setShownViews((views) => (views.has(next) ? views : new Set([...views, next])))
   }
   const activePane: Pane | undefined = view === 'schematic' ? 'schematic' : view === 'pcb' ? 'layout' : undefined
-  const [rightPanelOpen, setRightPanelOpen] = usePreference(RIGHT_PANEL_KEY, parseRightPanelOpen)
+  const [rightPanelOpen, setRightPanelOpen] = usePreference(RIGHT_PANEL_KEY, parsePanelOpen)
+  const [leftPanelOpen, setLeftPanelOpen] = usePreference(LEFT_PANEL_KEY, parsePanelOpen)
   const [fitRequest, setFitRequest] = useState(1)
   const refit = () => setFitRequest((n) => n + 1)
   const [error, setError] = useState(() => restoreErrors.join(' '))
@@ -480,7 +482,18 @@ export function App() {
     toggleMoveMode: () => setMoveMode((mode) => (mode === 'part' ? 'body' : 'part')),
   })
 
-  const workspaceColumns = `var(--view-bar-width) minmax(0, 1fr) ${rightPanelOpen ? 'var(--panel-width)' : 'var(--strip-width)'}`
+  // The simulation has no list on the left: its sources and models are its settings, on the right.
+  const hasLeftPanel = view !== 'simulation'
+  // The parts of the view shown: the PCB lists the parts it was built from.
+  const componentsShown = view === 'pcb' ? builtNetlist : schematicNetlist
+  const workspaceColumns = [
+    'var(--view-bar-width)',
+    hasLeftPanel && (leftPanelOpen ? 'var(--list-width)' : 'var(--strip-width)'),
+    'minmax(0, 1fr)',
+    rightPanelOpen ? 'var(--panel-width)' : 'var(--strip-width)',
+  ]
+    .filter(Boolean)
+    .join(' ')
   // A single part selected shows its operating point, once one ran for the schematic as it is.
   const selectedPart = selection?.kind === 'part' ? schematicNetlist.components.find((c) => c.ref === selection.ref) : undefined
   const selectedReadings = selectedPart && simulationSession.operatingPoint ? probePart(selectedPart, simulationSession.operatingPoint) : undefined
@@ -492,7 +505,6 @@ export function App() {
           <AppMenu
             agentConnected={agentConnected}
             signedIn={signedIn}
-            theme={theme}
             onNewProject={newProject}
             onOpen={showOpenDialog}
             onSave={() => saveTab(activeId)}
@@ -503,7 +515,6 @@ export function App() {
             onExportSvg={exportLayout}
             onExportDxf={exportLayoutDxf}
             onCopyShareLink={copyShareLink}
-            onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
             onShowAiHelp={() => setShowAiHelp(true)}
             onShowHelp={() => setShowHelp(true)}
             onSignIn={signInToGoogle}
@@ -539,7 +550,17 @@ export function App() {
 
       {/* The views on the left, the view shown in the middle, and its settings on the right. */}
       <div className="workspace" style={{ gridTemplateColumns: workspaceColumns }}>
-        <ViewBar view={view} onChange={changeView} />
+        <ViewBar view={view} onChange={changeView} theme={theme} onThemeChange={setTheme} />
+        {hasLeftPanel && (
+          <SidePanel side="left" title="Components" detail={componentsShown.components.length} open={leftPanelOpen} onOpenChange={setLeftPanelOpen}>
+            <ComponentList
+              netlist={componentsShown}
+              selection={selection}
+              onSelect={setSelection}
+              pcb={view === 'pcb' ? { refsWithIssues: pinIssues.refsWithIssues, onChangeFootprint: openFootprintDialog } : undefined}
+            />
+          </SidePanel>
+        )}
 
         <main className="canvas-area">
           <CanvasBanners
@@ -654,26 +675,17 @@ export function App() {
               />
             </Section>
             {selectedReadings && selectedReadings.length > 0 && (
-              <Section title="Operating point">
+              <Section title="Operating point" help={{ title: 'Operating point', icon: 'wave', text: "The selected part's DC voltages and currents, from the last operating point run. The Probe tool shows them for any part or wire." }}>
                 <ReadingRows rows={selectedReadings} />
               </Section>
             )}
-            <Section title="Electrical check">
+            <Section title="Electrical check" help={{ title: 'Electrical check', icon: 'schematic', text: 'Nets shorted together, pins left open, and pins of the schematic the PCB does not have yet. Mark a pin with a no-connect cross when it is open on purpose.' }}>
               <SchematicCheck
                 shorts={schematicNets.conflicts.map((c) => c.names)}
                 openPins={schematicOpenPins}
                 wiredNoConnects={schematicWiredNoConnects}
                 pinsNotInPcb={pinsNotInPcb}
                 onUpdatePcb={updatePcb}
-              />
-            </Section>
-            {/* The list takes the rest of the panel's height. */}
-            <Section title={`Components (${schematicNetlist.components.length})`} fill>
-              <ComponentList
-                netlist={schematicNetlist}
-                selection={selection}
-                onSelect={setSelection}
-                pcb={{ refsWithIssues: pinIssues.refsWithIssues, onChangeFootprint: openFootprintDialog }}
               />
             </Section>
           </SidePanel>
@@ -701,7 +713,7 @@ export function App() {
               />
             </Section>
             <PcbSettings settings={settings} onChange={setSettings} onResetToGrid={resetToGrid} boardSize={boardSize} />
-            <Section title="Design rule check">
+            <Section title="Design rule check" help={{ title: 'Design rule check', icon: 'grid', text: 'Open and shorted pins on the board, nets closer than the isolation, and nets split into separate islands.' }}>
               <Validation
                 components={netlist.components.length}
                 nets={netlist.nets.length}

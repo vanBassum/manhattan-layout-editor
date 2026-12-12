@@ -22,6 +22,7 @@ import {
   type SpiceCircuit,
   type Transient,
 } from '../simulation/spiceNetlist'
+import { HelpHint } from './HelpHint'
 import { Icon } from './icons'
 import { NumberField, Section, TextField } from './panels'
 import { formatQuantity } from './quantity'
@@ -253,6 +254,11 @@ export function SimulationSidebar({ session, netlist, definitions, simulation, o
       </Section>
       <Section
         title={`Sources (${sources.length})`}
+        help={{
+          title: 'Sources',
+          icon: 'bolt',
+          text: 'Voltages on nets against ground: DC to power the circuit, a square or sine wave as its input. The slowest wave sets a transient\'s length and is the Bode plot\'s input.',
+        }}
         action={
           <button
             className="section-action"
@@ -348,8 +354,8 @@ export function SimulationResults({ session }: { session: SimulationSession }) {
         </select>
       </label>
       {run && tab !== 'operating point' && references.length > 0 && (
-        <label className="toolbar-field" title="Lay another run over this one, dashed: the run before, or another tab's">
-          Compare
+        <label className="toolbar-field">
+          <HelpHint help={{ title: 'Compare', text: "Lays another run over this one, dashed: the run before this one, or another analysis' run." }}>Compare</HelpHint>
           <select value={reference?.key ?? ''} onChange={(e) => session.compareWith(e.target.value || undefined)}>
             <option value="">nothing</option>
             {references.map((r) => (
@@ -411,7 +417,15 @@ function TransientRangeFields({ simulation, onChange }: { simulation: Simulation
   return (
     <div className="range-fields">
       <label>
-        <span>Stop</span>
+        <HelpHint
+          help={{
+            title: 'Stop time',
+            icon: 'wave',
+            text: 'How long the transient runs. Left empty, it runs five periods of the slowest wave source.',
+          }}
+        >
+          Stop
+        </HelpHint>
         <TextField
           value={range ? formatQuantity(range.stopSeconds, 's') : ''}
           label="Stop time"
@@ -420,7 +434,14 @@ function TransientRangeFields({ simulation, onChange }: { simulation: Simulation
         />
       </label>
       <label>
-        <span>Max step</span>
+        <HelpHint
+          help={{
+            title: 'Largest time step',
+            text: 'The longest step the simulator may take; smaller shows fast edges and ringing better but runs longer. Left empty, it follows from the fastest wave source. Needs a stop time.',
+          }}
+        >
+          Max step
+        </HelpHint>
         <TextField
           value={range?.stepSeconds ? formatQuantity(range.stepSeconds, 's') : ''}
           label="Largest time step"
@@ -504,8 +525,18 @@ function LoopBreakField({ netlist, simulation, onChange }: { netlist: Netlist; s
     onChange(chosen ? { ...rest, loopBreak: { ref: chosen.ref, pin: chosen.pin } } : rest)
   }
   return (
-    <label className="loop-break" title="A pin the whole feedback loop passes through, e.g. the base of the input transistor the feedback drives">
-      <span className="field-label">Loop gain: break the loop at</span>
+    <label className="loop-break">
+      <span className="field-label">
+        <HelpHint
+          help={{
+            title: 'Loop gain',
+            icon: 'wave',
+            text: 'The plot breaks the feedback loop at this pin and measures the gain around it, with its gain and phase margins. Pick a pin the whole loop passes through, e.g. the base of the input transistor the feedback drives.',
+          }}
+        >
+          Break the loop at
+        </HelpHint>
+      </span>
       <select value={value} aria-label="Break the loop at" onChange={(e) => change(e.target.value)}>
         <option value="">No loop gain</option>
         {current && !pins.some((p) => p.key === value) && <option value={value}>{current.ref} pin {current.pin} (gone)</option>}
@@ -579,7 +610,10 @@ function Trimmers({ trimmers, simulation, onChange }: TrimmersProps) {
   if (trimmers.length === 0) return null
   const setPosition = (ref: string, position: number) => onChange({ ...simulation, trimmers: { ...simulation.trimmers, [ref]: position } })
   return (
-    <Section title={`Trimmers (${trimmers.length})`}>
+    <Section
+      title={`Trimmers (${trimmers.length})`}
+      help={{ title: 'Trimmers', text: "Where each trimmer's wiper stands, from one end to the other, for every analysis." }}
+    >
       <ul className="trimmer-list">
         {trimmers.map((trimmer) => (
           <TrimmerRow key={trimmer.ref} trimmer={trimmer} position={simulation.trimmers?.[trimmer.ref]} onCommit={(p) => setPosition(trimmer.ref, p)} />
@@ -629,7 +663,10 @@ function Models({ netlist, simulation, onChange }: { netlist: Netlist; simulatio
     onChange({ ...simulation, models: text.trim() ? { ...others, [value]: text } : others })
   }
   return (
-    <Section title={`Models (${needed.size})`}>
+    <Section
+      title={`Models (${needed.size})`}
+      help={{ title: 'Models', text: 'The SPICE model each semiconductor value runs with. A value without a model cannot be simulated; paste one from the maker\'s data sheet or site.' }}
+    >
       <ul className="model-list">
         {[...needed].map(([value, refs]) => (
           <li key={value}>

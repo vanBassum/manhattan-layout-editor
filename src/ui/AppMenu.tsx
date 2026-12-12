@@ -3,7 +3,6 @@ import { EXAMPLES } from '../documents/examples'
 import { driveConfigured, signOut } from '../documents/googleDrive'
 import type { Project } from '../model/types'
 import { Icon, type IconName } from './icons'
-import type { Theme } from './preferences'
 import { useDropdown } from './useDropdown'
 
 /** A submenu of the main menu. It opens on hover, or on a click (keyboard, touch), which must not close the menu. */
@@ -25,7 +24,6 @@ function MenuGroup({ icon, label, children }: { icon: IconName; label: string; c
 interface AppMenuProps {
   agentConnected: boolean
   signedIn: boolean
-  theme: Theme
   onNewProject: () => void
   onOpen: () => void
   onSave: () => void
@@ -36,7 +34,6 @@ interface AppMenuProps {
   onExportSvg: () => void
   onExportDxf: () => void
   onCopyShareLink: () => void
-  onToggleTheme: () => void
   onShowAiHelp: () => void
   onShowHelp: () => void
   onSignIn: () => void
@@ -44,7 +41,7 @@ interface AppMenuProps {
 
 /** The header's Menu button and its list; picking an entry closes it. */
 export function AppMenu(props: AppMenuProps) {
-  const { agentConnected, signedIn, theme } = props
+  const { agentConnected, signedIn } = props
   const { open, setOpen, menuRef } = useDropdown()
   return (
     <div className="menu" ref={menuRef}>
@@ -92,12 +89,6 @@ export function AppMenu(props: AppMenuProps) {
             </button>
             <button onClick={props.onCopyShareLink} title="Copy a link that holds this whole project; opening it gives a copy in a new tab">
               <Icon name="link" />Copy share link
-            </button>
-          </MenuGroup>
-          <MenuGroup icon="settings" label="Settings">
-            <button onClick={props.onToggleTheme}>
-              <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
-              {theme === 'dark' ? 'Light mode' : 'Dark mode'}
             </button>
           </MenuGroup>
           <MenuGroup icon="help" label="Help">

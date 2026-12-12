@@ -1,7 +1,8 @@
 :root {
   /* The bar of views on the left; the settings panel on the right, and the strip it folds into. */
-  --view-bar-width: 72px;
-  --panel-width: 300px;
+  --view-bar-width: 48px;
+  --list-width: 248px;
+  --panel-width: 320px;
   --strip-width: 28px;
   --bg: #eef0f3;
   --panel: #ffffff;
@@ -192,12 +193,14 @@ input:focus-visible {
   gap: 8px;
   padding: 8px 8px 8px 0;
   min-height: 0;
+  background: var(--bg);
 }
 
-/* The bar of views, like an editor's activity bar: an icon above a label each, the one shown marked. */
+/* The bar of views, like an editor's activity bar: an icon each, its name on hovering, settings at the foot. */
 .view-bar {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 4px;
   margin: -8px 0;
   padding: 8px 0;
@@ -205,76 +208,99 @@ input:focus-visible {
   border-right: 1px solid var(--border);
 }
 
-.view-bar button {
+.view-bar-spacer {
+  flex: 1;
+}
+
+.view-button {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 10px 2px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
   border: none;
-  border-radius: 0;
+  border-radius: var(--radius);
   background: none;
   color: var(--text-muted);
-  font-size: 11px;
 }
 
-.view-bar button svg {
-  width: 22px;
-  height: 22px;
+.view-button .icon {
+  width: 20px;
+  height: 20px;
 }
 
-.view-bar button:hover {
+.view-button:hover {
+  background: var(--panel-muted);
   color: var(--text);
 }
 
-.view-bar button.active {
+.view-button.active {
   background: var(--accent-soft);
   color: var(--accent);
 }
 
-.view-bar button.active::before {
-  content: '';
+/* The name beside the icon, as a tooltip to the right. */
+.view-button[data-tip]:hover::after,
+.view-button[data-tip]:focus-visible::after {
+  content: attr(data-tip);
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 3px;
-  background: var(--accent);
+  top: 50%;
+  left: calc(100% + 8px);
+  z-index: 20;
+  transform: translateY(-50%);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--panel);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
-/* A side panel's head: its title, and the button that folds it towards its edge. */
+.menu-list.view-bar-menu {
+  top: auto;
+  bottom: 0;
+  left: calc(100% + 8px);
+  min-width: 180px;
+}
+
+.view-bar-menu button.checked {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* A side panel's head: its title, a detail such as a count, and the button that folds it towards its edge. */
 .sidebar-head {
   display: flex;
   align-items: center;
   gap: 6px;
   flex: none;
-  padding: 0 2px 0 10px;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.sidebar-head.right {
-  flex-direction: row-reverse;
-  padding: 0 10px 0 2px;
+  height: 44px;
+  padding: 0 6px 0 14px;
+  border-bottom: 1px solid var(--border);
 }
 
 .sidebar-head-title {
-  flex: 1;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
 }
 
-.sidebar-head.right .sidebar-head-title {
-  text-align: right;
+.sidebar-head-detail {
+  flex: 1;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .sidebar-head .icon-button {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
   border: none;
   background: none;
+  color: var(--text-muted);
 }
 
 /* A folded side panel: a strip the height of the workspace that opens it again. */
@@ -512,15 +538,36 @@ input:focus-visible {
 .sidebar {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.sidebar-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-height: 0;
   overflow-y: auto;
 }
 
+/* The list panel's list fills it, and scrolls by itself. */
+.sidebar.left .sidebar-body {
+  padding: 6px;
+  overflow: hidden;
+}
+
+.sidebar.left .component-list {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+/* Sections follow each other in the panel, a line between them. */
 .section {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-bottom: 1px solid var(--border);
 }
 
 /* The title, which folds the section, with an optional control beside it. */
@@ -530,17 +577,22 @@ input:focus-visible {
   gap: 6px;
 }
 
-.section-head > :not(.section-title) {
-  margin-right: 8px;
+.section-head {
+  padding-right: 8px;
+}
+
+/* An action goes to the far end of the head; the ⓘ stays beside the title. */
+.section-head > :not(.section-title):not(.help-hint) {
+  margin-left: auto;
 }
 
 .section-title {
   display: block;
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
-  padding: 8px 10px;
+  padding: 10px 6px 8px 10px;
   border: none;
-  border-radius: var(--radius);
+  border-radius: 0;
   background: none;
   font-weight: 600;
   text-align: left;
@@ -555,20 +607,13 @@ input:focus-visible {
   color: var(--text-muted);
 }
 
-.section.open > .section-head {
-  border-bottom: 1px solid var(--border);
-}
-
-.section.open > .section-head > .section-title {
-  border-radius: var(--radius) var(--radius) 0 0;
-}
 
 .section.open > .section-head > .section-title::before {
   content: '▾';
 }
 
 .section-body {
-  padding: 8px 10px;
+  padding: 2px 14px 12px;
 }
 
 /* A filling section takes the remaining sidebar height; only its list scrolls. */
@@ -3066,4 +3111,108 @@ polyline.sch-hit-shape {
 /* A meter's readings stay together rather than spread over the whole screen. */
 .instrument-meter > * {
   max-width: 560px;
+}
+
+/* A label with an ⓘ that explains it on hovering, and the card it opens. */
+.help-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: help;
+}
+
+.help-hint > .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+  opacity: 0.6;
+  transition: color 0.15s, opacity 0.15s;
+}
+
+.help-hint:hover > .icon,
+.help-hint:focus-visible > .icon,
+.help-hint[aria-expanded='true'] > .icon {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.help-hint:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.section-head > .help-hint.bare {
+  margin-left: -2px;
+}
+
+.help-card {
+  position: fixed;
+  z-index: 50;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 10px 30px var(--backdrop);
+  font-size: 13px;
+  text-align: left;
+  white-space: normal;
+}
+
+.help-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 12px 10px;
+}
+
+.help-card-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: 1px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.help-card-title {
+  margin: 0 0 2px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.help-card-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.help-card-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.help-card-facts div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.help-card-facts dt {
+  color: var(--text-muted);
+}
+
+.help-card-facts dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }

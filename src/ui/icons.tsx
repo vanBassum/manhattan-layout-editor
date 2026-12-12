@@ -22,6 +22,8 @@ const ICON_PATHS = {
   fit: 'M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5',
   cursors: 'M8 3v18 M16 3v18 M5 3h6 M13 21h6',
   play: 'M7 5l12 7-12 7z',
+  info: 'M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18 M12 11v5.5 M12 7.6v.4',
+  list: 'M9 6h11 M9 12h11 M9 18h11 M4 6h1 M4 12h1 M4 18h1',
   rotate: 'M20 12a8 8 0 1 1-2.3-5.7 M20 4v4h-4',
   flipHorizontal: 'M12 3v18 M9 7L3 17h6z M15 7l6 10h-6z',
   flipVertical: 'M3 12h18 M7 9L17 3v6z M7 15l10 6v-6z',

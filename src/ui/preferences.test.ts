@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ALL_LAYERS } from './layers'
-import { parseGridLinesPerMajor, parseLayerView, parseLayerViews, parseTheme, parseView } from './preferences'
+import { parseGridLinesPerMajor, parseLayerView, parseLayerViews, parsePanelOpen, parseTheme, parseView } from './preferences'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -61,5 +61,13 @@ describe('parseTheme', () => {
     expect(parseTheme('light')).toBe('light')
     expect(parseTheme(null)).toBe('dark')
     expect(parseTheme('blue')).toBe('dark')
+  })
+})
+
+describe('parsePanelOpen', () => {
+  it('keeps a panel open unless it was folded away', () => {
+    expect(parsePanelOpen(null)).toBe(true)
+    expect(parsePanelOpen('true')).toBe(true)
+    expect(parsePanelOpen('false')).toBe(false)
   })
 })

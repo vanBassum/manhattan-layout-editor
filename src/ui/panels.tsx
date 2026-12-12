@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { refPrefix } from '../model/footprintTemplates'
 import { isToggleClick, selectedRefs, selectedWiring, toggleSelected } from '../model/selection'
 import type { BuiltComponent, BuiltNetlist, LabelSymbol, Layout, NetLabel, Placement, Selection, Shape } from '../model/types'
+import { HelpHint, type Help } from './HelpHint'
 import { Icon, type IconName } from './icons'
 import type { LayerInfo, LayerView } from './layers'
 import { useDropdown } from './useDropdown'
@@ -15,11 +16,13 @@ interface SectionProps {
   action?: ReactNode
   /** Folded open when it first shows; open unless said otherwise. */
   initiallyOpen?: boolean
+  /** What the section is for, on hovering the ⓘ beside its title. */
+  help?: Help
   children: ReactNode
 }
 
 // Not <details>: it cannot reliably act as a flex container, which a filling section needs.
-export function Section({ title, fill = false, action, initiallyOpen = true, children }: SectionProps) {
+export function Section({ title, fill = false, action, initiallyOpen = true, help, children }: SectionProps) {
   const [open, setOpen] = useState(initiallyOpen)
   return (
     <section className={['section', open && 'open', fill && 'fill'].filter(Boolean).join(' ')}>
@@ -27,6 +30,7 @@ export function Section({ title, fill = false, action, initiallyOpen = true, chi
         <button className="section-title" aria-expanded={open} onClick={() => setOpen(!open)}>
           {title}
         </button>
+        {help && <HelpHint help={help} />}
         {action}
       </div>
       {open && <div className="section-body">{children}</div>}
@@ -65,8 +69,8 @@ export const GRID_LINES_PER_MAJOR_OPTIONS = [2, 4, 5, 6, 8, 10]
 export function GridSettings({ linesPerMajor, onChange }: { linesPerMajor: number; onChange: (linesPerMajor: number) => void }) {
   return (
     <div className="settings">
-      <label title="How many fine grid steps lie between two solid grid lines">
-        Solid line every
+      <label>
+        <HelpHint help={{ title: 'Solid grid lines', icon: 'grid', text: 'How many fine grid steps lie between two solid grid lines.' }}>Solid line every</HelpHint>
         <select value={linesPerMajor} onChange={(e) => onChange(Number(e.target.value))}>
           {GRID_LINES_PER_MAJOR_OPTIONS.map((n) => (
             <option key={n} value={n}>{n} steps</option>

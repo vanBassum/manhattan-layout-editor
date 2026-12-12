@@ -14,6 +14,7 @@ export const SCHEMATIC_GRID_KEY = 'manhattan-layout-editor/schematic-grid-lines-
 export const THEME_KEY = 'manhattan-layout-editor/theme'
 export const VIEW_KEY = 'manhattan-layout-editor/view'
 export const RIGHT_PANEL_KEY = 'manhattan-layout-editor/right-panel'
+export const LEFT_PANEL_KEY = 'manhattan-layout-editor/left-panel'
 
 export const DEFAULT_SCHEMATIC_GRID_LINES_PER_MAJOR = 6
 
@@ -50,8 +51,8 @@ export function parseGridLinesPerMajor(stored: string | null, fallback: number):
   return GRID_LINES_PER_MAJOR_OPTIONS.includes(linesPerMajor) ? linesPerMajor : fallback
 }
 
-/** Whether the right panel (the settings of the view shown) is shown; open unless it was folded away. */
-export function parseRightPanelOpen(stored: string | null): boolean {
+/** Whether a side panel is shown; open unless it was folded away. */
+export function parsePanelOpen(stored: string | null): boolean {
   return stored !== 'false'
 }
 
