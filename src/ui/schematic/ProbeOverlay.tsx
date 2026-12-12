@@ -1,71 +1,31 @@
-import { isGroundNet, isRealNet } from '../../model/netlist'
-import type { PlacedPart } from '../../model/schematic'
+import { useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import type { Point } from '../../model/types'
-import { probePart, type ProbeRow } from '../../simulation/probe'
-import type { OperatingPoint } from '../../simulation/spiceNetlist'
+import type { ProbeRow } from '../../simulation/probe'
 import { formatQuantity } from '../quantity'
 
-// The operating point drawn onto the schematic: a voltage tag on every net and a current tag on
-// every transistor, the readings of the part clicked, and those of whatever the pointer rests on.
+// The probe tool's readings of the operating point: those of whatever the pointer rests on, beside it,
+// and those of what was clicked, in a window that stays open until it is closed.
 
-/** Where a net's tag points: the first pin end on it, in the order parts are drawn. */
-function netAnchors(parts: PlacedPart[]): Map<string, Point> {
-  const anchors = new Map<string, Point>()
-  for (const { component, pins } of parts) {
-    component.pins.forEach(({ net }, k) => {
-      if (isRealNet(net) && !isGroundNet(net) && !anchors.has(net)) anchors.set(net, pins[k])
-    })
-  }
-  return anchors
-}
-
-interface TagProps {
-  at: Point
-  text: string
-  kind: 'voltage' | 'current'
-  /** World units per screen pixel, so tags keep their size at any zoom. */
-  px: number
-}
-
-/** A rounded tag up and to the right of `at`, with a short leader to it. */
-function Tag({ at, text, kind, px }: TagProps) {
-  const width = (text.length * 6.6 + 12) * px
-  const height = 18 * px
-  const x = at.x + 8 * px
-  const y = at.y - 8 * px - height
-  return (
-    <g className={`probe-tag ${kind}`} pointerEvents="none">
-      <line x1={at.x} y1={at.y} x2={x} y2={y + height} strokeWidth={1.5 * px} />
-      <rect x={x} y={y} width={width} height={height} rx={4 * px} strokeWidth={1.5 * px} />
-      <text x={x + width / 2} y={y + height / 2} fontSize={11 * px} textAnchor="middle" dominantBaseline="central">
-        {text}
-      </text>
-    </g>
-  )
-}
-
-/** Every net's voltage and every transistor's collector current, as tags in the schematic's world units. */
-export function ProbeTags({ parts, point, px }: { parts: PlacedPart[]; point: OperatingPoint; px: number }) {
-  const placements = new Map(parts.map((p) => [p.placement.ref, p.placement]))
-  return (
-    <g className="probe-tags">
-      {[...netAnchors(parts)].map(([net, at]) => {
-        const volts = point.volts.get(net)
-        return volts === undefined ? null : <Tag key={net} at={at} text={formatQuantity(volts, 'V')} kind="voltage" px={px} />
-      })}
-      {point.transistors.map((t) => {
-        const placement = placements.get(t.ref)
-        if (!placement) return null
-        // Below the symbol's middle, clear of its ref and value text on the right.
-        return <Tag key={t.ref} at={{ x: placement.x, y: placement.y + 3 }} text={formatQuantity(Math.abs(t.ic), 'A')} kind="current" px={px} />
-      })}
-    </g>
-  )
-}
-
-interface HoverReadingsProps {
+/** What the probe reads: a net's voltage or a part's readings, under a title. */
+export interface Readings {
   title: string
   rows: ProbeRow[]
+}
+
+function ReadingRows({ rows }: { rows: ProbeRow[] }) {
+  return (
+    <dl className="probe-readings">
+      {rows.map((row) => (
+        <div key={row.name}>
+          <dt>{row.name}</dt>
+          <dd>{formatQuantity(row.value, row.unit)}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+interface HoverReadingsProps extends Readings {
   /** The pointer, relative to the schematic view. */
   at: Point
   /** The schematic view's width in pixels: near its right edge the readings go left of the pointer. */
@@ -81,57 +41,53 @@ export function HoverReadings({ title, rows, at, viewWidth }: HoverReadingsProps
   return (
     <div className="hover-readings" style={{ ...side, top: at.y + 16 }} role="tooltip">
       <div className="hover-readings-title">{title}</div>
-      <dl className="probe-readings">
-        {rows.map((row) => (
-          <div key={row.name}>
-            <dt>{row.name}</dt>
-            <dd>{formatQuantity(row.value, row.unit)}</dd>
-          </div>
-        ))}
-      </dl>
+      <ReadingRows rows={rows} />
     </div>
   )
 }
 
-interface ProbePopupProps {
-  part: PlacedPart
-  point: OperatingPoint
-  /** Where the part is on screen, relative to the schematic view. */
+/** Room an open readings window needs, in pixels: it is placed so that this much stays in the view. */
+export const POPUP_ROOM = { width: 220, height: 90 }
+
+/** Where a readings window opens for a click at `at`: beside it, inside the view. */
+export function popupPlace(at: Point, view: { width: number; height: number }): Point {
+  const x = at.x + 16 + POPUP_ROOM.width <= view.width ? at.x + 16 : at.x - 16 - POPUP_ROOM.width
+  return { x: Math.max(8, Math.min(x, view.width - POPUP_ROOM.width)), y: Math.max(8, Math.min(at.y + 16, view.height - POPUP_ROOM.height)) }
+}
+
+interface ProbePopupProps extends Readings {
+  /** Its top left corner, relative to the schematic view. */
   at: Point
-  /** The schematic view's width in pixels: near its right edge the popup opens to the part's left. */
-  viewWidth: number
+  /** Moves it: dragging its title bar. */
+  onMove: (at: Point) => void
   onClose: () => void
 }
 
-/** Room the popup needs beside the part, in pixels; a little more than its usual width. */
-const POPUP_ROOM = 240
-
-/** The readings of one part, beside it. */
-export function ProbePopup({ part, point, at, viewWidth, onClose }: ProbePopupProps) {
-  const rows = probePart(part.component, point)
-  const side = at.x + 24 + POPUP_ROOM <= viewWidth ? { left: at.x + 24 } : { right: Math.max(8, viewWidth - at.x + 24) }
+/** The readings of a clicked net or part, in a window that is dragged by its title and closed with its cross. */
+export function ProbePopup({ title, rows, at, onMove, onClose }: ProbePopupProps) {
+  const drag = useRef<{ x: number; y: number; at: Point } | null>(null)
+  const down = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return
+    e.preventDefault()
+    drag.current = { x: e.clientX, y: e.clientY, at }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const move = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current
+    if (d) onMove({ x: d.at.x + e.clientX - d.x, y: d.at.y + e.clientY - d.y })
+  }
+  const up = () => {
+    drag.current = null
+  }
   return (
-    <div className="probe-popup" style={{ ...side, top: Math.max(8, at.y - 60) }} role="dialog" aria-label={`Readings of ${part.component.ref}`}>
-      <div className="probe-popup-title">
-        <span>
-          {part.component.ref} – {part.component.value}
-        </span>
+    <div className="probe-popup" style={{ left: at.x, top: at.y }} role="dialog" aria-label={`Readings of ${title}`}>
+      <div className="probe-popup-title" title="Drag to move" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+        <span>{title}</span>
         <button className="icon-button" aria-label="Close" title="Close" onClick={onClose}>
           ×
         </button>
       </div>
-      {rows ? (
-        <dl className="probe-readings">
-          {rows.map((row) => (
-            <div key={row.name}>
-              <dt>{row.name}</dt>
-              <dd>{formatQuantity(row.value, row.unit)}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : (
-        <p className="muted">No readings for this part.</p>
-      )}
+      {rows.length > 0 ? <ReadingRows rows={rows} /> : <p className="muted">No readings for this part.</p>}
     </div>
   )
 }

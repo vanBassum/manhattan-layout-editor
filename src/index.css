@@ -2041,37 +2041,10 @@ details.card > summary.card-title {
   min-width: 0;
 }
 
-/* Probe tags: the operating point on the schematic. */
-.probe-tag line {
-  stroke: var(--ok);
-}
-
-.probe-tag rect {
-  fill: var(--ok-soft);
-  stroke: var(--ok);
-}
-
-.probe-tag text {
-  fill: var(--ok);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.probe-tag.current line,
-.probe-tag.current rect {
-  stroke: var(--probe-current);
-}
-
-.probe-tag.current rect {
-  fill: var(--probe-current-soft);
-}
-
-.probe-tag.current text {
-  fill: var(--probe-current);
-}
-
-.schematic.tool-probe .sch-part {
-  cursor: help;
+/* In the probe tool the pointer is a probe, its tip at the bottom left. */
+.schematic.tool-probe,
+.schematic.tool-probe * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3l7 7 M16 5l-9 9 M9 12l3 3 M8 16l-5 5' stroke='white' stroke-width='4'/%3E%3Cpath d='M14 3l7 7 M16 5l-9 9 M9 12l3 3 M8 16l-5 5' stroke='black' stroke-width='2'/%3E%3C/svg%3E") 3 21, crosshair;
 }
 
 .probe-popup {
