@@ -12,6 +12,7 @@ import {
   labelSymbolForName,
   looseWireEnds,
   marqueeSelection,
+  pinAt,
   pinKeysOf,
   placedParts,
   pointKey,
@@ -19,6 +20,7 @@ import {
   route,
   SCHEMATIC_GRID,
   snapPoint,
+  withNoConnectToggled,
   withTidyWires,
   type SchematicNets,
 } from '../../model/schematic'
@@ -57,7 +59,7 @@ import { LabelMark, SchematicPart, textOffsetOf } from './SchematicDrawing'
  * sideways to shift it. Wire: drag for one wire, or click corner by corner. Label: click to name a point.
  * Probe: shows the operating point on the schematic; click a part for its readings.
  */
-export type SchematicTool = 'select' | 'wire' | 'label' | 'probe'
+export type SchematicTool = 'select' | 'wire' | 'label' | 'noConnect' | 'probe'
 
 /** How close (screen pixels) the pointer must be to grab a pin end or wire end. */
 const GRAB_RADIUS_PX = 8
@@ -108,6 +110,9 @@ type Drag =
   | { kind: 'part-text'; ref: string; start: Point; origin: Point; moved: boolean }
 
 type SelectionDrag = Extract<Drag, { kind: 'selection' }>
+
+/** Half the size of the cross on a pin left unconnected on purpose, in mm. */
+const NO_CONNECT_HALF = 0.8
 
 /** Reference and value text moves in quarter grid steps: finer than parts, so it can be fitted between wires. */
 const TEXT_STEP = SCHEMATIC_GRID / 4
@@ -246,6 +251,15 @@ export function SchematicView({
       e.stopPropagation()
       placeCorner(snapPoint(p))
       beginDrag(e, { kind: 'draw', ...press })
+      return
+    }
+    if (tool === 'noConnect') {
+      // A click on a pin end marks it as left unconnected on purpose, or no longer.
+      e.stopPropagation()
+      const hit = pinAt(parts, p, grabRadius)
+      if (!hit) return
+      onBeginEdit()
+      onChange(withNoConnectToggled(schematic, hit.ref, hit.pin))
       return
     }
     if (tool === 'wire') {
@@ -516,6 +530,19 @@ export function SchematicView({
               />
             </g>
           ))}
+          {parts.flatMap(({ component, placement, pins }) =>
+            pins.flatMap((end, k) =>
+              placement.noConnects?.includes(component.pins[k].number)
+                ? [
+                    <path
+                      key={`nc ${placement.ref}.${component.pins[k].number}`}
+                      className="sch-no-connect"
+                      d={`M${end.x - NO_CONNECT_HALF} ${end.y - NO_CONNECT_HALF}L${end.x + NO_CONNECT_HALF} ${end.y + NO_CONNECT_HALF}M${end.x - NO_CONNECT_HALF} ${end.y + NO_CONNECT_HALF}L${end.x + NO_CONNECT_HALF} ${end.y - NO_CONNECT_HALF}`}
+                    />,
+                  ]
+                : [],
+            ),
+          )}
           {nets.junctions.map((p) => (
             <circle key={pointKey(p)} className="sch-junction" cx={p.x} cy={p.y} r={0.55} />
           ))}

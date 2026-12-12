@@ -23,6 +23,12 @@ const SCHEMATIC_TOOLS: { id: SchematicTool; icon: IconName; label: string; title
   },
   { id: 'label', icon: 'label', label: 'Label', title: 'Label (L): click a point to name its net; labels with the same name are connected. Double-click a label to rename it' },
   {
+    id: 'noConnect',
+    icon: 'noConnect',
+    label: 'No connect',
+    title: 'No connect: click a pin end to mark it as left unconnected on purpose, with a cross; the electrical check then accepts it. Click again to remove',
+  },
+  {
     id: 'probe',
     icon: 'probe',
     label: 'Probe',

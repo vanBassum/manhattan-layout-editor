@@ -576,19 +576,27 @@ export function withTidyWires(
 
 const sameWire = (a: Wire, b: Wire) => a.x1 === b.x1 && a.y1 === b.y1 && a.x2 === b.x2 && a.y2 === b.y2
 
-/** An agent's placements, checked and snapped to the grid, rotation in quarter turns. */
-export function agentPlacements(netlist: Netlist, placements: unknown): SchematicPlacement[] {
+/**
+ * An agent's placements, checked and snapped to the grid, rotation in quarter turns. A part keeps the
+ * pins it had marked as not connected (from `current`) unless the agent gives "noConnects".
+ */
+export function agentPlacements(netlist: Netlist, placements: unknown, current: SchematicPlacement[] = []): SchematicPlacement[] {
   if (!Array.isArray(placements)) throw new Error('"placements" must be an array')
-  const refs = new Set(netlist.components.map((c) => c.ref))
+  const components = new Map(netlist.components.map((c) => [c.ref, c]))
   const updates = new Map<string, SchematicPlacement>()
   for (const item of placements as Partial<SchematicPlacement>[]) {
     const { ref, x, y, rotation = 0, mirrored = false } = item
-    if (typeof ref !== 'string' || !refs.has(ref)) throw new Error(`Unknown component "${String(ref)}"`)
+    const component = typeof ref === 'string' ? components.get(ref) : undefined
+    if (typeof ref !== 'string' || !component) throw new Error(`Unknown component "${String(ref)}"`)
     if (typeof x !== 'number' || typeof y !== 'number') throw new Error(`${ref}: x and y must be numbers`)
     if (rotation % 90 !== 0) throw new Error(`${ref}: rotation must be a multiple of 90`)
     if (typeof mirrored !== 'boolean') throw new Error(`${ref}: mirrored must be true or false`)
-    const placement = { ref, x: snapToGrid(x, SCHEMATIC_GRID), y: snapToGrid(y, SCHEMATIC_GRID), rotation: ((rotation % 360) + 360) % 360 }
-    updates.set(ref, mirrored ? { ...placement, mirrored } : placement)
+    const noConnects = item.noConnects ?? current.find((p) => p.ref === ref)?.noConnects ?? []
+    if (!Array.isArray(noConnects) || noConnects.some((pin) => !component.pins.some((p) => p.number === pin))) {
+      throw new Error(`${ref}: noConnects must list its pin numbers, e.g. ["1"]`)
+    }
+    const placement: SchematicPlacement = { ref, x: snapToGrid(x, SCHEMATIC_GRID), y: snapToGrid(y, SCHEMATIC_GRID), rotation: ((rotation % 360) + 360) % 360 }
+    updates.set(ref, { ...placement, ...(mirrored ? { mirrored } : {}), ...(noConnects.length ? { noConnects } : {}) })
   }
   return [...updates.values()]
 }
@@ -672,9 +680,47 @@ export function pinsWithOtherNet(a: Netlist, b: Netlist): string[] {
   )
 }
 
-/** Pins ("R1.2") on no net at all. */
-export const unconnectedPins = (netlist: Netlist): string[] =>
-  netlist.components.flatMap((c) => c.pins.filter((p) => !p.net).map((p) => `${c.ref}.${p.number}`))
+/** The pins ("R1.2") marked as left unconnected on purpose. */
+const noConnectPins = (placements: SchematicPlacement[]) =>
+  new Set(placements.flatMap((p) => (Array.isArray(p.noConnects) ? p.noConnects.map((pin) => `${p.ref}.${pin}`) : [])))
+
+/** Pins ("R1.2") on no net at all, except those marked as left unconnected on purpose. */
+export function unconnectedPins(netlist: Netlist, placements: SchematicPlacement[] = []): string[] {
+  const marked = noConnectPins(placements)
+  return netlist.components.flatMap((c) => c.pins.filter((p) => !p.net && !marked.has(`${c.ref}.${p.number}`)).map((p) => `${c.ref}.${p.number}`))
+}
+
+/** Pins ("R1.2") marked as left unconnected that are on a net after all. */
+export function wiredNoConnects(netlist: Netlist, placements: SchematicPlacement[]): string[] {
+  const marked = noConnectPins(placements)
+  return netlist.components.flatMap((c) => c.pins.filter((p) => p.net && marked.has(`${c.ref}.${p.number}`)).map((p) => `${c.ref}.${p.number}`))
+}
+
+/** The schematic with pin `pin` of part `ref` marked as left unconnected, or no longer when it was. */
+export function withNoConnectToggled(schematic: Schematic, ref: string, pin: string): Schematic {
+  return {
+    ...schematic,
+    placements: schematic.placements.map((p) => {
+      if (p.ref !== ref) return p
+      const { noConnects = [], ...rest } = p
+      const next = noConnects.includes(pin) ? noConnects.filter((n) => n !== pin) : [...noConnects, pin].sort(naturalCompare)
+      return next.length ? { ...rest, noConnects: next } : rest
+    }),
+  }
+}
+
+/** The pin whose end is nearest `p`, within `radius`. */
+export function pinAt(parts: PlacedPart[], p: Point, radius: number): { ref: string; pin: string } | undefined {
+  let best: { ref: string; pin: string } | undefined
+  let bestDistance = radius
+  for (const { component, placement, pins } of parts) {
+    pins.forEach((end, k) => {
+      const d = Math.hypot(end.x - p.x, end.y - p.y)
+      if (d < bestDistance) [best, bestDistance] = [{ ref: placement.ref, pin: component.pins[k].number }, d]
+    })
+  }
+  return best
+}
 
 // ---------- Wire editing ----------
 // Every way of drawing or changing wires goes through these few functions, so they all behave alike.

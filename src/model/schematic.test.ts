@@ -3,6 +3,7 @@ import example from '../examples/Astable multivibrator.json?raw'
 import { projectFromFile } from '../documents/projectFormat'
 import { buildProjectNetlist } from './definitions'
 import {
+  agentPlacements,
   alongDragAxis,
   deriveNets,
   draggedSchematic,
@@ -13,12 +14,15 @@ import {
   labelsFromAgent,
   labelSymbolForName,
   marqueeSelection,
+  pinAt,
   pinEnds,
   pinsWithOtherNet,
   placedParts,
   rotatedSelection,
   unconnectedPins,
+  wiredNoConnects,
   withLabelChanged,
+  withNoConnectToggled,
   withPlacementChanges,
   withSchematicMoved,
   withTidyWires,
@@ -263,6 +267,48 @@ describe('unconnectedPins', () => {
     }
 
     expect(unconnectedPins(netlist)).toEqual(['R1.2'])
+  })
+})
+
+describe('pins left unconnected on purpose', () => {
+  const netlist: Netlist = {
+    components: [{ ref: 'D1', value: 'LM385', footprint: '', pins: [{ number: '1', net: '' }, { number: '2', net: 'A' }, { number: '3', net: '' }] }],
+    nets: ['A'],
+  }
+
+  it('are no open pins, and are reported when they are wired after all', () => {
+    const placements = [{ ref: 'D1', x: 0, y: 0, rotation: 0, noConnects: ['1', '2'] }]
+    expect(unconnectedPins(netlist, placements)).toEqual(['D1.3'])
+    expect(wiredNoConnects(netlist, placements)).toEqual(['D1.2'])
+  })
+
+  it('are marked and unmarked by toggling, and an empty list goes', () => {
+    const { schematic } = exampleWithR1()
+    const marked = withNoConnectToggled(withNoConnectToggled(schematic, 'R1', '2'), 'R1', '1')
+    expect(marked.placements.find((p) => p.ref === 'R1')!.noConnects).toEqual(['1', '2'])
+    const unmarked = withNoConnectToggled(withNoConnectToggled(marked, 'R1', '1'), 'R1', '2')
+    expect(unmarked.placements.find((p) => p.ref === 'R1')).not.toHaveProperty('noConnects')
+  })
+
+  it('go along when the part turns', () => {
+    const { built, schematic } = exampleWithR1()
+    const turned = rotatedSelection(withNoConnectToggled(schematic, 'R1', '1'), built, ['R1'], [], 90)
+    expect(turned.placements.find((p) => p.ref === 'R1')!.noConnects).toEqual(['1'])
+  })
+
+  it('are found by the pin end nearest the click', () => {
+    const { parts, pin } = exampleWithR1()
+    expect(pinAt(parts, { x: pin.x + 0.3, y: pin.y }, 1)).toEqual({ ref: 'R1', pin: '1' })
+    expect(pinAt(parts, { x: pin.x + 30, y: pin.y + 30 }, 1)).toBeUndefined()
+  })
+
+  it('stay when an agent moves the part, unless it gives its own', () => {
+    const { schematic } = exampleWithR1()
+    const project = projectFromFile(example)
+    const current = withNoConnectToggled(schematic, 'R1', '1').placements
+    expect(agentPlacements(project.netlist, [{ ref: 'R1', x: 0, y: 0 }], current)[0].noConnects).toEqual(['1'])
+    expect(agentPlacements(project.netlist, [{ ref: 'R1', x: 0, y: 0, noConnects: [] }], current)[0]).not.toHaveProperty('noConnects')
+    expect(() => agentPlacements(project.netlist, [{ ref: 'R1', x: 0, y: 0, noConnects: ['9'] }])).toThrow('noConnects')
   })
 })
 

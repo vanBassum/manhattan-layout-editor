@@ -3,6 +3,7 @@ const ICON_PATHS = {
   chevronDown: 'M7 10l5 5 5-5',
   chevronRight: 'M10 7l5 5-5 5',
   chevronLeft: 'M14 7l-5 5 5 5',
+  noConnect: 'M2 12h8 M7 7l10 10 M17 7L7 17',
   menu: 'M4 6h16 M4 12h16 M4 18h16',
   file: 'M6 3h8l4 4v14H6z M14 3v4h4',
   newFile: 'M6 3h8l4 4v14H6z M14 3v4h4 M12 10v7 M8.5 13.5h7',

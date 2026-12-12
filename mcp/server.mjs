@@ -333,7 +333,9 @@ forward(
     '2.54 mm grid) with the net it is on now, all wires (straight segments x1,y1-x2,y2), all net labels (x, y, name) ' +
     'and "shorts": wire groups that carry two different label names. A wire connects where its end meets a pin end, ' +
     'another wire end, or lands on another wire (T-join); crossing wires do not connect. Labels with the same name ' +
-    'are connected wherever they are. An unlabelled net is named after its first pin, e.g. "R4.2".',
+    'are connected wherever they are. An unlabelled net is named after its first pin, e.g. "R4.2". A pin marked ' +
+    'as left unconnected on purpose (a cross) has noConnect: true; "openPins" lists the pins on no net that are not ' +
+    'marked, "wiredNoConnects" the marked pins that are wired after all.',
 )
 
 forward(
@@ -343,12 +345,21 @@ forward(
     'symbol left to right before it is rotated (a vertical flip is mirrored plus 180). Symbols are drawn with their ' +
     'pins at multiples of 2.54 mm from the origin: two-pin parts horizontal (pin 1 left; diodes have the cathode, ' +
     'pin 1, on the right), NPN transistors with the base left, collector up and emitter down (PNP: emitter up), ' +
-    'trimmers with the wiper pin pointing down. Wire ends and labels on a moved part\'s pins go along. Components ' +
-    'not listed keep their place. Returns the schematic as get_schematic does.',
+    'trimmers with the wiper pin pointing down. Wire ends and labels on a moved part\'s pins go along. noConnects ' +
+    'lists the part\'s pins left unconnected on purpose, drawn with a cross so the electrical check accepts them ' +
+    '(omit to keep the marks it has, [] for none). Components not listed keep their place. Returns the schematic as ' +
+    'get_schematic does.',
   {
     placements: z
       .array(
-        z.object({ ref: z.string(), x: z.number(), y: z.number(), rotation: z.number().optional(), mirrored: z.boolean().optional() }),
+        z.object({
+          ref: z.string(),
+          x: z.number(),
+          y: z.number(),
+          rotation: z.number().optional(),
+          mirrored: z.boolean().optional(),
+          noConnects: z.array(z.string()).optional().describe('pin numbers left unconnected on purpose, e.g. ["1"]'),
+        }),
       )
       .min(1),
   },

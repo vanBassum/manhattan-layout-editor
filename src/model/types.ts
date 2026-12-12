@@ -162,6 +162,11 @@ export interface SchematicPlacement {
    * always stays upright. Missing means the symbol's own spot, turned with the symbol.
    */
   textOffset?: Point
+  /**
+   * Pins (by number) left unconnected on purpose, drawn with a cross: the electrical check does not
+   * call them open. Missing means none.
+   */
+  noConnects?: string[]
 }
 
 /** A straight wire between two grid points. It connects where an end meets a pin, another end, or lands on a wire. */

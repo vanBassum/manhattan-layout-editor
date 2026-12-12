@@ -395,27 +395,31 @@ export function PartProperties({ netlist, labels, selection, onValueChange, onRe
 
 interface SchematicCheckProps {
   shorts: string[][]
-  /** Pins the schematic connects to nothing. */
+  /** Pins the schematic connects to nothing, apart from those marked as left unconnected. */
   openPins: string[]
+  /** Pins marked as left unconnected that are wired after all. */
+  wiredNoConnects: string[]
   /** Pins connected to other pins in the schematic than on the PCB. */
   pinsNotInPcb: string[]
   onUpdatePcb: () => void
 }
 
 /** Electrical rule check of the schematic, and whether the PCB still matches it. */
-export function SchematicCheck({ shorts, openPins, pinsNotInPcb, onUpdatePcb }: SchematicCheckProps) {
+export function SchematicCheck({ shorts, openPins, wiredNoConnects, pinsNotInPcb, onUpdatePcb }: SchematicCheckProps) {
   return (
     <>
       <div className="badges">
-        {shorts.length === 0 && openPins.length === 0 && <span className="badge ok">No errors</span>}
+        {shorts.length === 0 && openPins.length === 0 && wiredNoConnects.length === 0 && <span className="badge ok">No errors</span>}
         {shorts.length > 0 && <span className="badge error">{shorts.length} {shorts.length === 1 ? 'short' : 'shorts'}</span>}
         {openPins.length > 0 && <span className="badge warn">{openPins.length} open {openPins.length === 1 ? 'pin' : 'pins'}</span>}
+        {wiredNoConnects.length > 0 && <span className="badge warn">{wiredNoConnects.length} wired no-connect{wiredNoConnects.length === 1 ? '' : 's'}</span>}
       </div>
       <ul className="check-list">
         {shorts.map((names) => (
           <li key={names.join('+')} className="error">Shorted: {names.join(' + ')}</li>
         ))}
         {openPins.length > 0 && <li className="warn">Not connected: {openPins.join(' ')}</li>}
+        {wiredNoConnects.length > 0 && <li className="warn">Marked not connected, but wired: {wiredNoConnects.join(' ')}</li>}
         <li className={pinsNotInPcb.length ? 'warn' : 'ok'}>
           {pinsNotInPcb.length ? `PCB is behind: ${pinsNotInPcb.length} pins connected differently` : 'PCB matches the schematic'}
         </li>

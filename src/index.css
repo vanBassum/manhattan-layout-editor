@@ -2192,6 +2192,20 @@ polyline.sch-hit-shape {
   fill: var(--sch-wire);
 }
 
+/* A pin left unconnected on purpose: a cross on its end. */
+.sch-no-connect {
+  fill: none;
+  stroke: var(--sch-wire);
+  stroke-width: 0.25;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+/* The no-connect tool aims at pin ends. */
+.schematic.tool-noConnect {
+  cursor: crosshair;
+}
+
 /* A selected wire corner or junction: a hollow handle around the point. */
 .sch-point.selected {
   fill: none;

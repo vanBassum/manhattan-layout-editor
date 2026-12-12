@@ -30,6 +30,7 @@ import {
   placedParts,
   rotatedSelection,
   unconnectedPins,
+  wiredNoConnects,
   withLabelChanged,
   withSchematicNets,
 } from '../model/schematic'
@@ -178,7 +179,8 @@ export function App() {
     if (schematicTool === 'probe' || hasRun) ensureOperatingPoint.current()
   }, [schematicTool, hasRun, simulationSession.circuit, simulationSession.running])
   const probeProblems = schematicTool === 'probe' && 'problems' in simulationSession.circuit ? simulationSession.circuit.problems : undefined
-  const schematicOpenPins = useMemo(() => unconnectedPins(schematicNets.netlist), [schematicNets])
+  const schematicOpenPins = useMemo(() => unconnectedPins(schematicNets.netlist, schematic.placements), [schematicNets, schematic.placements])
+  const schematicWiredNoConnects = useMemo(() => wiredNoConnects(schematicNets.netlist, schematic.placements), [schematicNets, schematic.placements])
 
   const stepShownTab = (direction: UndoDirection) => {
     if (tabSession.stepShownTab(direction)) setSelection(null)
@@ -570,6 +572,7 @@ export function App() {
               <SchematicCheck
                 shorts={schematicNets.conflicts.map((c) => c.names)}
                 openPins={schematicOpenPins}
+                wiredNoConnects={schematicWiredNoConnects}
                 pinsNotInPcb={pinsNotInPcb}
                 onUpdatePcb={updatePcb}
               />

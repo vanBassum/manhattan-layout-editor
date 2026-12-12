@@ -28,6 +28,8 @@ import {
   pinsWithOtherNet,
   placedParts,
   projectSchematicNets,
+  unconnectedPins,
+  wiredNoConnects,
   wiresFromPolylines,
   withPlacementChanges,
   withSchematicNets,
@@ -86,11 +88,14 @@ function describeSchematic(project: Project) {
         net: component.pins[k].net,
         x: end.x,
         y: end.y,
+        ...(placement.noConnects?.includes(component.pins[k].number) ? { noConnect: true } : {}),
       })),
     })),
     wires: schematic.wires,
     labels: schematic.labels,
     shorts: conflicts.map((c) => c.names),
+    openPins: unconnectedPins(netlist, schematic.placements),
+    wiredNoConnects: wiredNoConnects(netlist, schematic.placements),
     pinsNotInPcb: pinsWithOtherNet(project.netlist, netlist),
   }
 }
@@ -136,7 +141,7 @@ const COMMANDS: Record<string, (tab: AgentTab, args: Args) => unknown> = {
 
   get_schematic: (tab) => describeSchematic(tab.project),
   set_schematic: schematicEdit((project, args) =>
-    withPlacementChanges(project.schematic, builtProject(project).netlist, agentPlacements(project.netlist, args.placements)),
+    withPlacementChanges(project.schematic, builtProject(project).netlist, agentPlacements(project.netlist, args.placements, project.schematic.placements)),
   ),
   set_wires: schematicEdit((_, args) => ({ wires: wiresFromPolylines(args.wires) })),
   set_labels: schematicEdit((_, args) => ({ labels: labelsFromAgent(args.labels) })),
