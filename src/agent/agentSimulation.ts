@@ -8,7 +8,10 @@ import { projectSchematicNets } from '../model/schematic'
 import type { Project, Simulation } from '../model/types'
 import { runSpice } from '../simulation/ngspice'
 import {
+  bodeNetlist,
+  DEFAULT_BODE_RANGE,
   operatingPointNetlist,
+  readFrequencyResponse,
   readOperatingPoint,
   readTransient,
   spiceCircuit,
@@ -17,7 +20,7 @@ import {
   valuesNeedingModels,
   waveSources,
 } from '../simulation/spiceNetlist'
-import { measure, resample } from '../simulation/waveform'
+import { measure, measureBode, resample } from '../simulation/waveform'
 import type { Args } from './agentCommands'
 
 const NO_SIMULATION: Simulation = { sources: [], models: {} }
@@ -47,7 +50,8 @@ export function describeSimulation(project: Project) {
 
 /**
  * The simulation with the agent's changes: `sources` replaces the list; `models` and `trimmers` are
- * merged by key, where null removes one. Checked as a project file's simulation is.
+ * merged by key, where null removes one; `bode` replaces the sweep, or null goes back to the default.
+ * Checked as a project file's simulation is.
  */
 export function changedSimulation(project: Project, args: Args): Simulation {
   const current = project.simulation ?? NO_SIMULATION
@@ -65,6 +69,7 @@ export function changedSimulation(project: Project, args: Args): Simulation {
     sources: args.sources ?? current.sources,
     models: merged(current.models, args.models, 'models'),
     trimmers: merged(current.trimmers ?? {}, args.trimmers, 'trimmers'),
+    bode: args.bode === undefined ? current.bode : (args.bode ?? undefined),
   }
   return checkedSimulation(next)!
 }
@@ -72,11 +77,14 @@ export function changedSimulation(project: Project, args: Args): Simulation {
 /** Samples of a transient waveform an agent gets at most: enough to see a shape, not a flood. */
 const MAX_SAMPLES = 1000
 
-/** Runs the operating point or a transient of the schematic and answers with numbers. */
+/** Runs the operating point, a transient or a Bode plot of the schematic and answers with numbers. */
 export async function runSimulation(project: Project, args: Args) {
   const analysis = args.analysis
-  if (analysis !== 'operating_point' && analysis !== 'transient') throw new Error('"analysis" must be "operating_point" or "transient"')
-  const circuit = spiceCircuit(schematicNetlist(project), project.definitions, project.simulation ?? NO_SIMULATION)
+  if (analysis !== 'operating_point' && analysis !== 'transient' && analysis !== 'bode') {
+    throw new Error('"analysis" must be "operating_point", "transient" or "bode"')
+  }
+  const simulation = project.simulation ?? NO_SIMULATION
+  const circuit = spiceCircuit(schematicNetlist(project), project.definitions, simulation)
 
   if (analysis === 'operating_point') {
     const { vectors, warnings } = await runSpice(operatingPointNetlist(circuit))
@@ -84,14 +92,40 @@ export async function runSimulation(project: Project, args: Args) {
     return { volts: Object.fromEntries(point.volts), sources: point.dcSources, transistors: point.transistors, warnings }
   }
 
-  if (waveSources(circuit.sources).length === 0) throw new Error('A transient needs a square or sine source')
-  const { vectors, warnings } = await runSpice(transientNetlist(circuit))
-  const trace = readTransient(circuit, vectors)
-  const wanted = args.nets === undefined ? [...trace.volts.keys()] : (args.nets as unknown[]).map(String)
-  const unknown = wanted.filter((net) => !trace.volts.has(net))
-  if (unknown.length) throw new Error(`No such net: ${unknown.join(', ')}. Nets: ${[...trace.volts.keys()].join(', ')}`)
+  if (waveSources(circuit.sources).length === 0) throw new Error(`A ${analysis === 'bode' ? 'Bode plot' : 'transient'} needs a square or sine source`)
+  const wantedOf = (all: string[]) => {
+    const wanted = args.nets === undefined ? all : (args.nets as unknown[]).map(String)
+    const unknown = wanted.filter((net) => !all.includes(net))
+    if (unknown.length) throw new Error(`No such net: ${unknown.join(', ')}. Nets: ${all.join(', ')}`)
+    return wanted
+  }
   const samples = args.samples === undefined ? 0 : Number(args.samples)
   if (!Number.isInteger(samples) || samples < 0 || samples > MAX_SAMPLES) throw new Error(`"samples" must be a whole number from 0 to ${MAX_SAMPLES}`)
+
+  if (analysis === 'bode') {
+    const { vectors, warnings } = await runSpice(bodeNetlist(circuit, simulation.bode ?? DEFAULT_BODE_RANGE))
+    const response = readFrequencyResponse(circuit, vectors)
+    // Samples evenly spaced on the logarithmic frequency axis, as the plot shows them.
+    const logHertz = response.hertz.map(Math.log10)
+    const nets = wantedOf([...response.nets.keys()]).map((net) => {
+      const { decibels, degrees } = response.nets.get(net)!
+      return {
+        net,
+        ...measureBode(response.hertz, decibels),
+        ...(samples ? { decibels: resample(logHertz, decibels, samples).values, degrees: resample(logHertz, degrees, samples).values } : {}),
+      }
+    })
+    return {
+      input: response.inputNet,
+      ...(samples ? { sampleHertz: resample(logHertz, logHertz, samples).values.map((l) => 10 ** l) } : {}),
+      nets,
+      warnings,
+    }
+  }
+
+  const { vectors, warnings } = await runSpice(transientNetlist(circuit))
+  const trace = readTransient(circuit, vectors)
+  const wanted = wantedOf([...trace.volts.keys()])
   const nets = wanted.map((net) => {
     const volts = trace.volts.get(net)!
     return { net, ...measure(trace.time, volts), ...(samples ? { samples: resample(trace.time, volts, samples).values } : {}) }

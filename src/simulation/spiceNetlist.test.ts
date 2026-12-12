@@ -3,7 +3,17 @@ import sziklai from '../examples/Sziklai emittor follower.json?raw'
 import { projectFromFile } from '../documents/projectFormat'
 import type { Netlist, Simulation, Source } from '../model/types'
 import { runInEngine } from './spiceEngine'
-import { operatingPointNetlist, partValue, readOperatingPoint, readTransient, spiceCircuit, transientNetlist } from './spiceNetlist'
+import {
+  bodeNetlist,
+  operatingPointNetlist,
+  partValue,
+  readFrequencyResponse,
+  readOperatingPoint,
+  readTransient,
+  spiceCircuit,
+  transientNetlist,
+  unwrapDegrees,
+} from './spiceNetlist'
 
 describe('partValue', () => {
   it.each([
@@ -144,5 +154,67 @@ describe('wave sources', () => {
     expect(at('VIN', 0.4e-6)).toBeCloseTo(0.5, 6)
     expect(at('VOUT', 0.4e-6) - at('VOUT', 0)).toBeCloseTo(0.5, 1)
     expect(at('VIN', 0.9e-6)).toBeCloseTo(-0.5, 6)
+  })
+})
+
+describe('Bode plot', () => {
+  // A first-order low-pass: its corner is at 1 / (2π · 1 kΩ · 1 µF) ≈ 159 Hz.
+  const lowPass: Netlist = {
+    components: [
+      { ref: 'R1', value: '1k', footprint: '', pins: [{ number: '1', net: 'VIN' }, { number: '2', net: 'VOUT' }] },
+      { ref: 'C1', value: '1u', footprint: '', pins: [{ number: '1', net: 'VOUT' }, { number: '2', net: 'GND' }] },
+    ],
+    nets: ['GND', 'VIN', 'VOUT'],
+  }
+  const driven: Simulation = { sources: [{ net: 'VIN', shape: 'sine', volts: 1, hertz: 1e3 }], models: {} }
+
+  it('drives the wave source with 1 V AC and nothing else', () => {
+    const circuit = spiceCircuit(lowPass, undefined, { ...driven, sources: [{ net: 'VOUT', shape: 'dc', volts: 0 }, ...driven.sources] })
+    expect(() => spiceCircuit(lowPass, undefined, { sources: [{ net: 'VIN', shape: 'dc', volts: 1 }], models: {} })).not.toThrow()
+    const netlist = bodeNetlist(circuit, { startHertz: 10, stopHertz: 1e5 })
+    expect(netlist).toContain('V_vin vin 0 DC 0 AC 1\n')
+    expect(netlist).toContain('V_vout vout 0 DC 0\n')
+    expect(netlist).toContain('.ac dec 20 10 100000\n')
+  })
+
+  it('needs a wave source to drive the circuit', () => {
+    const circuit = spiceCircuit(lowPass, undefined, { sources: [{ net: 'VIN', shape: 'dc', volts: 1 }], models: {} })
+    expect(() => bodeNetlist(circuit, { startHertz: 10, stopHertz: 1e5 })).toThrow(/Bode plot/)
+  })
+
+  it('finds a low-pass 3 dB and 45° down at its corner', async () => {
+    const circuit = spiceCircuit(lowPass, undefined, driven)
+    const corner = 1 / (2 * Math.PI * 1e3 * 1e-6)
+    const response = readFrequencyResponse(circuit, (await runInEngine(bodeNetlist(circuit, { startHertz: corner, stopHertz: corner * 1e3 }))).vectors)
+    expect(response.hertz[0]).toBeCloseTo(corner, 6)
+    expect(response.inputNet).toBe('VIN')
+    const out = response.nets.get('VOUT')!
+    expect(out.decibels[0]).toBeCloseTo(-3.01, 2)
+    expect(out.degrees[0]).toBeCloseTo(-45, 3)
+    // A decade per 20 dB on the way down.
+    expect(out.decibels.at(-1)).toBeCloseTo(-60, 0)
+    expect(response.nets.get('VIN')!.decibels.every((db) => Math.abs(db) < 1e-9)).toBe(true)
+  })
+})
+
+describe('Bode plot of the Sziklai example', () => {
+  it('follows the input at 0 dB mid-band and rolls off below, behind its input capacitor', async () => {
+    const project = projectFromFile(sziklai)
+    const circuit = spiceCircuit(project.netlist, project.definitions, {
+      ...project.simulation!,
+      sources: [{ net: 'VCC', shape: 'dc', volts: 12 }, { net: 'VIN', shape: 'sine', volts: 0.5, hertz: 1e3 }],
+    })
+    const run = await runInEngine(bodeNetlist(circuit, { startHertz: 0.1, stopHertz: 1e5 }))
+    const response = readFrequencyResponse(circuit, run.vectors)
+    const at = (hertz: number) => response.nets.get('VOUT')!.decibels[response.hertz.findIndex((f) => f >= hertz)]
+    expect(at(1e3)).toBeGreaterThan(-1)
+    expect(at(1e3)).toBeLessThan(0.1)
+    expect(at(0.1)).toBeLessThan(at(1e3) - 3)
+  })
+})
+
+describe('unwrapDegrees', () => {
+  it('carries a phase on past -180° instead of jumping to +180°, and back', () => {
+    expect(unwrapDegrees([-170, -179, 179, 170, -175])).toEqual([-170, -179, -181, -190, -175])
   })
 })

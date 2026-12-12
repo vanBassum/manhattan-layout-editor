@@ -6,11 +6,39 @@ import type { BuiltComponent, NetLabel, PinEnd, Point, SchematicPlacement, Symbo
 function textAlong(at: Point, axis: Point, distance: number) {
   const x = at.x + axis.x * distance
   const y = at.y + axis.y * distance
-  if (axis.x !== 0) return { x, y: y + 0.45, anchor: axis.x > 0 ? ('start' as const) : ('end' as const) }
-  return { x, y: axis.y > 0 ? y + 0.9 : y, anchor: 'middle' as const }
+  if (axis.x !== 0) return { x, y: y + 0.6, anchor: axis.x > 0 ? ('start' as const) : ('end' as const) }
+  return { x, y: axis.y > 0 ? y + 1.2 : y, anchor: 'middle' as const }
 }
 
 const TERMINAL_RADIUS = 0.9
+/** Half a flag's height, which is also how far its point sticks out: room for net text of 1.6 mm. */
+const FLAG_HALF = 1.2
+/** About the width of one character of net text, to size a flag around its name without measuring it. */
+const FLAG_CHAR = 1.05
+
+/**
+ * A flag around the net's name, its point on the label's point and its body away from the part:
+ * the name then visibly belongs to the wire, as a net that continues elsewhere, e.g. a feedback path.
+ */
+function flagShape({ x, y }: Point, direction: Point, name: string) {
+  const length = name.length * FLAG_CHAR + 1
+  const h = FLAG_HALF
+  if (direction.x !== 0) {
+    const d = direction.x
+    const far = x + d * (h + length)
+    return {
+      points: [[x, y], [x + d * h, y - h], [far, y - h], [far, y + h], [x + d * h, y + h]],
+      text: { x: x + d * (h + length / 2), y: y + 0.6 },
+    }
+  }
+  // Above or below the wire the name stays level: a house shape with its point on the wire.
+  const d = direction.y || -1
+  const half = length / 2
+  return {
+    points: [[x, y], [x + half, y + d * h], [x + half, y + d * 3 * h], [x - half, y + d * 3 * h], [x - half, y + d * h]],
+    text: { x, y: y + d * 2 * h + 0.6 },
+  }
+}
 
 interface LabelProps {
   label: NetLabel
@@ -63,11 +91,22 @@ export function LabelMark({ label, direction, className, onPointerDown, onDouble
       </g>
     )
   }
+  if (symbol === 'flag') {
+    const flag = flagShape(label, direction, name)
+    return (
+      <g className={className} onPointerDown={onPointerDown} onDoubleClick={onDoubleClick}>
+        <polygon className="sch-plate-open" points={flag.points.map((p) => p.join(',')).join(' ')} />
+        <text className="sch-net" x={flag.text.x} y={flag.text.y} textAnchor="middle">
+          {name}
+        </text>
+      </g>
+    )
+  }
   // A terminal's name sits beyond its circle; a plain net name right at the point.
   const gap = symbol === 'terminal' ? TERMINAL_RADIUS : 0
   const horizontal = direction.x !== 0
   const textX = x + direction.x * (0.6 + gap)
-  const textY = horizontal ? y + 0.45 : y + direction.y * (1.2 + gap) + (direction.y > 0 ? 0.9 : 0)
+  const textY = horizontal ? y + 0.6 : y + direction.y * (1.2 + gap) + (direction.y > 0 ? 1.2 : 0)
   const anchor = horizontal ? (direction.x > 0 ? 'start' : 'end') : 'middle'
   if (symbol === 'terminal') {
     // A connection point: an open circle with a slash, filled with the background so a wire ends at its edge.
@@ -186,7 +225,7 @@ export function SchematicPart({ component, placement, pins, selected, showTitle 
       </g>
       <g className="sch-part-text" onPointerDown={onTextPointerDown}>
         <text className="sch-ref" x={label.x} y={label.y}>{component.ref}</text>
-        <text className="sch-value" x={label.x} y={label.y + 1.5}>{component.value}</text>
+        <text className="sch-value" x={label.x} y={label.y + 2}>{component.value}</text>
       </g>
       {pins.map((pin, k) => !component.pins[k]?.net && <circle key={k} className="sch-open-pin" cx={pin.x} cy={pin.y} r={0.5} />)}
     </g>

@@ -1897,7 +1897,7 @@ details.card > summary.card-title {
 .sch-ref,
 .sch-value {
   fill: var(--canvas-text);
-  font-size: 1.4px;
+  font-size: 1.8px;
 }
 
 .sch-ref {
@@ -1906,7 +1906,7 @@ details.card > summary.card-title {
 
 .sch-pin-number {
   fill: var(--text-muted);
-  font-size: 1.1px;
+  font-size: 1.3px;
 }
 
 /* A mark that matters, such as an electrolytic's +: as dark as the lines and clearly sized. */
@@ -1918,7 +1918,7 @@ details.card > summary.card-title {
 
 .sch-net {
   fill: var(--accent);
-  font-size: 1.2px;
+  font-size: 1.6px;
 }
 
 .sch-part {

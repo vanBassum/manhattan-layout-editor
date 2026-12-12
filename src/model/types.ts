@@ -178,15 +178,16 @@ export interface NetLabel {
   y: number
   name: string
   /**
-   * How it is drawn: as its name, or as a ground, power or terminal (connection point) symbol,
-   * which then stays that symbol whatever it is renamed to.
+   * How it is drawn: as its name, or as a ground, power or terminal (connection point) symbol, or
+   * as its name in a flag that points at the wire, which then stays that symbol whatever it is
+   * renamed to.
    */
   symbol: LabelSymbol
   /** Degrees clockwise, a multiple of 90. At 0 ground points down and power up. */
   rotation?: number
 }
 
-export type LabelSymbol = 'net' | 'ground' | 'power' | 'terminal'
+export type LabelSymbol = 'net' | 'ground' | 'power' | 'terminal' | 'flag'
 
 /** The schematic's wires and labels decide which pins share a net; the PCB takes them over on "Update PCB". */
 export interface Schematic {
@@ -221,6 +222,14 @@ export interface Simulation {
    * user sets one; a trimmer without a position cannot be simulated.
    */
   trimmers?: Record<string, number>
+  /** The frequencies a Bode plot sweeps; missing until the user sets them (see DEFAULT_BODE_RANGE). */
+  bode?: BodeRange
+}
+
+/** From `startHertz` up to `stopHertz`, swept in even steps on a logarithmic scale. */
+export interface BodeRange {
+  startHertz: number
+  stopHertz: number
 }
 
 /** A project is called by its file's name (or its tab's, before it is saved); it holds no name itself. */

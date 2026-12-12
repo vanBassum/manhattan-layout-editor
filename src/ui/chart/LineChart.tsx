@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { extent } from '../../simulation/waveform'
-import { formatQuantity, unitFor } from '../quantity'
-import { nearestIndex, niceTicks, panned, visibleSlice, zoomed, type Range } from './axis'
+import { formatQuantity, formatTick, unitFor } from '../quantity'
+import { logTicks, nearestIndex, niceTicks, panned, visibleSlice, zoomed, type Range } from './axis'
 
 // A line chart of a few series against one shared x, e.g. voltages against time. Scrolling zooms
 // the x-axis around the pointer, dragging pans, a double click shows everything again; the y-axis
@@ -37,6 +37,10 @@ interface LineChartProps {
   xLabel: string
   yUnit: string
   series: ChartSeries[]
+  /** x on a logarithmic scale, as frequencies on a Bode plot; every x must be above 0. */
+  logX?: boolean
+  /** How a value reads in the tooltip; by default with the prefix that fits, e.g. "3.84 mV". */
+  formatValue?: (value: number) => string
   /** Given, clicking places cursor A and Shift+click cursor B. */
   cursors?: { values: Cursors; onChange: (cursor: keyof Cursors, x: number) => void }
   height?: number
@@ -63,10 +67,12 @@ function useWidth() {
 /** Tick labels with as many decimals as the step needs, e.g. 2.02 for a step of 0.02. */
 const tickLabel = (value: number, step: number) => value.toFixed(Math.max(0, Math.ceil(-Math.log10(step) - 1e-9)))
 
-export function LineChart({ x, xUnit, xLabel, yUnit, series, cursors, height = 300 }: LineChartProps) {
+export function LineChart({ x, xUnit, xLabel, yUnit, series, logX = false, formatValue, cursors, height = 300 }: LineChartProps) {
   const { ref, width: measured } = useWidth()
   const svgRef = useRef<SVGSVGElement>(null)
-  const full: Range = { min: x[0], max: x[x.length - 1] }
+  /** Where each x sits along the axis: log10 of it on a logarithmic one. Views, zoom and pan work in these. */
+  const along = useMemo(() => (logX ? x.map(Math.log10) : x), [x, logX])
+  const full: Range = { min: along[0], max: along[along.length - 1] }
   /** The x-range in view; null shows all of it. */
   const [view, setView] = useState<Range | null>(null)
   const [hovered, setHovered] = useState<number | null>(null)
@@ -80,7 +86,7 @@ export function LineChart({ x, xUnit, xLabel, yUnit, series, cursors, height = 3
   const right = width - MARGIN.right
   const bottom = height - MARGIN.bottom
   const shown = view ?? full
-  const { start, end } = visibleSlice(x, shown)
+  const { start, end } = visibleSlice(along, shown)
   const { min: low, max: high } = extent(series.flatMap((s) => s.values.slice(start, end)))
   // A flat series still needs a visible span.
   const pad = Math.max((high - low) * 0.08, Math.abs(high) * 1e-3, 1e-9)
@@ -120,20 +126,26 @@ export function LineChart({ x, xUnit, xLabel, yUnit, series, cursors, height = 3
       return
     }
     const value = xAt(event.clientX)
-    setHovered(value < shown.min || value > shown.max ? null : nearestIndex(x, value))
+    setHovered(value < shown.min || value > shown.max ? null : nearestIndex(along, value))
   }
   const pointerUp = (event: ReactPointerEvent<SVGSVGElement>) => {
     const pressed = drag.current
     drag.current = null
     if (!pressed || pressed.moved || !cursors) return
     const value = xAt(event.clientX)
-    if (value >= shown.min && value <= shown.max) cursors.onChange(event.shiftKey ? 'b' : 'a', x[nearestIndex(x, value)])
+    if (value >= shown.min && value <= shown.max) cursors.onChange(event.shiftKey ? 'b' : 'a', x[nearestIndex(along, value)])
   }
 
-  const xTicks = niceTicks(shown, Math.max(4, Math.round(width / 80)))
+  const linearTicks = niceTicks(shown, Math.max(4, Math.round(width / 80)))
   const yTicks = niceTicks(yRange, Math.max(3, Math.round(height / 40)))
   const xUnitPrefix = unitFor(Math.max(Math.abs(shown.min), Math.abs(shown.max)))
-  const hoveredX = hovered === null ? 0 : toX(x[hovered])
+  // A logarithmic axis labels each tick with its own prefix, "100", "1k", "10k"; a linear one shares the prefix in its title.
+  const xTicks = logX
+    ? logTicks(shown).map((at) => ({ at, label: formatTick(10 ** at) }))
+    : linearTicks.ticks.map((at) => ({ at, label: tickLabel(at / xUnitPrefix.scale, linearTicks.step / xUnitPrefix.scale) }))
+  const xTitle = logX ? `${xLabel} (${xUnit})` : `${xLabel} (${xUnitPrefix.prefix}${xUnit})`
+  const valueText = formatValue ?? ((value: number) => formatQuantity(value, yUnit))
+  const hoveredX = hovered === null ? 0 : toX(along[hovered])
   // The tooltip sits beside the crosshair, on the side with room.
   const tooltipSide = hoveredX < width / 2 ? { left: hoveredX + 10 } : { right: width - hoveredX + 10 }
   const clipId = useRef(`chart-clip-${Math.random().toString(36).slice(2)}`).current
@@ -166,11 +178,11 @@ export function LineChart({ x, xUnit, xLabel, yUnit, series, cursors, height = 3
               </text>
             </g>
           ))}
-          {xTicks.ticks.map((value) => (
-            <g key={`x${value}`}>
-              <line className="chart-grid" x1={toX(value)} x2={toX(value)} y1={MARGIN.top} y2={bottom} />
-              <text className="chart-tick" x={toX(value)} y={bottom + 16} textAnchor="middle">
-                {tickLabel(value / xUnitPrefix.scale, xTicks.step / xUnitPrefix.scale)}
+          {xTicks.map(({ at, label }) => (
+            <g key={`x${at}`}>
+              <line className="chart-grid" x1={toX(at)} x2={toX(at)} y1={MARGIN.top} y2={bottom} />
+              <text className="chart-tick" x={toX(at)} y={bottom + 16} textAnchor="middle">
+                {label}
               </text>
             </g>
           ))}
@@ -179,7 +191,7 @@ export function LineChart({ x, xUnit, xLabel, yUnit, series, cursors, height = 3
             {yUnit}
           </text>
           <text className="chart-axis-title" x={(MARGIN.left + right) / 2} y={height - 4} textAnchor="middle">
-            {xLabel} ({xUnitPrefix.prefix}{xUnit})
+            {xTitle}
           </text>
           <g clipPath={`url(#${clipId})`}>
             {series.map((s) => (
@@ -188,7 +200,7 @@ export function LineChart({ x, xUnit, xLabel, yUnit, series, cursors, height = 3
                 className={`chart-line series-${s.slot}`}
                 d={s.values
                   .slice(start, end)
-                  .map((value, k) => `${k ? 'L' : 'M'}${toX(x[start + k]).toFixed(1)} ${toY(value).toFixed(1)}`)
+                  .map((value, k) => `${k ? 'L' : 'M'}${toX(along[start + k]).toFixed(1)} ${toY(value).toFixed(1)}`)
                   .join('')}
               />
             ))}
@@ -196,10 +208,11 @@ export function LineChart({ x, xUnit, xLabel, yUnit, series, cursors, height = 3
               (['a', 'b'] as const).map((cursor) => {
                 const value = cursors.values[cursor]
                 if (value === undefined) return null
+                const at = toX(logX ? Math.log10(value) : value)
                 return (
                   <g key={cursor}>
-                    <line className="chart-cursor" x1={toX(value)} x2={toX(value)} y1={MARGIN.top} y2={bottom} />
-                    <text className="chart-cursor-label" x={toX(value) + 4} y={MARGIN.top + 12}>
+                    <line className="chart-cursor" x1={at} x2={at} y1={MARGIN.top} y2={bottom} />
+                    <text className="chart-cursor-label" x={at + 4} y={MARGIN.top + 12}>
                       {cursor.toUpperCase()}
                     </text>
                   </g>
@@ -223,7 +236,7 @@ export function LineChart({ x, xUnit, xLabel, yUnit, series, cursors, height = 3
             {series.map((s) => (
               <div key={s.name}>
                 <span className={`dot-key series-${s.slot}`} aria-hidden="true" />
-                {s.name} = <strong>{formatQuantity(s.values[hovered], yUnit)}</strong>
+                {s.name} = <strong>{valueText(s.values[hovered])}</strong>
               </div>
             ))}
           </div>

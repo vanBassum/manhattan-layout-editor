@@ -326,6 +326,7 @@ const LABEL_SYMBOLS: { value: LabelSymbol; label: string }[] = [
   { value: 'ground', label: 'Ground symbol' },
   { value: 'power', label: 'Power symbol' },
   { value: 'terminal', label: 'Terminal (connection point)' },
+  { value: 'flag', label: 'Flag (joins a net elsewhere)' },
 ]
 
 /** A lone selected label: its net name, and whether it is drawn as a name or as a ground, power or terminal symbol. */

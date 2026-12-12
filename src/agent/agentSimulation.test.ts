@@ -15,6 +15,14 @@ describe('set_simulation', () => {
   it('refuses a source it cannot simulate', () => {
     expect(() => changedSimulation(project, { sources: [{ net: 'VIN', shape: 'square', volts: 1, hertz: 1000 }] })).toThrow(/"sources" must be/)
   })
+
+  it('sets the Bode sweep, refuses one that runs backwards, and goes back to the default given null', () => {
+    const swept = changedSimulation(project, { bode: { startHertz: 10, stopHertz: 1e5 } })
+    expect(swept.bode).toEqual({ startHertz: 10, stopHertz: 1e5 })
+    expect(changedSimulation({ ...project, simulation: swept }, { models: {} }).bode).toEqual(swept.bode)
+    expect(changedSimulation({ ...project, simulation: swept }, { bode: null }).bode).toBeUndefined()
+    expect(() => changedSimulation(project, { bode: { startHertz: 1e5, stopHertz: 10 } })).toThrow(/"bode" must be/)
+  })
 })
 
 describe('get_simulation', () => {

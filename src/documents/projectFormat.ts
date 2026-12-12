@@ -53,10 +53,15 @@ export function checkedSimulation(data: unknown): Simulation | undefined {
   if (trimmers !== undefined && !(isJsonObject(trimmers) && Object.values(trimmers).every(isPosition))) {
     throw new Error('simulation "trimmers" must map trimmer refs to a wiper position from 0 to 1')
   }
+  const { bode } = data
+  if (bode !== undefined && !(isJsonObject(bode) && isNumber(bode.startHertz) && isNumber(bode.stopHertz) && bode.startHertz > 0 && bode.stopHertz > bode.startHertz)) {
+    throw new Error('simulation "bode" must be {startHertz, stopHertz} with 0 < startHertz < stopHertz')
+  }
   return {
     sources: sources as Source[],
     models: models as Record<string, string>,
     ...(trimmers ? { trimmers: trimmers as Record<string, number> } : {}),
+    ...(bode ? { bode: { startHertz: bode.startHertz as number, stopHertz: bode.stopHertz as number } } : {}),
   }
 }
 

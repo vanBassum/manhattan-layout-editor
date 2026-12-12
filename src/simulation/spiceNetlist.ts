@@ -1,7 +1,7 @@
 import { resolvedDefinition } from '../model/definitions'
 import { refPrefix } from '../model/footprintTemplates'
 import { isGroundNet, isRealNet } from '../model/netlist'
-import type { ComponentDefinition, NetComponent, Netlist, Simulation, Source, WaveSource } from '../model/types'
+import type { BodeRange, ComponentDefinition, NetComponent, Netlist, Simulation, Source, WaveSource } from '../model/types'
 
 // Turns the schematic into an ngspice netlist and reads ngspice's answers back onto nets and parts.
 
@@ -268,6 +268,82 @@ export function readTransient(circuit: SpiceCircuit, vectors: SpiceVector[]): Tr
   }
   const nets = [...circuit.nodes].filter(([, node]) => node !== '0')
   return { time: read('time'), volts: new Map(nets.map(([net, node]) => [net, read(`v(${node})`)])) }
+}
+
+/** The sweep a Bode plot takes until the user sets one: from below audio to well past it. */
+export const DEFAULT_BODE_RANGE: BodeRange = { startHertz: 1, stopHertz: 10e6 }
+
+/** Frequencies per decade a Bode plot sweeps: smooth enough to read a corner from. */
+const BODE_POINTS_PER_DECADE = 20
+
+/**
+ * The wave source a Bode plot drives the circuit with; the slowest, as for a transient. Its shape and
+ * frequency do not matter here: it becomes a 1 V sine at every frequency of the sweep.
+ */
+export const bodeInput = (circuit: SpiceCircuit) => waveSources(circuit.sources)[0] as (WaveSource & { element: string }) | undefined
+
+/**
+ * The netlist that asks ngspice for the small-signal response at each frequency of `range`. The input
+ * source drives 1 V there, so a net's voltage is the gain from the input to that net; every other
+ * source holds still, as a supply does.
+ */
+export function bodeNetlist(circuit: SpiceCircuit, range: BodeRange): string {
+  const input = bodeInput(circuit)
+  if (!input) throw new Error('Add a square or sine source to drive the circuit for a Bode plot')
+  const node = circuit.nodes.get(input.net)!
+  const lines = circuit.lines.map((line) => (line.startsWith(`${input.element} `) ? `${input.element} ${node} 0 DC 0 AC 1` : line))
+  return [...lines, `.ac dec ${BODE_POINTS_PER_DECADE} ${range.startHertz} ${range.stopHertz}`, '.end'].join('\n')
+}
+
+export interface FrequencyResponse {
+  hertz: number[]
+  /** The input source's net, which is 0 dB and 0° throughout. */
+  inputNet: string
+  /** Each net's gain from the input, in dB, and its phase against the input, in degrees; ground nets are left out. */
+  nets: Map<string, { decibels: number[]; degrees: number[] }>
+}
+
+/** Phases in degrees without the jumps of 360° that atan2 makes where the phase passes ±180°. */
+export function unwrapDegrees(degrees: number[]): number[] {
+  let turns = 0
+  return degrees.map((value, k) => {
+    if (k > 0) {
+      const step = value + turns * 360 - (degrees[k - 1] + turns * 360)
+      if (step > 180) turns--
+      else if (step < -180) turns++
+    }
+    return value + turns * 360
+  })
+}
+
+const isComplex = (value: unknown): value is { real: number; img: number } =>
+  typeof value === 'object' && value !== null && typeof (value as { real: unknown }).real === 'number' && typeof (value as { img: unknown }).img === 'number'
+
+/** The frequency response from ngspice's answer to bodeNetlist. Throws when a vector it should hold is missing. */
+export function readFrequencyResponse(circuit: SpiceCircuit, vectors: SpiceVector[]): FrequencyResponse {
+  const byName = new Map(vectors.map((v) => [v.name.toLowerCase(), v.values]))
+  const read = (name: string) => {
+    const values = byName.get(name)
+    if (!values || !values.every(isComplex)) throw new Error(`ngspice gave no frequency response for ${name}`)
+    return values as { real: number; img: number }[]
+  }
+  const nets = [...circuit.nodes].filter(([, node]) => node !== '0')
+  return {
+    hertz: read('frequency').map((f) => f.real),
+    inputNet: bodeInput(circuit)!.net,
+    nets: new Map(
+      nets.map(([net, node]) => {
+        const values = read(`v(${node})`)
+        return [
+          net,
+          {
+            decibels: values.map(({ real, img }) => 20 * Math.log10(Math.hypot(real, img))),
+            degrees: unwrapDegrees(values.map(({ real, img }) => (Math.atan2(img, real) * 180) / Math.PI)),
+          },
+        ]
+      }),
+    ),
+  }
 }
 
 /** One vector of ngspice's answer, e.g. "v(vout)" with one value per point. */

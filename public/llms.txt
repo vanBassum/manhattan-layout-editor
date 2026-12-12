@@ -27,8 +27,9 @@ Safari is not supported for this connection.
   rename_component (another reference, e.g. U1 to D1), set_values, get_definitions,
   set_definition, assign_definition (symbol and footprints of a part).
 - Simulation of the schematic with ngspice: get_simulation (sources, SPICE models, trimmer
-  positions, and what is still missing), set_simulation, run_simulation (DC operating point, or a
-  transient with measurements and optional waveform samples per net).
+  positions, the Bode sweep, and what is still missing), set_simulation, run_simulation (DC
+  operating point; a transient with measurements and optional waveform samples per net; or a Bode
+  plot with peak gain, -3 dB points and optional gain and phase samples per net).
 - History: undo, redo.
 
 The editor has project tabs. Every tool takes an optional "project" (tab name or id from

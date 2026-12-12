@@ -434,6 +434,12 @@ describe('labelDirection', () => {
     expect(labelDirection({ x: 5.08, y: 0 }, [], wires)).toEqual({ x: 0, y: -1 })
     expect(labelDirection({ x: 5.08, y: 2.54 }, [], wires)).toEqual({ x: 1, y: 0 })
   })
+
+  it('points a terminal or flag at the end of a wire away from it, so it ends the wire', () => {
+    expect(labelDirection({ x: 0, y: 0, symbol: 'terminal' }, [], wires)).toEqual({ x: -1, y: 0 })
+    expect(labelDirection({ x: 0, y: 0, symbol: 'flag' }, [], [{ x1: 0, y1: 0, x2: 0, y2: 5.08 }])).toEqual({ x: 0, y: -1 })
+    expect(labelDirection({ x: 0, y: 0, symbol: 'net' }, [], wires)).toEqual({ x: 0, y: -1 })
+  })
 })
 
 describe('labelSymbolForName', () => {

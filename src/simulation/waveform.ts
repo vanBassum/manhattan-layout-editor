@@ -47,3 +47,41 @@ export function measure(time: number[], volts: number[]): Measurements {
   const duration = time[time.length - 1] - time[0]
   return { max, min, peakToPeak: max - min, average: duration > 0 ? area / duration : volts[0] }
 }
+
+export interface BodeMeasurements {
+  /** The highest gain, in dB, and where it is. */
+  peakDecibels: number
+  peakHertz: number
+  /** Where the gain has fallen 3 dB below its peak, below and above it; missing when the sweep does not reach there. */
+  lowCutoffHertz?: number
+  highCutoffHertz?: number
+}
+
+/**
+ * The peak of a frequency response and its -3 dB points, each read between the two sweep points
+ * around it on the logarithmic frequency axis.
+ */
+export function measureBode(hertz: number[], decibels: number[]): BodeMeasurements {
+  let peak = 0
+  decibels.forEach((db, k) => {
+    if (db > decibels[peak]) peak = k
+  })
+  const level = decibels[peak] - 3
+  const crossing = (step: 1 | -1) => {
+    for (let k = peak; k + step >= 0 && k + step < hertz.length; k += step) {
+      const next = k + step
+      if (decibels[next] > level) continue
+      const share = (decibels[k] - level) / (decibels[k] - decibels[next])
+      return 10 ** (Math.log10(hertz[k]) + share * (Math.log10(hertz[next]) - Math.log10(hertz[k])))
+    }
+    return undefined
+  }
+  const low = crossing(-1)
+  const high = crossing(1)
+  return {
+    peakDecibels: decibels[peak],
+    peakHertz: hertz[peak],
+    ...(low === undefined ? {} : { lowCutoffHertz: low }),
+    ...(high === undefined ? {} : { highCutoffHertz: high }),
+  }
+}

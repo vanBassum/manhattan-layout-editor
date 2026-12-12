@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { errorText } from '../errorText'
 import { isGroundNet, naturalCompare } from '../model/netlist'
-import type { ComponentDefinition, NetComponent, Netlist, Simulation, Source } from '../model/types'
+import type { BodeRange, ComponentDefinition, NetComponent, Netlist, Simulation, Source } from '../model/types'
 import { runSpice } from '../simulation/ngspice'
 import {
+  bodeNetlist,
+  DEFAULT_BODE_RANGE,
   operatingPointNetlist,
   partValue,
+  readFrequencyResponse,
   readOperatingPoint,
   readTransient,
   spiceCircuit,
@@ -13,6 +16,7 @@ import {
   trimmersOf,
   valuesNeedingModels,
   waveSources,
+  type FrequencyResponse,
   type OperatingPoint,
   type SpiceCircuit,
   type Transient,
@@ -21,24 +25,30 @@ import { Icon } from './icons'
 import { NumberField, Section, TextField } from './panels'
 import { formatQuantity } from './quantity'
 import { LineChart, type Cursors, type SeriesSlot } from './chart/LineChart'
-import { measure } from '../simulation/waveform'
+import { measure, measureBode } from '../simulation/waveform'
 
-type Analysis = 'operating point' | 'transient'
+type Analysis = 'operating point' | 'transient' | 'bode plot'
 
 const ANALYSES: { analysis: Analysis; label: string }[] = [
   { analysis: 'operating point', label: 'Operating point (DC)' },
   { analysis: 'transient', label: 'Transient' },
+  { analysis: 'bode plot', label: 'Bode plot (AC)' },
 ]
 
-type Outcome = { point: OperatingPoint; warnings: string[] } | { trace: Transient; sourceNet: string; warnings: string[] } | { error: string }
+type Outcome =
+  | { point: OperatingPoint; warnings: string[] }
+  | { trace: Transient; sourceNet: string; warnings: string[] }
+  | { response: FrequencyResponse; warnings: string[] }
+  | { error: string }
 
 /** What a run gave, with the netlist it ran, so the panel can tell when the schematic has changed since. */
 type Run = { analysis: Analysis; netlist: string; milliseconds: number } & Outcome
 
-/** The netlist `analysis` runs for the circuit as it is now; undefined for a transient without a wave source. */
-function netlistFor(analysis: Analysis, circuit: SpiceCircuit): string | undefined {
+/** The netlist `analysis` runs for the circuit as it is now; undefined for a transient or Bode plot without a wave source. */
+function netlistFor(analysis: Analysis, circuit: SpiceCircuit, bode: BodeRange): string | undefined {
   if (analysis === 'operating point') return operatingPointNetlist(circuit)
-  return waveSources(circuit.sources).length ? transientNetlist(circuit) : undefined
+  if (waveSources(circuit.sources).length === 0) return undefined
+  return analysis === 'transient' ? transientNetlist(circuit) : bodeNetlist(circuit, bode)
 }
 
 /** The source as `shape`; a new wave starts at 1 kHz, a new square's edges at 1% of its period. */
@@ -62,6 +72,8 @@ export interface SimulationSession {
   /** Whether the tab shown can run now. */
   canRun: boolean
   runTab: () => void
+  /** The netlist `analysis` would run now; a run of another netlist is out of date. */
+  currentNetlist: (analysis: Analysis) => string | undefined
   /** The operating point of the circuit as it is now; missing until one ran for it. */
   operatingPoint: OperatingPoint | undefined
   /**
@@ -90,8 +102,9 @@ export function useSimulation(netlist: Netlist, definitions: Record<string, Comp
     }
   }, [netlist, definitions, simulation])
 
+  const bode = simulation.bode ?? DEFAULT_BODE_RANGE
   const runAnalysis = async (analysis: Analysis, built: SpiceCircuit) => {
-    const text = netlistFor(analysis, built)
+    const text = netlistFor(analysis, built, bode)
     if (text === undefined) return
     setRunning(true)
     const started = performance.now()
@@ -101,7 +114,9 @@ export function useSimulation(netlist: Netlist, definitions: Record<string, Comp
       outcome =
         analysis === 'operating point'
           ? { point: readOperatingPoint(built, vectors), warnings }
-          : { trace: readTransient(built, vectors), sourceNet: waveSources(built.sources)[0].net, warnings }
+          : analysis === 'transient'
+            ? { trace: readTransient(built, vectors), sourceNet: waveSources(built.sources)[0].net, warnings }
+            : { response: readFrequencyResponse(built, vectors), warnings }
     } catch (e) {
       outcome = { error: errorText(e) }
     }
@@ -110,7 +125,8 @@ export function useSimulation(netlist: Netlist, definitions: Record<string, Comp
     setRunning(false)
   }
 
-  const canRun = !('problems' in circuit) && netlistFor(tab, circuit.circuit) !== undefined
+  const currentNetlist = (analysis: Analysis) => ('problems' in circuit ? undefined : netlistFor(analysis, circuit.circuit, bode))
+  const canRun = currentNetlist(tab) !== undefined
   const lastPoint = runs['operating point']
   const operatingPoint =
     lastPoint && 'point' in lastPoint && !('problems' in circuit) && operatingPointNetlist(circuit.circuit) === lastPoint.netlist
@@ -126,6 +142,7 @@ export function useSimulation(netlist: Netlist, definitions: Record<string, Comp
     runTab: () => {
       if (!('problems' in circuit)) runAnalysis(tab, circuit.circuit)
     },
+    currentNetlist,
     operatingPoint,
     ensureOperatingPoint: () => {
       if ('problems' in circuit) return circuit.problems
@@ -166,7 +183,10 @@ export function SimulationSidebar({ session, netlist, definitions, simulation, o
               ))}
             </ul>
           )}
-          {tab === 'transient' && !('problems' in circuit) && !canRun && <p className="warn">Give a source a square or sine wave to run a transient.</p>}
+          {tab !== 'operating point' && !('problems' in circuit) && !canRun && (
+            <p className="warn">Give a source a square or sine wave to run a {tab}.</p>
+          )}
+          {tab === 'bode plot' && <BodeRangeFields simulation={simulation} onChange={onChange} />}
           <button className="run-button" disabled={running || !canRun} onClick={session.runTab}>
             {running ? 'Running…' : `Run ${tab}`}
           </button>
@@ -206,7 +226,7 @@ export function SimulationSidebar({ session, netlist, definitions, simulation, o
 
 /** The simulation's pane: a tab per analysis with its last run. */
 export function SimulationResults({ session }: { session: SimulationSession }) {
-  const { tab, setTab, runs, circuit } = session
+  const { tab, setTab, runs } = session
   const run = runs[tab]
   return (
     <div className="simulation-results">
@@ -218,7 +238,7 @@ export function SimulationResults({ session }: { session: SimulationSession }) {
         ))}
       </div>
       {run ? (
-        <RunResult run={run} outdated={'problems' in circuit || netlistFor(run.analysis, circuit.circuit) !== run.netlist} />
+        <RunResult run={run} outdated={session.currentNetlist(run.analysis) !== run.netlist} />
       ) : (
         <p className="muted">Press Run to see the {tab} here.</p>
       )}
@@ -257,6 +277,27 @@ function QuantityField({ value, unit, label, onCommit }: { value: number; unit: 
         if (parsed !== undefined && parsed > 0) onCommit(parsed)
       }}
     />
+  )
+}
+
+/**
+ * The frequencies a Bode plot sweeps, each typed as e.g. "10", "20k" or "1 MHz". The input is the
+ * slowest wave source, as for a transient.
+ */
+function BodeRangeFields({ simulation, onChange }: { simulation: Simulation; onChange: (simulation: Simulation) => void }) {
+  const range = simulation.bode ?? DEFAULT_BODE_RANGE
+  const change = (next: BodeRange) => next.startHertz < next.stopHertz && onChange({ ...simulation, bode: next })
+  return (
+    <div className="source-card-fields">
+      <label>
+        <span className="field-label">From</span>
+        <QuantityField value={range.startHertz} unit="Hz" label="Sweep from" onCommit={(startHertz) => change({ ...range, startHertz })} />
+      </label>
+      <label>
+        <span className="field-label">To</span>
+        <QuantityField value={range.stopHertz} unit="Hz" label="Sweep to" onCommit={(stopHertz) => change({ ...range, stopHertz })} />
+      </label>
+    </div>
   )
 }
 
@@ -417,6 +458,7 @@ function RunResult({ run, outdated }: { run: Run; outdated: boolean }) {
       {outdated && <p className="warn">The circuit changed since this run.</p>}
       {'point' in run && <OperatingPointResult point={run.point} />}
       {'trace' in run && <TransientResult trace={run.trace} sourceNet={run.sourceNet} />}
+      {'response' in run && <BodeResult response={run.response} />}
       <SimulationLog run={run} />
     </div>
   )
@@ -427,9 +469,13 @@ function SimulationLog({ run }: { run: Run }) {
   const analysis =
     'trace' in run
       ? `Transient: 0 … ${formatQuantity(run.trace.time[run.trace.time.length - 1], 's')}, ${run.trace.time.length} points`
-      : run.analysis === 'operating point'
-        ? 'DC operating point'
-        : 'Transient'
+      : 'response' in run
+        ? `AC sweep: ${formatQuantity(run.response.hertz[0], 'Hz')} … ${formatQuantity(run.response.hertz[run.response.hertz.length - 1], 'Hz')}, ${run.response.hertz.length} points, driven at ${run.response.inputNet}`
+        : run.analysis === 'operating point'
+          ? 'DC operating point'
+          : run.analysis === 'transient'
+            ? 'Transient'
+            : 'AC sweep'
   return (
     <details className="card" open>
       <summary className="card-title">Simulation log</summary>
@@ -490,18 +536,12 @@ function OperatingPointResult({ point }: { point: OperatingPoint }) {
 /** Up to three nets share one axis: three colours stay distinguishable wherever their lines cross. */
 const MAX_TRACES = 3
 
-/**
- * The transient: the nets shown (the wave source's net and an output to start with), the plot with
- * cursors A and B, and measurements of every shown net.
- */
-function TransientResult({ trace, sourceNet }: { trace: Transient; sourceNet: string }) {
-  const nets = [...trace.volts.keys()].sort(naturalCompare)
-  // Each shown net keeps the colour slot it got when it was switched on.
-  const [shown, setShown] = useState<Map<string, SeriesSlot>>(() => {
-    const output = nets.find((net) => net !== sourceNet && /out/i.test(net)) ?? nets.find((net) => net !== sourceNet)
-    return new Map<string, SeriesSlot>(output ? [[sourceNet, 1], [output, 2]] : [[sourceNet, 1]])
-  })
-  const [cursors, setCursors] = useState<Cursors>({})
+/** The net an output most likely is: one called out, else the first that is not `besides`. */
+const likelyOutput = (nets: string[], besides: string) => nets.find((net) => net !== besides && /out/i.test(net)) ?? nets.find((net) => net !== besides)
+
+/** The nets shown on a chart, each with the colour slot it got when it was switched on and keeps while shown. */
+function useShownNets(initial: string[]) {
+  const [shown, setShown] = useState<Map<string, SeriesSlot>>(() => new Map(initial.slice(0, MAX_TRACES).map((net, k) => [net, (k + 1) as SeriesSlot])))
   const toggle = (net: string) => {
     const next = new Map(shown)
     if (next.has(net)) next.delete(net)
@@ -512,6 +552,43 @@ function TransientResult({ trace, sourceNet }: { trace: Transient; sourceNet: st
     }
     setShown(next)
   }
+  return { shown, toggle }
+}
+
+/** A chip per net that switches it on or off the chart, showing its colour while on. */
+function NetChips({ nets, shown, onToggle }: { nets: string[]; shown: Map<string, SeriesSlot>; onToggle: (net: string) => void }) {
+  const full = shown.size >= MAX_TRACES
+  return (
+    <div className="trace-chips" role="group" aria-label="Nets shown">
+      {nets.map((net) => {
+        const slot = shown.get(net)
+        return (
+          <button
+            key={net}
+            className={slot ? 'trace-chip on' : 'trace-chip'}
+            aria-pressed={slot !== undefined}
+            disabled={!slot && full}
+            title={!slot && full ? `At most ${MAX_TRACES} nets at once` : undefined}
+            onClick={() => onToggle(net)}
+          >
+            {slot && <span className={`line-key series-${slot}`} aria-hidden="true" />}
+            {net}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/**
+ * The transient: the nets shown (the wave source's net and an output to start with), the plot with
+ * cursors A and B, and measurements of every shown net.
+ */
+function TransientResult({ trace, sourceNet }: { trace: Transient; sourceNet: string }) {
+  const nets = [...trace.volts.keys()].sort(naturalCompare)
+  const output = likelyOutput(nets, sourceNet)
+  const { shown, toggle } = useShownNets(output ? [sourceNet, output] : [sourceNet])
+  const [cursors, setCursors] = useState<Cursors>({})
   const traces = [...shown].map(([net, series]) => ({ net, series, volts: trace.volts.get(net)! }))
   const end = trace.time[trace.time.length - 1]
   const setCursor = (cursor: keyof Cursors, text: string) => {
@@ -519,30 +596,12 @@ function TransientResult({ trace, sourceNet }: { trace: Transient; sourceNet: st
     if (seconds !== undefined && seconds <= end) setCursors({ ...cursors, [cursor]: seconds })
   }
   const span = cursors.a !== undefined && cursors.b !== undefined ? Math.abs(cursors.b - cursors.a) : undefined
-  const full = shown.size >= MAX_TRACES
 
   return (
     <>
       <section className="card">
         <h3 className="card-title">Transient — {traces.map((t) => `V(${t.net})`).join(', ') || 'no nets shown'}</h3>
-        <div className="trace-chips" role="group" aria-label="Nets shown">
-          {nets.map((net) => {
-            const slot = shown.get(net)
-            return (
-              <button
-                key={net}
-                className={slot ? 'trace-chip on' : 'trace-chip'}
-                aria-pressed={slot !== undefined}
-                disabled={!slot && full}
-                title={!slot && full ? `At most ${MAX_TRACES} nets at once` : undefined}
-                onClick={() => toggle(net)}
-              >
-                {slot && <span className={`line-key series-${slot}`} aria-hidden="true" />}
-                {net}
-              </button>
-            )
-          })}
-        </div>
+        <NetChips nets={nets} shown={shown} onToggle={toggle} />
         {traces.length > 0 && (
           <LineChart
             x={trace.time}
@@ -597,6 +656,78 @@ function TransientResult({ trace, sourceNet }: { trace: Transient; sourceNet: st
           </table>
         </section>
       </div>
+    </>
+  )
+}
+
+const decibelText = (value: number) => `${value.toFixed(2)} dB`
+const degreeText = (value: number) => `${value.toFixed(1)}°`
+
+/**
+ * The Bode plot: gain and phase of the nets shown (an output to start with) against the input source,
+ * over frequency on a logarithmic axis, and each shown net's peak gain and -3 dB points.
+ */
+function BodeResult({ response }: { response: FrequencyResponse }) {
+  const { hertz, inputNet } = response
+  // The input is 0 dB and 0° throughout: nothing to see.
+  const nets = [...response.nets.keys()].filter((net) => net !== inputNet).sort(naturalCompare)
+  const output = likelyOutput(nets, inputNet)
+  const { shown, toggle } = useShownNets(output ? [output] : [])
+  const curves = [...shown].map(([net, slot]) => ({ net, slot, ...response.nets.get(net)! }))
+  const cutoff = (value: number | undefined) => (value === undefined ? '–' : formatQuantity(value, 'Hz'))
+
+  return (
+    <>
+      <section className="card">
+        <h3 className="card-title">Bode plot — {curves.map((c) => `V(${c.net})`).join(', ') || 'no nets shown'} against V({inputNet})</h3>
+        <NetChips nets={nets} shown={shown} onToggle={toggle} />
+        {curves.length > 0 && (
+          <>
+            <LineChart
+              x={hertz}
+              xUnit="Hz"
+              xLabel="f"
+              yUnit="dB"
+              logX
+              formatValue={decibelText}
+              series={curves.map((c) => ({ name: `V(${c.net})`, values: c.decibels, slot: c.slot }))}
+            />
+            <LineChart
+              x={hertz}
+              xUnit="Hz"
+              xLabel="f"
+              yUnit="°"
+              logX
+              formatValue={degreeText}
+              height={220}
+              series={curves.map((c) => ({ name: `V(${c.net})`, values: c.degrees, slot: c.slot }))}
+            />
+          </>
+        )}
+        <p className="muted hint">Gain and phase against a 1 V sine on {inputNet}. Scroll to zoom in frequency, drag to pan, double-click to show all.</p>
+      </section>
+      <section className="card">
+        <h3 className="card-title">Measurements</h3>
+        <table className="measurement-table">
+          <thead>
+            <tr><th>Net</th><th>peak</th><th>at</th><th>-3 dB low</th><th>-3 dB high</th></tr>
+          </thead>
+          <tbody>
+            {curves.map((c) => {
+              const m = measureBode(hertz, c.decibels)
+              return (
+                <tr key={c.net}>
+                  <td><span className={`line-key series-${c.slot}`} aria-hidden="true" />{c.net}</td>
+                  <td>{decibelText(m.peakDecibels)}</td>
+                  <td>{formatQuantity(m.peakHertz, 'Hz')}</td>
+                  <td>{cutoff(m.lowCutoffHertz)}</td>
+                  <td>{cutoff(m.highCutoffHertz)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </section>
     </>
   )
 }

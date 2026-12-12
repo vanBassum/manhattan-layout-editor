@@ -342,7 +342,8 @@ forward(
   'set_labels',
   'Replaces ALL net labels of the schematic, as one undo step. A label names the net at its point; labels with the ' +
     'same name are connected. GND (and AGND, VSS, ...) is drawn as a ground symbol; symbol "terminal" draws a ' +
-    'connection point (circle with a slash) for wires leaving the board. Keep labels for supply, ground, ' +
+    'connection point (circle with a slash) for wires leaving the board; symbol "flag" draws the name in a flag ' +
+    'pointing at the wire, for a net that continues elsewhere on the sheet, e.g. feedback. Keep labels for supply, ground, ' +
     'inputs and outputs; nets that are fully wired need none. Returns the schematic as get_schematic does.',
   {
     labels: z.array(
@@ -350,7 +351,7 @@ forward(
         x: z.number(),
         y: z.number(),
         name: z.string().min(1),
-        symbol: z.enum(['net', 'ground', 'power', 'terminal']).optional().describe('how it is drawn; default: guessed from the name'),
+        symbol: z.enum(['net', 'ground', 'power', 'terminal', 'flag']).optional().describe('how it is drawn; default: guessed from the name'),
         rotation: z.number().optional().describe('degrees clockwise, a multiple of 90; at 0 ground points down, power up'),
       }),
     ),
@@ -432,7 +433,8 @@ forward(
   'get_simulation',
   'The simulation set-up of the schematic (the schematic\'s nets are what gets simulated, with ngspice): its ' +
     'sources (each a voltage from a net to ground: DC, or a square or sine wave, which is 0 V for the operating ' +
-    'point), SPICE models by part value and trimmer wiper positions (0 at pin 1, 1 at the far end). "needs" lists ' +
+    'point), SPICE models by part value, trimmer wiper positions (0 at pin 1, 1 at the far end) and the Bode plot\'s ' +
+    'sweep ("bode", missing for the default 1 Hz to 10 MHz). "needs" lists ' +
     'the models and trimmer positions the schematic requires and whether they are there; "problems" says why it ' +
     'cannot run yet (empty when it can).',
 )
@@ -447,6 +449,11 @@ forward(
     sources: z.array(source).optional().describe('replaces all sources'),
     models: z.record(z.string(), z.string().nullable()).optional().describe('part value -> SPICE model text, or null to remove'),
     trimmers: z.record(z.string(), z.number().min(0).max(1).nullable()).optional().describe('trimmer ref -> wiper position 0..1, or null to remove'),
+    bode: z
+      .object({ startHertz: z.number().positive(), stopHertz: z.number().positive() })
+      .nullable()
+      .optional()
+      .describe('the frequencies a Bode plot sweeps; null for the default, 1 Hz to 10 MHz'),
   },
 )
 
@@ -456,12 +463,16 @@ forward(
     'DC voltage of every net, what each DC source delivers (amps), and every transistor\'s Vbe, Vce, Ic and Ib ' +
     '(currents into the terminal, so negative for a PNP). "transient": five periods of the slowest wave source; ' +
     'for each net its max, min, peakToPeak and time-weighted average, plus, when "samples" is given, the waveform at ' +
-    'that many evenly spaced times (sampleTimes). Also returns ngspice\'s warnings. Runs in the editor, which ' +
+    'that many evenly spaced times (sampleTimes). "bode": the small-signal response to a 1 V sine on the slowest ' +
+    'wave source\'s net ("input"), swept over the set-up\'s "bode" range at 20 points per decade; for each net its ' +
+    'peakDecibels and peakHertz and, where the sweep reaches them, lowCutoffHertz and highCutoffHertz (-3 dB from the ' +
+    'peak), plus, when "samples" is given, decibels and degrees (phase) at that many frequencies evenly spaced on a ' +
+    'log scale (sampleHertz). Also returns ngspice\'s warnings. Runs in the editor, which ' +
     'loads ngspice on first use (a second or two).',
   {
-    analysis: z.enum(['operating_point', 'transient']),
-    nets: z.array(z.string()).optional().describe('transient only: the nets to report; default all'),
-    samples: z.number().int().min(0).max(1000).optional().describe('transient only: waveform samples per net; default none'),
+    analysis: z.enum(['operating_point', 'transient', 'bode']),
+    nets: z.array(z.string()).optional().describe('transient and bode only: the nets to report; default all'),
+    samples: z.number().int().min(0).max(1000).optional().describe('transient and bode only: samples per net; default none'),
   },
 )
 

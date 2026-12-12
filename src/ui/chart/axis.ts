@@ -65,3 +65,21 @@ export function visibleSlice(values: number[], window: Range): { start: number; 
   const end = Math.min(values.length, nearestIndex(values, window.max) + 2)
   return { start, end }
 }
+
+/**
+ * Ticks for a logarithmic axis, as powers of ten (`range` and the ticks are log10 of the values):
+ * each decade when the range spans several, also 2 and 5 times it over fewer, and every whole
+ * multiple within one decade.
+ */
+export function logTicks({ min, max }: Range): number[] {
+  const decades = max - min
+  const multiples = decades > 4 ? [1] : decades > 1.5 ? [1, 2, 5] : [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  const ticks: number[] = []
+  for (let power = Math.floor(min); power <= Math.ceil(max); power++) {
+    for (const multiple of multiples) {
+      const tick = power + Math.log10(multiple)
+      if (tick >= min - 1e-9 && tick <= max + 1e-9) ticks.push(tick)
+    }
+  }
+  return ticks
+}

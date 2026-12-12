@@ -14,3 +14,10 @@ export function unitFor(largest: number): { scale: number; prefix: string } {
   const [scale, prefix] = PREFIXES.find(([scale]) => Math.abs(largest) >= scale) ?? PREFIXES[PREFIXES.length - 1]
   return { scale, prefix }
 }
+
+/** A short tick label with its prefix: "20", "500m", "1k", "2.5M". */
+export function formatTick(value: number): string {
+  if (value === 0) return '0'
+  const { scale, prefix } = unitFor(value)
+  return `${Number((value / scale).toPrecision(3))}${prefix}`
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extent, measure, resample } from './waveform'
+import { extent, measure, measureBode, resample } from './waveform'
 
 describe('extent', () => {
   it('finds the lowest and highest of more values than one call can take as arguments', () => {
@@ -25,5 +25,20 @@ describe('measure', () => {
 
   it('takes a single sample as its own average', () => {
     expect(measure([0], [2]).average).toBe(2)
+  })
+})
+
+describe('measureBode', () => {
+  it('finds the peak and both -3 dB points of a band-pass', () => {
+    const hertz = [10, 100, 1000, 10000, 100000]
+    const m = measureBode(hertz, [-20, -2, 0, -2, -20])
+    expect(m).toMatchObject({ peakDecibels: 0, peakHertz: 1000 })
+    // 1 dB beyond -2 dB, of the 18 dB to the next decade.
+    expect(m.lowCutoffHertz).toBeCloseTo(10 ** (2 - 1 / 18), 6)
+    expect(m.highCutoffHertz).toBeCloseTo(10 ** (4 + 1 / 18), 6)
+  })
+
+  it('leaves out a cutoff the sweep does not reach', () => {
+    expect(measureBode([10, 100, 1000], [0, -1, -10])).toEqual({ peakDecibels: 0, peakHertz: 10, highCutoffHertz: expect.any(Number) })
   })
 })

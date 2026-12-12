@@ -621,10 +621,10 @@ export function labelsFromAgent(labels: unknown): NetLabel[] {
     if (typeof item.name !== 'string' || item.name.trim() === '') throw new Error(`labels[${i}] needs a name`)
     const at = gridPoint([item.x, item.y], `labels[${i}]`)
     const name = item.name.trim()
-    if (item.symbol !== undefined && item.symbol !== 'net' && item.symbol !== 'ground' && item.symbol !== 'power' && item.symbol !== 'terminal') {
-      throw new Error(`labels[${i}].symbol must be "net", "ground", "power" or "terminal"`)
+    if (item.symbol !== undefined && !['net', 'ground', 'power', 'terminal', 'flag'].includes(item.symbol as string)) {
+      throw new Error(`labels[${i}].symbol must be "net", "ground", "power", "terminal" or "flag"`)
     }
-    const label: NetLabel = { ...at, name, symbol: item.symbol ?? labelSymbolForName(name) }
+    const label: NetLabel = { ...at, name, symbol: (item.symbol as LabelSymbol | undefined) ?? labelSymbolForName(name) }
     if (item.rotation !== undefined) {
       if (typeof item.rotation !== 'number' || item.rotation % 90 !== 0) throw new Error(`labels[${i}].rotation must be a multiple of 90`)
       label.rotation = ((item.rotation % 360) + 360) % 360
@@ -817,11 +817,22 @@ export function draggedSchematic(current: Schematic, built: BuiltNetlist, drag: 
   })
 }
 
-/** Which way a label's name points: away from the pin it sits on, above a horizontal wire, else to the right. */
-export function labelDirection(label: Point, parts: PlacedPart[], wires: Wire[]): Point {
+/**
+ * Which way a label's name points: away from the pin it sits on; a terminal or flag at the end of
+ * one wire away from that wire, so it ends the wire; else above a horizontal wire, or to the right.
+ */
+export function labelDirection(label: Point & { symbol?: LabelSymbol }, parts: PlacedPart[], wires: Wire[]): Point {
   const pinDirections = new Map(parts.flatMap(({ pins }) => pins.map((pin) => [pointKey(pin), { x: pin.dx, y: pin.dy }] as const)))
   const pin = pinDirections.get(pointKey(label))
   if (pin) return pin
+  if (label.symbol === 'terminal' || label.symbol === 'flag') {
+    const ending = wires.flatMap((w) => {
+      if (w.x1 === label.x && w.y1 === label.y) return [{ x: w.x2, y: w.y2 }]
+      if (w.x2 === label.x && w.y2 === label.y) return [{ x: w.x1, y: w.y1 }]
+      return []
+    })
+    if (ending.length === 1) return { x: Math.sign(label.x - ending[0].x), y: Math.sign(label.y - ending[0].y) }
+  }
   const onHorizontalWire = wires.some((w) => w.y1 === w.y2 && w.y1 === label.y && Math.min(w.x1, w.x2) <= label.x && label.x <= Math.max(w.x1, w.x2))
   return onHorizontalWire ? { x: 0, y: -1 } : { x: 1, y: 0 }
 }
