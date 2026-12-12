@@ -20,6 +20,8 @@ const ICON_PATHS = {
   grid: 'M4 4h16v16H4z M4 12h16 M12 4v16',
   export: 'M12 4v11 M7 10l5 5 5-5 M5 20h14',
   fit: 'M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5',
+  cursors: 'M8 3v18 M16 3v18 M5 3h6 M13 21h6',
+  play: 'M7 5l12 7-12 7z',
   rotate: 'M20 12a8 8 0 1 1-2.3-5.7 M20 4v4h-4',
   flipHorizontal: 'M12 3v18 M9 7L3 17h6z M15 7l6 10h-6z',
   flipVertical: 'M3 12h18 M7 9L17 3v6z M7 15l10 6v-6z',

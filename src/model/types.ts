@@ -229,6 +229,8 @@ export interface Simulation {
   trimmers?: Record<string, number>
   /** The frequencies a Bode plot sweeps; missing until the user sets them (see DEFAULT_BODE_RANGE). */
   bode?: BodeRange
+  /** How long a transient runs and its largest time step; missing: five periods of the slowest wave source. */
+  transient?: TransientRange
   /**
    * Where a Bode plot breaks the feedback loop to measure its loop gain: a part's pin that the whole
    * loop passes through, best a high-impedance input the feedback network drives, e.g. the base of
@@ -241,6 +243,12 @@ export interface LoopBreak {
   ref: string
   /** The pin's number, e.g. "1". */
   pin: string
+}
+
+/** A transient from 0 s up to `stopSeconds`, with time steps of at most `stepSeconds` (missing: chosen from the sources). */
+export interface TransientRange {
+  stopSeconds: number
+  stepSeconds?: number
 }
 
 /** From `startHertz` up to `stopHertz`, swept in even steps on a logarithmic scale. */

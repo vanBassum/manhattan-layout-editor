@@ -23,6 +23,8 @@ export interface ChartSeries {
   slot: SeriesSlot
   /** What the tooltip reads, one per x, when `values` are drawn scaled, e.g. volts of a wave drawn in divisions. */
   readout?: number[]
+  /** How its readout reads, when series on one chart are in different units; by default the chart's `formatValue`. */
+  format?: (value: number) => string
 }
 
 /**
@@ -81,6 +83,16 @@ interface LineChartProps {
   /** Given, clicking places cursor A and Shift+click cursor B. */
   cursors?: { values: Cursors; onChange: (cursor: keyof Cursors, x: number) => void }
   height?: number
+  /**
+   * The x-range in view, along the axis (log10 of x on a logarithmic one), null for all of it; given
+   * with `onViewChange`, the chart's zoom and pan are kept outside it, e.g. by a timebase control.
+   */
+  view?: Range | null
+  onViewChange?: (view: Range | null) => void
+  /** Grid lines across x at this many even divisions of the view, as an oscilloscope's graticule, instead of round values. */
+  xDivisions?: number
+  /** A legend under the chart; off where something else names the series, e.g. channel cards. */
+  legend?: boolean
 }
 
 const MARGIN = { left: 52, right: 12, top: 10, bottom: 40 }
@@ -121,6 +133,10 @@ export function LineChart({
   levels = [],
   cursors,
   height = 300,
+  view: controlledView,
+  onViewChange,
+  xDivisions,
+  legend = true,
 }: LineChartProps) {
   const { ref, width: measured } = useWidth()
   const svgRef = useRef<SVGSVGElement>(null)
@@ -132,12 +148,17 @@ export function LineChart({
     max: Math.max(along[along.length - 1], ...referenceAlong.map((a) => a[a.length - 1])),
   }
   /** The x-range in view; null shows all of it. */
-  const [view, setView] = useState<Range | null>(null)
+  const [ownView, setOwnView] = useState<Range | null>(null)
+  const controlled = onViewChange !== undefined
+  const view = controlled ? (controlledView ?? null) : ownView
+  const setView = (next: Range | null) => (controlled ? onViewChange(next) : setOwnView(next))
   const [hovered, setHovered] = useState<number | null>(null)
   const drag = useRef<{ startX: number; startView: Range; moved: boolean } | null>(null)
 
-  // New data starts zoomed out.
-  useEffect(() => setView(null), [x])
+  // New data starts zoomed out, unless the view is kept outside.
+  useEffect(() => {
+    if (!controlled) setOwnView(null)
+  }, [x])
 
   // Drawn in real pixels, so text keeps its size however wide the pane is.
   const width = Math.max(measured, 280)
@@ -208,7 +229,13 @@ export function LineChart({
     if (value >= shown.min && value <= shown.max) cursors.onChange(event.shiftKey ? 'b' : 'a', x[nearestIndex(along, value)])
   }
 
-  const linearTicks = niceTicks(shown, Math.max(4, Math.round(width / 80)))
+  const linearTicks =
+    xDivisions && !logX
+      ? {
+          ticks: Array.from({ length: xDivisions + 1 }, (_, k) => shown.min + ((shown.max - shown.min) * k) / xDivisions),
+          step: (shown.max - shown.min) / xDivisions,
+        }
+      : niceTicks(shown, Math.max(4, Math.round(width / 80)))
   const xUnitPrefix = unitFor(Math.max(Math.abs(shown.min), Math.abs(shown.max)))
   // A logarithmic axis labels each tick with its own prefix, "100", "1k", "10k"; a linear one shares the prefix in its title.
   const xTicks = logX
@@ -371,7 +398,7 @@ export function LineChart({
             {series.map((s) => (
               <div key={s.name}>
                 <span className={`dot-key series-${s.slot}`} aria-hidden="true" />
-                {s.name} = <strong>{valueText((s.readout ?? s.values)[hovered])}</strong>
+                {s.name} = <strong>{(s.format ?? valueText)((s.readout ?? s.values)[hovered])}</strong>
               </div>
             ))}
             {references.map((r, k) => {
@@ -380,7 +407,7 @@ export function LineChart({
                 at !== undefined && (
                   <div key={`reference ${r.name}`}>
                     <span className={`line-key reference series-${r.slot}`} aria-hidden="true" />
-                    {r.name} = <strong>{valueText((r.readout ?? r.values)[at])}</strong>
+                    {r.name} = <strong>{(r.format ?? valueText)((r.readout ?? r.values)[at])}</strong>
                   </div>
                 )
               )
@@ -393,7 +420,7 @@ export function LineChart({
           </button>
         )}
       </div>
-      <ul className="chart-legend">
+      {legend && <ul className="chart-legend">
         {series.map((s) => (
           <li key={s.name}>
             <span className={`line-key series-${s.slot}`} aria-hidden="true" />
@@ -406,7 +433,7 @@ export function LineChart({
             {r.name}
           </li>
         ))}
-      </ul>
+      </ul>}
     </div>
   )
 }

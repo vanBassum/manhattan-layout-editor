@@ -13,12 +13,14 @@ interface SectionProps {
   fill?: boolean
   /** A control beside the title, e.g. an Add button; not inside it, as the title is a button itself. */
   action?: ReactNode
+  /** Folded open when it first shows; open unless said otherwise. */
+  initiallyOpen?: boolean
   children: ReactNode
 }
 
 // Not <details>: it cannot reliably act as a flex container, which a filling section needs.
-export function Section({ title, fill = false, action, children }: SectionProps) {
-  const [open, setOpen] = useState(true)
+export function Section({ title, fill = false, action, initiallyOpen = true, children }: SectionProps) {
+  const [open, setOpen] = useState(initiallyOpen)
   return (
     <section className={['section', open && 'open', fill && 'fill'].filter(Boolean).join(' ')}>
       <div className="section-head">

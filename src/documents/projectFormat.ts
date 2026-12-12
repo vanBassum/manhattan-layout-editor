@@ -57,6 +57,13 @@ export function checkedSimulation(data: unknown): Simulation | undefined {
   if (bode !== undefined && !(isJsonObject(bode) && isNumber(bode.startHertz) && isNumber(bode.stopHertz) && bode.startHertz > 0 && bode.stopHertz > bode.startHertz)) {
     throw new Error('simulation "bode" must be {startHertz, stopHertz} with 0 < startHertz < stopHertz')
   }
+  const { transient } = data
+  if (
+    transient !== undefined &&
+    !(isJsonObject(transient) && isNumber(transient.stopSeconds) && transient.stopSeconds > 0 && (transient.stepSeconds === undefined || (isNumber(transient.stepSeconds) && transient.stepSeconds > 0)))
+  ) {
+    throw new Error('simulation "transient" must be {stopSeconds above 0, stepSeconds above 0 or left out}')
+  }
   const { loopBreak } = data
   if (loopBreak !== undefined && !(isJsonObject(loopBreak) && typeof loopBreak.ref === 'string' && typeof loopBreak.pin === 'string')) {
     throw new Error('simulation "loopBreak" must be {ref, pin}: the part pin where a Bode plot breaks the loop')
@@ -67,6 +74,9 @@ export function checkedSimulation(data: unknown): Simulation | undefined {
     ...(trimmers ? { trimmers: trimmers as Record<string, number> } : {}),
     ...(loopBreak ? { loopBreak: { ref: loopBreak.ref as string, pin: loopBreak.pin as string } } : {}),
     ...(bode ? { bode: { startHertz: bode.startHertz as number, stopHertz: bode.stopHertz as number } } : {}),
+    ...(transient
+      ? { transient: { stopSeconds: transient.stopSeconds as number, ...(transient.stepSeconds === undefined ? {} : { stepSeconds: transient.stepSeconds as number }) } }
+      : {}),
   }
 }
 

@@ -1,7 +1,7 @@
 import { resolvedDefinition } from '../model/definitions'
 import { refPrefix } from '../model/footprintTemplates'
 import { isGroundNet, isRealNet } from '../model/netlist'
-import type { BodeRange, ComponentDefinition, LoopBreak, NetComponent, Netlist, Simulation, Source, WaveSource } from '../model/types'
+import type { BodeRange, ComponentDefinition, TransientRange, LoopBreak, NetComponent, Netlist, Simulation, Source, WaveSource } from '../model/types'
 
 // Turns the schematic into an ngspice netlist and reads ngspice's answers back onto nets and parts.
 
@@ -267,12 +267,16 @@ const TRANSIENT_PERIODS = 5
 const STEPS_PER_PERIOD = 200
 
 /** The netlist that asks ngspice how the circuit responds to its wave sources over a few periods. */
-export function transientNetlist(circuit: SpiceCircuit): string {
+/**
+ * A transient over `range`, or else five periods of the slowest wave source in steps fine enough for
+ * the fastest. Without a range it needs a wave source; with one it also shows a circuit starting up.
+ */
+export function transientNetlist(circuit: SpiceCircuit, range?: TransientRange): string {
   const waves = waveSources(circuit.sources)
-  if (waves.length === 0) throw new Error('Add a square or sine source to see how the circuit responds over time')
-  const longest = 1 / waves[0].hertz
-  const shortest = 1 / waves[waves.length - 1].hertz
-  return [...circuit.lines, `.tran ${shortest / STEPS_PER_PERIOD} ${TRANSIENT_PERIODS * longest}`, '.end'].join('\n')
+  if (waves.length === 0 && !range) throw new Error('Add a square or sine source, or set how long to run, to see how the circuit responds over time')
+  const stop = range?.stopSeconds ?? TRANSIENT_PERIODS * (1 / waves[0].hertz)
+  const step = range?.stepSeconds ?? (waves.length > 0 ? 1 / waves[waves.length - 1].hertz / STEPS_PER_PERIOD : stop / 1000)
+  return [...circuit.lines, `.tran ${Math.min(step, stop / 10)} ${stop}`, '.end'].join('\n')
 }
 
 export interface Transient {

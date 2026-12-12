@@ -97,7 +97,7 @@ export async function runSimulation(project: Project, args: Args) {
   }
 
   const hasWave = waveSources(circuit.sources).length > 0
-  if (analysis === 'transient' && !hasWave) throw new Error('A transient needs a square or sine source')
+  if (analysis === 'transient' && !hasWave && !simulation.transient) throw new Error('A transient needs a square or sine source, or a time range')
   if (analysis === 'bode' && !hasWave && !circuit.loop) throw new Error('A Bode plot needs a square or sine source, or a loopBreak for the loop gain')
   const wantedOf = (all: string[]) => {
     const wanted = args.nets === undefined ? all : (args.nets as unknown[]).map(String)
@@ -146,7 +146,7 @@ export async function runSimulation(project: Project, args: Args) {
     }
   }
 
-  const { vectors, warnings } = await runSpice(transientNetlist(circuit))
+  const { vectors, warnings } = await runSpice(transientNetlist(circuit, simulation.transient))
   const trace = readTransient(circuit, vectors)
   const wanted = wantedOf([...trace.volts.keys()])
   const nets = wanted.map((net) => {

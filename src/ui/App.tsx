@@ -59,7 +59,7 @@ import {
   usePreference,
 } from './preferences'
 import { SchematicToolRail } from './SchematicToolRail'
-import { ChannelSlot, SimulationResults, SimulationSidebar, useSimulation } from './SimulationPanel'
+import { SimulationResults, SimulationSidebar, useSimulation } from './SimulationPanel'
 import { ViewBar } from './ViewBar'
 import { SidePanel } from './SidePanel'
 import { ReadingRows } from './schematic/ProbeOverlay'
@@ -102,7 +102,6 @@ export function App() {
   }
   const activePane: Pane | undefined = view === 'schematic' ? 'schematic' : view === 'pcb' ? 'layout' : undefined
   const [rightPanelOpen, setRightPanelOpen] = usePreference(RIGHT_PANEL_KEY, parseRightPanelOpen)
-  const [channelSlot, setChannelSlot] = useState<HTMLElement | null>(null)
   const [fitRequest, setFitRequest] = useState(1)
   const refit = () => setFitRequest((n) => n + 1)
   const [error, setError] = useState(() => restoreErrors.join(' '))
@@ -635,9 +634,7 @@ export function App() {
           {shownViews.has('simulation') && (
             <section className="canvas-pane" hidden={view !== 'simulation'}>
               <div className="simulation-frame">
-                <ChannelSlot.Provider value={view === 'simulation' && rightPanelOpen ? channelSlot : null}>
-                  <SimulationResults session={simulationSession} />
-                </ChannelSlot.Provider>
+                <SimulationResults session={simulationSession} />
               </div>
             </section>
           )}
@@ -689,7 +686,6 @@ export function App() {
               definitions={project.definitions}
               simulation={simulation}
               onChange={changeSimulation}
-              channelSlot={setChannelSlot}
             />
           </SidePanel>
         )}

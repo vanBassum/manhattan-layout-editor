@@ -305,10 +305,12 @@ input:focus-visible {
 }
 
 .simulation-frame {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 12px;
+  padding: 0;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -761,10 +763,6 @@ input:focus-visible {
   gap: 6px;
 }
 
-.simulation-results {
-  min-width: 0;
-}
-
 .source-list {
   display: flex;
   flex-direction: column;
@@ -907,16 +905,6 @@ input:focus-visible {
   overflow: auto;
 }
 
-.simulation-result {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.simulation-result p {
-  margin: 0;
-}
-
 .run-button {
   height: 34px;
   background: var(--accent);
@@ -928,30 +916,6 @@ input:focus-visible {
 .run-button:hover:not(:disabled) {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
-}
-
-/* Operating point / Transient tabs above the results. */
-.analysis-tabs {
-  display: flex;
-  gap: 4px;
-  margin-bottom: 10px;
-  padding: 3px;
-  background: var(--panel-muted);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-
-.analysis-tabs button {
-  flex: 1;
-  height: 30px;
-  border: none;
-  background: transparent;
-}
-
-.analysis-tabs button.active {
-  background: var(--panel);
-  color: var(--accent);
-  box-shadow: 0 0 0 1px var(--border);
 }
 
 .card {
@@ -982,55 +946,6 @@ details.card > summary.card-title {
   font-size: 11px;
 }
 
-/* Which nets the plot shows: toggles, each with its colour once on. */
-.trace-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-bottom: 8px;
-}
-
-.trace-chip {
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 999px;
-  font-size: 12px;
-}
-
-.trace-chip.on {
-  border-color: var(--border-strong);
-  background: var(--panel-muted);
-}
-
-/* The transient's scope channels: a card each, with a band and badge in the channel's colour. */
-.channels-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.channels-head .card-title {
-  margin: 0;
-}
-
-.channel-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 10px;
-}
-
-/* In the sidebar, a card under the other. */
-.sidebar .channel-cards {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-/* A place in the sidebar that another part of the page fills; its sections line up with the rest. */
-.sidebar-slot {
-  display: contents;
-}
-
 .channel-card {
   display: grid;
   gap: 8px;
@@ -1059,10 +974,6 @@ details.card > summary.card-title {
   color: var(--text-muted);
 }
 
-.channel-card-spacer {
-  flex: 1;
-}
-
 .channel-badge {
   padding: 2px 8px;
   border-radius: 6px;
@@ -1070,12 +981,6 @@ details.card > summary.card-title {
   color: #fff;
   font-size: 12px;
   font-weight: 700;
-}
-
-.channel-auto {
-  height: 28px;
-  padding: 0 10px;
-  font-size: 12px;
 }
 
 .channel-card-fields {
@@ -1346,25 +1251,6 @@ details.card > summary.card-title {
   gap: 4px;
 }
 
-.bode-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-
-.bode-head .analysis-tabs {
-  flex: 1;
-  margin-bottom: 0;
-}
-
-.bode-head label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-muted);
-}
-
 .chart-cursor-label {
   fill: var(--accent);
   font-size: 11px;
@@ -1399,26 +1285,6 @@ details.card > summary.card-title {
   font-size: 12px;
 }
 
-.cursor-fields {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px 10px;
-  align-items: center;
-  font-variant-numeric: tabular-nums;
-}
-
-.cursor-fields label {
-  display: flex;
-  grid-column: span 2;
-  align-items: center;
-  gap: 8px;
-}
-
-.cursor-fields input {
-  flex: 1;
-  min-width: 0;
-}
-
 .cursor-badge {
   display: inline-flex;
   align-items: center;
@@ -1430,31 +1296,6 @@ details.card > summary.card-title {
   color: var(--accent);
   font-size: 11px;
   font-weight: 600;
-}
-
-.measurement-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.measurement-table th {
-  color: var(--text-muted);
-  font-weight: normal;
-  text-align: right;
-}
-
-.measurement-table td {
-  padding: 2px 0 2px 8px;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.measurement-table th:first-child,
-.measurement-table td:first-child {
-  padding-left: 0;
-  text-align: left;
 }
 
 .log-list {
@@ -2894,4 +2735,335 @@ polyline.sch-hit-shape {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
+}
+
+/* The simulation as bench equipment: controls on top, one large screen, channel cards beneath. */
+.instrument {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.instrument-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.toolbar-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.toolbar-field select,
+.toolbar-field input {
+  height: 30px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.analysis-select {
+  font-weight: 600;
+}
+
+.toolbar-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.toolbar-button .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.toolbar-button.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.toolbar-button.run {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.toolbar-button.run:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.toolbar-separator {
+  align-self: stretch;
+  width: 1px;
+  margin: 2px 2px;
+  background: var(--border);
+}
+
+.toolbar-spacer {
+  flex: 1;
+}
+
+.toolbar-badge {
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.toolbar-badge.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.toolbar-badge.error {
+  background: var(--error-soft);
+  color: var(--error);
+}
+
+.cursor-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cursor-readout > span,
+.cursor-channel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.instrument-screen {
+  flex: 1;
+  min-height: 220px;
+  padding: 6px 10px 0;
+  overflow: hidden;
+}
+
+.instrument-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  min-height: 200px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background-image:
+    linear-gradient(to right, var(--grid-minor) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-minor) 1px, transparent 1px);
+  background-size: 10% 12.5%;
+  background-position: -1px -1px;
+  opacity: 0.8;
+}
+
+.instrument-empty p {
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--panel);
+}
+
+.instrument-meter {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+}
+
+.channel-strip {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  overflow-x: auto;
+  border-top: 1px solid var(--border);
+}
+
+.channel-strip .channel-card {
+  flex: 0 0 280px;
+  align-content: start;
+}
+
+.channel-card.off {
+  border-top-color: var(--border-strong);
+}
+
+.channel-card.off .channel-badge {
+  background: var(--border-strong);
+}
+
+.channel-card.off .channel-card-fields,
+.channel-card.off .channel-readings {
+  opacity: 0.55;
+}
+
+.channel-source {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  font-size: 13px;
+}
+
+.channel-card-head select:not(.channel-source) {
+  height: 28px;
+  font-size: 13px;
+}
+
+.channel-readings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 10px;
+  margin: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.channel-readings div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.channel-readings dt {
+  color: var(--text-muted);
+}
+
+.channel-readings dd {
+  margin: 0;
+}
+
+.channel-readings .tone-gm dd,
+.channel-readings .tone-pm dd {
+  color: var(--tone);
+  font-weight: 600;
+}
+
+.channel-add {
+  display: flex;
+  flex: 0 0 160px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 120px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.channel-add:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* An on/off switch: a checkbox drawn as a sliding knob. */
+.switch {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 30px;
+  height: 18px;
+}
+
+.switch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.switch span {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  background: var(--border-strong);
+  pointer-events: none;
+  transition: background 0.15s;
+}
+
+.switch span::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+
+.switch input:checked + span {
+  background: var(--channel, var(--accent));
+}
+
+.switch input:checked + span::after {
+  transform: translateX(12px);
+}
+
+.switch input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.range-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 10px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.range-fields label {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.range-fields input {
+  width: 100%;
+  min-width: 0;
+}
+
+.run-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* A meter's readings stay together rather than spread over the whole screen. */
+.instrument-meter > * {
+  max-width: 560px;
 }
