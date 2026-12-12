@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { inflate } from '../model/geometry'
 import type { Point, Rect } from '../model/types'
@@ -63,12 +63,23 @@ export function screenToWorld(svg: SVGSVGElement, view: View, e: { clientX: numb
 export function useViewport(svgRef: RefObject<SVGSVGElement | null>, fitRequest: number, contentBounds: () => Rect | null) {
   const [view, setView] = useState<View>({ scale: 5, ox: 40, oy: 40 })
   const [size, setSize] = useState<Size>({ width: 800, height: 600 })
+  // A fit asked for while the view is hidden (no size) waits until it is shown.
+  const pendingFit = useRef(false)
+  const fitContent = useRef(() => {})
+  fitContent.current = () => {
+    const bounds = contentBounds()
+    if (bounds) fitTo(inflate(bounds, FIT_MARGIN))
+  }
 
   useLayoutEffect(() => {
     const svg = svgRef.current!
     const observer = new ResizeObserver(() => {
       const r = svg.getBoundingClientRect()
       setSize({ width: r.width, height: r.height })
+      if (pendingFit.current && r.width > 0 && r.height > 0) {
+        pendingFit.current = false
+        fitContent.current()
+      }
     })
     observer.observe(svg)
     return () => observer.disconnect()
@@ -106,8 +117,9 @@ export function useViewport(svgRef: RefObject<SVGSVGElement | null>, fitRequest:
 
   useEffect(() => {
     if (fitRequest === 0) return
-    const bounds = contentBounds()
-    if (bounds) fitTo(inflate(bounds, FIT_MARGIN))
+    const { width, height } = svgRef.current!.getBoundingClientRect()
+    if (width > 0 && height > 0) fitContent.current()
+    else pendingFit.current = true
     // Only refit when explicitly requested, not on every edit.
   }, [fitRequest])
 

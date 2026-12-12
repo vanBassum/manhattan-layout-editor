@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { errorText } from '../errorText'
 import { isGroundNet, naturalCompare } from '../model/netlist'
 import type { BodeRange, ComponentDefinition, NetComponent, Netlist, Simulation, Source } from '../model/types'
@@ -54,6 +55,12 @@ const ANALYSES: { analysis: Analysis; label: string }[] = [
   { analysis: 'transient', label: 'Transient' },
   { analysis: 'bode plot', label: 'Bode plot (AC)' },
 ]
+
+/**
+ * Where the transient's scope channels go: a place in the simulation's sidebar, while it shows the
+ * transient. Without one they stay under the plot.
+ */
+export const ChannelSlot = createContext<HTMLElement | null>(null)
 
 type Outcome =
   | { point: OperatingPoint; warnings: string[] }
@@ -233,10 +240,15 @@ interface SimulationSidebarProps {
   definitions: Record<string, ComponentDefinition> | undefined
   simulation: Simulation
   onChange: (simulation: Simulation) => void
+  /** Receives the place for the transient's scope channels, shown below Run while the transient is. */
+  channelSlot?: (element: HTMLDivElement | null) => void
 }
 
-/** The simulation's sidebar: Run, its sources, its trimmers' positions and the models its semiconductors need. */
-export function SimulationSidebar({ session, netlist, definitions, simulation, onChange }: SimulationSidebarProps) {
+/**
+ * The simulation's sidebar, for the analysis shown: its Run with its settings, the transient's scope
+ * channels, and the sources, trimmers' positions and models the semiconductors need.
+ */
+export function SimulationSidebar({ session, netlist, definitions, simulation, onChange, channelSlot }: SimulationSidebarProps) {
   const nets = useMemo(
     () => [...new Set(netlist.components.flatMap((c) => c.pins.map((p) => p.net)))].filter((n) => n && !isGroundNet(n)).sort(naturalCompare),
     [netlist],
@@ -248,7 +260,7 @@ export function SimulationSidebar({ session, netlist, definitions, simulation, o
 
   return (
     <>
-      <Section title="Run">
+      <Section title={ANALYSES.find((a) => a.analysis === tab)?.label ?? 'Run'}>
         <div className="simulation-run">
           {'problems' in circuit && (
             <ul className="check-list">
@@ -272,6 +284,7 @@ export function SimulationSidebar({ session, netlist, definitions, simulation, o
           </button>
         </div>
       </Section>
+      {tab === 'transient' && <div ref={channelSlot} className="sidebar-slot" />}
       <Section
         title={`Sources (${sources.length})`}
         action={
@@ -767,6 +780,40 @@ function TransientResult({ trace, sourceNet, reference }: { trace: Transient; so
     if (seconds !== undefined && seconds <= end) setCursors({ ...cursors, [cursor]: seconds })
   }
   const span = cursors.a !== undefined && cursors.b !== undefined ? Math.abs(cursors.b - cursors.a) : undefined
+  // The channels go to the sidebar where it has a place for them.
+  const slot = useContext(ChannelSlot)
+  const addButton = (
+    <button
+      className={slot ? 'section-action' : 'header-button'}
+      onClick={add}
+      disabled={channels.length >= MAX_CHANNELS}
+      title={channels.length >= MAX_CHANNELS ? `At most ${MAX_CHANNELS} channels: more colours would no longer stay apart` : 'Add a channel'}
+    >
+      <Icon name="plus" />
+      {slot ? 'Add' : 'Add channel'}
+    </button>
+  )
+  const channelCards = (
+    <div className="channel-cards">
+      {channels.map((channel) => (
+        <ChannelCard
+          key={channel.slot}
+          channel={channel}
+          nets={nets}
+          missing={!trace.volts.has(channel.net)}
+          onChange={(changes) =>
+            changes.coupling ? change(channel.slot, withCoupling(channel, changes.coupling, trace.time, trace.volts.get(channel.net))) : change(channel.slot, changes)
+          }
+          onAutoScale={() => {
+            const volts = trace.volts.get(channel.net)
+            if (volts) change(channel.slot, autoScale(trace.time, volts, channel.coupling))
+          }}
+          onRemove={() => setChannels(channels.filter((c) => c.slot !== channel.slot))}
+        />
+      ))}
+      {channels.length === 0 && <p className="muted">No channels: add one to see a net.</p>}
+    </div>
+  )
 
   return (
     <>
@@ -793,39 +840,15 @@ function TransientResult({ trace, sourceNet, reference }: { trace: Transient; so
           Scroll to zoom in time, drag to pan, double-click to show all. Click places cursor A, Shift+click B. The arrows on the left are each channel's 0 V.
         </p>
       </section>
-      <section className="card">
-        <div className="channels-head">
-          <h3 className="card-title">Channels</h3>
-          <button
-            className="header-button"
-            onClick={add}
-            disabled={channels.length >= MAX_CHANNELS}
-            title={channels.length >= MAX_CHANNELS ? `At most ${MAX_CHANNELS} channels: more colours would no longer stay apart` : 'Add a channel'}
-          >
-            <Icon name="plus" />
-            Add channel
-          </button>
-        </div>
-        <div className="channel-cards">
-          {channels.map((channel) => (
-            <ChannelCard
-              key={channel.slot}
-              channel={channel}
-              nets={nets}
-              missing={!trace.volts.has(channel.net)}
-              onChange={(changes) =>
-                changes.coupling ? change(channel.slot, withCoupling(channel, changes.coupling, trace.time, trace.volts.get(channel.net))) : change(channel.slot, changes)
-              }
-              onAutoScale={() => {
-                const volts = trace.volts.get(channel.net)
-                if (volts) change(channel.slot, autoScale(trace.time, volts, channel.coupling))
-              }}
-              onRemove={() => setChannels(channels.filter((c) => c.slot !== channel.slot))}
-            />
-          ))}
-          {channels.length === 0 && <p className="muted">No channels: add one to see a net.</p>}
-        </div>
-      </section>
+      {slot ? createPortal(<Section title="Channels" action={addButton}>{channelCards}</Section>, slot) : (
+        <section className="card">
+          <div className="channels-head">
+            <h3 className="card-title">Channels</h3>
+            {addButton}
+          </div>
+          {channelCards}
+        </section>
+      )}
       <div className="card-row">
         <section className="card">
           <h3 className="card-title">Cursors</h3>

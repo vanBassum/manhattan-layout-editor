@@ -48,32 +48,27 @@ import {
   parseGridLinesPerMajor,
   parseLayerViews,
   parseTheme,
-  parseRightPane,
-  parseSplit,
-  parseLeftPanelOpen,
   parseRightPanelOpen,
-  parseSchematicShown,
-  SCHEMATIC_PANE_KEY,
-  LEFT_PANEL_KEY,
+  parseView,
   RIGHT_PANEL_KEY,
-  RIGHT_PANE_KEY,
-  SPLIT_KEY,
+  VIEW_KEY,
   PCB_GRID_KEY,
   SCHEMATIC_GRID_KEY,
   SCHEMATIC_LAYERS_KEY,
   THEME_KEY,
   usePreference,
-  type RightPane,
 } from './preferences'
 import { SchematicToolRail } from './SchematicToolRail'
-import { SimulationResults, SimulationSidebar, useSimulation } from './SimulationPanel'
-import { RightPaneSwitch } from './RightPaneSwitch'
-import { PaneDivider } from './PaneDivider'
+import { ChannelSlot, SimulationResults, SimulationSidebar, useSimulation } from './SimulationPanel'
+import { ViewBar } from './ViewBar'
 import { SidePanel } from './SidePanel'
+import { ReadingRows } from './schematic/ProbeOverlay'
+import { probePart } from '../simulation/probe'
 import { useShortcuts } from './shortcuts'
 import { useDocuments } from './useDocuments'
 import { useTabs, type UndoDirection } from './useTabs'
 
+/** What keyboard shortcuts act on: the schematic or the board, whichever is in view. */
 type Pane = 'schematic' | 'layout'
 
 /** The name of a project opened from a share link, until it is saved. */
@@ -96,15 +91,18 @@ export function App() {
   const [selection, setSelection] = useState<Selection>(null)
   const [tool, setTool] = useState<Tool>('select')
   const [moveMode, setMoveMode] = useState<MoveMode>('part')
-  /** The pane last clicked in; keyboard shortcuts act on it. */
-  const [activePane, setActivePane] = useState<Pane>('schematic')
   const [schematicTool, setSchematicTool] = useState<SchematicTool>('select')
-  const [rightPane, setRightPane] = usePreference(RIGHT_PANE_KEY, parseRightPane)
-  const [split, setSplit] = usePreference(SPLIT_KEY, parseSplit)
-  const [leftPanelOpen, setLeftPanelOpen] = usePreference(LEFT_PANEL_KEY, parseLeftPanelOpen)
+  // One view at a time in the middle, with its settings in the panel on the right. A view stays mounted
+  // once shown, so switching back finds it as it was left.
+  const [view, setView] = usePreference(VIEW_KEY, parseView)
+  const [shownViews, setShownViews] = useState(() => new Set([view]))
+  const changeView = (next: typeof view) => {
+    setView(next)
+    setShownViews((views) => (views.has(next) ? views : new Set([...views, next])))
+  }
+  const activePane: Pane | undefined = view === 'schematic' ? 'schematic' : view === 'pcb' ? 'layout' : undefined
   const [rightPanelOpen, setRightPanelOpen] = usePreference(RIGHT_PANEL_KEY, parseRightPanelOpen)
-  // Never both off: the switch keeps the last pane shown. A stored state with both off shows the schematic.
-  const [storedSchematicShown, setSchematicShown] = usePreference(SCHEMATIC_PANE_KEY, parseSchematicShown)
+  const [channelSlot, setChannelSlot] = useState<HTMLElement | null>(null)
   const [fitRequest, setFitRequest] = useState(1)
   const refit = () => setFitRequest((n) => n + 1)
   const [error, setError] = useState(() => restoreErrors.join(' '))
@@ -211,8 +209,8 @@ export function App() {
         return shownProject(id)
       },
       screenshot: (current, bounds) => {
-        // The layout is not on screen for another tab, or while only the schematic is shown.
-        const svg = shown ? document.querySelector<SVGSVGElement>('svg.canvas') : null
+        // The layout is not on screen for another tab, or while another view is shown.
+        const svg = shown && view === 'pcb' ? document.querySelector<SVGSVGElement>('svg.canvas') : null
         return svg ? canvasToPng(svg, bounds) : screenshotHidden(current.netlist, current.layout, current.settings.isolation, bounds)
       },
     }
@@ -461,10 +459,10 @@ export function App() {
     undo,
     redo,
     selectAll,
-    rotate: () => rotateSelected(90, activePane),
-    rotateFine: () => rotateSelected(15, activePane),
+    rotate: () => activePane && rotateSelected(90, activePane),
+    rotateFine: () => activePane && rotateSelected(15, activePane),
     // Delete: selected parts in the schematic (wires and labels go first, in SchematicView), a rectangle of an island on the PCB.
-    removeRect: () => (activePane === 'schematic' ? removeParts(refsToEdit) : removeRect()),
+    removeRect: () => (activePane === 'schematic' ? removeParts(refsToEdit) : activePane === 'layout' ? removeRect() : undefined),
     clearSelection: () => setSelection(null),
     fit: refit,
     selectTool: () => {
@@ -483,35 +481,14 @@ export function App() {
     toggleMoveMode: () => setMoveMode((mode) => (mode === 'part' ? 'body' : 'part')),
   })
 
-  const schematicShown = storedSchematicShown || rightPane === 'none'
-  // The right pane's share of the width: all of it without the schematic.
-  const rightShare = schematicShown ? 1 - split : 1
-  // A panel is 260 px wide, a folded one a strip; without a right pane there is no right panel at all.
-  const leftColumn = leftPanelOpen ? 'var(--panel-width)' : 'var(--strip-width)'
-  const rightColumn = rightPane === 'none' ? undefined : rightPanelOpen ? 'var(--panel-width)' : 'var(--strip-width)'
-  const workspaceColumns = [leftColumn, 'minmax(0, 1fr)', rightColumn].filter(Boolean).join(' ')
-  // The header's left side takes the left panel's width where it is open, and only what its buttons need where
-  // not; the right side what the pane switch needs, at least the right panel's width while that is open.
-  const headerColumns = [
-    leftPanelOpen ? 'var(--panel-width)' : 'auto',
-    'minmax(0, 1fr)',
-    rightColumn === 'var(--panel-width)' ? 'minmax(var(--panel-width), auto)' : 'auto',
-  ].join(' ')
-  const changeRightPane = (pane: RightPane) => {
-    setRightPane(pane)
-    // Keys act on the schematic when the board is not in view.
-    if (pane !== 'pcb') setActivePane('schematic')
-  }
-  const changeSchematicShown = (shown: boolean) => {
-    setSchematicShown(shown)
-    // Keys act on the board when the schematic is not in view.
-    setActivePane(!shown && rightPane === 'pcb' ? 'layout' : 'schematic')
-  }
+  const workspaceColumns = `var(--view-bar-width) minmax(0, 1fr) ${rightPanelOpen ? 'var(--panel-width)' : 'var(--strip-width)'}`
+  // A single part selected shows its operating point, once one ran for the schematic as it is.
+  const selectedPart = selection?.kind === 'part' ? schematicNetlist.components.find((c) => c.ref === selection.ref) : undefined
+  const selectedReadings = selectedPart && simulationSession.operatingPoint ? probePart(selectedPart, simulationSession.operatingPoint) : undefined
 
   return (
     <div className="app">
-      {/* Same columns as the workspace below, so the project tabs start where the canvas does. */}
-      <header className="header" style={{ gridTemplateColumns: headerColumns }}>
+      <header className="header">
         <div className="header-start">
           <AppMenu
             agentConnected={agentConnected}
@@ -559,42 +536,11 @@ export function App() {
           onSwitch={switchTab}
           onClose={closeTab}
         />
-        <RightPaneSwitch schematicShown={schematicShown} onSchematicChange={changeSchematicShown} pane={rightPane} onPaneChange={changeRightPane} />
       </header>
 
-      {/* The simulation takes the PCB's place, sidebar included. */}
+      {/* The views on the left, the view shown in the middle, and its settings on the right. */}
       <div className="workspace" style={{ gridTemplateColumns: workspaceColumns }}>
-        <SidePanel side="left" title="Schematic" open={leftPanelOpen} onOpenChange={setLeftPanelOpen}>
-            {/* The schematic panel has the most room, so the shared list lives here and takes the rest of its height. */}
-            <Section title={`Components (${schematicNetlist.components.length})`} fill>
-              <ComponentList
-                netlist={schematicNetlist}
-                selection={selection}
-                onSelect={setSelection}
-                pcb={{ refsWithIssues: pinIssues.refsWithIssues, onChangeFootprint: openFootprintDialog }}
-              />
-            </Section>
-            <Section title="Properties">
-              <PartProperties
-                netlist={schematicNetlist}
-                labels={schematic.labels}
-                selection={selection}
-                onValueChange={changeValue}
-                onRefChange={renamePart}
-                onRemoveParts={removeParts}
-                onLabelChange={changeLabel}
-              />
-            </Section>
-            <Section title="Electrical check">
-              <SchematicCheck
-                shorts={schematicNets.conflicts.map((c) => c.names)}
-                openPins={schematicOpenPins}
-                wiredNoConnects={schematicWiredNoConnects}
-                pinsNotInPcb={pinsNotInPcb}
-                onUpdatePcb={updatePcb}
-              />
-            </Section>
-        </SidePanel>
+        <ViewBar view={view} onChange={changeView} />
 
         <main className="canvas-area">
           <CanvasBanners
@@ -611,9 +557,8 @@ export function App() {
             pinsNotInPcb={pinsNotInPcb}
             onUpdatePcb={updatePcb}
           />
-          <div className="canvas-panes">
-            {schematicShown && (
-            <section className="canvas-pane" style={{ flexGrow: rightPane === 'none' ? 1 : split }} onPointerDownCapture={() => setActivePane('schematic')}>
+          {shownViews.has('schematic') && (
+            <section className="canvas-pane" hidden={view !== 'schematic'}>
               <SchematicToolRail
                 tool={schematicTool}
                 onToolChange={setSchematicTool}
@@ -648,56 +593,95 @@ export function App() {
                 </p>
               )}
             </section>
-            )}
-            {schematicShown && rightPane !== 'none' && <PaneDivider share={split} onChange={setSplit} />}
-            {rightPane === 'none' ? null : rightPane === 'simulation' ? (
-              <section className="canvas-pane" style={{ flexGrow: rightShare }}>
-                <div className="simulation-frame">
-                  <SimulationResults session={simulationSession} />
-                </div>
-              </section>
-            ) : (
-              <section className="canvas-pane" style={{ flexGrow: rightShare }} onPointerDownCapture={() => setActivePane('layout')}>
-                <PcbToolRail
-                  tool={tool}
-                  onToolChange={setTool}
-                  onFit={refit}
-                  moveMode={moveMode}
-                  onMoveModeChange={setMoveMode}
-                  partsSelected={refsToEdit.length > 0}
-                  onRotate={() => rotateSelected(90, 'layout')}
-                  onResetLeads={resetLeads}
-                  onChangeFootprint={openFootprintDialog}
-                  gridLinesPerMajor={pcbGrid}
-                  onGridChange={setPcbGrid}
+          )}
+          {shownViews.has('pcb') && (
+            <section className="canvas-pane" hidden={view !== 'pcb'}>
+              <PcbToolRail
+                tool={tool}
+                onToolChange={setTool}
+                onFit={refit}
+                moveMode={moveMode}
+                onMoveModeChange={setMoveMode}
+                partsSelected={refsToEdit.length > 0}
+                onRotate={() => rotateSelected(90, 'layout')}
+                onResetLeads={resetLeads}
+                onChangeFootprint={openFootprintDialog}
+                gridLinesPerMajor={pcbGrid}
+                onGridChange={setPcbGrid}
+                layers={layers}
+                onLayersChange={setLayers}
+              />
+              <div className="canvas-frame">
+                <Canvas
+                  netlist={builtNetlist}
+                  layout={layout}
+                  onLayoutChange={updateLayout}
+                  onBeginEdit={beginEdit}
+                  selection={selection}
+                  onSelect={setSelection}
+                  snap={settings.snap}
+                  isolation={settings.isolation}
+                  problemNets={problemNets}
+                  fitRequest={fitRequest}
                   layers={layers}
-                  onLayersChange={setLayers}
+                  tool={tool}
+                  moveMode={moveMode}
+                  rectHandles={findBuildStyle(settings.buildStyle).rectHandles}
+                  gridLinesPerMajor={pcbGrid}
                 />
-                <div className="canvas-frame">
-                  <Canvas
-                    netlist={builtNetlist}
-                    layout={layout}
-                    onLayoutChange={updateLayout}
-                    onBeginEdit={beginEdit}
-                    selection={selection}
-                    onSelect={setSelection}
-                    snap={settings.snap}
-                    isolation={settings.isolation}
-                    problemNets={problemNets}
-                    fitRequest={fitRequest}
-                    layers={layers}
-                    tool={tool}
-                    moveMode={moveMode}
-                    rectHandles={findBuildStyle(settings.buildStyle).rectHandles}
-                    gridLinesPerMajor={pcbGrid}
-                  />
-                </div>
-              </section>
-            )}
-          </div>
+              </div>
+            </section>
+          )}
+          {shownViews.has('simulation') && (
+            <section className="canvas-pane" hidden={view !== 'simulation'}>
+              <div className="simulation-frame">
+                <ChannelSlot.Provider value={view === 'simulation' && rightPanelOpen ? channelSlot : null}>
+                  <SimulationResults session={simulationSession} />
+                </ChannelSlot.Provider>
+              </div>
+            </section>
+          )}
         </main>
 
-        {rightPane === 'simulation' && (
+        {view === 'schematic' && (
+          <SidePanel side="right" title="Schematic" open={rightPanelOpen} onOpenChange={setRightPanelOpen}>
+            <Section title="Selection">
+              <PartProperties
+                netlist={schematicNetlist}
+                labels={schematic.labels}
+                selection={selection}
+                onValueChange={changeValue}
+                onRefChange={renamePart}
+                onRemoveParts={removeParts}
+                onLabelChange={changeLabel}
+              />
+            </Section>
+            {selectedReadings && selectedReadings.length > 0 && (
+              <Section title="Operating point">
+                <ReadingRows rows={selectedReadings} />
+              </Section>
+            )}
+            <Section title="Electrical check">
+              <SchematicCheck
+                shorts={schematicNets.conflicts.map((c) => c.names)}
+                openPins={schematicOpenPins}
+                wiredNoConnects={schematicWiredNoConnects}
+                pinsNotInPcb={pinsNotInPcb}
+                onUpdatePcb={updatePcb}
+              />
+            </Section>
+            {/* The list takes the rest of the panel's height. */}
+            <Section title={`Components (${schematicNetlist.components.length})`} fill>
+              <ComponentList
+                netlist={schematicNetlist}
+                selection={selection}
+                onSelect={setSelection}
+                pcb={{ refsWithIssues: pinIssues.refsWithIssues, onChangeFootprint: openFootprintDialog }}
+              />
+            </Section>
+          </SidePanel>
+        )}
+        {view === 'simulation' && (
           <SidePanel side="right" title="Simulation" open={rightPanelOpen} onOpenChange={setRightPanelOpen}>
             <SimulationSidebar
               session={simulationSession}
@@ -705,10 +689,11 @@ export function App() {
               definitions={project.definitions}
               simulation={simulation}
               onChange={changeSimulation}
+              channelSlot={setChannelSlot}
             />
           </SidePanel>
         )}
-        {rightPane === 'pcb' && (
+        {view === 'pcb' && (
           <SidePanel side="right" title="PCB" open={rightPanelOpen} onOpenChange={setRightPanelOpen}>
             <Section title="Placement">
               <SelectionDetails

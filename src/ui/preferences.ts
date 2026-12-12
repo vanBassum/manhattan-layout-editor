@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { SHOWN, type LayerView } from './layers'
 import { GRID_LINES_PER_MAJOR_OPTIONS } from './panels'
 
-/** What the pane beside the schematic shows: the board, the simulation of the schematic, or nothing, so the schematic has the width. */
-export type RightPane = 'pcb' | 'simulation' | 'none'
+/** The view in the middle of the window: the schematic, the board, or the simulation of the schematic. */
+export type View = 'schematic' | 'pcb' | 'simulation'
 export type Theme = 'light' | 'dark'
 
 // Layer visibility is a per-browser view preference, deliberately not part of the project.
@@ -12,14 +12,8 @@ export const SCHEMATIC_LAYERS_KEY = 'manhattan-layout-editor/schematic-layers'
 export const PCB_GRID_KEY = 'manhattan-layout-editor/pcb-grid-lines-per-major'
 export const SCHEMATIC_GRID_KEY = 'manhattan-layout-editor/schematic-grid-lines-per-major'
 export const THEME_KEY = 'manhattan-layout-editor/theme'
-export const RIGHT_PANE_KEY = 'manhattan-layout-editor/right-pane'
-export const SPLIT_KEY = 'manhattan-layout-editor/split'
-export const LEFT_PANEL_KEY = 'manhattan-layout-editor/left-panel'
+export const VIEW_KEY = 'manhattan-layout-editor/view'
 export const RIGHT_PANEL_KEY = 'manhattan-layout-editor/right-panel'
-export const SCHEMATIC_PANE_KEY = 'manhattan-layout-editor/schematic-pane'
-
-/** How far the divider between the schematic and the right pane may go, as the schematic's share of the width. */
-export const SPLIT_RANGE = { min: 0.15, max: 0.85 }
 
 export const DEFAULT_SCHEMATIC_GRID_LINES_PER_MAJOR = 6
 
@@ -56,26 +50,14 @@ export function parseGridLinesPerMajor(stored: string | null, fallback: number):
   return GRID_LINES_PER_MAJOR_OPTIONS.includes(linesPerMajor) ? linesPerMajor : fallback
 }
 
-/** Whether the left panel (components, properties, electrical check) is shown; open unless it was folded away. */
-export function parseLeftPanelOpen(stored: string | null): boolean {
+/** Whether the right panel (the settings of the view shown) is shown; open unless it was folded away. */
+export function parseRightPanelOpen(stored: string | null): boolean {
   return stored !== 'false'
 }
 
-/** Whether the right panel (the PCB's or the simulation's settings) is shown; open unless it was folded away. */
-export const parseRightPanelOpen = parseLeftPanelOpen
-
-/** Whether the schematic pane is shown; shown unless it was switched off. */
-export const parseSchematicShown = parseLeftPanelOpen
-
-export function parseRightPane(stored: string | null): RightPane {
-  return stored === 'simulation' || stored === 'none' ? stored : 'pcb'
-}
-
-/** The schematic's stored share of the width, kept within SPLIT_RANGE; half when none was stored. */
-export function parseSplit(stored: string | null): number {
-  const share = Number(stored)
-  if (stored === null || !Number.isFinite(share)) return 0.5
-  return Math.min(SPLIT_RANGE.max, Math.max(SPLIT_RANGE.min, share))
+/** The view last shown; the schematic when none was stored. */
+export function parseView(stored: string | null): View {
+  return stored === 'pcb' || stored === 'simulation' ? stored : 'schematic'
 }
 
 /** The stored theme, or the system's when none was picked. */

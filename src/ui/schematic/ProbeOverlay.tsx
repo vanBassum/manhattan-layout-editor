@@ -12,7 +12,8 @@ export interface Readings {
   rows: ProbeRow[]
 }
 
-function ReadingRows({ rows }: { rows: ProbeRow[] }) {
+/** A reading per row: its name and its value with unit. */
+export function ReadingRows({ rows }: { rows: ProbeRow[] }) {
   return (
     <dl className="probe-readings">
       {rows.map((row) => (

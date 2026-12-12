@@ -477,6 +477,8 @@ export function SchematicView({
     // Capture phase, so a key used here (Space while drawing) does not also reach the app's shortcuts.
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
+      // Keys act on the schematic only while it is in view.
+      if (!svgRef.current || svgRef.current.getClientRects().length === 0) return
       if (!handleKeyRef.current(e)) return
       e.preventDefault()
       e.stopPropagation()

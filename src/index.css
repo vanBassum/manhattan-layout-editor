@@ -1,6 +1,7 @@
 :root {
-  /* A side panel, and the strip it folds into. */
-  --panel-width: 260px;
+  /* The bar of views on the left; the settings panel on the right, and the strip it folds into. */
+  --view-bar-width: 72px;
+  --panel-width: 300px;
   --strip-width: 28px;
   --bg: #eef0f3;
   --panel: #ffffff;
@@ -151,14 +152,10 @@ input:focus-visible {
   height: 100%;
 }
 
-/*
- * Columns and padding match .workspace, so the menu buttons span the left panel, the project tabs
- * line up with the canvas and the view switch spans the right panel. A side whose panel is folded
- * or gone gives its buttons only the room they need. The app sets the columns of both.
- */
+/* The menu, then the project tabs. */
 .header {
   display: grid;
-  grid-template-columns: var(--panel-width) minmax(0, 1fr) var(--panel-width);
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
@@ -188,13 +185,62 @@ input:focus-visible {
   padding: 0;
 }
 
-/* Schematic panel left; right, the panel of what the right pane shows (PCB or simulation). */
+/* The views on the left, the view shown in the middle, its settings on the right; the app sets the columns. */
 .workspace {
   display: grid;
-  grid-template-columns: var(--panel-width) minmax(0, 1fr) var(--panel-width);
+  grid-template-columns: var(--view-bar-width) minmax(0, 1fr) var(--panel-width);
   gap: 8px;
-  padding: 8px;
+  padding: 8px 8px 8px 0;
   min-height: 0;
+}
+
+/* The bar of views, like an editor's activity bar: an icon above a label each, the one shown marked. */
+.view-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: -8px 0;
+  padding: 8px 0;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+}
+
+.view-bar button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 2px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.view-bar button svg {
+  width: 22px;
+  height: 22px;
+}
+
+.view-bar button:hover {
+  color: var(--text);
+}
+
+.view-bar button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.view-bar button.active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--accent);
 }
 
 /* A side panel's head: its title, and the button that folds it towards its edge. */
@@ -256,37 +302,6 @@ input:focus-visible {
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-}
-
-.sidebar-strip.left .sidebar-strip-title {
-  transform: rotate(180deg);
-}
-
-/* Segmented PCB layout / Simulation toggle in the header. */
-.view-switch {
-  display: flex;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow: hidden;
-}
-
-.view-switch button {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 10px;
-  white-space: nowrap;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-}
-
-.view-switch button.active {
-  background: var(--accent-soft);
-  color: var(--accent);
 }
 
 .simulation-frame {
@@ -1006,6 +1021,16 @@ details.card > summary.card-title {
   gap: 10px;
 }
 
+/* In the sidebar, a card under the other. */
+.sidebar .channel-cards {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A place in the sidebar that another part of the page fills; its sections line up with the rest. */
+.sidebar-slot {
+  display: contents;
+}
+
 .channel-card {
   display: grid;
   gap: 8px;
@@ -1679,13 +1704,6 @@ details.card > summary.card-title {
   pointer-events: auto;
 }
 
-/* The schematic and the right pane side by side; their inline flex-grow is each one's share. */
-.canvas-panes {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-}
-
 .canvas-pane {
   display: flex;
   flex: 1 1 0;
@@ -1695,36 +1713,9 @@ details.card > summary.card-title {
   min-height: 0;
 }
 
-/* The draggable bar between the panes; its 8px replace the gap they had. */
-.pane-divider {
-  position: relative;
-  flex: 0 0 8px;
-  cursor: col-resize;
-  touch-action: none;
-}
-
-.pane-divider::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 3px;
-  width: 2px;
-  height: 32px;
-  margin-top: -16px;
-  border-radius: 1px;
-  background: var(--border-strong);
-}
-
-.pane-divider:hover::after,
-.pane-divider:focus-visible::after {
-  top: 0;
-  height: 100%;
-  margin-top: 0;
-  background: var(--accent);
-}
-
-.pane-divider:focus-visible {
-  outline: none;
+/* A view not shown stays mounted, out of sight. */
+.canvas-pane[hidden] {
+  display: none;
 }
 
 /* Tool bar: icon above a one-word label, like a navigation rail. */
