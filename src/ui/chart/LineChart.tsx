@@ -23,6 +23,12 @@ export interface ChartSeries {
   slot: SeriesSlot
 }
 
+/** The colour of a marker or arrow: phase margin (orange) or gain margin (aqua), apart from the series' blue. */
+export type Tone = 'pm' | 'gm'
+
+/** About the width of a character of an 11 px bold label, to size its box without measuring it. */
+const LABEL_CHAR_PX = 7
+
 export interface Cursors {
   a?: number
   b?: number
@@ -48,8 +54,10 @@ interface LineChartProps {
   yTickSteps?: number[]
   /** Dashed horizontal lines at these values, e.g. 0 dB. */
   guides?: number[]
-  /** Dashed vertical lines at these x, e.g. where a Bode plot crosses 0 dB, each with an optional label. */
-  markers?: { x: number; label?: string }[]
+  /** Dashed vertical lines at these x, e.g. where a Bode plot crosses 0 dB, each with an optional label and colour. */
+  markers?: { x: number; label?: string; tone?: Tone }[]
+  /** Arrows up or down at `x`, from `from` to `to` in y, with a label beside them, e.g. a phase margin. */
+  arrows?: { x: number; from: number; to: number; label: string; tone: Tone }[]
   /** Given, clicking places cursor A and Shift+click cursor B. */
   cursors?: { values: Cursors; onChange: (cursor: keyof Cursors, x: number) => void }
   height?: number
@@ -87,6 +95,7 @@ export function LineChart({
   yTickSteps,
   guides = [],
   markers = [],
+  arrows = [],
   cursors,
   height = 300,
 }: LineChartProps) {
@@ -235,13 +244,33 @@ export function LineChart({
             {markers.map((marker, k) => {
               const at = toX(logX ? Math.log10(marker.x) : marker.x)
               return (
-                <g key={`marker${k}`}>
-                  <line className="chart-guide" x1={at} x2={at} y1={MARGIN.top} y2={bottom} />
+                <g key={`marker${k}`} className={marker.tone ? `tone-${marker.tone}` : undefined}>
+                  <line className="chart-guide chart-marker" x1={at} x2={at} y1={MARGIN.top} y2={bottom} />
                   {marker.label && (
                     <text className="chart-marker-label" x={at + 4} y={MARGIN.top + 12}>
                       {marker.label}
                     </text>
                   )}
+                </g>
+              )
+            })}
+            {arrows.map((arrow, k) => {
+              const at = toX(logX ? Math.log10(arrow.x) : arrow.x)
+              const [y1, y2] = [toY(arrow.from), toY(arrow.to)]
+              const head = y2 > y1 ? -6 : 6
+              const width = arrow.label.length * LABEL_CHAR_PX + 12
+              // The label sits beside the middle of the arrow, on the side with room.
+              const left = at + 8 + width > right ? at - 8 - width : at + 8
+              const middle = (y1 + y2) / 2
+              return (
+                <g key={`arrow${k}`} className={`chart-arrow tone-${arrow.tone}`}>
+                  <line x1={at} x2={at} y1={y1} y2={y2} />
+                  <polyline points={`${at - 4},${y2 + head} ${at},${y2} ${at + 4},${y2 + head}`} />
+                  <polyline points={`${at - 4},${y1 - head} ${at},${y1} ${at + 4},${y1 - head}`} />
+                  <rect x={left} y={middle - 11} width={width} height={22} rx={4} />
+                  <text x={left + width / 2} y={middle} textAnchor="middle" dominantBaseline="central">
+                    {arrow.label}
+                  </text>
                 </g>
               )
             })}

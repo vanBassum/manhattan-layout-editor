@@ -1,5 +1,6 @@
 // Removing and renaming parts. A project keeps a part by its reference in several places: the
-// netlist, the PCB and schematic placements, and a trimmer's wiper position in the simulation.
+// netlist, the PCB and schematic placements, and in the simulation a trimmer's wiper position and
+// the pin where a Bode plot breaks the loop.
 // These keep them all in step.
 
 import { naturalCompare } from './netlist'
@@ -12,15 +13,24 @@ function requireParts(project: Project, refs: string[]) {
   }
 }
 
-/** The trimmer positions with each ref passed through `rename`; a ref it maps to undefined is dropped. */
+/**
+ * The simulation with each part ref in it, of a trimmer position or the loop break, passed through
+ * `rename`; one it maps to undefined is dropped.
+ */
 function withTrimmerRefs(simulation: Simulation | undefined, rename: (ref: string) => string | undefined): Simulation | undefined {
-  if (!simulation?.trimmers) return simulation
+  if (!simulation) return simulation
+  const { trimmers: positions, loopBreak, ...rest } = simulation
   const trimmers: Record<string, number> = {}
-  for (const [ref, position] of Object.entries(simulation.trimmers)) {
+  for (const [ref, position] of Object.entries(positions ?? {})) {
     const next = rename(ref)
     if (next !== undefined) trimmers[next] = position
   }
-  return { ...simulation, trimmers }
+  const breakRef = loopBreak && rename(loopBreak.ref)
+  return {
+    ...rest,
+    ...(positions ? { trimmers } : {}),
+    ...(loopBreak && breakRef !== undefined ? { loopBreak: { ...loopBreak, ref: breakRef } } : {}),
+  }
 }
 
 /**

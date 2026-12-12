@@ -57,10 +57,15 @@ export function checkedSimulation(data: unknown): Simulation | undefined {
   if (bode !== undefined && !(isJsonObject(bode) && isNumber(bode.startHertz) && isNumber(bode.stopHertz) && bode.startHertz > 0 && bode.stopHertz > bode.startHertz)) {
     throw new Error('simulation "bode" must be {startHertz, stopHertz} with 0 < startHertz < stopHertz')
   }
+  const { loopBreak } = data
+  if (loopBreak !== undefined && !(isJsonObject(loopBreak) && typeof loopBreak.ref === 'string' && typeof loopBreak.pin === 'string')) {
+    throw new Error('simulation "loopBreak" must be {ref, pin}: the part pin where a Bode plot breaks the loop')
+  }
   return {
     sources: sources as Source[],
     models: models as Record<string, string>,
     ...(trimmers ? { trimmers: trimmers as Record<string, number> } : {}),
+    ...(loopBreak ? { loopBreak: { ref: loopBreak.ref as string, pin: loopBreak.pin as string } } : {}),
     ...(bode ? { bode: { startHertz: bode.startHertz as number, stopHertz: bode.stopHertz as number } } : {}),
   }
 }

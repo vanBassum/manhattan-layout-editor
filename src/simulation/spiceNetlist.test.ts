@@ -5,9 +5,11 @@ import type { Netlist, Simulation, Source } from '../model/types'
 import { runInEngine } from './spiceEngine'
 import {
   bodeNetlist,
+  loopGainNetlist,
   operatingPointNetlist,
   partValue,
   readFrequencyResponse,
+  readLoopGain,
   readOperatingPoint,
   readTransient,
   spiceCircuit,
@@ -210,6 +212,31 @@ describe('Bode plot of the Sziklai example', () => {
     expect(at(1e3)).toBeGreaterThan(-1)
     expect(at(1e3)).toBeLessThan(0.1)
     expect(at(0.1)).toBeLessThan(at(1e3) - 3)
+  })
+})
+
+describe('loop gain', () => {
+  const broken: Simulation = { ...fiveVolts, loopBreak: { ref: 'R2', pin: '1' } }
+
+  it('moves the broken pin onto a node of its own behind a 0 V source, which leaves the operating point as it was', async () => {
+    const circuit = spiceCircuit(divider, undefined, broken)
+    expect(circuit.lines).toContain('R2 loop_break 0 3000')
+    expect(circuit.lines).toContain('V_LOOP loop_break mid DC 0')
+    const point = readOperatingPoint(circuit, (await runInEngine(operatingPointNetlist(circuit))).vectors)
+    expect(point.volts.get('MID')).toBeCloseTo(3.75, 6)
+  })
+
+  it('reads what comes back around the loop: through a divider, R1 / R2 at every frequency', async () => {
+    const circuit = spiceCircuit(divider, undefined, broken)
+    const loop = readLoopGain(circuit, (await runInEngine(loopGainNetlist(circuit, { startHertz: 10, stopHertz: 1e3 }))).vectors)
+    expect(loop.at).toEqual({ ref: 'R2', pin: '1' })
+    expect(loop.decibels.every((db) => Math.abs(db - 20 * Math.log10(1 / 3)) < 1e-6)).toBe(true)
+    expect(loop.degrees.every((deg) => Math.abs(deg) < 1e-6)).toBe(true)
+  })
+
+  it('refuses a pin that is not there or on ground', () => {
+    expect(() => spiceCircuit(divider, undefined, { ...fiveVolts, loopBreak: { ref: 'R2', pin: '7' } })).toThrow('Loop break at R2 pin 7: there is no such pin')
+    expect(() => spiceCircuit(divider, undefined, { ...fiveVolts, loopBreak: { ref: 'R2', pin: '2' } })).toThrow('Loop break at R2 pin 2: that pin is on ground')
   })
 })
 

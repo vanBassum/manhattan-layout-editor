@@ -495,8 +495,9 @@ forward(
   'get_simulation',
   'The simulation set-up of the schematic (the schematic\'s nets are what gets simulated, with ngspice): its ' +
     'sources (each a voltage from a net to ground: DC, or a square or sine wave, which is 0 V for the operating ' +
-    'point), SPICE models by part value, trimmer wiper positions (0 at pin 1, 1 at the far end) and the Bode plot\'s ' +
-    'sweep ("bode", missing for the default 1 Hz to 10 MHz). "needs" lists ' +
+    'point), SPICE models by part value, trimmer wiper positions (0 at pin 1, 1 at the far end), the Bode plot\'s ' +
+    'sweep ("bode", missing for the default 1 Hz to 10 MHz) and where it breaks the loop for its loop gain ' +
+    '("loopBreak", a part pin). "needs" lists ' +
     'the models and trimmer positions the schematic requires and whether they are there; "problems" says why it ' +
     'cannot run yet (empty when it can).',
 )
@@ -516,6 +517,15 @@ forward(
       .nullable()
       .optional()
       .describe('the frequencies a Bode plot sweeps; null for the default, 1 Hz to 10 MHz'),
+    loopBreak: z
+      .object({ ref: z.string(), pin: z.string() })
+      .nullable()
+      .optional()
+      .describe(
+        'where a Bode plot breaks the feedback loop for its loop gain: a part pin the whole loop passes through, best ' +
+          'a high-impedance input the feedback network drives, e.g. the base of the inverting input transistor; null ' +
+          'for no loop gain',
+      ),
   },
 )
 
@@ -528,8 +538,9 @@ forward(
     'that many evenly spaced times (sampleTimes). "bode": the small-signal response to a 1 V sine on the slowest ' +
     'wave source\'s net ("input"), swept over the set-up\'s "bode" range at 20 points per decade; for each net its ' +
     'peakDecibels and peakHertz and, where the sweep reaches them, lowCutoffHertz and highCutoffHertz (-3 dB from the ' +
-    'peak), and, read as a loop gain, phaseMargin at unityHertz (0 dB crossing) and gainMargin at phaseCrossoverHertz ' +
-    '(-180° crossing) where the sweep crosses there; plus, when "samples" is given, decibels and degrees (phase) at that many frequencies evenly spaced on a ' +
+    'peak); with a loopBreak set, also loopGain: phaseMargin at unityHertz (0 dB crossing) and gainMargin at ' +
+    'phaseCrossoverHertz (-180° crossing) where the sweep crosses there, measured by injecting at the break. When ' +
+    '"samples" is given, also decibels and degrees (phase) at that many frequencies evenly spaced on a ' +
     'log scale (sampleHertz). Also returns ngspice\'s warnings. Runs in the editor, which ' +
     'loads ngspice on first use (a second or two).',
   {

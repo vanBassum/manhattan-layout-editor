@@ -36,3 +36,12 @@ describe('get_simulation', () => {
     expect(described.problems).toEqual(['Q2: no SPICE model for "BC546"'])
   })
 })
+
+describe('set_simulation loopBreak', () => {
+  it('sets where the loop is broken, and takes it out given null', () => {
+    const broken = changedSimulation(project, { loopBreak: { ref: 'R5', pin: '1' } })
+    expect(broken.loopBreak).toEqual({ ref: 'R5', pin: '1' })
+    expect(changedSimulation({ ...project, simulation: broken }, { loopBreak: null }).loopBreak).toBeUndefined()
+    expect(() => changedSimulation(project, { loopBreak: { ref: 'R5' } })).toThrow(/"loopBreak" must be/)
+  })
+})

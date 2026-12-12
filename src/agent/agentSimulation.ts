@@ -10,6 +10,8 @@ import { runSpice } from '../simulation/ngspice'
 import {
   bodeNetlist,
   DEFAULT_BODE_RANGE,
+  loopGainNetlist,
+  readLoopGain,
   operatingPointNetlist,
   readFrequencyResponse,
   readOperatingPoint,
@@ -50,7 +52,8 @@ export function describeSimulation(project: Project) {
 
 /**
  * The simulation with the agent's changes: `sources` replaces the list; `models` and `trimmers` are
- * merged by key, where null removes one; `bode` replaces the sweep, or null goes back to the default.
+ * merged by key, where null removes one; `bode` replaces the sweep, or null goes back to the default;
+ * `loopBreak` replaces where the loop is broken, or null takes the break out.
  * Checked as a project file's simulation is.
  */
 export function changedSimulation(project: Project, args: Args): Simulation {
@@ -70,6 +73,7 @@ export function changedSimulation(project: Project, args: Args): Simulation {
     models: merged(current.models, args.models, 'models'),
     trimmers: merged(current.trimmers ?? {}, args.trimmers, 'trimmers'),
     bode: args.bode === undefined ? current.bode : (args.bode ?? undefined),
+    loopBreak: args.loopBreak === undefined ? current.loopBreak : (args.loopBreak ?? undefined),
   }
   return checkedSimulation(next)!
 }
@@ -92,7 +96,9 @@ export async function runSimulation(project: Project, args: Args) {
     return { volts: Object.fromEntries(point.volts), sources: point.dcSources, transistors: point.transistors, warnings }
   }
 
-  if (waveSources(circuit.sources).length === 0) throw new Error(`A ${analysis === 'bode' ? 'Bode plot' : 'transient'} needs a square or sine source`)
+  const hasWave = waveSources(circuit.sources).length > 0
+  if (analysis === 'transient' && !hasWave) throw new Error('A transient needs a square or sine source')
+  if (analysis === 'bode' && !hasWave && !circuit.loop) throw new Error('A Bode plot needs a square or sine source, or a loopBreak for the loop gain')
   const wantedOf = (all: string[]) => {
     const wanted = args.nets === undefined ? all : (args.nets as unknown[]).map(String)
     const unknown = wanted.filter((net) => !all.includes(net))
@@ -103,24 +109,40 @@ export async function runSimulation(project: Project, args: Args) {
   if (!Number.isInteger(samples) || samples < 0 || samples > MAX_SAMPLES) throw new Error(`"samples" must be a whole number from 0 to ${MAX_SAMPLES}`)
 
   if (analysis === 'bode') {
-    const { vectors, warnings } = await runSpice(bodeNetlist(circuit, simulation.bode ?? DEFAULT_BODE_RANGE))
-    const response = readFrequencyResponse(circuit, vectors)
+    const range = simulation.bode ?? DEFAULT_BODE_RANGE
+    const warnings = new Set<string>()
     // Samples evenly spaced on the logarithmic frequency axis, as the plot shows them.
-    const logHertz = response.hertz.map(Math.log10)
-    const nets = wantedOf([...response.nets.keys()]).map((net) => {
-      const { decibels, degrees } = response.nets.get(net)!
-      return {
-        net,
-        ...measureBode(response.hertz, decibels),
-        ...stabilityMargins(response.hertz, decibels, degrees),
-        ...(samples ? { decibels: resample(logHertz, decibels, samples).values, degrees: resample(logHertz, degrees, samples).values } : {}),
-      }
-    })
+    const sampled = (hertz: number[], decibels: number[], degrees: number[]) => {
+      if (!samples) return {}
+      const logHertz = hertz.map(Math.log10)
+      return { decibels: resample(logHertz, decibels, samples).values, degrees: resample(logHertz, degrees, samples).values }
+    }
+    let answer: Record<string, unknown> = {}
+    // Both sweeps take the same frequencies.
+    let hertz: number[] = []
+    if (hasWave) {
+      const run = await runSpice(bodeNetlist(circuit, range))
+      run.warnings.forEach((w) => warnings.add(w))
+      const response = readFrequencyResponse(circuit, run.vectors)
+      hertz = response.hertz
+      const nets = wantedOf([...response.nets.keys()]).map((net) => {
+        const { decibels, degrees } = response.nets.get(net)!
+        return { net, ...measureBode(response.hertz, decibels), ...sampled(response.hertz, decibels, degrees) }
+      })
+      answer = { input: response.inputNet, nets }
+    }
+    if (circuit.loop) {
+      const run = await runSpice(loopGainNetlist(circuit, range))
+      run.warnings.forEach((w) => warnings.add(w))
+      const loop = readLoopGain(circuit, run.vectors)
+      hertz = loop.hertz
+      answer.loopGain = { at: loop.at, ...stabilityMargins(loop.hertz, loop.decibels, loop.degrees), ...sampled(loop.hertz, loop.decibels, loop.degrees) }
+    }
+    const logHertz = hertz.map(Math.log10)
     return {
-      input: response.inputNet,
+      ...answer,
       ...(samples ? { sampleHertz: resample(logHertz, logHertz, samples).values.map((l) => 10 ** l) } : {}),
-      nets,
-      warnings,
+      warnings: [...warnings],
     }
   }
 

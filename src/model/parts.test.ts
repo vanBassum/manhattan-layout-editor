@@ -4,10 +4,10 @@ import { projectFromFile } from '../documents/projectFormat'
 import { withoutParts, withRenamedPart } from './parts'
 import type { Project } from './types'
 
-/** The example, with a wiper position kept for R2 so the simulation's refs can be checked too. */
+/** The example, with a wiper position kept for R2 and the loop broken there, so the simulation's refs can be checked too. */
 function exampleProject(): Project {
   const project = projectFromFile(example)
-  return { ...project, simulation: { sources: [], models: {}, trimmers: { R2: 0.5, R5: 0.25 } } }
+  return { ...project, simulation: { sources: [], models: {}, trimmers: { R2: 0.5, R5: 0.25 }, loopBreak: { ref: 'R2', pin: '1' } } }
 }
 
 const refsOf = (project: Project) => ({
@@ -26,6 +26,7 @@ describe('withoutParts', () => {
       expect(list).not.toContain('Q2')
     }
     expect(refs.trimmers).toEqual(['R5'])
+    expect(removed.simulation?.loopBreak).toBeUndefined()
     expect(refs.netlist).toHaveLength(10)
   })
 
@@ -53,6 +54,7 @@ describe('withRenamedPart', () => {
     expect(refs.schematic).toEqual(refs.netlist)
     expect(refs.pcb).toContain('R9')
     expect(renamed.simulation?.trimmers).toEqual({ R9: 0.5, R5: 0.25 })
+    expect(renamed.simulation?.loopBreak).toEqual({ ref: 'R9', pin: '1' })
     const before = project.netlist.components.find((c) => c.ref === 'R2')!
     expect(renamed.netlist.components.find((c) => c.ref === 'R9')).toEqual({ ...before, ref: 'R9' })
     const placement = project.schematic.placements.find((p) => p.ref === 'R2')!

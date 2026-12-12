@@ -1073,6 +1073,98 @@ details.card > summary.card-title {
   font-weight: 600;
 }
 
+.tone-pm { --tone: var(--series-2); }
+.tone-gm { --tone: var(--series-3); }
+
+.tone-pm .chart-marker,
+.tone-gm .chart-marker {
+  stroke: var(--tone);
+}
+
+.tone-pm .chart-marker-label,
+.tone-gm .chart-marker-label {
+  fill: var(--tone);
+}
+
+.chart-arrow line,
+.chart-arrow polyline {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 2;
+}
+
+.chart-arrow rect {
+  fill: var(--panel);
+  stroke: var(--tone);
+  stroke-width: 1.5;
+}
+
+.chart-arrow text {
+  fill: var(--tone);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* The margins of a loop gain, large under its plots. */
+.margin-summary {
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.margin-summary > div {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 12px;
+  font-size: 15px;
+}
+
+.margin-summary > div + div {
+  border-left: 1px solid var(--border);
+}
+
+.margin-summary strong {
+  font-size: 22px;
+  color: var(--tone);
+}
+
+.chart-title {
+  margin: 10px 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.loop-break {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bode-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.bode-head .analysis-tabs {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.bode-head label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
 .chart-cursor-label {
   fill: var(--accent);
   font-size: 11px;

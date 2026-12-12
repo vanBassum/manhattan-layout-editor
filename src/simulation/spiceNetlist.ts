@@ -1,7 +1,7 @@
 import { resolvedDefinition } from '../model/definitions'
 import { refPrefix } from '../model/footprintTemplates'
 import { isGroundNet, isRealNet } from '../model/netlist'
-import type { BodeRange, ComponentDefinition, NetComponent, Netlist, Simulation, Source, WaveSource } from '../model/types'
+import type { BodeRange, ComponentDefinition, LoopBreak, NetComponent, Netlist, Simulation, Source, WaveSource } from '../model/types'
 
 // Turns the schematic into an ngspice netlist and reads ngspice's answers back onto nets and parts.
 
@@ -38,7 +38,16 @@ export interface SpiceCircuit {
   transistors: SpiceTransistor[]
   /** Each source with the element ngspice knows it by. */
   sources: (Source & { element: string })[]
+  /**
+   * Where the loop is broken for its loop gain: a 0 V source from the net's node `x` to the node `y`
+   * the broken pin then sits on, so that nothing changes until a loop-gain run drives it.
+   */
+  loop?: { element: string; x: string; y: string; at: LoopBreak }
 }
+
+/** The source that breaks the loop, and the node the broken pin moves to. */
+const LOOP_ELEMENT = 'V_LOOP'
+const LOOP_NODE = 'loop_break'
 
 /** The wave sources, slowest first: the slowest sets how long a transient run lasts. */
 export const waveSources = (sources: Source[]): WaveSource[] =>
@@ -136,8 +145,23 @@ export function spiceCircuit(netlist: Netlist, definitions: Record<string, Compo
   const transistors: SpiceTransistor[] = []
   const usedModels = new Set<string>()
 
+  let loop: SpiceCircuit['loop']
+  const broken = simulation.loopBreak
+  if (broken) {
+    const net = netlist.components.find((c) => c.ref === broken.ref)?.pins.find((p) => p.number === broken.pin)?.net
+    const where = `Loop break at ${broken.ref} pin ${broken.pin}`
+    if (net === undefined) problems.push(`${where}: there is no such pin`)
+    else if (!isRealNet(net)) problems.push(`${where}: that pin is on no net`)
+    else if (isGroundNet(net)) problems.push(`${where}: that pin is on ground`)
+    else {
+      loop = { element: LOOP_ELEMENT, x: nodes.get(net)!, y: LOOP_NODE, at: broken }
+      lines.push(`${LOOP_ELEMENT} ${LOOP_NODE} ${loop.x} DC 0`)
+    }
+  }
+
   for (const component of netlist.components) {
     const nodeOfPin = (number: string) => {
+      if (loop && component.ref === loop.at.ref && number === loop.at.pin) return loop.y
       const net = component.pins.find((p) => p.number === number)?.net ?? ''
       // A pin on no net still needs a node of its own; ngspice then says what is wrong with it.
       return isRealNet(net) ? nodes.get(net)! : `nc_${component.ref}_${number}`.toLowerCase()
@@ -168,7 +192,7 @@ export function spiceCircuit(netlist: Netlist, definitions: Record<string, Compo
 
   if (problems.length) throw new Error(problems.join('\n'))
   for (const model of usedModels) lines.push(simulation.models[model].trim())
-  return { lines, nodes, transistors, sources }
+  return { lines, nodes, transistors, sources, ...(loop ? { loop } : {}) }
 }
 
 interface PartLine {
@@ -293,6 +317,52 @@ export function bodeNetlist(circuit: SpiceCircuit, range: BodeRange): string {
   const node = circuit.nodes.get(input.net)!
   const lines = circuit.lines.map((line) => (line.startsWith(`${input.element} `) ? `${input.element} ${node} 0 DC 0 AC 1` : line))
   return [...lines, `.ac dec ${BODE_POINTS_PER_DECADE} ${range.startHertz} ${range.stopHertz}`, '.end'].join('\n')
+}
+
+/**
+ * The netlist that asks ngspice for the loop gain at each frequency of `range`, by Middlebrook's
+ * voltage injection: the loop-break source drives 1 V between the net (x) and the broken pin (y),
+ * and every other source holds still. The loop gain is then -V(x)/V(y); it is accurate when the
+ * pin's side loads the net lightly, as a feedback resistor does an amplifier's output.
+ */
+export function loopGainNetlist(circuit: SpiceCircuit, range: BodeRange): string {
+  const { loop } = circuit
+  if (!loop) throw new Error('Choose where to break the loop to see its loop gain')
+  const lines = circuit.lines.map((line) => (line.startsWith(`${loop.element} `) ? `${loop.element} ${loop.y} ${loop.x} DC 0 AC 1` : line))
+  return [...lines, `.ac dec ${BODE_POINTS_PER_DECADE} ${range.startHertz} ${range.stopHertz}`, '.end'].join('\n')
+}
+
+export interface LoopGain {
+  hertz: number[]
+  decibels: number[]
+  degrees: number[]
+  /** Where the loop was broken. */
+  at: LoopBreak
+}
+
+/** The loop gain from ngspice's answer to loopGainNetlist. Throws when a vector it should hold is missing. */
+export function readLoopGain(circuit: SpiceCircuit, vectors: SpiceVector[]): LoopGain {
+  const loop = circuit.loop!
+  const byName = new Map(vectors.map((v) => [v.name.toLowerCase(), v.values]))
+  const read = (name: string) => {
+    const values = byName.get(name)
+    if (!values || !values.every(isComplex)) throw new Error(`ngspice gave no frequency response for ${name}`)
+    return values as { real: number; img: number }[]
+  }
+  const x = read(`v(${loop.x})`)
+  const y = read(`v(${loop.y})`)
+  // -x / y, as complex numbers.
+  const gain = x.map((a, k) => {
+    const b = y[k]
+    const size = b.real * b.real + b.img * b.img
+    return { real: -(a.real * b.real + a.img * b.img) / size, img: -(a.img * b.real - a.real * b.img) / size }
+  })
+  return {
+    hertz: read('frequency').map((f) => f.real),
+    decibels: gain.map(({ real, img }) => 20 * Math.log10(Math.hypot(real, img))),
+    degrees: unwrapDegrees(gain.map(({ real, img }) => (Math.atan2(img, real) * 180) / Math.PI)),
+    at: loop.at,
+  }
 }
 
 export interface FrequencyResponse {

@@ -5,6 +5,8 @@ import type { BodeRange, ComponentDefinition, NetComponent, Netlist, Simulation,
 import { runSpice } from '../simulation/ngspice'
 import {
   bodeNetlist,
+  loopGainNetlist,
+  readLoopGain,
   DEFAULT_BODE_RANGE,
   operatingPointNetlist,
   partValue,
@@ -17,6 +19,7 @@ import {
   valuesNeedingModels,
   waveSources,
   type FrequencyResponse,
+  type LoopGain,
   type OperatingPoint,
   type SpiceCircuit,
   type Transient,
@@ -38,17 +41,35 @@ const ANALYSES: { analysis: Analysis; label: string }[] = [
 type Outcome =
   | { point: OperatingPoint; warnings: string[] }
   | { trace: Transient; sourceNet: string; warnings: string[] }
-  | { response: FrequencyResponse; warnings: string[] }
+  | { bode: BodeOutcome; warnings: string[] }
   | { error: string }
 
 /** What a run gave, with the netlist it ran, so the panel can tell when the schematic has changed since. */
 type Run = { analysis: Analysis; netlist: string; milliseconds: number } & Outcome
 
-/** The netlist `analysis` runs for the circuit as it is now; undefined for a transient or Bode plot without a wave source. */
+/** A Bode plot's two sweeps: from the input source to every net, and around the loop where it is broken. */
+interface BodeOutcome {
+  response?: FrequencyResponse
+  loop?: LoopGain
+}
+
+/** The netlists a Bode plot runs: the response to its wave source, if it has one, and the loop gain, if the loop is broken. */
+function bodeNetlists(circuit: SpiceCircuit, bode: BodeRange): { response?: string; loop?: string } {
+  return {
+    ...(waveSources(circuit.sources).length ? { response: bodeNetlist(circuit, bode) } : {}),
+    ...(circuit.loop ? { loop: loopGainNetlist(circuit, bode) } : {}),
+  }
+}
+
+/**
+ * The netlist `analysis` runs for the circuit as it is now, both of a Bode plot's in one text;
+ * undefined for a transient without a wave source, or a Bode plot with neither a wave source nor a broken loop.
+ */
 function netlistFor(analysis: Analysis, circuit: SpiceCircuit, bode: BodeRange): string | undefined {
   if (analysis === 'operating point') return operatingPointNetlist(circuit)
-  if (waveSources(circuit.sources).length === 0) return undefined
-  return analysis === 'transient' ? transientNetlist(circuit) : bodeNetlist(circuit, bode)
+  if (analysis === 'transient') return waveSources(circuit.sources).length ? transientNetlist(circuit) : undefined
+  const texts = Object.values(bodeNetlists(circuit, bode))
+  return texts.length ? texts.join('\n\n') : undefined
 }
 
 /** The source as `shape`; a new wave starts at 1 kHz, a new square's edges at 1% of its period. */
@@ -110,13 +131,25 @@ export function useSimulation(netlist: Netlist, definitions: Record<string, Comp
     const started = performance.now()
     let outcome: Outcome
     try {
-      const { vectors, warnings } = await runSpice(text)
-      outcome =
-        analysis === 'operating point'
-          ? { point: readOperatingPoint(built, vectors), warnings }
-          : analysis === 'transient'
-            ? { trace: readTransient(built, vectors), sourceNet: waveSources(built.sources)[0].net, warnings }
-            : { response: readFrequencyResponse(built, vectors), warnings }
+      if (analysis === 'bode plot') {
+        // ngspice holds one netlist at a time: the two sweeps run one after the other.
+        const texts = bodeNetlists(built, bode)
+        const response = texts.response === undefined ? undefined : await runSpice(texts.response)
+        const loop = texts.loop === undefined ? undefined : await runSpice(texts.loop)
+        outcome = {
+          bode: {
+            ...(response ? { response: readFrequencyResponse(built, response.vectors) } : {}),
+            ...(loop ? { loop: readLoopGain(built, loop.vectors) } : {}),
+          },
+          warnings: [...new Set([...(response?.warnings ?? []), ...(loop?.warnings ?? [])])],
+        }
+      } else {
+        const { vectors, warnings } = await runSpice(text)
+        outcome =
+          analysis === 'operating point'
+            ? { point: readOperatingPoint(built, vectors), warnings }
+            : { trace: readTransient(built, vectors), sourceNet: waveSources(built.sources)[0].net, warnings }
+      }
     } catch (e) {
       outcome = { error: errorText(e) }
     }
@@ -183,10 +216,16 @@ export function SimulationSidebar({ session, netlist, definitions, simulation, o
               ))}
             </ul>
           )}
-          {tab !== 'operating point' && !('problems' in circuit) && !canRun && (
-            <p className="warn">Give a source a square or sine wave to run a {tab}.</p>
+          {tab === 'transient' && !('problems' in circuit) && !canRun && <p className="warn">Give a source a square or sine wave to run a transient.</p>}
+          {tab === 'bode plot' && !('problems' in circuit) && !canRun && (
+            <p className="warn">Give a source a square or sine wave, or break the loop, to run a Bode plot.</p>
           )}
-          {tab === 'bode plot' && <BodeRangeFields simulation={simulation} onChange={onChange} />}
+          {tab === 'bode plot' && (
+            <>
+              <BodeRangeFields simulation={simulation} onChange={onChange} />
+              <LoopBreakField netlist={netlist} simulation={simulation} onChange={onChange} />
+            </>
+          )}
           <button className="run-button" disabled={running || !canRun} onClick={session.runTab}>
             {running ? 'Running…' : `Run ${tab}`}
           </button>
@@ -298,6 +337,38 @@ function BodeRangeFields({ simulation, onChange }: { simulation: Simulation; onC
         <QuantityField value={range.stopHertz} unit="Hz" label="Sweep to" onCommit={(stopHertz) => change({ ...range, stopHertz })} />
       </label>
     </div>
+  )
+}
+
+/**
+ * Where a Bode plot breaks the loop to measure its loop gain: any part's pin, listed with its net.
+ * The whole loop must pass through it; the input transistor's base that the feedback drives is the
+ * usual place.
+ */
+function LoopBreakField({ netlist, simulation, onChange }: { netlist: Netlist; simulation: Simulation; onChange: (simulation: Simulation) => void }) {
+  const pins = [...netlist.components]
+    .sort((a, b) => naturalCompare(a.ref, b.ref))
+    .flatMap((c) => c.pins.filter((p) => p.net && !isGroundNet(p.net)).map((p) => ({ key: `${c.ref}\u0000${p.number}`, ref: c.ref, pin: p.number, net: p.net })))
+  const current = simulation.loopBreak
+  const value = current ? `${current.ref}\u0000${current.pin}` : ''
+  const change = (key: string) => {
+    const { loopBreak: _old, ...rest } = simulation
+    const chosen = pins.find((p) => p.key === key)
+    onChange(chosen ? { ...rest, loopBreak: { ref: chosen.ref, pin: chosen.pin } } : rest)
+  }
+  return (
+    <label className="loop-break" title="A pin the whole feedback loop passes through, e.g. the base of the input transistor the feedback drives">
+      <span className="field-label">Loop gain: break the loop at</span>
+      <select value={value} aria-label="Break the loop at" onChange={(e) => change(e.target.value)}>
+        <option value="">No loop gain</option>
+        {current && !pins.some((p) => p.key === value) && <option value={value}>{current.ref} pin {current.pin} (gone)</option>}
+        {pins.map((p) => (
+          <option key={p.key} value={p.key}>
+            {p.ref} pin {p.pin} ({p.net})
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }
 
@@ -458,7 +529,7 @@ function RunResult({ run, outdated }: { run: Run; outdated: boolean }) {
       {outdated && <p className="warn">The circuit changed since this run.</p>}
       {'point' in run && <OperatingPointResult point={run.point} />}
       {'trace' in run && <TransientResult trace={run.trace} sourceNet={run.sourceNet} />}
-      {'response' in run && <BodeResult response={run.response} />}
+      {'bode' in run && <BodeResult bode={run.bode} />}
       <SimulationLog run={run} />
     </div>
   )
@@ -469,8 +540,13 @@ function SimulationLog({ run }: { run: Run }) {
   const analysis =
     'trace' in run
       ? `Transient: 0 … ${formatQuantity(run.trace.time[run.trace.time.length - 1], 's')}, ${run.trace.time.length} points`
-      : 'response' in run
-        ? `AC sweep: ${formatQuantity(run.response.hertz[0], 'Hz')} … ${formatQuantity(run.response.hertz[run.response.hertz.length - 1], 'Hz')}, ${run.response.hertz.length} points, driven at ${run.response.inputNet}`
+      : 'bode' in run
+        ? [
+            run.bode.response && `AC sweep driven at ${run.bode.response.inputNet}`,
+            run.bode.loop && `loop gain with the loop broken at ${run.bode.loop.at.ref} pin ${run.bode.loop.at.pin}`,
+          ]
+            .filter(Boolean)
+            .join(', ')
         : run.analysis === 'operating point'
           ? 'DC operating point'
           : run.analysis === 'transient'
@@ -667,96 +743,179 @@ const DECIBEL_STEPS = [1, 3, 6, 10, 20, 40]
 /** Steps the phase axis takes: fractions of a half turn. */
 const DEGREE_STEPS = [15, 30, 45, 90, 180]
 
+const hertzText = (value: number | undefined) => (value === undefined ? '–' : formatQuantity(value, 'Hz'))
+
 /**
- * The Bode plot: gain and phase of the nets shown (an output to start with) against the input source,
- * over frequency on a logarithmic axis, and each shown net's peak gain and -3 dB points.
+ * The Bode plot, of either sweep: the response of the nets to the input source, or the loop gain
+ * with its phase and gain margins.
  */
-function BodeResult({ response }: { response: FrequencyResponse }) {
+function BodeResult({ bode }: { bode: BodeOutcome }) {
+  const [view, setView] = useState<'response' | 'loop'>(bode.loop ? 'loop' : 'response')
+  const shown = view === 'loop' && bode.loop ? 'loop' : bode.response ? 'response' : 'loop'
+  const output = bode.response && likelyOutput([...bode.response.nets.keys()].sort(naturalCompare), bode.response.inputNet)
+  return (
+    <section className="card">
+      <div className="bode-head">
+        <div className="analysis-tabs" role="tablist" aria-label="Bode plot of">
+          <button
+            role="tab"
+            aria-selected={shown === 'response'}
+            className={shown === 'response' ? 'active' : ''}
+            disabled={!bode.response}
+            title={bode.response ? 'How the nets respond to the input source' : 'Give a source a square or sine wave to see this'}
+            onClick={() => setView('response')}
+          >
+            {bode.response ? `${output ?? 'Nets'} / ${bode.response.inputNet}` : 'Response'}
+          </button>
+          <button
+            role="tab"
+            aria-selected={shown === 'loop'}
+            className={shown === 'loop' ? 'active' : ''}
+            disabled={!bode.loop}
+            title={bode.loop ? 'The loop gain, with its phase and gain margins' : 'Choose where to break the loop, under Run, to see this'}
+            onClick={() => setView('loop')}
+          >
+            Loop gain
+          </button>
+        </div>
+      </div>
+      {shown === 'response' && bode.response && <ResponsePlot response={bode.response} />}
+      {shown === 'loop' && bode.loop && <LoopGainPlot loop={bode.loop} />}
+    </section>
+  )
+}
+
+/** Gain and phase of the nets shown (an output to start with) against the input source, with their peak and -3 dB points. */
+function ResponsePlot({ response }: { response: FrequencyResponse }) {
   const { hertz, inputNet } = response
   // The input is 0 dB and 0° throughout: nothing to see.
   const nets = [...response.nets.keys()].filter((net) => net !== inputNet).sort(naturalCompare)
   const output = likelyOutput(nets, inputNet)
   const { shown, toggle } = useShownNets(output ? [output] : [])
+  const [cutoffs, setCutoffs] = useState(false)
   const curves = [...shown].map(([net, slot]) => {
     const { decibels, degrees } = response.nets.get(net)!
-    return { net, slot, decibels, degrees, ...measureBode(hertz, decibels), ...stabilityMargins(hertz, decibels, degrees) }
+    return { net, slot, decibels, degrees, ...measureBode(hertz, decibels) }
   })
-  const cutoff = (value: number | undefined) => (value === undefined ? '–' : formatQuantity(value, 'Hz'))
-  // The margins of the first net shown are marked on the plots: where it crosses 0 dB and -180°.
+  // The -3 dB points of the first net shown, when asked for.
   const first = curves[0]
-  const unity = first?.unityHertz
-  const crossover = first?.phaseCrossoverHertz
+  const marked = cutoffs && first ? [first.lowCutoffHertz, first.highCutoffHertz].filter((f): f is number => f !== undefined) : []
 
   return (
     <>
-      <section className="card">
-        <h3 className="card-title">Bode plot — {curves.map((c) => `V(${c.net})`).join(', ') || 'no nets shown'} against V({inputNet})</h3>
+      <div className="bode-head">
         <NetChips nets={nets} shown={shown} onToggle={toggle} />
-        {curves.length > 0 && (
-          <>
-            <LineChart
-              x={hertz}
-              xUnit="Hz"
-              xLabel="f"
-              yUnit="dB"
-              logX
-              formatValue={decibelText}
-              yTickSteps={DECIBEL_STEPS}
-              guides={[0]}
-              markers={[
-                ...(unity === undefined ? [] : [{ x: unity }]),
-                ...(crossover === undefined ? [] : [{ x: crossover, label: `GM ${first.gainMargin!.toFixed(1)} dB` }]),
-              ]}
-              series={curves.map((c) => ({ name: `V(${c.net})`, values: c.decibels, slot: c.slot }))}
-            />
-            <LineChart
-              x={hertz}
-              xUnit="Hz"
-              xLabel="f"
-              yUnit="°"
-              logX
-              formatValue={degreeText}
-              yTickSteps={DEGREE_STEPS}
-              guides={[-180]}
-              markers={[
-                ...(unity === undefined ? [] : [{ x: unity, label: `PM ${first.phaseMargin!.toFixed(0)}°` }]),
-                ...(crossover === undefined ? [] : [{ x: crossover }]),
-              ]}
-              height={220}
-              series={curves.map((c) => ({ name: `V(${c.net})`, values: c.degrees, slot: c.slot }))}
-            />
-          </>
-        )}
-        <p className="muted hint">
-          Gain and phase against a 1 V sine on {inputNet}. Scroll to zoom in frequency, drag to pan, double-click to show all. Phase margin
-          (PM) and gain margin (GM) read the curve as a loop gain: they tell about stability when it is one.
-        </p>
-      </section>
-      <section className="card">
-        <h3 className="card-title">Measurements</h3>
-        <table className="measurement-table">
-          <thead>
-            <tr><th>Net</th><th>peak</th><th>at</th><th>-3 dB low</th><th>-3 dB high</th><th>PM</th><th>GM</th></tr>
-          </thead>
-          <tbody>
-            {curves.map((c) => (
-              <tr key={c.net}>
-                <td><span className={`line-key series-${c.slot}`} aria-hidden="true" />{c.net}</td>
-                <td>{decibelText(c.peakDecibels)}</td>
-                <td>{formatQuantity(c.peakHertz, 'Hz')}</td>
-                <td>{cutoff(c.lowCutoffHertz)}</td>
-                <td>{cutoff(c.highCutoffHertz)}</td>
-                <td title={c.unityHertz === undefined ? 'Never falls through 0 dB' : `At ${formatQuantity(c.unityHertz, 'Hz')}`}>
-                  {c.phaseMargin === undefined ? '–' : `${c.phaseMargin.toFixed(0)}°`}
-                </td>
-                <td title={c.phaseCrossoverHertz === undefined ? 'Never falls through -180°' : `At ${formatQuantity(c.phaseCrossoverHertz, 'Hz')}`}>
-                  {c.gainMargin === undefined ? '–' : `${c.gainMargin.toFixed(1)} dB`}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+        <label>
+          <input type="checkbox" checked={cutoffs} onChange={(e) => setCutoffs(e.target.checked)} />
+          −3 dB
+        </label>
+      </div>
+      {curves.length > 0 && (
+        <>
+          <h4 className="chart-title">Gain (dB)</h4>
+          <LineChart
+            x={hertz}
+            xUnit="Hz"
+            xLabel="f"
+            yUnit="dB"
+            logX
+            formatValue={decibelText}
+            yTickSteps={DECIBEL_STEPS}
+            guides={cutoffs && first ? [first.peakDecibels - 3] : []}
+            markers={marked.map((f) => ({ x: f, label: formatQuantity(f, 'Hz') }))}
+            series={curves.map((c) => ({ name: `V(${c.net})`, values: c.decibels, slot: c.slot }))}
+          />
+          <h4 className="chart-title">Phase (°)</h4>
+          <LineChart
+            x={hertz}
+            xUnit="Hz"
+            xLabel="f"
+            yUnit="°"
+            logX
+            formatValue={degreeText}
+            yTickSteps={DEGREE_STEPS}
+            markers={marked.map((f) => ({ x: f }))}
+            height={220}
+            series={curves.map((c) => ({ name: `V(${c.net})`, values: c.degrees, slot: c.slot }))}
+          />
+        </>
+      )}
+      <p className="muted hint">Gain and phase against a 1 V sine on {inputNet}. Scroll to zoom in frequency, drag to pan, double-click to show all.</p>
+      <table className="measurement-table">
+        <thead>
+          <tr><th>Net</th><th>peak</th><th>at</th><th>-3 dB low</th><th>-3 dB high</th></tr>
+        </thead>
+        <tbody>
+          {curves.map((c) => (
+            <tr key={c.net}>
+              <td><span className={`line-key series-${c.slot}`} aria-hidden="true" />{c.net}</td>
+              <td>{decibelText(c.peakDecibels)}</td>
+              <td>{formatQuantity(c.peakHertz, 'Hz')}</td>
+              <td>{hertzText(c.lowCutoffHertz)}</td>
+              <td>{hertzText(c.highCutoffHertz)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  )
+}
+
+/**
+ * The loop gain, with its margins drawn where they are read: the phase margin above -180° where the
+ * gain crosses 0 dB, the gain margin below 0 dB where the phase crosses -180°.
+ */
+function LoopGainPlot({ loop }: { loop: LoopGain }) {
+  const { hertz, decibels, degrees, at } = loop
+  const m = stabilityMargins(hertz, decibels, degrees)
+  const { unityHertz: unity, phaseCrossoverHertz: crossover, phaseMargin, gainMargin } = m
+  const markers = [
+    ...(unity === undefined ? [] : [{ x: unity, tone: 'pm' as const }]),
+    ...(crossover === undefined ? [] : [{ x: crossover, tone: 'gm' as const }]),
+  ]
+  const series = (values: number[]) => [{ name: 'Loop gain', values, slot: 1 as const }]
+  return (
+    <>
+      <h4 className="chart-title">Gain (dB)</h4>
+      <LineChart
+        x={hertz}
+        xUnit="Hz"
+        xLabel="f"
+        yUnit="dB"
+        logX
+        formatValue={decibelText}
+        yTickSteps={DECIBEL_STEPS}
+        guides={[0]}
+        markers={markers}
+        arrows={crossover === undefined ? [] : [{ x: crossover, from: -gainMargin!, to: 0, label: `GM ${gainMargin!.toFixed(0)} dB`, tone: 'gm' }]}
+        series={series(decibels)}
+      />
+      <h4 className="chart-title">Phase (°)</h4>
+      <LineChart
+        x={hertz}
+        xUnit="Hz"
+        xLabel="f"
+        yUnit="°"
+        logX
+        formatValue={degreeText}
+        yTickSteps={DEGREE_STEPS}
+        guides={[-180]}
+        markers={markers}
+        arrows={unity === undefined ? [] : [{ x: unity, from: -180, to: phaseMargin! - 180, label: `PM ${phaseMargin!.toFixed(0)}°`, tone: 'pm' }]}
+        height={260}
+        series={series(degrees)}
+      />
+      <div className="margin-summary">
+        <div className="tone-pm" title={unity === undefined ? 'The loop gain never falls through 0 dB in this sweep' : `At ${formatQuantity(unity, 'Hz')}`}>
+          Phase margin <strong>{phaseMargin === undefined ? '–' : `${phaseMargin.toFixed(0)}°`}</strong>
+        </div>
+        <div className="tone-gm" title={crossover === undefined ? 'The phase never falls through -180° in this sweep' : `At ${formatQuantity(crossover, 'Hz')}`}>
+          Gain margin <strong>{gainMargin === undefined ? '–' : `${gainMargin.toFixed(1)} dB`}</strong>
+        </div>
+      </div>
+      <p className="muted hint">
+        The loop is broken at {at.ref} pin {at.pin}. Scroll to zoom in frequency, drag to pan, double-click to show all.
+      </p>
     </>
   )
 }

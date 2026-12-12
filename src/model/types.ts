@@ -224,6 +224,18 @@ export interface Simulation {
   trimmers?: Record<string, number>
   /** The frequencies a Bode plot sweeps; missing until the user sets them (see DEFAULT_BODE_RANGE). */
   bode?: BodeRange
+  /**
+   * Where a Bode plot breaks the feedback loop to measure its loop gain: a part's pin that the whole
+   * loop passes through, best a high-impedance input the feedback network drives, e.g. the base of
+   * the inverting input transistor. Missing: no loop gain.
+   */
+  loopBreak?: LoopBreak
+}
+
+export interface LoopBreak {
+  ref: string
+  /** The pin's number, e.g. "1". */
+  pin: string
 }
 
 /** From `startHertz` up to `stopHertz`, swept in even steps on a logarithmic scale. */
