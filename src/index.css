@@ -3216,3 +3216,16 @@ polyline.sch-hit-shape {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+/* The probe's current on a hovered wire: an arrow the way it flows, and how much. */
+.sch-current polygon {
+  fill: var(--accent);
+}
+
+.sch-current text {
+  fill: var(--accent);
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--canvas-bg);
+  stroke-linejoin: round;
+}

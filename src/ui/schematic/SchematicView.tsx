@@ -50,7 +50,10 @@ import {
   type PanDrag,
 } from '../viewport'
 import type { OperatingPoint } from '../../simulation/spiceNetlist'
-import { probePart } from '../../simulation/probe'
+import { pinCurrents, probePart } from '../../simulation/probe'
+import { isGroundNet } from '../../model/netlist'
+import { wireCurrents, type Injection, type WirePiece } from '../../model/wireCurrents'
+import { formatQuantity } from '../quantity'
 import { HoverReadings, ProbePopup, popupPlace, type Readings } from './ProbeOverlay'
 import { LabelMark, SchematicPart, textOffsetOf } from './SchematicDrawing'
 
@@ -202,6 +205,33 @@ export function SchematicView({
     return part && { title: `${item.ref} – ${part.component.value}`, rows: probePart(part.component, operatingPoint) ?? [] }
   }
   const hoverReadings = hovering && hover ? readingsOf(hover.item) : undefined
+  const hoveredCurrents = hovering && hover?.item.kind === 'wire' && operatingPoint ? currentsOnWire(hover.item.index, operatingPoint) : []
+  const labelledPieces = piecesToLabel(hoveredCurrents)
+
+  /**
+   * The current along each piece of wire `index`, worked out from what flows out of the pins on its
+   * net. The net's labels of one name are one point; what its sources deliver enters there, and on a
+   * ground net, where the sources' current returns, what leaves there is unknown.
+   */
+  function currentsOnWire(index: number, point: OperatingPoint): WirePiece[] {
+    const net = nets.wireNets[index]
+    if (!net) return []
+    const onNet = schematic.wires.flatMap((w, k) => (nets.wireNets[k] === net ? [{ w, k }] : []))
+    const labels = schematic.labels.filter((l) => l.name === net)
+    const injections: Injection[] = parts.flatMap(({ component, pins }) => {
+      const amps = pinCurrents(component, point)
+      return pins.flatMap((at, k) => (component.pins[k].net === net ? [{ at, amps: amps[k] }] : []))
+    })
+    for (const [k, label] of labels.entries()) {
+      const amps = k > 0 ? 0 : isGroundNet(net) ? undefined : (point.sourceAmps.get(net) ?? 0)
+      injections.push({ at: label, amps })
+    }
+    return wireCurrents(
+      onNet.map(({ w }) => w),
+      injections,
+      labels.length > 1 ? [labels] : [],
+    ).flatMap((piece) => (onNet[piece.wire].k === index ? [{ ...piece, wire: index }] : []))
+  }
   const probedReadings = probing && probed ? readingsOf(probed.item) : undefined
 
   const toWorld = (e: { clientX: number; clientY: number }): Point => screenToWorld(svgRef.current!, view, e)
@@ -570,6 +600,9 @@ export function SchematicView({
               />
             )
           })}
+          {hoveredCurrents.map((piece, k) => (
+            <CurrentArrow key={k} piece={piece} px={px} labelled={labelledPieces.has(k)} />
+          ))}
           {preview && <polyline className="sch-wire preview" points={preview.map((q) => `${q.x},${q.y}`).join(' ')} />}
           {marquee && (
             <rect
@@ -597,5 +630,64 @@ export function SchematicView({
         <ProbePopup {...probedReadings} at={probed.at} onMove={(at) => setProbed({ ...probed, at })} onClose={() => setProbed(null)} />
       )}
     </div>
+  )
+}
+
+/** Below this the probe draws no arrow on a wire: nothing worth showing flows. */
+const LEAST_AMPS = 1e-9
+
+/**
+ * The pieces whose current is written beside them: of pieces that carry the same current, only the
+ * longest, so short pieces between T-joins do not crowd the wire with one value over and over.
+ */
+function piecesToLabel(pieces: WirePiece[]): Set<number> {
+  const labelled = new Set<number>()
+  const lengthOf = (p: WirePiece) => Math.hypot(p.to.x - p.from.x, p.to.y - p.from.y)
+  const same = (a: number, b: number) => Math.abs(Math.abs(a) - Math.abs(b)) <= 1e-3 * Math.max(Math.abs(a), Math.abs(b))
+  pieces.forEach((piece, k) => {
+    if (piece.amps === undefined || Math.abs(piece.amps) < LEAST_AMPS) return
+    const rival = [...labelled].find((j) => same(pieces[j].amps!, piece.amps!))
+    if (rival === undefined) labelled.add(k)
+    else if (lengthOf(piece) > lengthOf(pieces[rival])) {
+      labelled.delete(rival)
+      labelled.add(k)
+    }
+  })
+  return labelled
+}
+
+/** An arrow on a piece of wire, pointing the way its current flows, with how much flows if `labelled`. */
+function CurrentArrow({ piece, px, labelled }: { piece: WirePiece; px: number; labelled: boolean }) {
+  if (piece.amps === undefined || Math.abs(piece.amps) < LEAST_AMPS) return null
+  const [from, to] = piece.amps > 0 ? [piece.from, piece.to] : [piece.to, piece.from]
+  const length = Math.hypot(to.x - from.x, to.y - from.y)
+  if (length === 0) return null
+  const ux = (to.x - from.x) / length
+  const uy = (to.y - from.y) / length
+  const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }
+  const size = Math.max(1, 9 * px)
+  const tip = { x: mid.x + ux * size * 0.6, y: mid.y + uy * size * 0.6 }
+  const back = { x: mid.x - ux * size * 0.6, y: mid.y - uy * size * 0.6 }
+  const wing = size * 0.5
+  const points = [tip, { x: back.x - uy * wing, y: back.y + ux * wing }, { x: back.x + uy * wing, y: back.y - ux * wing }]
+  // The amount beside the wire: above a horizontal one, to the right of a vertical one.
+  const horizontal = Math.abs(ux) > Math.abs(uy)
+  const gap = size * 0.9
+  return (
+    <g className="sch-current" pointerEvents="none">
+      <polygon points={points.map((p) => `${p.x},${p.y}`).join(' ')} />
+      {labelled && (
+        <text
+          x={horizontal ? mid.x : mid.x + gap}
+          y={horizontal ? mid.y - gap : mid.y}
+          fontSize={Math.max(1.4, 11 * px)}
+          textAnchor={horizontal ? 'middle' : 'start'}
+          dominantBaseline={horizontal ? 'auto' : 'middle'}
+          strokeWidth={3 * px}
+        >
+          {formatQuantity(Math.abs(piece.amps), 'A')}
+        </text>
+      )}
+    </g>
   )
 }

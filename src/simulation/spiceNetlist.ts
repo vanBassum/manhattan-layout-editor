@@ -28,6 +28,15 @@ export interface SpiceTransistor {
   collector: string
   base: string
   emitter: string
+  /** The part's pin number for each terminal. */
+  pins: TransistorPins
+}
+
+/** A transistor's pin number for each of its terminals. */
+export interface TransistorPins {
+  collector: string
+  base: string
+  emitter: string
 }
 
 export interface SpiceCircuit {
@@ -241,18 +250,19 @@ function partLine(
   const model = simulation.models[value]
   if (model === undefined) throw new Error(`${ref}: no SPICE model for "${value}"`)
   if (!definesModel(model, value)) throw new Error(`${ref}: the model for "${value}" does not start with ".model ${value}"`)
-  const pinCalled = (name: string) => {
+  const pinNumber = (name: string) => {
     const number = definition.pins.find((p) => p.name === name)?.number
     if (number === undefined) throw new Error(`${ref}: its definition "${definition.name}" names no pin ${name}`)
-    return nodeOfPin(number)
+    return number
   }
+  const pinCalled = (name: string) => nodeOfPin(pinNumber(name))
   if (isDiode(component)) return { text: `${elementName('D', ref)} ${pinCalled('A')} ${pinCalled('K')} ${value}`, model: value }
   const element = elementName('Q', ref)
   const [collector, base, emitter] = [pinCalled('C'), pinCalled('B'), pinCalled('E')]
   return {
     text: `${element} ${collector} ${base} ${emitter} ${value}`,
     model: value,
-    transistor: { ref, element, collector, base, emitter },
+    transistor: { ref, element, collector, base, emitter, pins: { collector: pinNumber('C'), base: pinNumber('B'), emitter: pinNumber('E') } },
   }
 }
 
@@ -431,7 +441,10 @@ export interface OperatingPoint {
   volts: Map<string, number>
   /** What each DC source delivers, in amps; a wave source is at 0 V here. */
   dcSources: { net: string; volts: number; amps: number }[]
-  transistors: { ref: string; vbe: number; vce: number; ic: number; ib: number }[]
+  /** What every source, DC or wave, delivers into its net, in amps, summed per net. */
+  sourceAmps: Map<string, number>
+  /** Collector and base current flow into their terminals; `pins` names the part's pin of each. */
+  transistors: { ref: string; vbe: number; vce: number; ic: number; ib: number; pins?: TransistorPins }[]
 }
 
 /** The operating point from ngspice's answer to operatingPointNetlist. Throws when a value it should hold is missing. */
@@ -447,12 +460,14 @@ export function readOperatingPoint(circuit: SpiceCircuit, vectors: SpiceVector[]
     volts: new Map([...circuit.nodes].map(([net, node]) => [net, voltage(node)])),
     // ngspice counts current into the source's + terminal; what it delivers is the opposite.
     dcSources: circuit.sources.flatMap((s) => (s.shape === 'dc' ? [{ net: s.net, volts: s.volts, amps: -read(`i(${s.element})`) }] : [])),
+    sourceAmps: circuit.sources.reduce((sum, s) => sum.set(s.net, (sum.get(s.net) ?? 0) - read(`i(${s.element})`)), new Map<string, number>()),
     transistors: circuit.transistors.map((t) => ({
       ref: t.ref,
       vbe: voltage(t.base) - voltage(t.emitter),
       vce: voltage(t.collector) - voltage(t.emitter),
       ic: read(`i(@${t.element}[ic])`),
       ib: read(`i(@${t.element}[ib])`),
+      pins: t.pins,
     })),
   }
 }

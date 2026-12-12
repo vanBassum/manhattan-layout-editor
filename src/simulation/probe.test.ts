@@ -10,6 +10,7 @@ const point: OperatingPoint = {
     ['GND', 0],
   ]),
   dcSources: [],
+  sourceAmps: new Map(),
   transistors: [{ ref: 'Q1', vbe: 0.7, vce: 5, ic: 0.01, ib: 0.0001 }],
 }
 

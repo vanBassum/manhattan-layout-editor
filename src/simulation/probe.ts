@@ -36,3 +36,28 @@ export function probePart(component: NetComponent, point: OperatingPoint): Probe
   const amps = (a - b) / ohms
   return [across, { name: 'I', value: amps, unit: 'A' }, { name: 'P', value: (a - b) * amps, unit: 'W' }]
 }
+
+/**
+ * What flows out of `component` into the wiring at each of its pins, in amps, in the order of its
+ * pins; undefined for a pin the operating point does not tell. Known are a transistor's terminals, a
+ * resistor's ends (by Ohm's law) and a capacitor's (nothing flows at DC).
+ */
+export function pinCurrents(component: NetComponent, point: OperatingPoint): (number | undefined)[] {
+  const unknown = component.pins.map(() => undefined)
+  const transistor = point.transistors.find((t) => t.ref === component.ref)
+  if (transistor) {
+    if (!transistor.pins) return unknown
+    const { ic, ib, pins } = transistor
+    const out: Record<string, number> = { [pins.collector]: -ic, [pins.base]: -ib, [pins.emitter]: ic + ib }
+    return component.pins.map((p) => out[p.number])
+  }
+  if (component.pins.length !== 2) return unknown
+  const prefix = refPrefix(component.ref)
+  if (prefix === 'C') return [0, 0]
+  if (!prefix.startsWith('R')) return unknown
+  const [a, b] = component.pins.map((p) => point.volts.get(p.net))
+  const ohms = partValue(component.value)
+  if (a === undefined || b === undefined || ohms === undefined || ohms === 0) return unknown
+  const amps = (a - b) / ohms
+  return [-amps, amps]
+}
