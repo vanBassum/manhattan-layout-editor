@@ -52,6 +52,8 @@ import {
   parseSplit,
   parseLeftPanelOpen,
   parseRightPanelOpen,
+  parseSchematicShown,
+  SCHEMATIC_PANE_KEY,
   LEFT_PANEL_KEY,
   RIGHT_PANEL_KEY,
   RIGHT_PANE_KEY,
@@ -101,6 +103,8 @@ export function App() {
   const [split, setSplit] = usePreference(SPLIT_KEY, parseSplit)
   const [leftPanelOpen, setLeftPanelOpen] = usePreference(LEFT_PANEL_KEY, parseLeftPanelOpen)
   const [rightPanelOpen, setRightPanelOpen] = usePreference(RIGHT_PANEL_KEY, parseRightPanelOpen)
+  // Never both off: the switch keeps the last pane shown. A stored state with both off shows the schematic.
+  const [storedSchematicShown, setSchematicShown] = usePreference(SCHEMATIC_PANE_KEY, parseSchematicShown)
   const [fitRequest, setFitRequest] = useState(1)
   const refit = () => setFitRequest((n) => n + 1)
   const [error, setError] = useState(() => restoreErrors.join(' '))
@@ -479,16 +483,29 @@ export function App() {
     toggleMoveMode: () => setMoveMode((mode) => (mode === 'part' ? 'body' : 'part')),
   })
 
+  const schematicShown = storedSchematicShown || rightPane === 'none'
+  // The right pane's share of the width: all of it without the schematic.
+  const rightShare = schematicShown ? 1 - split : 1
   // A panel is 260 px wide, a folded one a strip; without a right pane there is no right panel at all.
   const leftColumn = leftPanelOpen ? 'var(--panel-width)' : 'var(--strip-width)'
   const rightColumn = rightPane === 'none' ? undefined : rightPanelOpen ? 'var(--panel-width)' : 'var(--strip-width)'
   const workspaceColumns = [leftColumn, 'minmax(0, 1fr)', rightColumn].filter(Boolean).join(' ')
-  // The header's sides take the panels' widths where they are open, and only what their buttons need where not.
-  const headerColumns = [leftPanelOpen ? 'var(--panel-width)' : 'auto', 'minmax(0, 1fr)', rightColumn === 'var(--panel-width)' ? rightColumn : 'auto'].join(' ')
+  // The header's left side takes the left panel's width where it is open, and only what its buttons need where
+  // not; the right side what the pane switch needs, at least the right panel's width while that is open.
+  const headerColumns = [
+    leftPanelOpen ? 'var(--panel-width)' : 'auto',
+    'minmax(0, 1fr)',
+    rightColumn === 'var(--panel-width)' ? 'minmax(var(--panel-width), auto)' : 'auto',
+  ].join(' ')
   const changeRightPane = (pane: RightPane) => {
     setRightPane(pane)
     // Keys act on the schematic when the board is not in view.
     if (pane !== 'pcb') setActivePane('schematic')
+  }
+  const changeSchematicShown = (shown: boolean) => {
+    setSchematicShown(shown)
+    // Keys act on the board when the schematic is not in view.
+    setActivePane(!shown && rightPane === 'pcb' ? 'layout' : 'schematic')
   }
 
   return (
@@ -542,7 +559,7 @@ export function App() {
           onSwitch={switchTab}
           onClose={closeTab}
         />
-        <RightPaneSwitch pane={rightPane} onChange={changeRightPane} />
+        <RightPaneSwitch schematicShown={schematicShown} onSchematicChange={changeSchematicShown} pane={rightPane} onPaneChange={changeRightPane} />
       </header>
 
       {/* The simulation takes the PCB's place, sidebar included. */}
@@ -595,6 +612,7 @@ export function App() {
             onUpdatePcb={updatePcb}
           />
           <div className="canvas-panes">
+            {schematicShown && (
             <section className="canvas-pane" style={{ flexGrow: rightPane === 'none' ? 1 : split }} onPointerDownCapture={() => setActivePane('schematic')}>
               <SchematicToolRail
                 tool={schematicTool}
@@ -630,15 +648,16 @@ export function App() {
                 </p>
               )}
             </section>
-            {rightPane !== 'none' && <PaneDivider share={split} onChange={setSplit} />}
+            )}
+            {schematicShown && rightPane !== 'none' && <PaneDivider share={split} onChange={setSplit} />}
             {rightPane === 'none' ? null : rightPane === 'simulation' ? (
-              <section className="canvas-pane" style={{ flexGrow: 1 - split }}>
+              <section className="canvas-pane" style={{ flexGrow: rightShare }}>
                 <div className="simulation-frame">
                   <SimulationResults session={simulationSession} />
                 </div>
               </section>
             ) : (
-              <section className="canvas-pane" style={{ flexGrow: 1 - split }} onPointerDownCapture={() => setActivePane('layout')}>
+              <section className="canvas-pane" style={{ flexGrow: rightShare }} onPointerDownCapture={() => setActivePane('layout')}>
                 <PcbToolRail
                   tool={tool}
                   onToolChange={setTool}

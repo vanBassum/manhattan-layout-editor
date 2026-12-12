@@ -16,6 +16,7 @@ export const RIGHT_PANE_KEY = 'manhattan-layout-editor/right-pane'
 export const SPLIT_KEY = 'manhattan-layout-editor/split'
 export const LEFT_PANEL_KEY = 'manhattan-layout-editor/left-panel'
 export const RIGHT_PANEL_KEY = 'manhattan-layout-editor/right-panel'
+export const SCHEMATIC_PANE_KEY = 'manhattan-layout-editor/schematic-pane'
 
 /** How far the divider between the schematic and the right pane may go, as the schematic's share of the width. */
 export const SPLIT_RANGE = { min: 0.15, max: 0.85 }
@@ -62,6 +63,9 @@ export function parseLeftPanelOpen(stored: string | null): boolean {
 
 /** Whether the right panel (the PCB's or the simulation's settings) is shown; open unless it was folded away. */
 export const parseRightPanelOpen = parseLeftPanelOpen
+
+/** Whether the schematic pane is shown; shown unless it was switched off. */
+export const parseSchematicShown = parseLeftPanelOpen
 
 export function parseRightPane(stored: string | null): RightPane {
   return stored === 'simulation' || stored === 'none' ? stored : 'pcb'

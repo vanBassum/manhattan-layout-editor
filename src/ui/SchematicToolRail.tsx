@@ -1,7 +1,8 @@
-import { Icon, type IconName } from './icons'
+import type { IconName } from './icons'
 import { SCHEMATIC_LAYERS, type SchematicLayers } from './layers'
 import type { SchematicTool } from './schematic/SchematicView'
 import { GridSettings, LayerToggles, RailMenu } from './panels'
+import { ToolRail, type RailItem } from './ToolRail'
 
 const SCHEMATIC_TOOLS: { id: SchematicTool; icon: IconName; label: string; title: string }[] = [
   {
@@ -52,43 +53,27 @@ interface SchematicToolRailProps {
 
 export function SchematicToolRail(props: SchematicToolRailProps) {
   const { tool, canTurn } = props
+  const items: RailItem[] = [
+    ...SCHEMATIC_TOOLS.map(({ id, icon, label, title }) => ({ id, group: 'Tools', icon, label, title, active: tool === id, onClick: () => props.onToolChange(id) })),
+    { id: 'fit', group: 'Tools', icon: 'fit', label: 'Fit', title: 'Fit the schematic in view (F)', onClick: props.onFit },
+    { id: 'rotate', group: 'Component', icon: 'rotate', label: 'Rotate', title: 'Rotate a quarter turn (Space)', disabled: !canTurn, onClick: props.onRotate },
+    { id: 'flipH', group: 'Component', icon: 'flipHorizontal', label: 'Flip H', title: 'Mirror left to right (X)', disabled: !canTurn, onClick: () => props.onFlip('horizontal') },
+    { id: 'flipV', group: 'Component', icon: 'flipVertical', label: 'Flip V', title: 'Mirror top to bottom (Y)', disabled: !canTurn, onClick: () => props.onFlip('vertical') },
+  ]
   return (
-    <nav className="tool-rail" aria-label="Schematic tools">
-      <div className="rail-group" role="group" aria-label="Tools">
-        {SCHEMATIC_TOOLS.map(({ id, icon, label, title }) => (
-          <button
-            key={id}
-            className={tool === id ? 'rail-button active' : 'rail-button'}
-            onClick={() => props.onToolChange(id)}
-            aria-pressed={tool === id}
-            title={title}
-          >
-            <Icon name={icon} />{label}
-          </button>
-        ))}
-        <button className="rail-button" onClick={props.onFit} title="Fit the schematic in view (F)">
-          <Icon name="fit" />Fit
-        </button>
-      </div>
-      <div className="rail-group" role="group" aria-label="Component">
-        <button className="rail-button" onClick={props.onRotate} disabled={!canTurn} title="Rotate a quarter turn (Space)">
-          <Icon name="rotate" />Rotate
-        </button>
-        <button className="rail-button" onClick={() => props.onFlip('horizontal')} disabled={!canTurn} title="Mirror left to right (X)">
-          <Icon name="flipHorizontal" />Flip H
-        </button>
-        <button className="rail-button" onClick={() => props.onFlip('vertical')} disabled={!canTurn} title="Mirror top to bottom (Y)">
-          <Icon name="flipVertical" />Flip V
-        </button>
-      </div>
-      <div className="rail-group view">
-        <RailMenu icon="grid" label="Grid" title="Grid settings">
-          <GridSettings linesPerMajor={props.gridLinesPerMajor} onChange={props.onGridChange} />
-        </RailMenu>
-        <RailMenu icon="eye" label="View" title="Choose what is drawn">
-          <LayerToggles info={SCHEMATIC_LAYERS} layers={props.layers} onChange={props.onLayersChange} />
-        </RailMenu>
-      </div>
-    </nav>
+    <ToolRail
+      label="Schematic tools"
+      items={items}
+      end={
+        <>
+          <RailMenu icon="grid" label="Grid" title="Grid settings">
+            <GridSettings linesPerMajor={props.gridLinesPerMajor} onChange={props.onGridChange} />
+          </RailMenu>
+          <RailMenu icon="eye" label="View" title="Choose what is drawn">
+            <LayerToggles info={SCHEMATIC_LAYERS} layers={props.layers} onChange={props.onLayersChange} />
+          </RailMenu>
+        </>
+      }
+    />
   )
 }

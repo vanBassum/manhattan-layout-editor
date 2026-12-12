@@ -1634,9 +1634,11 @@ details.card > summary.card-title {
 }
 
 /* Tool bar: icon above a one-word label, like a navigation rail. */
+/* One row: what does not fit goes into its More menu (ToolRail.tsx). */
 .tool-rail {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 4px;
   padding: 6px;
   background: var(--panel);
@@ -1683,6 +1685,30 @@ details.card > summary.card-title {
 .rail-button.active:hover:not(:disabled) {
   background: var(--accent-soft);
   color: var(--accent);
+}
+
+/* Every button of the rail in one hidden row, to measure where each one ends. */
+.rail-measure {
+  position: absolute;
+  top: 0;
+  left: 6px;
+  display: flex;
+  gap: 4px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.rail-group > .menu {
+  display: flex;
+}
+
+.menu-list.rail-more {
+  min-width: 160px;
+}
+
+.menu-list.rail-more button.active {
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 /* The view menu's group sits at the far end of the rail. */
