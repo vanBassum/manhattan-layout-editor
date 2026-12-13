@@ -3,7 +3,7 @@ import type { Point } from '../../model/types'
 import type { ProbeRow } from '../../simulation/probe'
 import { formatQuantity } from '../quantity'
 
-// The probe tool's readings of the operating point: those of whatever the pointer rests on, beside it,
+// Readings of the operating point on the schematic: those of whatever the pointer rests on, beside it,
 // and those of what was clicked, in a window that stays open until it is closed.
 
 /** What the probe reads: a net's voltage or a part's readings, under a title. */

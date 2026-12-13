@@ -49,23 +49,14 @@ import {
   type MarqueeDrag,
   type PanDrag,
 } from '../viewport'
-import type { OperatingPoint } from '../../simulation/spiceNetlist'
-import { pinCurrents, probePart } from '../../simulation/probe'
-import { isGroundNet } from '../../model/netlist'
-import { wireCurrents, type Injection, type WirePiece } from '../../model/wireCurrents'
-import { formatQuantity } from '../quantity'
-import { HoverReadings, ProbePopup, popupPlace, type Readings } from './ProbeOverlay'
 import { LabelMark, SchematicPart, textOffsetOf } from './SchematicDrawing'
 
 /**
  * Select: drag parts; drag from a pin end to draw a wire; drag a wire end to move it, or a wire
  * sideways to shift it. Wire: drag for one wire, or click corner by corner. Label: click to name a point.
- * Probe: shows the operating point on the schematic; click a part for its readings.
+ * The operating point is drawn on the schematic in the simulation, not here.
  */
-export type SchematicTool = 'select' | 'wire' | 'label' | 'noConnect' | 'probe'
-
-/** What the probe reads: a wire, for its net, or a part. */
-type ProbeItem = { kind: 'wire'; index: number } | { kind: 'part'; ref: string }
+export type SchematicTool = 'select' | 'wire' | 'label' | 'noConnect'
 
 /** How close (screen pixels) the pointer must be to grab a pin end or wire end. */
 const GRAB_RADIUS_PX = 8
@@ -138,8 +129,6 @@ interface Props {
   layers: SchematicLayers
   /** Fine grid steps (0.1 inch, where pins sit) between two solid grid lines. */
   gridLinesPerMajor: number
-  /** The schematic's current DC operating point, shown by the probe tool; missing when none has run for it. */
-  operatingPoint?: OperatingPoint
 }
 
 export function SchematicView({
@@ -154,7 +143,6 @@ export function SchematicView({
   fitRequest,
   layers,
   gridLinesPerMajor,
-  operatingPoint,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const dragRef = useRef<Drag | null>(null)
@@ -173,66 +161,8 @@ export function SchematicView({
   const pinKeys = pinKeysOf(parts)
   const grabRadius = Math.min(GRAB_RADIUS_PX / view.scale, MAX_GRAB_RADIUS_MM)
 
-  // In the probe tool, once the operating point is known, resting the pointer on a wire shows its net's
-  // voltage and on a part its readings; a click keeps them open in a window. The other tools show none.
-  const [probed, setProbed] = useState<{ item: ProbeItem; at: Point } | null>(null)
-  const [hover, setHover] = useState<{ item: ProbeItem; at: Point } | null>(null)
-  // A draft belongs to the tool it was started in, and so do the probe's readings.
-  useEffect(() => {
-    setDraft(null)
-    setProbed(null)
-    setHover(null)
-  }, [tool])
-  const probing = tool === 'probe' && operatingPoint !== undefined
-  const hovering = probing && !draft
-  const pointerInView = (e: { clientX: number; clientY: number }): Point => {
-    const box = svgRef.current!.getBoundingClientRect()
-    return { x: e.clientX - box.left, y: e.clientY - box.top }
-  }
-  const hoverOver = (item: ProbeItem) => ({
-    onPointerEnter: (e: ReactPointerEvent) => hovering && !dragRef.current && setHover({ item, at: pointerInView(e) }),
-    onPointerLeave: () => setHover(null),
-  })
-  /** What the probe reads on a wire or part; nothing for a wire on no net the operating point knows. */
-  const readingsOf = (item: ProbeItem): Readings | undefined => {
-    if (!operatingPoint) return undefined
-    if (item.kind === 'wire') {
-      const net = nets.wireNets[item.index]
-      const volts = net ? operatingPoint.volts.get(net) : undefined
-      return volts === undefined ? undefined : { title: net, rows: [{ name: 'V', value: volts, unit: 'V' }] }
-    }
-    const part = parts.find((p) => p.placement.ref === item.ref)
-    return part && { title: `${item.ref} – ${part.component.value}`, rows: probePart(part.component, operatingPoint) ?? [] }
-  }
-  const hoverReadings = hovering && hover ? readingsOf(hover.item) : undefined
-  const hoveredCurrents = hovering && hover?.item.kind === 'wire' && operatingPoint ? currentsOnWire(hover.item.index, operatingPoint) : []
-  const labelledPieces = piecesToLabel(hoveredCurrents)
-
-  /**
-   * The current along each piece of wire `index`, worked out from what flows out of the pins on its
-   * net. The net's labels of one name are one point; what its sources deliver enters there, and on a
-   * ground net, where the sources' current returns, what leaves there is unknown.
-   */
-  function currentsOnWire(index: number, point: OperatingPoint): WirePiece[] {
-    const net = nets.wireNets[index]
-    if (!net) return []
-    const onNet = schematic.wires.flatMap((w, k) => (nets.wireNets[k] === net ? [{ w, k }] : []))
-    const labels = schematic.labels.filter((l) => l.name === net)
-    const injections: Injection[] = parts.flatMap(({ component, pins }) => {
-      const amps = pinCurrents(component, point)
-      return pins.flatMap((at, k) => (component.pins[k].net === net ? [{ at, amps: amps[k] }] : []))
-    })
-    for (const [k, label] of labels.entries()) {
-      const amps = k > 0 ? 0 : isGroundNet(net) ? undefined : (point.sourceAmps.get(net) ?? 0)
-      injections.push({ at: label, amps })
-    }
-    return wireCurrents(
-      onNet.map(({ w }) => w),
-      injections,
-      labels.length > 1 ? [labels] : [],
-    ).flatMap((piece) => (onNet[piece.wire].k === index ? [{ ...piece, wire: index }] : []))
-  }
-  const probedReadings = probing && probed ? readingsOf(probed.item) : undefined
+  // A draft belongs to the tool it was started in.
+  useEffect(() => setDraft(null), [tool])
 
   const toWorld = (e: { clientX: number; clientY: number }): Point => screenToWorld(svgRef.current!, view, e)
 
@@ -276,7 +206,6 @@ export function SchematicView({
 
   /** Runs before the parts' and wires' own handlers: drafts and pin/wire ends take precedence over them. */
   const onPointerDownCapture = (e: ReactPointerEvent) => {
-    setHover(null)
     if (e.button !== 0) return
     const p = toWorld(e)
     const press = { startX: e.clientX, startY: e.clientY, moved: false }
@@ -363,13 +292,6 @@ export function SchematicView({
     })
   }
 
-  /** In the probe tool, a press on a wire or part opens its readings in a window instead of selecting it. */
-  const probe = (e: ReactPointerEvent, item: ProbeItem) => {
-    if (e.button !== 0) return
-    e.stopPropagation()
-    if (readingsOf(item)) setProbed({ item, at: popupPlace(pointerInView(e), size) })
-  }
-
   /** Pressing a part's text selects the part; dragging moves only the text. */
   const pressPartText = (e: ReactPointerEvent, component: BuiltComponent, placement: SchematicPlacement) => {
     if (!selectToolOnly(e)) return
@@ -408,10 +330,6 @@ export function SchematicView({
     moveDraftCursor(p)
     if (!drag) {
       setOverPoint(tool === 'select' && grabAt(schematic.wires, parts, p, grabRadius) !== null)
-      // The readings follow the pointer. Updated from the latest state: the pointer leaving a wire or part
-      // clears it just before this move, and a copy from this render would bring the readings back.
-      const at = pointerInView(e)
-      setHover((h) => (h ? { ...h, at } : h))
       return
     }
     if (drag.kind === 'pan') {
@@ -545,8 +463,7 @@ export function SchematicView({
               <g
                 key={k}
                 className={selected ? 'sch-wire-item selected' : 'sch-wire-item'}
-                onPointerDown={(e) => (tool === 'probe' ? probe(e, { kind: 'wire', index: k }) : pressItem(e, { kind: 'wire', index: k }))}
-                {...hoverOver({ kind: 'wire', index: k })}
+                onPointerDown={(e) => pressItem(e, { kind: 'wire', index: k })}
               >
                 <line className="sch-wire-hit" x1={w.x1} y1={w.y1} x2={w.x2} y2={w.y2} strokeWidth={8 * px} />
                 <line className="sch-wire" x1={w.x1} y1={w.y1} x2={w.x2} y2={w.y2} />
@@ -554,18 +471,15 @@ export function SchematicView({
             )
           })}
           {parts.map(({ component, placement, pins }) => (
-            <g key={placement.ref} {...hoverOver({ kind: 'part', ref: placement.ref })}>
-              <SchematicPart
-                component={component}
-                placement={placement}
-                pins={pins}
-                selected={highlightedRefs.has(placement.ref)}
-                // The readings replace the browser's own tooltip.
-                showTitle={!hovering}
-                onPointerDown={(e) => (tool === 'probe' ? probe(e, { kind: 'part', ref: placement.ref }) : pressItem(e, { kind: 'part', ref: placement.ref }))}
-                onTextPointerDown={(e) => pressPartText(e, component, placement)}
-              />
-            </g>
+            <SchematicPart
+              key={placement.ref}
+              component={component}
+              placement={placement}
+              pins={pins}
+              selected={highlightedRefs.has(placement.ref)}
+              onPointerDown={(e) => pressItem(e, { kind: 'part', ref: placement.ref })}
+              onTextPointerDown={(e) => pressPartText(e, component, placement)}
+            />
           ))}
           {parts.flatMap(({ component, placement, pins }) =>
             pins.flatMap((end, k) =>
@@ -600,9 +514,6 @@ export function SchematicView({
               />
             )
           })}
-          {hoveredCurrents.map((piece, k) => (
-            <CurrentArrow key={k} piece={piece} px={px} labelled={labelledPieces.has(k)} />
-          ))}
           {preview && <polyline className="sch-wire preview" points={preview.map((q) => `${q.x},${q.y}`).join(' ')} />}
           {marquee && (
             <rect
@@ -625,69 +536,6 @@ export function SchematicView({
         </div>
       )}
       {parts.length === 0 && <p className="schematic-empty">Import a netlist to see its schematic.</p>}
-      {hover && hoverReadings && <HoverReadings {...hoverReadings} at={hover.at} viewWidth={size.width} />}
-      {probed && probedReadings && (
-        <ProbePopup {...probedReadings} at={probed.at} onMove={(at) => setProbed({ ...probed, at })} onClose={() => setProbed(null)} />
-      )}
     </div>
-  )
-}
-
-/** Below this the probe draws no arrow on a wire: nothing worth showing flows. */
-const LEAST_AMPS = 1e-9
-
-/**
- * The pieces whose current is written beside them: of pieces that carry the same current, only the
- * longest, so short pieces between T-joins do not crowd the wire with one value over and over.
- */
-function piecesToLabel(pieces: WirePiece[]): Set<number> {
-  const labelled = new Set<number>()
-  const lengthOf = (p: WirePiece) => Math.hypot(p.to.x - p.from.x, p.to.y - p.from.y)
-  const same = (a: number, b: number) => Math.abs(Math.abs(a) - Math.abs(b)) <= 1e-3 * Math.max(Math.abs(a), Math.abs(b))
-  pieces.forEach((piece, k) => {
-    if (piece.amps === undefined || Math.abs(piece.amps) < LEAST_AMPS) return
-    const rival = [...labelled].find((j) => same(pieces[j].amps!, piece.amps!))
-    if (rival === undefined) labelled.add(k)
-    else if (lengthOf(piece) > lengthOf(pieces[rival])) {
-      labelled.delete(rival)
-      labelled.add(k)
-    }
-  })
-  return labelled
-}
-
-/** An arrow on a piece of wire, pointing the way its current flows, with how much flows if `labelled`. */
-function CurrentArrow({ piece, px, labelled }: { piece: WirePiece; px: number; labelled: boolean }) {
-  if (piece.amps === undefined || Math.abs(piece.amps) < LEAST_AMPS) return null
-  const [from, to] = piece.amps > 0 ? [piece.from, piece.to] : [piece.to, piece.from]
-  const length = Math.hypot(to.x - from.x, to.y - from.y)
-  if (length === 0) return null
-  const ux = (to.x - from.x) / length
-  const uy = (to.y - from.y) / length
-  const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }
-  const size = Math.max(1, 9 * px)
-  const tip = { x: mid.x + ux * size * 0.6, y: mid.y + uy * size * 0.6 }
-  const back = { x: mid.x - ux * size * 0.6, y: mid.y - uy * size * 0.6 }
-  const wing = size * 0.5
-  const points = [tip, { x: back.x - uy * wing, y: back.y + ux * wing }, { x: back.x + uy * wing, y: back.y - ux * wing }]
-  // The amount beside the wire: above a horizontal one, to the right of a vertical one.
-  const horizontal = Math.abs(ux) > Math.abs(uy)
-  const gap = size * 0.9
-  return (
-    <g className="sch-current" pointerEvents="none">
-      <polygon points={points.map((p) => `${p.x},${p.y}`).join(' ')} />
-      {labelled && (
-        <text
-          x={horizontal ? mid.x : mid.x + gap}
-          y={horizontal ? mid.y - gap : mid.y}
-          fontSize={Math.max(1.4, 11 * px)}
-          textAnchor={horizontal ? 'middle' : 'start'}
-          dominantBaseline={horizontal ? 'auto' : 'middle'}
-          strokeWidth={3 * px}
-        >
-          {formatQuantity(Math.abs(piece.amps), 'A')}
-        </text>
-      )}
-    </g>
   )
 }

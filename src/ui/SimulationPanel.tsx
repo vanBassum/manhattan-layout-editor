@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { errorText } from '../errorText'
 import { isGroundNet, naturalCompare } from '../model/netlist'
-import type { BodeRange, ComponentDefinition, NetComponent, Netlist, Simulation, Source, TransientRange } from '../model/types'
+import type { BodeRange, BuiltNetlist, ComponentDefinition, NetComponent, Netlist, Schematic, Simulation, Source, TransientRange } from '../model/types'
+import type { SchematicNets } from '../model/schematic'
 import { runSpice } from '../simulation/ngspice'
 import {
   bodeNetlist,
@@ -29,6 +30,8 @@ import { formatQuantity } from './quantity'
 import { ANALYSES, analysisKind, bodeScreen, transientScreen, type AnalysisId, type BodeOutcome, type Screen } from './instrument/analyses'
 import type { ChannelSource } from './instrument/channels'
 import { Instrument, NEW_INSTRUMENT, type InstrumentState } from './instrument/Instrument'
+import type { SchematicLayers } from './layers'
+import { OperatingPointView } from './schematic/OperatingPointView'
 import { referencesFor, runsOf, withOpenTabsOnly, withRun, type Reference, type RunStore } from './simulationRuns'
 
 type Analysis = AnalysisId
@@ -96,8 +99,6 @@ export interface SimulationSession {
   runTab: () => void
   /** The netlist `analysis` would run now; a run of another netlist is out of date. */
   currentNetlist: (analysis: Analysis) => string | undefined
-  /** The operating point of the circuit as it is now; missing until one ran for it. */
-  operatingPoint: OperatingPoint | undefined
   /**
    * Runs the operating point unless it already ran (or failed) for the circuit as it is now, or is
    * running; returns why it cannot when the circuit has problems.
@@ -175,10 +176,6 @@ export function useSimulation(
   const currentNetlist = (analysis: Analysis) => ('problems' in circuit ? undefined : netlistFor(analysis, circuit.circuit, bode, simulation.transient))
   const canRun = currentNetlist(tab) !== undefined
   const lastPoint = runs['operating point']
-  const operatingPoint =
-    lastPoint && 'point' in lastPoint && !('problems' in circuit) && operatingPointNetlist(circuit.circuit) === lastPoint.netlist
-      ? lastPoint.point
-      : undefined
   return {
     projectId,
     tab,
@@ -194,7 +191,6 @@ export function useSimulation(
       if (!('problems' in circuit)) runAnalysis(tab, circuit.circuit)
     },
     currentNetlist,
-    operatingPoint,
     ensureOperatingPoint: () => {
       if ('problems' in circuit) return circuit.problems
       if (!running && lastPoint?.netlist !== operatingPointNetlist(circuit.circuit)) runAnalysis('operating point', circuit.circuit)
@@ -322,7 +318,7 @@ function screenOf(run: Run | undefined): Screen | undefined {
  * it (an oscilloscope for the transient, a network analyser for the Bode plot, a meter for the
  * operating point), each remembering its channels and view per analysis and per project tab.
  */
-export function SimulationResults({ session }: { session: SimulationSession }) {
+export function SimulationResults({ session, drawing }: { session: SimulationSession; drawing: SchematicDrawing }) {
   const { tab, setTab, runs, references, reference, circuit, projectId } = session
   const run = runs[tab]
   const kind = analysisKind(tab)
@@ -374,20 +370,7 @@ export function SimulationResults({ session }: { session: SimulationSession }) {
     </>
   )
 
-  if (!kind.axis) {
-    return (
-      <div className="instrument">
-        <div className="instrument-toolbar">
-          {leading}
-          <span className="toolbar-spacer" />
-          {trailing}
-        </div>
-        <div className="instrument-meter">
-          {run && 'point' in run ? <OperatingPointResult point={run.point} /> : <p className="muted">Press Run to see the operating point here.</p>}
-        </div>
-      </div>
-    )
-  }
+  if (!kind.axis) return <OperatingPointScreen session={session} drawing={drawing} leading={leading} trailing={trailing} />
   return (
     <Instrument
       key={key}
@@ -402,6 +385,72 @@ export function SimulationResults({ session }: { session: SimulationSession }) {
       trailing={trailing}
       emptyText={`Press Run to see the ${tab} here.`}
     />
+  )
+}
+
+/** The schematic as the operating point is drawn on it. */
+interface SchematicDrawing {
+  netlist: BuiltNetlist
+  schematic: Schematic
+  nets: SchematicNets
+  layers: SchematicLayers
+  gridLinesPerMajor: number
+}
+
+/**
+ * The operating point, drawn on the schematic: each net's voltage and the current along its wires,
+ * or as a table. Once it ran, it runs again whenever the circuit changes.
+ */
+function OperatingPointScreen({ session, drawing, leading, trailing }: { session: SimulationSession; drawing: SchematicDrawing; leading: ReactNode; trailing: ReactNode }) {
+  const run = session.runs['operating point']
+  const point = run && 'point' in run ? run.point : undefined
+  const [show, setShow] = useState({ volts: true, amps: true, table: false })
+  const [fitRequest, setFitRequest] = useState(1)
+  const ensure = useRef(session.ensureOperatingPoint)
+  ensure.current = session.ensureOperatingPoint
+  const hasRun = run !== undefined
+  useEffect(() => {
+    if (hasRun) ensure.current()
+  }, [hasRun, session.circuit, session.running])
+  const toggle = (key: keyof typeof show, label: string, help: string) => (
+    <button className={show[key] ? 'toolbar-button active' : 'toolbar-button'} aria-pressed={show[key]} title={help} onClick={() => setShow({ ...show, [key]: !show[key] })}>
+      {label}
+    </button>
+  )
+  return (
+    <div className="instrument">
+      <div className="instrument-toolbar">
+        {leading}
+        <span className="toolbar-separator" />
+        {!show.table && (
+          <>
+            <button className="toolbar-button" title="Fit the schematic in view" onClick={() => setFitRequest((n) => n + 1)}>
+              <Icon name="fit" />
+              Fit
+            </button>
+            {toggle('volts', 'Voltages', "Each net's DC voltage beside its longest wire")}
+            {toggle('amps', 'Currents', 'An arrow on every wire the way its current flows, and how much; resting the pointer on a wire shows its net\'s anyway')}
+          </>
+        )}
+        {toggle('table', 'Table', 'The voltages, sources and transistors as a table instead of on the schematic')}
+        <HelpHint
+          help={{
+            title: 'Operating point',
+            icon: 'wave',
+            text: 'The DC voltages and currents with every source at its DC value. Rest the pointer on a wire for its net, or on a part for its readings; a click keeps them open in a window. Drag to pan, scroll to zoom.',
+          }}
+        />
+        <span className="toolbar-spacer" />
+        {trailing}
+      </div>
+      {show.table ? (
+        <div className="instrument-meter">{point ? <OperatingPointResult point={point} /> : <p className="muted">Press Run to see the operating point here.</p>}</div>
+      ) : (
+        <div className="operating-point-screen">
+          <OperatingPointView {...drawing} point={point} show={show} fitRequest={fitRequest} />
+        </div>
+      )}
+    </div>
   )
 }
 

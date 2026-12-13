@@ -63,8 +63,6 @@ import { SchematicToolRail } from './SchematicToolRail'
 import { SimulationResults, SimulationSidebar, useSimulation } from './SimulationPanel'
 import { ViewBar } from './ViewBar'
 import { SidePanel } from './SidePanel'
-import { ReadingRows } from './schematic/ProbeOverlay'
-import { probePart } from '../simulation/probe'
 import { useShortcuts } from './shortcuts'
 import { useDocuments } from './useDocuments'
 import { useTabs, type UndoDirection } from './useTabs'
@@ -173,15 +171,6 @@ export function App() {
   // The schematic is what gets simulated; runs belong to the tab's project, and can be compared with other tabs' runs.
   const simulationTabs = tabs.map((t) => ({ id: t.id, name: tabName(t.id) }))
   const simulationSession = useSimulation(schematicNets.netlist, project.definitions, simulation, activeId, simulationTabs)
-  // The probe shows the operating point, so it keeps one for the schematic as it is now.
-  const ensureOperatingPoint = useRef(simulationSession.ensureOperatingPoint)
-  ensureOperatingPoint.current = simulationSession.ensureOperatingPoint
-  // Once anything ran, the readings shown on hover in the schematic follow its changes too.
-  const hasRun = Object.keys(simulationSession.runs).length > 0
-  useEffect(() => {
-    if (schematicTool === 'probe' || hasRun) ensureOperatingPoint.current()
-  }, [schematicTool, hasRun, simulationSession.circuit, simulationSession.running])
-  const probeProblems = schematicTool === 'probe' && 'problems' in simulationSession.circuit ? simulationSession.circuit.problems : undefined
   const schematicOpenPins = useMemo(() => unconnectedPins(schematicNets.netlist, schematic.placements), [schematicNets, schematic.placements])
   const schematicWiredNoConnects = useMemo(() => wiredNoConnects(schematicNets.netlist, schematic.placements), [schematicNets, schematic.placements])
 
@@ -494,9 +483,6 @@ export function App() {
   ]
     .filter(Boolean)
     .join(' ')
-  // A single part selected shows its operating point, once one ran for the schematic as it is.
-  const selectedPart = selection?.kind === 'part' ? schematicNetlist.components.find((c) => c.ref === selection.ref) : undefined
-  const selectedReadings = selectedPart && simulationSession.operatingPoint ? probePart(selectedPart, simulationSession.operatingPoint) : undefined
 
   return (
     <div className="app">
@@ -604,14 +590,8 @@ export function App() {
                   fitRequest={fitRequest}
                   layers={schematicLayers}
                   gridLinesPerMajor={schematicGrid}
-                  operatingPoint={simulationSession.operatingPoint}
                 />
               </div>
-              {probeProblems && (
-                <p className="probe-problems warn" role="status">
-                  The probe needs a simulation: {probeProblems.join('; ')}. Set it up under Simulation.
-                </p>
-              )}
             </section>
           )}
           {shownViews.has('pcb') && (
@@ -655,7 +635,10 @@ export function App() {
           {shownViews.has('simulation') && (
             <section className="canvas-pane" hidden={view !== 'simulation'}>
               <div className="simulation-frame">
-                <SimulationResults session={simulationSession} />
+                <SimulationResults
+                  session={simulationSession}
+                  drawing={{ netlist: schematicNetlist, schematic, nets: schematicNets, layers: schematicLayers, gridLinesPerMajor: schematicGrid }}
+                />
               </div>
             </section>
           )}
@@ -674,11 +657,6 @@ export function App() {
                 onLabelChange={changeLabel}
               />
             </Section>
-            {selectedReadings && selectedReadings.length > 0 && (
-              <Section title="Operating point" help={{ title: 'Operating point', icon: 'wave', text: "The selected part's DC voltages and currents, from the last operating point run. The Probe tool shows them for any part or wire." }}>
-                <ReadingRows rows={selectedReadings} />
-              </Section>
-            )}
             <Section title="Electrical check" help={{ title: 'Electrical check', icon: 'schematic', text: 'Nets shorted together, pins left open, and pins of the schematic the PCB does not have yet. Mark a pin with a no-connect cross when it is open on purpose.' }}>
               <SchematicCheck
                 shorts={schematicNets.conflicts.map((c) => c.names)}

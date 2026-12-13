@@ -29,12 +29,6 @@ const SCHEMATIC_TOOLS: { id: SchematicTool; icon: IconName; label: string; title
     label: 'No connect',
     title: 'No connect: click a pin end to mark it as left unconnected on purpose, with a cross; the electrical check then accepts it. Click again to remove',
   },
-  {
-    id: 'probe',
-    icon: 'probe',
-    label: 'Probe',
-    title: 'Probe: rest the pointer on a wire for its net\'s DC voltage or on a part for its readings, running the operating point when needed. Click to keep the readings open in a window you can drag and close',
-  },
 ]
 
 interface SchematicToolRailProps {

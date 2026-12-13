@@ -1918,10 +1918,49 @@ details.card > summary.card-title {
   min-width: 0;
 }
 
-/* In the probe tool the pointer is a probe, its tip at the bottom left. */
-.schematic.tool-probe,
-.schematic.tool-probe * {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3l7 7 M16 5l-9 9 M9 12l3 3 M8 16l-5 5' stroke='white' stroke-width='4'/%3E%3Cpath d='M14 3l7 7 M16 5l-9 9 M9 12l3 3 M8 16l-5 5' stroke='black' stroke-width='2'/%3E%3C/svg%3E") 3 21, crosshair;
+/* The operating point on the schematic: it reads, it is not edited. */
+.operating-point-screen {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.schematic.operating-point,
+.schematic.operating-point * {
+  cursor: default;
+}
+
+.schematic.operating-point .sch-wire-item,
+.schematic.operating-point .sch-part {
+  cursor: pointer;
+}
+
+.operating-point-empty {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.sch-wire-item.net-hover .sch-wire {
+  stroke: var(--ok);
+  stroke-width: 0.5;
+}
+
+.sch-volts {
+  fill: var(--ok);
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--canvas-bg);
+  stroke-linejoin: round;
 }
 
 .probe-popup {
@@ -1985,11 +2024,6 @@ details.card > summary.card-title {
 
 .probe-readings dd {
   margin: 0;
-}
-
-.probe-problems {
-  margin: 0;
-  font-size: 12px;
 }
 
 .schematic {
@@ -3217,12 +3251,12 @@ polyline.sch-hit-shape {
   font-variant-numeric: tabular-nums;
 }
 
-/* The probe's current on a hovered wire: an arrow the way it flows, and how much. */
-.sch-current polygon {
+/* The current along a wire: an arrow the way it flows, and how much. */
+.sch-current {
   fill: var(--accent);
 }
 
-.sch-current text {
+.sch-amps {
   fill: var(--accent);
   font-weight: 600;
   paint-order: stroke;
