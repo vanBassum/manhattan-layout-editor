@@ -8,12 +8,12 @@ import type { BodeRange, ComponentDefinition, TransientRange, LoopBreak, NetComp
 const SCALES: Record<string, number> = { p: 1e-12, n: 1e-9, u: 1e-6, µ: 1e-6, m: 1e-3, '': 1, R: 1, k: 1e3, K: 1e3, M: 1e6, G: 1e9 }
 
 /**
- * A part value as a number: "12k", "4k7", "2.2uF", "80Ω", "100n", "2R2"; also a frequency or time, "1MHz", "2.5 µs". M is mega, as written on
+ * A part value as a number: "12k", "4k7", "2.2uF", "80Ω", "100n", "2R2", "1mA"; also a frequency or time, "1MHz", "2.5 µs". M is mega, as written on
  * parts, where SPICE would read milli; that is why values go to ngspice as plain numbers.
  * Undefined for text that is no value.
  */
 export function partValue(text: string): number | undefined {
-  const match = text.trim().match(/^(\d+(?:\.\d+)?)\s*([pnuµmkKMGR]?)(\d*)\s*(Ω|ohms?|F|Hz|H|s)?$/)
+  const match = text.trim().match(/^(\d+(?:\.\d+)?)\s*([pnuµmkKMGR]?)(\d*)\s*(Ω|ohms?|F|Hz|H|s|A)?$/)
   if (!match) return undefined
   const [, number, prefix, decimals] = match
   // Digits after the prefix are decimals ("4k7"), so only after a prefix and a whole number.
@@ -110,6 +110,9 @@ function nodeNames(nets: string[]): Map<string, string> {
 const elementName = (letter: string, ref: string) => (ref.toUpperCase().startsWith(letter) ? ref : `${letter}${ref}`)
 
 const PASSIVES: Record<string, string> = { R: 'R', RL: 'R', C: 'C', L: 'L' }
+
+/** An ideal current source, e.g. I1 "1mA": it drives its current out of pin 2, back in at pin 1. */
+export const isCurrentSource = (component: NetComponent) => refPrefix(component.ref) === 'I' && component.pins.length === 2
 
 const isTransistor = (component: NetComponent) => refPrefix(component.ref) === 'Q'
 const isDiode = (component: NetComponent) => ['D', 'LED'].includes(refPrefix(component.ref))
@@ -225,6 +228,14 @@ function partLine(
     if (number === undefined) throw new Error(`${ref}: cannot read "${value}" as a value`)
     const [a, b] = component.pins
     return { text: `${elementName(passive, ref)} ${nodeOfPin(a.number)} ${nodeOfPin(b.number)} ${number}` }
+  }
+
+  if (isCurrentSource(component)) {
+    const amps = partValue(value)
+    if (amps === undefined) throw new Error(`${ref}: cannot read "${value}" as a current`)
+    // ngspice's current flows from the first node through the source to the second: out of pin 2.
+    const [a, b] = component.pins
+    return { text: `${elementName('I', ref)} ${nodeOfPin(a.number)} ${nodeOfPin(b.number)} DC ${amps}` }
   }
 
   const wiper = wiperOf(component, definition)

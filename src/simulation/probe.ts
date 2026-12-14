@@ -1,6 +1,6 @@
 import { refPrefix } from '../model/footprintTemplates'
 import type { NetComponent } from '../model/types'
-import { partValue, type OperatingPoint } from './spiceNetlist'
+import { isCurrentSource, partValue, type OperatingPoint } from './spiceNetlist'
 
 /** One reading of a probed part, e.g. Ic = -0.0604 A. */
 export interface ProbeRow {
@@ -31,6 +31,11 @@ export function probePart(component: NetComponent, point: OperatingPoint): Probe
   const [a, b] = component.pins.map((p) => point.volts.get(p.net))
   if (a === undefined || b === undefined) return undefined
   const across: ProbeRow = { name: 'V', value: a - b, unit: 'V' }
+  if (isCurrentSource(component)) {
+    const amps = partValue(component.value)
+    // It drives its current from pin 1 to pin 2, so it delivers power when pin 2 is the higher one.
+    return amps === undefined ? [across] : [across, { name: 'I', value: amps, unit: 'A' }, { name: 'P', value: (b - a) * amps, unit: 'W' }]
+  }
   const ohms = refPrefix(component.ref).startsWith('R') ? partValue(component.value) : undefined
   if (ohms === undefined || ohms === 0) return [across]
   const amps = (a - b) / ohms
@@ -40,7 +45,7 @@ export function probePart(component: NetComponent, point: OperatingPoint): Probe
 /**
  * What flows out of `component` into the wiring at each of its pins, in amps, in the order of its
  * pins; undefined for a pin the operating point does not tell. Known are a transistor's terminals, a
- * resistor's ends (by Ohm's law) and a capacitor's (nothing flows at DC).
+ * resistor's ends (by Ohm's law), a capacitor's (nothing flows at DC) and a current source's.
  */
 export function pinCurrents(component: NetComponent, point: OperatingPoint): (number | undefined)[] {
   const unknown = component.pins.map(() => undefined)
@@ -54,6 +59,10 @@ export function pinCurrents(component: NetComponent, point: OperatingPoint): (nu
   if (component.pins.length !== 2) return unknown
   const prefix = refPrefix(component.ref)
   if (prefix === 'C') return [0, 0]
+  if (isCurrentSource(component)) {
+    const amps = partValue(component.value)
+    return amps === undefined ? unknown : [-amps, amps]
+  }
   if (!prefix.startsWith('R')) return unknown
   const [a, b] = component.pins.map((p) => point.volts.get(p.net))
   const ohms = partValue(component.value)

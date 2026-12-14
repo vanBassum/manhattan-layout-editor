@@ -32,6 +32,10 @@ describe('symbolTemplate', () => {
     expect(kindOf(part('Q1', 'SOT-23-3_L2.9-W1.3', 3, '2N3904'))).toBe('npn-ebc')
   })
 
+  it('draws an I part as a current source', () => {
+    expect(kindOf(part('I1', ''))).toBe('current-source')
+  })
+
   it('takes a three-pin part for a trimmer by its footprint or reference', () => {
     expect(kindOf(part('R1', 'RES-ADJ-TH_3296W_L9.5-W4.8-P2.54', 3))).toBe('trimmer')
     expect(kindOf(part('RV1', '', 3))).toBe('trimmer')

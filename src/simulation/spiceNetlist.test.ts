@@ -29,6 +29,8 @@ describe('partValue', () => {
     ['1M', 1e6],
     ['10m', 10e-3],
     ['47 pF', 47e-12],
+    ['1mA', 1e-3],
+    ['250 uA', 250e-6],
   ])('reads %s', (text, expected) => {
     expect(partValue(text)).toBeCloseTo(expected, 15)
   })
@@ -98,6 +100,21 @@ describe('spiceCircuit', () => {
 })
 
 describe('operating point in ngspice', () => {
+  it('drives a current source out of its second pin', async () => {
+    const netlist: Netlist = {
+      components: [
+        { ref: 'I1', value: '1mA', footprint: '', pins: [{ number: '1', net: 'GND' }, { number: '2', net: 'TOP' }] },
+        { ref: 'R1', value: '2k', footprint: '', pins: [{ number: '1', net: 'TOP' }, { number: '2', net: 'GND' }] },
+        { ref: 'R2', value: '1k', footprint: '', pins: [{ number: '1', net: 'VCC' }, { number: '2', net: 'GND' }] },
+      ],
+      nets: ['GND', 'TOP', 'VCC'],
+    }
+    const circuit = spiceCircuit(netlist, undefined, fiveVolts)
+    expect(circuit.lines).toContain('I1 0 top DC 0.001')
+    const point = readOperatingPoint(circuit, (await runInEngine(operatingPointNetlist(circuit))).vectors)
+    expect(point.volts.get('TOP')).toBeCloseTo(2, 6)
+  })
+
   it('solves a divider', async () => {
     const circuit = spiceCircuit(divider, undefined, fiveVolts)
     const point = readOperatingPoint(circuit, (await runInEngine(operatingPointNetlist(circuit))).vectors)

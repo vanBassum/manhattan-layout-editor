@@ -89,6 +89,21 @@ function diode([cathode, anode]: Numbers, led: boolean): SymbolDefinition {
   }
 }
 
+/** A circle with an arrow from the first pin to the second: the way its current flows through it. */
+function currentSource([a, b]: Numbers): SymbolDefinition {
+  return {
+    pins: [pin(a, -5.08, 0, LEFT), pin(b, 5.08, 0, RIGHT)],
+    graphics: [
+      line([-5.08, 0], [-2.54, 0]),
+      line([2.54, 0], [5.08, 0]),
+      { type: 'circle', x: 0, y: 0, r: 2.54, fill: 'none' },
+      line([-1.6, 0], [0.6, 0]),
+      arrowHead({ x: 1.6, y: 0 }, 1, 0),
+    ],
+    label: { x: -2.54, y: -4.2 },
+  }
+}
+
 type TransistorPin ='B' | 'C' | 'E'
 
 /** The emitter goes to the more positive side: down for NPN, up for PNP; its arrow points out for NPN, in for PNP. */
@@ -184,6 +199,8 @@ export function symbolTemplate(component: NetComponent): SymbolTemplate {
     if (prefix === 'C') return { kind: 'capacitor', name: 'Capacitor', symbol: capacitor(numbers, false) }
     if (isLed(component)) return { kind: 'led', name: 'LED', pinNames: ['K', 'A'], symbol: diode(numbers, true) }
     if (prefix === 'D') return { kind: 'diode', name: 'Diode', pinNames: ['K', 'A'], symbol: diode(numbers, false) }
+    // I: an ideal current source, for the simulation.
+    if (prefix === 'I') return { kind: 'current-source', name: 'Current source', symbol: currentSource(numbers) }
   }
   return { kind: `box-${numbers.length}`, name: `Generic ${numbers.length}-pin part`, symbol: box(numbers) }
 }
