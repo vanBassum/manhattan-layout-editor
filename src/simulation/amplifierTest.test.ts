@@ -19,8 +19,11 @@ describe('amplifier test of the Sziklai example', () => {
     const report = await runAmplifierTest(circuit, setup, runInEngine, (label) => labels.push(label))
     expect(labels[0]).toBe('DC operating point')
     expect(labels.at(-1)).toBe('Done')
-    // No loop break is set: what needs the loop gain says so, the rest is measured.
-    expect(report.problems.loop).toMatch(/break the loop/)
+    // No loop break is set: a follower has no feedback loop, so what needs the loop gain does not run.
+    expect(report.measured).not.toContain('loop')
+    expect(report.measured).not.toContain('marginsVsCurrent')
+    expect(report.measured).not.toContain('capacitiveLoad')
+    expect(report.problems).toEqual({})
     expect(report.response!.gain).toBeGreaterThan(0.9)
     expect(report.response!.gain).toBeLessThan(1)
     expect(report.response!.low).toBeLessThan(20)

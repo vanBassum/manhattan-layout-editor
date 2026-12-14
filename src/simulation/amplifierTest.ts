@@ -64,7 +64,10 @@ export const MEASUREMENT_LABELS: Record<MeasurementId, string> = {
   noiseFigure: 'Noise figure',
 }
 
-const COMMON: MeasurementId[] = ['dc', 'temperature', 'response', 'loop', 'outputImpedance', 'supplyRejection', 'noise', 'distortion', 'power']
+/** The measurements that break the loop: they run only when the simulation has a loop break. */
+const NEEDS_LOOP: MeasurementId[] = ['loop', 'marginsVsCurrent', 'capacitiveLoad']
+
+const COMMON: MeasurementId[] =['dc', 'temperature', 'response', 'loop', 'outputImpedance', 'supplyRejection', 'noise', 'distortion', 'power']
 
 /** The measurements of each profile, in the order they run: later ones use what earlier ones found. */
 export const PROFILE_MEASUREMENTS: Record<AmplifierProfile, MeasurementId[]> = {
@@ -437,7 +440,8 @@ const transistorSaves = (b: Bench) => b.circuit.transistors.flatMap((t) => [`@${
  */
 export async function runAmplifierTest(circuit: SpiceCircuit, setup: AmplifierSetup, run: SpiceRunner, progress: Progress = () => {}): Promise<AmplifierReport> {
   const b = amplifierBench(circuit, setup)
-  const measured = PROFILE_MEASUREMENTS[setup.profile]
+  // Without a loop break the circuit is taken to have no feedback loop, e.g. a follower: what needs the loop gain does not run.
+  const measured = PROFILE_MEASUREMENTS[setup.profile].filter((id) => circuit.loop || !NEEDS_LOOP.includes(id))
   const testPeak = Math.sqrt(2 * setup.watts * b.load.ohms)
   const report: AmplifierReport = { setup, loadOhms: b.load.ohms, testPeak, measured, problems: {} }
   const lowestSupply = Math.min(...b.supplies.map((s) => Math.abs(s.volts)))

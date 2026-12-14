@@ -644,14 +644,14 @@ function LoopBreakField({ netlist, simulation, onChange }: { netlist: Netlist; s
           help={{
             title: 'Loop gain',
             icon: 'wave',
-            text: 'The plot breaks the feedback loop at this pin and measures the gain around it, with its gain and phase margins. Pick a pin the whole loop passes through, e.g. the base of the input transistor the feedback drives.',
+            text: 'The plot breaks the feedback loop at this pin and measures the gain around it, with its gain and phase margins. Pick a pin the whole loop passes through, e.g. the base of the input transistor the feedback drives. A circuit without feedback, such as a follower, has no loop: then the amplifier test leaves out the loop gain and the margins.',
           }}
         >
           Break the loop at
         </HelpHint>
       </span>
       <select value={value} aria-label="Break the loop at" onChange={(e) => change(e.target.value)}>
-        <option value="">No loop gain</option>
+        <option value="">No feedback loop</option>
         {current && !pins.some((p) => p.key === value) && <option value={value}>{current.ref} pin {current.pin} (gone)</option>}
         {pins.map((p) => (
           <option key={p.key} value={p.key}>
