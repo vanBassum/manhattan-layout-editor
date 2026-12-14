@@ -5,7 +5,7 @@ import { buildProjectNetlist, checkedDefinitions, withDefinitions, withoutUnfitD
 import { withoutCutLines } from '../model/migrations/migrateCutLayout'
 import { completePlacements, labelSymbolForName, netlistSchematic } from '../model/schematic'
 import { isJsonObject } from '../model/netlist'
-import type { BuiltNetlist, LabelSymbol, NetLabel, Placement, Project, Schematic, SchematicPlacement, Settings, Simulation, Source, Wire } from '../model/types'
+import type { AmplifierProfile, BuiltNetlist, LabelSymbol, NetLabel, Placement, Project, Schematic, SchematicPlacement, Settings, Simulation, Source, Wire } from '../model/types'
 import { BUILD_STYLES, findBuildStyle } from '../model/buildStyles'
 
 export const DEFAULT_SETTINGS: Settings = { snap: 0.5, isolation: 0.4, buildStyle: BUILD_STYLES[0].id }
@@ -68,11 +68,39 @@ export function checkedSimulation(data: unknown): Simulation | undefined {
   if (loopBreak !== undefined && !(isJsonObject(loopBreak) && typeof loopBreak.ref === 'string' && typeof loopBreak.pin === 'string')) {
     throw new Error('simulation "loopBreak" must be {ref, pin}: the part pin where a Bode plot breaks the loop')
   }
+  const { amplifier } = data
+  const positive = (n: unknown): n is number => isNumber(n) && n > 0
+  if (
+    amplifier !== undefined &&
+    !(
+      isJsonObject(amplifier) &&
+      ['audio', 'broadband', 'hf'].includes(amplifier.profile as string) &&
+      typeof amplifier.output === 'string' &&
+      typeof amplifier.load === 'string' &&
+      positive(amplifier.watts) &&
+      positive(amplifier.hertz) &&
+      positive(amplifier.ohms)
+    )
+  ) {
+    throw new Error('simulation "amplifier" must be {profile: "audio", "broadband" or "hf", output, load, watts, hertz and ohms above 0}')
+  }
   return {
     sources: sources as Source[],
     models: models as Record<string, string>,
     ...(trimmers ? { trimmers: trimmers as Record<string, number> } : {}),
     ...(loopBreak ? { loopBreak: { ref: loopBreak.ref as string, pin: loopBreak.pin as string } } : {}),
+    ...(amplifier
+      ? {
+          amplifier: {
+            profile: amplifier.profile as AmplifierProfile,
+            output: amplifier.output as string,
+            load: amplifier.load as string,
+            watts: amplifier.watts as number,
+            hertz: amplifier.hertz as number,
+            ohms: amplifier.ohms as number,
+          },
+        }
+      : {}),
     ...(bode ? { bode: { startHertz: bode.startHertz as number, stopHertz: bode.stopHertz as number } } : {}),
     ...(transient
       ? { transient: { stopSeconds: transient.stopSeconds as number, ...(transient.stepSeconds === undefined ? {} : { stepSeconds: transient.stepSeconds as number }) } }

@@ -237,6 +237,26 @@ export interface Simulation {
    * the inverting input transistor. Missing: no loop gain.
    */
   loopBreak?: LoopBreak
+  /** How the amplifier test measures the circuit as an amplifier; missing: the defaults it finds. */
+  amplifier?: AmplifierSetup
+}
+
+/** A measurement profile: which measurements an amplifier test runs and what it checks them against. */
+export type AmplifierProfile = 'audio' | 'broadband' | 'hf'
+
+/** What the amplifier test needs to know: where the amplifier's output and load are, and at what level it is tested. */
+export interface AmplifierSetup {
+  profile: AmplifierProfile
+  /** The net the output is read on. */
+  output: string
+  /** The load: a resistor from the output to ground, whose resistance turns volts into watts. */
+  load: string
+  /** The level distortion, noise and the step response are measured at, in watts into the load. */
+  watts: number
+  /** The frequency distortion, impedances and supply rejection are read at, in Hz. */
+  hertz: number
+  /** The reference impedance of S-parameters and noise figure, in Ω. */
+  ohms: number
 }
 
 export interface LoopBreak {

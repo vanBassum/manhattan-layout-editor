@@ -60,8 +60,13 @@ interface InstrumentProps {
   kind: AnalysisKind
   /** The last run's signals; missing before anything ran. */
   screen?: Screen
-  /** A run to compare with, drawn dashed on the same channels. */
-  reference?: { label: string; screen: Screen }
+  /**
+   * A run to compare with, drawn dashed on the same channels. Its `output` stands in for this run's
+   * `output` where its circuit has no net of that name, e.g. SPK against VOUT.
+   */
+  reference?: { label: string; screen: Screen; output?: string }
+  /** This run's output net. */
+  output?: string
   /** What the channels can show. */
   sources: ChannelSource[]
   hints: StartHints
@@ -74,7 +79,7 @@ interface InstrumentProps {
   emptyText: string
 }
 
-export function Instrument({ kind, screen, reference, sources, hints, state, onChange, leading, trailing, emptyText }: InstrumentProps) {
+export function Instrument({ kind, screen, reference, output, sources, hints, state, onChange, leading, trailing, emptyText }: InstrumentProps) {
   const axis = kind.axis!
   const channels = state.channels ?? []
   const change = (changes: Partial<InstrumentState>) => onChange({ ...state, ...changes })
@@ -108,12 +113,18 @@ export function Instrument({ kind, screen, reference, sources, hints, state, onC
   }))
   const references: ReferenceSeries[] = reference
     ? drawn.flatMap(({ channel }) => {
-        const values = signalOf(reference.screen, channel.source)?.values[channel.quantity]
+        const own = signalOf(reference.screen, channel.source)
+        // The output compares with the reference's output, whatever that is called.
+        const stand =
+          !own && channel.source.kind === 'net' && channel.source.net === output && reference.output
+            ? signalOf(reference.screen, { kind: 'net', net: reference.output })
+            : undefined
+        const values = (own ?? stand)?.values[channel.quantity]
         if (!values) return []
         const shift = couplingShift(channel.coupling, reference.screen.x, values)
         return [
           {
-            name: `${nameOf(channel)} · ${reference.label}`,
+            name: `${nameOf(channel)} · ${reference.label}${stand ? ` (${reference.output})` : ''}`,
             x: reference.screen.x,
             values: toDivisions(channel, values, shift),
             readout: values,

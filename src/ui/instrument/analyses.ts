@@ -10,7 +10,7 @@ import { autoScale, couplingShift, newChannel, QUANTITIES, sameSource, type Chan
 // is a meter. A new analysis (DC sweep, FFT) is one more entry here, with its own axis, quantities and
 // measurements; the instrument's controls stay as they are.
 
-export type AnalysisId = 'operating point' | 'transient' | 'bode plot'
+export type AnalysisId = 'operating point' | 'transient' | 'bode plot' | 'amplifier test'
 
 /** A Bode plot's two sweeps: the response to the input source, and the loop gain where the loop is broken. */
 export interface BodeOutcome {
@@ -180,6 +180,15 @@ export const ANALYSES: AnalysisKind[] = [
       const cutoffs = [m.lowCutoffHertz, m.highCutoffHertz].filter((f): f is number => f !== undefined)
       return quantity === 'gain' ? { guides: [], markers: cutoffs.map((f) => ({ x: f, label: '−3 dB' })), arrows: [] } : NONE
     },
+  },
+  {
+    id: 'amplifier test',
+    label: 'Amplifier test',
+    quantities: [],
+    coupling: false,
+    startChannels: () => [],
+    readings: () => [],
+    annotations: () => NONE,
   },
 ]
 

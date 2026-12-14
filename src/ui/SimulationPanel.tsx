@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { errorText } from '../errorText'
 import { isGroundNet, naturalCompare } from '../model/netlist'
-import type { BodeRange, BuiltNetlist, ComponentDefinition, NetComponent, Netlist, Schematic, Simulation, Source, TransientRange } from '../model/types'
+import type { AmplifierSetup, BodeRange, BuiltNetlist, ComponentDefinition, NetComponent, Netlist, Schematic, Simulation, Source, TransientRange } from '../model/types'
 import type { SchematicNets } from '../model/schematic'
 import { runSpice } from '../simulation/ngspice'
+import { defaultAmplifierSetup, runAmplifierTest, type AmplifierReport } from '../simulation/amplifierTest'
+import { AmplifierSetupFields, AmplifierTestScreen } from './amplifier/AmplifierTestScreen'
 import {
   bodeNetlist,
   loopGainNetlist,
@@ -42,10 +44,17 @@ type Outcome =
   | { point: OperatingPoint; warnings: string[] }
   | { trace: Transient; sourceNet: string | undefined; warnings: string[] }
   | { bode: BodeOutcome; warnings: string[] }
+  | { amplifier: AmplifierReport; warnings: string[] }
   | { error: string }
 
 /** What a run gave, with the netlist it ran, so the panel can tell when the schematic has changed since. */
-type Run = { analysis: Analysis; netlist: string; milliseconds: number } & Outcome
+type Run = {
+  analysis: Analysis
+  netlist: string
+  milliseconds: number
+  /** The circuit's output net when it ran: another circuit's output may have another name, and is still compared with it. */
+  output?: string
+} & Outcome
 
 /** A failed run has nothing to compare with. */
 const comparable = (run: Run) => !('error' in run)
@@ -62,8 +71,16 @@ function bodeNetlists(circuit: SpiceCircuit, bode: BodeRange): { response?: stri
  * The netlist `analysis` runs for the circuit as it is now, both of a Bode plot's in one text;
  * undefined for a transient with neither a wave source nor a time range, or a Bode plot with neither a wave source nor a broken loop.
  */
-function netlistFor(analysis: Analysis, circuit: SpiceCircuit, bode: BodeRange, transient: TransientRange | undefined): string | undefined {
+function netlistFor(
+  analysis: Analysis,
+  circuit: SpiceCircuit,
+  bode: BodeRange,
+  transient: TransientRange | undefined,
+  amplifier: AmplifierSetup | undefined,
+): string | undefined {
   if (analysis === 'operating point') return operatingPointNetlist(circuit)
+  // The amplifier test runs many netlists: the circuit and its set-up stand for them all.
+  if (analysis === 'amplifier test') return amplifier && `${operatingPointNetlist(circuit)}\n* amplifier test ${JSON.stringify(amplifier)}`
   if (analysis === 'transient') return waveSources(circuit.sources).length || transient ? transientNetlist(circuit, transient) : undefined
   const texts = Object.values(bodeNetlists(circuit, bode))
   return texts.length ? texts.join('\n\n') : undefined
@@ -97,6 +114,12 @@ export interface SimulationSession {
   /** Whether the tab shown can run now. */
   canRun: boolean
   runTab: () => void
+  /** The circuit's output net: the amplifier test's, else the net its load resistor is on. */
+  output: string | undefined
+  /** How the amplifier test measures the circuit: as set, else as found; missing when no load is found. */
+  amplifier: AmplifierSetup | undefined
+  /** While the amplifier test runs: the measurement it is on, and how many are done of how many. */
+  progress: { label: string; done: number; total: number } | undefined
   /** The netlist `analysis` would run now; a run of another netlist is out of date. */
   currentNetlist: (analysis: Analysis) => string | undefined
   /**
@@ -139,14 +162,21 @@ export function useSimulation(
   }, [netlist, definitions, simulation])
 
   const bode = simulation.bode ?? DEFAULT_BODE_RANGE
+  const amplifier = useMemo(() => simulation.amplifier ?? defaultAmplifierSetup(netlist), [simulation.amplifier, netlist])
+  const output = amplifier?.output
+  const [progress, setProgress] = useState<SimulationSession['progress']>()
   const runAnalysis = async (analysis: Analysis, built: SpiceCircuit) => {
-    const text = netlistFor(analysis, built, bode, simulation.transient)
+    const text = netlistFor(analysis, built, bode, simulation.transient, amplifier)
     if (text === undefined) return
     setRunning(true)
     const started = performance.now()
     let outcome: Outcome
     try {
-      if (analysis === 'bode plot') {
+      if (analysis === 'amplifier test') {
+        // Each run may take a while: a slow distortion sweep is still a few seconds.
+        const report = await runAmplifierTest(built, amplifier!, (text) => runSpice(text, 30_000), (label, done, total) => setProgress({ label, done, total }))
+        outcome = { amplifier: report, warnings: [] }
+      } else if (analysis === 'bode plot') {
         // ngspice holds one netlist at a time: the two sweeps run one after the other.
         const texts = bodeNetlists(built, bode)
         const response = texts.response === undefined ? undefined : await runSpice(texts.response)
@@ -168,15 +198,19 @@ export function useSimulation(
     } catch (e) {
       outcome = { error: errorText(e) }
     }
-    const run: Run = { analysis, netlist: text, milliseconds: performance.now() - started, ...outcome }
+    const run: Run = { analysis, netlist: text, milliseconds: performance.now() - started, ...(output ? { output } : {}), ...outcome }
     setStore((previous) => withRun(previous, projectId, analysis, run, comparable))
+    setProgress(undefined)
     setRunning(false)
   }
 
-  const currentNetlist = (analysis: Analysis) => ('problems' in circuit ? undefined : netlistFor(analysis, circuit.circuit, bode, simulation.transient))
+  const currentNetlist = (analysis: Analysis) => ('problems' in circuit ? undefined : netlistFor(analysis, circuit.circuit, bode, simulation.transient, amplifier))
   const canRun = currentNetlist(tab) !== undefined
   const lastPoint = runs['operating point']
   return {
+    output,
+    amplifier,
+    progress,
     projectId,
     tab,
     setTab,
@@ -239,6 +273,12 @@ export function SimulationSidebar({ session, netlist, definitions, simulation, o
           {tab === 'bode plot' && (
             <>
               <BodeRangeFields simulation={simulation} onChange={onChange} />
+              <LoopBreakField netlist={netlist} simulation={simulation} onChange={onChange} />
+            </>
+          )}
+          {tab === 'amplifier test' && (
+            <>
+              <AmplifierSetupFields netlist={netlist} setup={session.amplifier} simulation={simulation} onChange={onChange} />
               <LoopBreakField netlist={netlist} simulation={simulation} onChange={onChange} />
             </>
           )}
@@ -370,15 +410,17 @@ export function SimulationResults({ session, drawing }: { session: SimulationSes
     </>
   )
 
+  if (tab === 'amplifier test') return <AmplifierTestScreen run={run && 'amplifier' in run ? run.amplifier : undefined} reference={reference && 'amplifier' in reference.run ? { label: reference.label, report: reference.run.amplifier } : undefined} progress={session.progress} leading={leading} trailing={trailing} />
   if (!kind.axis) return <OperatingPointScreen session={session} drawing={drawing} leading={leading} trailing={trailing} />
   return (
     <Instrument
       key={key}
       kind={kind}
       screen={screen}
-      reference={referenceScreen && { label: reference!.label, screen: referenceScreen }}
+      reference={referenceScreen && { label: reference!.label, screen: referenceScreen, output: reference!.run.output }}
+      output={run?.output ?? session.output}
       sources={sources}
-      hints={{ input, output: likelyOutput(nets, input) }}
+      hints={{ input, output: session.output && nets.includes(session.output) ? session.output : likelyOutput(nets, input) }}
       state={instruments[key] ?? NEW_INSTRUMENT}
       onChange={(state) => setInstruments((all) => ({ ...all, [key]: state }))}
       leading={leading}

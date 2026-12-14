@@ -28,6 +28,18 @@ describe('checkedProject simulation', () => {
     expect(checkedProject(stored)).not.toHaveProperty('simulation')
   })
 
+  it('keeps the amplifier test set-up and refuses one without a profile it knows', () => {
+    const simulation = {
+      sources: [{ net: 'VCC', shape: 'dc', volts: 9 }],
+      models: {},
+      amplifier: { profile: 'audio', output: 'OUT', load: 'RL1', watts: 1, hertz: 1000, ohms: 50 },
+    }
+    expect(projectFromFile(projectToFile(checkedProject({ ...stored, simulation }))).simulation).toEqual(simulation)
+    expect(() => checkedProject({ ...stored, simulation: { ...simulation, amplifier: { ...simulation.amplifier, profile: 'video' } } })).toThrow(
+      'simulation "amplifier" must be',
+    )
+  })
+
   it('refuses a wave source without a frequency', () => {
     expect(() => checkedProject({ ...stored, simulation: { sources: [{ net: 'IN', shape: 'square', volts: 1 }], models: {} } })).toThrow(
       'simulation "sources" must be a list of',

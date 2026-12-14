@@ -3263,3 +3263,116 @@ polyline.sch-hit-shape {
   stroke: var(--canvas-bg);
   stroke-linejoin: round;
 }
+
+/* The amplifier test: a datasheet of what it measured, then its curves. */
+.amp-report {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+}
+
+.amp-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.amp-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.amp-badge.pass {
+  background: color-mix(in srgb, var(--ok) 15%, transparent);
+  color: var(--ok);
+}
+
+.amp-badge.fail {
+  background: color-mix(in srgb, var(--error) 15%, transparent);
+  color: var(--error);
+}
+
+.amp-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+
+.amp-group,
+.amp-chart {
+  margin: 0;
+}
+
+.amp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.amp-table th {
+  padding: 2px 6px 4px 0;
+  color: var(--text-muted);
+  font-weight: 500;
+  text-align: left;
+}
+
+.amp-table td {
+  padding: 3px 6px 3px 0;
+  border-top: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.amp-table td:nth-child(2) {
+  white-space: nowrap;
+}
+
+.amp-table td.pass {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.amp-table td.fail {
+  color: var(--error);
+  font-weight: 600;
+}
+
+.amp-problem {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+
+.amp-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.amp-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.amp-progress progress {
+  width: 120px;
+}
+
+.amp-setup {
+  display: grid;
+  gap: 8px;
+}
+
+.amp-setup > label {
+  display: grid;
+  gap: 4px;
+}
