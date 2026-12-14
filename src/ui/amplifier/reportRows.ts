@@ -2,14 +2,16 @@ import type { AmplifierReport, MeasurementId } from '../../simulation/amplifierT
 import { interpolate } from '../../simulation/signalMath'
 import { formatQuantity } from '../quantity'
 
-// The amplifier test's report as rows of a table, grouped as a datasheet groups them. It only
-// measures: judging the values is left to the reader.
+// The amplifier test's report as rows of a table, grouped as a datasheet groups them; a row is judged
+// only against a target the project sets for it.
 
 export interface ReportRow {
   /** Stays the same between reports, so a row can be compared with another report's. */
   key: string
   label: string
   value: string
+  /** The value as the table shows it, in its shown unit ("150 kHz": 150e3), which a target is in. */
+  number: number | undefined
 }
 
 export interface ReportGroup {
@@ -34,7 +36,8 @@ function rowsOf(inputs: (RowInput | undefined | false)[]): ReportRow[] {
     if (!input) return []
     const [key, label, value, text] = input
     if (!known(value)) return []
-    return [{ key, label, value: text(value) }]
+    const shown = text(value)
+    return [{ key, label, value: shown, number: Number.isFinite(value) ? shownNumber(shown) : value }]
   })
 }
 
@@ -232,11 +235,51 @@ export function reportGroups(report: AmplifierReport): ReportGroup[] {
   return groups.filter((g) => g.rows.length > 0 || g.problems.length > 0)
 }
 
+const PREFIXES: Record<string, number> = { p: 1e-12, n: 1e-9, u: 1e-6, µ: 1e-6, m: 1e-3, k: 1e3, K: 1e3, M: 1e6, G: 1e9 }
+
+/** The number at the start of a shown value or a target, with its SI prefix: "59.6 mA" is 0.0596. */
+export function shownNumber(text: string): number | undefined {
+  const match = /^\s*([+\-−]?(?:\d+\.?\d*|\.\d+)(?:e[+\-]?\d+)?)\s*([pnuµmkMG])?/i.exec(text.replace(/−/g, '-'))
+  if (!match) return undefined
+  const prefix = match[2] && PREFIXES[match[2]]
+  return Number(match[1]) * (prefix || 1)
+}
+
+export interface Target {
+  min?: number
+  max?: number
+}
+
+/**
+ * A target as typed: "≥ 200k", ">= 200 kHz", "≤ 0.01", "< -90", or a range "10 .. 12"; in the unit the
+ * value is shown in. Missing when the text says none of these.
+ */
+export function parsedTarget(text: string): Target | undefined {
+  const t = text.trim()
+  const bound = /^(≥|>=|>|≤|<=|<)\s*(.+)$/.exec(t)
+  if (bound) {
+    const n = shownNumber(bound[2])
+    if (n === undefined) return undefined
+    return /^[≥>]/.test(bound[1]) ? { min: n } : { max: n }
+  }
+  const range = /^(.+?)\s*(?:\.\.|\bto\b)\s*(.+)$/.exec(t)
+  if (!range) return undefined
+  const [a, b] = [shownNumber(range[1]), shownNumber(range[2])]
+  return a === undefined || b === undefined ? undefined : { min: Math.min(a, b), max: Math.max(a, b) }
+}
+
+/** Whether a row meets its target: missing when there is no target, it cannot be read, or the row has no number. */
+export function meetsTarget(row: ReportRow, text: string | undefined): boolean | undefined {
+  const target = text?.trim() ? parsedTarget(text) : undefined
+  if (!target || row.number === undefined || Number.isNaN(row.number)) return undefined
+  return (target.min === undefined || row.number >= target.min) && (target.max === undefined || row.number <= target.max)
+}
+
 /** A YAML scalar: plain when that reads back as the same text, else double quoted (as JSON quotes it). */
 const yamlText = (text: string) => (/^[\w(][^:#\n]*$/.test(text) && !/^(true|false|null|yes|no|on|off|[\d.+-].*)$/i.test(text) ? text : JSON.stringify(text))
 
 /** Every measured value with the set-up, as YAML: a section per group, and why a measurement gave nothing. */
-export function reportYaml(report: AmplifierReport, run?: string): string {
+export function reportYaml(report: AmplifierReport, run?: string, targets: Record<string, string> = {}): string {
   const { setup } = report
   const lines = [
     'amplifier test:',
@@ -250,7 +293,14 @@ export function reportYaml(report: AmplifierReport, run?: string): string {
   ]
   for (const group of reportGroups(report)) {
     lines.push(`${yamlText(group.title)}:`)
-    for (const row of group.rows) lines.push(`  ${yamlText(row.label)}: ${yamlText(row.value)}`)
+    for (const row of group.rows) {
+      const target = targets[row.key]?.trim()
+      const met = meetsTarget(row, target)
+      const value = target
+        ? `{value: ${JSON.stringify(row.value)}, target: ${JSON.stringify(target)}${met === undefined ? '' : `, met: ${met}`}}`
+        : yamlText(row.value)
+      lines.push(`  ${yamlText(row.label)}: ${value}`)
+    }
     if (group.problems.length) lines.push('  not measured:', ...group.problems.map((p) => `    - ${yamlText(p)}`))
   }
   return lines.join('\n') + '\n'

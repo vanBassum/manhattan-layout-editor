@@ -80,7 +80,8 @@ function netlistFor(
 ): string | undefined {
   if (analysis === 'operating point') return operatingPointNetlist(circuit)
   // The amplifier test runs many netlists: the circuit and its set-up stand for them all.
-  if (analysis === 'amplifier test') return amplifier && `${operatingPointNetlist(circuit)}\n* amplifier test ${JSON.stringify(amplifier)}`
+  // Targets only judge what was measured: changing one does not make the run outdated.
+  if (analysis === 'amplifier test') return amplifier && `${operatingPointNetlist(circuit)}\n* amplifier test ${JSON.stringify({ ...amplifier, targets: undefined })}`
   if (analysis === 'transient') return waveSources(circuit.sources).length || transient ? transientNetlist(circuit, transient) : undefined
   const texts = Object.values(bodeNetlists(circuit, bode))
   return texts.length ? texts.join('\n\n') : undefined
@@ -358,7 +359,17 @@ function screenOf(run: Run | undefined): Screen | undefined {
  * it (an oscilloscope for the transient, a network analyser for the Bode plot, a meter for the
  * operating point), each remembering its channels and view per analysis and per project tab.
  */
-export function SimulationResults({ session, drawing }: { session: SimulationSession; drawing: SchematicDrawing }) {
+export function SimulationResults({
+  session,
+  drawing,
+  simulation,
+  onChange,
+}: {
+  session: SimulationSession
+  drawing: SchematicDrawing
+  simulation: Simulation
+  onChange: (simulation: Simulation) => void
+}) {
   const { tab, setTab, runs, references, reference, circuit, projectId } = session
   const run = runs[tab]
   const kind = analysisKind(tab)
@@ -410,7 +421,18 @@ export function SimulationResults({ session, drawing }: { session: SimulationSes
     </>
   )
 
-  if (tab === 'amplifier test') return <AmplifierTestScreen run={run && 'amplifier' in run ? run.amplifier : undefined} reference={reference && 'amplifier' in reference.run ? { label: reference.label, report: reference.run.amplifier } : undefined} progress={session.progress} leading={leading} trailing={trailing} />
+  if (tab === 'amplifier test')
+    return (
+      <AmplifierTestScreen
+        run={run && 'amplifier' in run ? run.amplifier : undefined}
+        reference={reference && 'amplifier' in reference.run ? { label: reference.label, report: reference.run.amplifier } : undefined}
+        progress={session.progress}
+        targets={session.amplifier?.targets ?? {}}
+        onTargets={(targets) => session.amplifier && onChange({ ...simulation, amplifier: { ...session.amplifier, targets } })}
+        leading={leading}
+        trailing={trailing}
+      />
+    )
   if (!kind.axis) return <OperatingPointScreen session={session} drawing={drawing} leading={leading} trailing={trailing} />
   return (
     <Instrument

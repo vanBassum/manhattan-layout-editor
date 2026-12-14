@@ -79,10 +79,11 @@ export function checkedSimulation(data: unknown): Simulation | undefined {
       typeof amplifier.load === 'string' &&
       positive(amplifier.watts) &&
       positive(amplifier.hertz) &&
-      positive(amplifier.ohms)
+      positive(amplifier.ohms) &&
+      (amplifier.targets === undefined || (isJsonObject(amplifier.targets) && Object.values(amplifier.targets).every((t) => typeof t === 'string')))
     )
   ) {
-    throw new Error('simulation "amplifier" must be {profile: "audio", "broadband" or "hf", output, load, watts, hertz and ohms above 0}')
+    throw new Error('simulation "amplifier" must be {profile: "audio", "broadband" or "hf", output, load, watts, hertz and ohms above 0, targets: {row: text} or left out}')
   }
   return {
     sources: sources as Source[],
@@ -98,6 +99,7 @@ export function checkedSimulation(data: unknown): Simulation | undefined {
             watts: amplifier.watts as number,
             hertz: amplifier.hertz as number,
             ohms: amplifier.ohms as number,
+            ...(amplifier.targets && Object.keys(amplifier.targets).length ? { targets: { ...(amplifier.targets as Record<string, string>) } } : {}),
           },
         }
       : {}),

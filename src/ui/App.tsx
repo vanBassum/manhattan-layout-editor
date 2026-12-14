@@ -638,6 +638,8 @@ export function App() {
                 <SimulationResults
                   session={simulationSession}
                   drawing={{ netlist: schematicNetlist, schematic, nets: schematicNets, layers: schematicLayers, gridLinesPerMajor: schematicGrid }}
+                  simulation={simulation}
+                  onChange={changeSimulation}
                 />
               </div>
             </section>

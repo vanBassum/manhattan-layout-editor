@@ -6,6 +6,7 @@ import { checkedSimulation } from '../documents/projectFormat'
 import { isJsonObject } from '../model/netlist'
 import { projectSchematicNets } from '../model/schematic'
 import type { Project, Simulation } from '../model/types'
+import { defaultAmplifierSetup } from '../simulation/amplifierTest'
 import { runSpice } from '../simulation/ngspice'
 import {
   bodeNetlist,
@@ -53,7 +54,9 @@ export function describeSimulation(project: Project) {
 /**
  * The simulation with the agent's changes: `sources` replaces the list; `models` and `trimmers` are
  * merged by key, where null removes one; `bode` replaces the sweep, or null goes back to the default;
- * `loopBreak` replaces where the loop is broken, or null takes the break out.
+ * `loopBreak` replaces where the loop is broken, or null takes the break out; `amplifier` changes the
+ * amplifier test's set-up (the one found when none is stored) field by field, its `targets` merged by
+ * key, where null or empty text removes one; null goes back to the set-up found.
  * Checked as a project file's simulation is.
  */
 export function changedSimulation(project: Project, args: Args): Simulation {
@@ -74,8 +77,19 @@ export function changedSimulation(project: Project, args: Args): Simulation {
     trimmers: merged(current.trimmers ?? {}, args.trimmers, 'trimmers'),
     bode: args.bode === undefined ? current.bode : (args.bode ?? undefined),
     loopBreak: args.loopBreak === undefined ? current.loopBreak : (args.loopBreak ?? undefined),
+    transient: current.transient,
+    amplifier: args.amplifier === undefined ? current.amplifier : args.amplifier === null ? undefined : changedAmplifier(),
   }
   return checkedSimulation(next)!
+
+  function changedAmplifier() {
+    if (!isJsonObject(args.amplifier)) throw new Error('"amplifier" must be an object')
+    const { targets, ...fields } = args.amplifier
+    const base = current.amplifier ?? defaultAmplifierSetup(schematicNetlist(project))
+    const kept = targets === null ? {} : merged({ ...(base?.targets ?? {}) }, targets, 'amplifier.targets')
+    const nextTargets = Object.fromEntries(Object.entries(kept).filter(([, text]) => typeof text !== 'string' || text.trim()))
+    return { ...merged({ ...base }, fields, 'amplifier'), targets: nextTargets }
+  }
 }
 
 /** Samples of a transient waveform an agent gets at most: enough to see a shape, not a flood. */

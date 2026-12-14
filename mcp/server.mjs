@@ -537,6 +537,30 @@ forward(
           'a high-impedance input the feedback network drives, e.g. the base of the inverting input transistor; null ' +
           'for no loop gain',
       ),
+    amplifier: z
+      .object({
+        profile: z.enum(['audio', 'broadband', 'hf']).optional(),
+        output: z.string().optional().describe('the output net'),
+        load: z.string().optional().describe('the load resistor, from the output to ground'),
+        watts: z.number().positive().optional().describe('the test level into the load'),
+        hertz: z.number().positive().optional().describe('the test frequency'),
+        ohms: z.number().positive().optional().describe('reference impedance for S-parameters and noise figure'),
+        targets: z
+          .record(z.string(), z.string().nullable())
+          .nullable()
+          .optional()
+          .describe(
+            'report row key -> target, merged by key, null or "" removes one, null for none: "≥ 200k", "≤ 0.01", ' +
+              '"< -90" or "10 .. 12", in the unit the report shows the row in (THD in %, slew in V/µs). Keys: ' +
+              'offset, idle, quiescent, gain, openLoop, loopGain, low, high, peaking, phaseMargin, gainMargin, crossover, ' +
+              'worstPhaseMargin, capacitive, slewUp, slewDown, rise, fall, overshoot, settling, fullPower, clipping, thd, ' +
+              'thdN, h2..h10, imd, ip3, noiseOut, noiseIn, snr, dynamicRange, nf, zin, zout, damping, s11, s21, maxWatts, ' +
+              'efficiency, "psrr <net>", "supply <net>", "dissipation <ref>"',
+          ),
+      })
+      .nullable()
+      .optional()
+      .describe("the amplifier test's set-up, changed field by field (the one found when none is stored); null goes back to the one found"),
   },
 )
 

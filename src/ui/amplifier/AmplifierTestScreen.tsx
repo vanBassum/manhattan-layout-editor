@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { isGroundNet, naturalCompare } from '../../model/netlist'
 import type { AmplifierProfile, AmplifierSetup, Netlist, Simulation } from '../../model/types'
 import { PROFILE_LABELS, PROFILE_MEASUREMENTS, MEASUREMENT_LABELS, type AmplifierReport, type Curve } from '../../simulation/amplifierTest'
@@ -7,27 +7,30 @@ import { LineChart, type ChartSeries, type ReferenceSeries, type SeriesSlot } fr
 import { HelpHint } from '../HelpHint'
 import { TextField } from '../panels'
 import { formatQuantity } from '../quantity'
-import { reportGroups, reportYaml, type ReportGroup } from './reportRows'
+import { meetsTarget, parsedTarget, reportGroups, reportYaml, type ReportGroup, type ReportRow } from './reportRows'
 
-// The amplifier test's page: what it measured as a datasheet, each value beside another run's when
-// one is picked to compare with; then the curves.
+// The amplifier test's page: what it measured as a datasheet, each value beside the target the project
+// sets for it, if any, and another run's when one is picked to compare with; then the curves.
 
 interface ScreenProps {
   run: AmplifierReport | undefined
   /** Another run to compare with: the run before this one, or another project tab's. */
   reference: { label: string; report: AmplifierReport } | undefined
   progress: { label: string; done: number; total: number } | undefined
+  /** The project's targets, by row key. */
+  targets: Record<string, string>
+  onTargets: (targets: Record<string, string>) => void
   leading: ReactNode
   trailing: ReactNode
 }
 
-export function AmplifierTestScreen({ run, reference, progress, leading, trailing }: ScreenProps) {
+export function AmplifierTestScreen({ run, reference, progress, targets, onTargets, leading, trailing }: ScreenProps) {
   const groups = useMemo(() => (run ? reportGroups(run) : []), [run])
   const compared = useMemo(() => (reference ? reportGroups(reference.report) : []), [reference])
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     // The run compared with follows as a second YAML document, so the two can be set side by side.
-    await navigator.clipboard.writeText(reportYaml(run!) + (reference ? `---\n${reportYaml(reference.report, reference.label)}` : ''))
+    await navigator.clipboard.writeText(reportYaml(run!, undefined, targets) + (reference ? `---\n${reportYaml(reference.report, reference.label, targets)}` : ''))
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
   }
@@ -63,7 +66,19 @@ export function AmplifierTestScreen({ run, reference, progress, leading, trailin
           </div>
           <div className="amp-groups">
             {groups.map((group) => (
-              <GroupTable key={group.title} group={group} compared={compared.find((g) => g.title === group.title)} referenceLabel={reference?.label} />
+              <GroupTable
+                key={group.title}
+                group={group}
+                compared={compared.find((g) => g.title === group.title)}
+                referenceLabel={reference?.label}
+                targets={targets}
+                onTarget={(key, text) => {
+                  const next = { ...targets }
+                  if (text.trim()) next[key] = text.trim()
+                  else delete next[key]
+                  onTargets(next)
+                }}
+              />
             ))}
           </div>
           <div className="amp-charts">
@@ -81,7 +96,21 @@ export function AmplifierTestScreen({ run, reference, progress, leading, trailin
   )
 }
 
-function GroupTable({ group, compared, referenceLabel }: { group: ReportGroup; compared: ReportGroup | undefined; referenceLabel: string | undefined }) {
+interface GroupProps {
+  group: ReportGroup
+  compared: ReportGroup | undefined
+  referenceLabel: string | undefined
+  targets: Record<string, string>
+  onTarget: (key: string, text: string) => void
+}
+
+/** A value's cell, green or red when it has a target. */
+function ValueCell({ row, target, className }: { row: ReportRow | undefined; target: string | undefined; className?: string }) {
+  const met = row && meetsTarget(row, target)
+  return <td className={[className, met === true ? 'met' : met === false ? 'missed' : ''].filter(Boolean).join(' ') || undefined}>{row?.value ?? '–'}</td>
+}
+
+function GroupTable({ group, compared, referenceLabel, targets, onTarget }: GroupProps) {
   return (
     <section className="card amp-group">
       <h3 className="card-title">{group.title}</h3>
@@ -90,6 +119,16 @@ function GroupTable({ group, compared, referenceLabel }: { group: ReportGroup; c
           <tr>
             <th>Parameter</th>
             <th>Value</th>
+            <th>
+              <HelpHint
+                help={{
+                  title: 'Target',
+                  text: 'What the value should be, in the unit it is shown in: "≥ 200k", "≤ 0.01", "< -90" or a range "10 .. 12". Saved with the project; a value without one is not judged.',
+                }}
+              >
+                Target
+              </HelpHint>
+            </th>
             {referenceLabel && <th title={referenceLabel}>Compared</th>}
           </tr>
         </thead>
@@ -97,8 +136,11 @@ function GroupTable({ group, compared, referenceLabel }: { group: ReportGroup; c
           {group.rows.map((row) => (
             <tr key={row.key}>
               <td>{row.label}</td>
-              <td>{row.value}</td>
-              {referenceLabel && <td className="muted">{compared?.rows.find((r) => r.key === row.key)?.value ?? '–'}</td>}
+              <ValueCell row={row} target={targets[row.key]} />
+              <td className="amp-target">
+                <TargetInput text={targets[row.key] ?? ''} onChange={(text) => onTarget(row.key, text)} />
+              </td>
+              {referenceLabel && <ValueCell row={compared?.rows.find((r) => r.key === row.key)} target={targets[row.key]} className="muted" />}
             </tr>
           ))}
         </tbody>
@@ -109,6 +151,29 @@ function GroupTable({ group, compared, referenceLabel }: { group: ReportGroup; c
         </p>
       ))}
     </section>
+  )
+}
+
+/** A target, kept as typed until Enter or leaving the field; Escape goes back. */
+function TargetInput({ text, onChange }: { text: string; onChange: (text: string) => void }) {
+  const [draft, setDraft] = useState(text)
+  useEffect(() => setDraft(text), [text])
+  const invalid = draft.trim() !== '' && !parsedTarget(draft)
+  const commit = () => draft !== text && onChange(draft)
+  return (
+    <input
+      className={invalid ? 'invalid' : undefined}
+      value={draft}
+      placeholder="–"
+      spellCheck={false}
+      title={invalid ? 'Write "≥ 200k", "≤ 0.01", "< -90" or "10 .. 12"' : undefined}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur()
+        if (e.key === 'Escape') setDraft(text)
+      }}
+    />
   )
 }
 

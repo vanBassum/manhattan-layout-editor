@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AmplifierReport } from '../../simulation/amplifierTest'
-import { reportGroups, reportYaml } from './reportRows'
+import { meetsTarget, parsedTarget, reportGroups, reportYaml, shownNumber } from './reportRows'
 
 const base: AmplifierReport = {
   setup: { profile: 'audio', output: 'OUT', load: 'RL1', watts: 1, hertz: 1000, ohms: 50 },
@@ -17,6 +17,29 @@ describe('reportGroups', () => {
     const gain = reportGroups({ ...base, response }).find((g) => g.title === 'Gain')!.rows
     expect(gain.find((r) => r.key === 'gain')!.value).toBe('11.05 V/V (20.9 dB)')
     expect(gain.find((r) => r.key === 'high')!.value).toBe('150 kHz')
+  })
+
+  it('reads shown values and targets in the shown unit', () => {
+    expect(shownNumber('150 kHz')).toBe(150e3)
+    expect(shownNumber('59.6 mA')).toBeCloseTo(0.0596)
+    expect(shownNumber('−96.0 dBc')).toBe(-96)
+    expect(shownNumber('12.3 V/µs')).toBe(12.3)
+    expect(parsedTarget('≥ 200k')).toEqual({ min: 200e3 })
+    expect(parsedTarget('<= 0.01 %')).toEqual({ max: 0.01 })
+    expect(parsedTarget('12 .. 10')).toEqual({ min: 10, max: 12 })
+    expect(parsedTarget('fast')).toBeUndefined()
+  })
+
+  it('judges a row only against a target set for it', () => {
+    const rows = reportGroups({ ...base, response }).find((g) => g.title === 'Gain')!.rows
+    const high = rows.find((r) => r.key === 'high')!
+    expect(meetsTarget(high, '≥ 200k')).toBe(false)
+    expect(meetsTarget(high, '≥ 100 kHz')).toBe(true)
+    expect(meetsTarget(high, undefined)).toBeUndefined()
+    expect(meetsTarget(high, 'soon')).toBeUndefined()
+    expect(reportYaml({ ...base, response }, undefined, { high: '≥ 200k' })).toContain(
+      '  Bandwidth (upper −3 dB): {value: "150 kHz", target: "≥ 200k", met: false}',
+    )
   })
 
   it('gives everything as YAML', () => {

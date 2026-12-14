@@ -3316,6 +3316,41 @@ polyline.sch-hit-shape {
   white-space: nowrap;
 }
 
+.amp-table td.met {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.amp-table td.missed {
+  color: var(--error);
+  font-weight: 600;
+}
+
+.amp-target {
+  width: 92px;
+}
+
+.amp-target input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 1px 4px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.amp-target input:hover,
+.amp-target input:focus {
+  border-color: var(--border);
+  background: var(--bg);
+}
+
+.amp-target input.invalid {
+  border-color: var(--error);
+}
+
 .amp-problem {
   margin: 6px 0 0;
   font-size: 12px;

@@ -12,6 +12,16 @@ describe('set_simulation', () => {
     expect(changed.sources).toEqual(project.simulation!.sources)
   })
 
+  it('sets amplifier targets on the set-up found, merged by key, and keeps the transient', () => {
+    const withTransient = { ...project, simulation: { ...project.simulation!, transient: { stopSeconds: 0.01 } } }
+    const set = changedSimulation(withTransient, { amplifier: { watts: 0.02, targets: { gain: '10 .. 12', thd: '≤ 0.1' } } })
+    expect(set.amplifier).toMatchObject({ output: 'VOUT', load: 'R3', watts: 0.02, targets: { gain: '10 .. 12', thd: '≤ 0.1' } })
+    expect(set.transient).toEqual({ stopSeconds: 0.01 })
+    const fewer = changedSimulation({ ...project, simulation: set }, { amplifier: { targets: { thd: null, high: '≥ 100k' } } })
+    expect(fewer.amplifier!.targets).toEqual({ gain: '10 .. 12', high: '≥ 100k' })
+    expect(changedSimulation({ ...project, simulation: set }, { amplifier: null }).amplifier).toBeUndefined()
+  })
+
   it('refuses a source it cannot simulate', () => {
     expect(() => changedSimulation(project, { sources: [{ net: 'VIN', shape: 'square', volts: 1, hertz: 1000 }] })).toThrow(/"sources" must be/)
   })

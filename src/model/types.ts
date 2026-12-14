@@ -241,7 +241,7 @@ export interface Simulation {
   amplifier?: AmplifierSetup
 }
 
-/** A measurement profile: which measurements an amplifier test runs and what it checks them against. */
+/** A measurement profile: which measurements an amplifier test runs. */
 export type AmplifierProfile = 'audio' | 'broadband' | 'hf'
 
 /** What the amplifier test needs to know: where the amplifier's output and load are, and at what level it is tested. */
@@ -257,6 +257,11 @@ export interface AmplifierSetup {
   hertz: number
   /** The reference impedance of S-parameters and noise figure, in Ω. */
   ohms: number
+  /**
+   * What the measured values should be, by report row key (e.g. "thd", "high", "psrr V+"): "≥ 200k",
+   * "≤ 0.01", "10 .. 12", in the unit the report shows the value in. A row without one is not judged.
+   */
+  targets?: Record<string, string>
 }
 
 export interface LoopBreak {
