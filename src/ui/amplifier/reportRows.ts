@@ -1,45 +1,15 @@
-import type { AmplifierProfile } from '../../model/types'
 import type { AmplifierReport, MeasurementId } from '../../simulation/amplifierTest'
 import { interpolate } from '../../simulation/signalMath'
 import { formatQuantity } from '../quantity'
 
-// The amplifier test's report as rows of a table, grouped as a datasheet groups them, each checked
-// against its profile's targets where it has one.
-
-/** What a profile asks of an amplifier; a missing target is not checked. */
-export interface Targets {
-  /** The gain, within 2%. */
-  gain?: number
-  /** The upper -3 dB corner at least, in Hz. */
-  bandwidth?: number
-  /** At least, in °. */
-  phaseMargin?: number
-  /** At least, in dB. */
-  gainMargin?: number
-  /** THD at the test level and frequency below this fraction. */
-  thd?: number
-  /** Both slew rates at least, in V/s. */
-  slew?: number
-  /** The output offset within, in V. */
-  offset?: number
-  /** Overshoot and undershoot of a small step below, in %. */
-  overshoot?: number
-}
-
-/** The targets of each profile: proposed values for an amplifier with a gain of 11. */
-export const PROFILE_TARGETS: Record<AmplifierProfile, Targets> = {
-  audio: { gain: 11, bandwidth: 200e3, phaseMargin: 60, gainMargin: 10, thd: 1e-5, slew: 10e6, offset: 1e-3, overshoot: 5 },
-  broadband: { gain: 11, bandwidth: 10e6, phaseMargin: 60, gainMargin: 10, thd: 1e-3, slew: 350e6, offset: 5e-3, overshoot: 10 },
-  hf: {},
-}
+// The amplifier test's report as rows of a table, grouped as a datasheet groups them. It only
+// measures: judging the values is left to the reader.
 
 export interface ReportRow {
   /** Stays the same between reports, so a row can be compared with another report's. */
   key: string
   label: string
   value: string
-  /** The profile's target and whether the value meets it. */
-  target?: { text: string; pass: boolean }
 }
 
 export interface ReportGroup {
@@ -57,20 +27,19 @@ const degrees = (value: number) => `${value.toFixed(1)}°`
 const percent = (fraction: number) => `${Number((fraction * 100).toPrecision(3))} % (${db(fraction).toFixed(1)} dB)`
 const known = (value: number | undefined): value is number => value !== undefined && Number.isFinite(value)
 
-type RowInput = [key: string, label: string, value: number | undefined, text: (value: number) => string, target?: { text: string; pass: (value: number) => boolean }]
+type RowInput = [key: string, label: string, value: number | undefined, text: (value: number) => string]
 
 function rowsOf(inputs: (RowInput | undefined | false)[]): ReportRow[] {
   return inputs.flatMap((input) => {
     if (!input) return []
-    const [key, label, value, text, target] = input
+    const [key, label, value, text] = input
     if (!known(value)) return []
-    return [{ key, label, value: text(value), ...(target ? { target: { text: target.text, pass: target.pass(value) } } : {}) }]
+    return [{ key, label, value: text(value) }]
   })
 }
 
 /** The report's rows, in datasheet groups; a group with no rows and no problems is left out. */
 export function reportGroups(report: AmplifierReport): ReportGroup[] {
-  const t = PROFILE_TARGETS[report.setup.profile]
   const { setup } = report
   const at = `at ${q(setup.hertz, 'Hz')}`
   const level = `${q(setup.watts, 'W')}, ${q(setup.hertz, 'Hz')}`
@@ -90,8 +59,7 @@ export function reportGroups(report: AmplifierReport): ReportGroup[] {
           'offset',
           'Output offset',
           dc?.offset,
-          (v) => q(v, 'V'),
-          t.offset === undefined ? undefined : { text: `< ${q(t.offset, 'V')}`, pass: (v) => Math.abs(v) < t.offset! },
+          (v) => q(v, 'V')
         ],
         ['idle', `Idle current${dc?.idle ? ` (${dc.idle.through.join(', ')})` : ''}`, dc?.idle?.amps, (v) => q(v, 'A')],
         ...(dc?.point.dcSources ?? []).map((source): RowInput => [`supply ${source.net}`, `Supply current ${source.net}`, source.amps, (v) => q(Math.abs(v), 'A')]),
@@ -108,8 +76,7 @@ export function reportGroups(report: AmplifierReport): ReportGroup[] {
           'gain',
           `Gain ${at}`,
           response?.gain,
-          (v) => `${v.toPrecision(4)} V/V (${db(v).toFixed(1)} dB)`,
-          t.gain === undefined ? undefined : { text: `${t.gain}×`, pass: (v) => Math.abs(v / t.gain! - 1) < 0.02 },
+          (v) => `${v.toPrecision(4)} V/V (${db(v).toFixed(1)} dB)`
         ],
         ['openLoop', `Open-loop gain ${at}`, loop?.openLoopAtTest, decibels],
         ['loopGain', `Loop gain ${at}`, loop?.atTest, decibels],
@@ -118,8 +85,7 @@ export function reportGroups(report: AmplifierReport): ReportGroup[] {
           'high',
           'Bandwidth (upper −3 dB)',
           response?.high,
-          (v) => q(v, 'Hz'),
-          t.bandwidth === undefined ? undefined : { text: `≥ ${q(t.bandwidth, 'Hz')}`, pass: (v) => v >= t.bandwidth! },
+          (v) => q(v, 'Hz')
         ],
         ['peaking', 'Peaking', response?.peaking, decibels],
         ['phase', `Phase ${at}`, response?.phase, degrees],
@@ -134,15 +100,13 @@ export function reportGroups(report: AmplifierReport): ReportGroup[] {
           'phaseMargin',
           'Phase margin',
           loop?.margins.phaseMargin,
-          degrees,
-          t.phaseMargin === undefined ? undefined : { text: `≥ ${t.phaseMargin}°`, pass: (v) => v >= t.phaseMargin! },
+          degrees
         ],
         [
           'gainMargin',
           'Gain margin',
           loop?.margins.gainMargin ?? (loop ? Infinity : undefined),
-          (v) => (Number.isFinite(v) ? decibels(v) : 'phase stays above −180°'),
-          t.gainMargin === undefined ? undefined : { text: `≥ ${t.gainMargin} dB`, pass: (v) => v >= t.gainMargin! },
+          (v) => (Number.isFinite(v) ? decibels(v) : 'phase stays above −180°')
         ],
         ['crossover', 'Unity loop gain', loop?.margins.crossover, (v) => q(v, 'Hz')],
         margins &&
@@ -151,8 +115,7 @@ export function reportGroups(report: AmplifierReport): ReportGroup[] {
             'worstPhaseMargin',
             'Least phase margin over output current',
             margins.phaseMargin[worst],
-            (v) => `${degrees(v)} at ${q(margins.amps[worst], 'A')}`,
-            t.phaseMargin === undefined ? undefined : { text: `≥ ${t.phaseMargin}°`, pass: (v) => v >= t.phaseMargin! },
+            (v) => `${degrees(v)} at ${q(margins.amps[worst], 'A')}`
           ],
         [
           'capacitive',
@@ -172,15 +135,13 @@ export function reportGroups(report: AmplifierReport): ReportGroup[] {
           'slewUp',
           'Slew rate rising',
           step?.large.slew,
-          (v) => q(v / 1e6, 'V/µs'),
-          t.slew === undefined ? undefined : { text: `≥ ${q(t.slew / 1e6, 'V/µs')}`, pass: (v) => v >= t.slew! },
+          (v) => q(v / 1e6, 'V/µs')
         ],
         [
           'slewDown',
           'Slew rate falling',
           step?.largeFall.slew,
-          (v) => q(v / 1e6, 'V/µs'),
-          t.slew === undefined ? undefined : { text: `≥ ${q(t.slew / 1e6, 'V/µs')}`, pass: (v) => v >= t.slew! },
+          (v) => q(v / 1e6, 'V/µs')
         ],
         ['rise', 'Rise time (10–90 %)', step?.small.edgeSeconds, (v) => q(v, 's')],
         ['fall', 'Fall time (90–10 %)', step?.smallFall.edgeSeconds, (v) => q(v, 's')],
@@ -188,15 +149,13 @@ export function reportGroups(report: AmplifierReport): ReportGroup[] {
           'overshoot',
           'Overshoot',
           step?.small.overshootPercent,
-          (v) => `${v.toFixed(2)} %`,
-          t.overshoot === undefined ? undefined : { text: `< ${t.overshoot} %`, pass: (v) => v < t.overshoot! },
+          (v) => `${v.toFixed(2)} %`
         ],
         [
           'undershoot',
           'Undershoot',
           step?.smallFall.overshootPercent,
-          (v) => `${v.toFixed(2)} %`,
-          t.overshoot === undefined ? undefined : { text: `< ${t.overshoot} %`, pass: (v) => v < t.overshoot! },
+          (v) => `${v.toFixed(2)} %`
         ],
         ['settling', 'Settling time (1 %)', step && Math.max(step.small.settlingSeconds, step.smallFall.settlingSeconds), (v) => q(v, 's')],
         ['fullPower', 'Full-power bandwidth', step?.fullPowerBandwidth, (v) => q(v, 'Hz')],
@@ -211,8 +170,7 @@ export function reportGroups(report: AmplifierReport): ReportGroup[] {
           'thd',
           `THD at ${level}`,
           distortion?.thd,
-          percent,
-          t.thd === undefined ? undefined : { text: `< ${Number((t.thd * 100).toPrecision(3))} %`, pass: (v) => v < t.thd! },
+          percent
         ],
         ['thdN', `THD+N at ${level}`, distortion?.thdPlusNoise, percent],
         ...(distortion?.harmonics.slice(1) ?? []).map((a, k): RowInput => [`h${k + 2}`, `H${k + 2}`, db(a / distortion!.harmonics[0]), (v) => `${v.toFixed(1)} dBc`]),
@@ -272,4 +230,28 @@ export function reportGroups(report: AmplifierReport): ReportGroup[] {
     },
   ]
   return groups.filter((g) => g.rows.length > 0 || g.problems.length > 0)
+}
+
+/** A YAML scalar: plain when that reads back as the same text, else double quoted (as JSON quotes it). */
+const yamlText = (text: string) => (/^[\w(][^:#\n]*$/.test(text) && !/^(true|false|null|yes|no|on|off|[\d.+-].*)$/i.test(text) ? text : JSON.stringify(text))
+
+/** Every measured value with the set-up, as YAML: a section per group, and why a measurement gave nothing. */
+export function reportYaml(report: AmplifierReport, run?: string): string {
+  const { setup } = report
+  const lines = [
+    'amplifier test:',
+    ...(run ? [`  run: ${yamlText(run)}`] : []),
+    `  profile: ${setup.profile}`,
+    `  output: ${yamlText(setup.output)}`,
+    `  load: ${yamlText(`${setup.load} (${formatQuantity(report.loadOhms, 'Ω')})`)}`,
+    `  level: ${yamlText(formatQuantity(setup.watts, 'W'))}`,
+    `  frequency: ${yamlText(formatQuantity(setup.hertz, 'Hz'))}`,
+    ...(report.measured.includes('sParameters') ? [`  reference impedance: ${yamlText(formatQuantity(setup.ohms, 'Ω'))}`] : []),
+  ]
+  for (const group of reportGroups(report)) {
+    lines.push(`${yamlText(group.title)}:`)
+    for (const row of group.rows) lines.push(`  ${yamlText(row.label)}: ${yamlText(row.value)}`)
+    if (group.problems.length) lines.push('  not measured:', ...group.problems.map((p) => `    - ${yamlText(p)}`))
+  }
+  return lines.join('\n') + '\n'
 }

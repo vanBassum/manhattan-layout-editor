@@ -3280,23 +3280,6 @@ polyline.sch-hit-shape {
   margin-bottom: 12px;
 }
 
-.amp-badge {
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.amp-badge.pass {
-  background: color-mix(in srgb, var(--ok) 15%, transparent);
-  color: var(--ok);
-}
-
-.amp-badge.fail {
-  background: color-mix(in srgb, var(--error) 15%, transparent);
-  color: var(--error);
-}
-
 .amp-groups {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
@@ -3331,16 +3314,6 @@ polyline.sch-hit-shape {
 
 .amp-table td:nth-child(2) {
   white-space: nowrap;
-}
-
-.amp-table td.pass {
-  color: var(--ok);
-  font-weight: 600;
-}
-
-.amp-table td.fail {
-  color: var(--error);
-  font-weight: 600;
 }
 
 .amp-problem {

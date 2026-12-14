@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { isGroundNet, naturalCompare } from '../../model/netlist'
 import type { AmplifierProfile, AmplifierSetup, Netlist, Simulation } from '../../model/types'
 import { PROFILE_LABELS, PROFILE_MEASUREMENTS, MEASUREMENT_LABELS, type AmplifierReport, type Curve } from '../../simulation/amplifierTest'
@@ -7,10 +7,10 @@ import { LineChart, type ChartSeries, type ReferenceSeries, type SeriesSlot } fr
 import { HelpHint } from '../HelpHint'
 import { TextField } from '../panels'
 import { formatQuantity } from '../quantity'
-import { reportGroups, type ReportGroup } from './reportRows'
+import { reportGroups, reportYaml, type ReportGroup } from './reportRows'
 
-// The amplifier test's page: what it measured as a datasheet, each value against its profile's
-// target and, when another run is picked to compare with, beside that run's value; then the curves.
+// The amplifier test's page: what it measured as a datasheet, each value beside another run's when
+// one is picked to compare with; then the curves.
 
 interface ScreenProps {
   run: AmplifierReport | undefined
@@ -24,12 +24,25 @@ interface ScreenProps {
 export function AmplifierTestScreen({ run, reference, progress, leading, trailing }: ScreenProps) {
   const groups = useMemo(() => (run ? reportGroups(run) : []), [run])
   const compared = useMemo(() => (reference ? reportGroups(reference.report) : []), [reference])
-  const checks = groups.flatMap((g) => g.rows.flatMap((r) => (r.target ? [r.target.pass] : [])))
-  const passed = checks.filter(Boolean).length
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    // The run compared with follows as a second YAML document, so the two can be set side by side.
+    await navigator.clipboard.writeText(reportYaml(run!) + (reference ? `---\n${reportYaml(reference.report, reference.label)}` : ''))
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }
   return (
     <div className="instrument">
       <div className="instrument-toolbar">
         {leading}
+        {run && (
+          <>
+            <span className="toolbar-separator" />
+            <button className="toolbar-button" onClick={copy} title="Copy every measured value, with the set-up, as YAML: and the compared run's after it">
+              {copied ? 'Copied' : 'Copy YAML'}
+            </button>
+          </>
+        )}
         <span className="toolbar-spacer" />
         {progress && (
           <span className="amp-progress" role="status">
@@ -47,11 +60,6 @@ export function AmplifierTestScreen({ run, reference, progress, leading, trailin
               {run.setup.output} into {run.setup.load} ({formatQuantity(run.loadOhms, 'Ω')}), tested at {formatQuantity(run.setup.watts, 'W')} and{' '}
               {formatQuantity(run.setup.hertz, 'Hz')}
             </span>
-            {checks.length > 0 && (
-              <span className={passed === checks.length ? 'amp-badge pass' : 'amp-badge fail'}>
-                {passed} of {checks.length} targets met
-              </span>
-            )}
           </div>
           <div className="amp-groups">
             {groups.map((group) => (
@@ -82,7 +90,6 @@ function GroupTable({ group, compared, referenceLabel }: { group: ReportGroup; c
           <tr>
             <th>Parameter</th>
             <th>Value</th>
-            <th>Target</th>
             {referenceLabel && <th title={referenceLabel}>Compared</th>}
           </tr>
         </thead>
@@ -90,8 +97,7 @@ function GroupTable({ group, compared, referenceLabel }: { group: ReportGroup; c
           {group.rows.map((row) => (
             <tr key={row.key}>
               <td>{row.label}</td>
-              <td className={row.target ? (row.target.pass ? 'pass' : 'fail') : undefined}>{row.value}</td>
-              <td className="muted">{row.target?.text ?? ''}</td>
+              <td>{row.value}</td>
               {referenceLabel && <td className="muted">{compared?.rows.find((r) => r.key === row.key)?.value ?? '–'}</td>}
             </tr>
           ))}
