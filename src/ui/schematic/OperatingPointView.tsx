@@ -11,6 +11,7 @@ import { layerClasses, layerOpacities, type SchematicLayers } from '../layers'
 import { formatQuantity } from '../quantity'
 import { CLICK_TOLERANCE_PX, gridPitch, gridPitches, pannedView, useViewport, ViewportGrid, type PanDrag } from '../viewport'
 import { HoverReadings, ProbePopup, popupPlace, type Readings } from './ProbeOverlay'
+import { labelBox, overlaps, partBodyBox, partTextBox, partTextPlaces, wireBox } from './partText'
 import { LabelMark, SchematicPart } from './SchematicDrawing'
 
 // The operating point drawn on the schematic, which cannot be edited here: each net's voltage beside
@@ -55,6 +56,7 @@ export function OperatingPointView({ netlist, schematic, nets, layers, gridLines
     boundsOf(schematic.placements.map((p) => ({ x: p.x - CELL_WIDTH / 2, y: p.y - CELL_HEIGHT / 2, w: CELL_WIDTH, h: CELL_HEIGHT }))),
   )
   const parts = useMemo(() => placedParts(schematic.placements, netlist), [schematic.placements, netlist])
+  const textPlaces = useMemo(() => partTextPlaces(parts, schematic.wires, schematic.labels), [parts, schematic.wires, schematic.labels])
 
   // Per net, the current along each piece of its wires.
   const currents = useMemo(() => (point ? netCurrents(schematic, nets, parts, point) : new Map<string, WirePiece[]>()), [schematic, nets, parts, point])
@@ -120,7 +122,7 @@ export function OperatingPointView({ netlist, schematic, nets, layers, gridLines
   const hoveredNet = hover?.item.kind === 'wire' ? nets.wireNets[hover.item.index] : undefined
   // Without the currents shown, those of the net under the pointer still are.
   const ampsShown = [...currents].filter(([net]) => show.amps || net === hoveredNet)
-  const { volts, amps } = placeTexts(schematic, nets, parts, point, show.volts, ampsShown, px)
+  const { volts, amps } = placeTexts({ schematic, nets, parts, textPlaces }, point, show.volts, ampsShown, px)
   const hoverReadings = hover ? readingsOf(hover.item) : undefined
   const openedReadings = opened ? readingsOf(opened.item) : undefined
   return (
@@ -153,6 +155,7 @@ export function OperatingPointView({ netlist, schematic, nets, layers, gridLines
                 component={component}
                 placement={placement}
                 pins={pins}
+                textAt={textPlaces.get(placement.ref)!}
                 selected={hover?.item.kind === 'part' && hover.item.ref === placement.ref}
                 // The readings replace the browser's own tooltip.
                 showTitle={!point}
@@ -260,8 +263,6 @@ function boxOf(t: Placed, px: number): Rect {
   return { x, y, w, h }
 }
 
-const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
-
 const isHorizontal = (from: Point, to: Point) => Math.abs(to.x - from.x) >= Math.abs(to.y - from.y)
 const lengthOf = (from: Point, to: Point) => Math.hypot(to.x - from.x, to.y - from.y)
 const middleOf = (from: Point, to: Point) => ({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 })
@@ -270,38 +271,76 @@ const ends = (w: Wire): [Point, Point] => [
   { x: w.x2, y: w.y2 },
 ]
 
-/** How far around its pin ends a part's body may reach, in mm. */
-const PART_MARGIN = 0.8
-
 /** How far a value is written from its wire, in mm. */
 const gapOf = (px: number) => Math.max(1, 9 * px) * 0.9
 
+/** Half the size of the arrow on a wire, in mm, as CurrentArrow draws it. */
+const arrowHalfOf = (px: number) => Math.max(1, 9 * px) * 0.6
+
+/** Where along a wire a value is tried: its middle first, then towards either end. */
+const ALONG = [0.5, 0.3, 0.7]
+
+/** The spots beside a wire for `text`: along it, on the side it prefers first, then on the other side. */
+function spotsBeside(from: Point, to: Point, text: Omit<Placed, 'x' | 'y' | 'anchor' | 'baseline'>, prefer: 'low' | 'high', gap: number): Placed[] {
+  const horizontal = isHorizontal(from, to)
+  // Below or left of the wire is "low"; above or right is "high".
+  const sides = prefer === 'low' ? [-1, 1] : [1, -1]
+  return sides.flatMap((side) =>
+    ALONG.map((t): Placed => {
+      const at = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }
+      if (horizontal) return { ...text, x: at.x, y: at.y - side * gap, anchor: 'middle', baseline: side > 0 ? 'auto' : 'hanging' }
+      return { ...text, x: at.x + side * gap, y: at.y, anchor: side > 0 ? 'start' : 'end', baseline: 'middle' }
+    }),
+  )
+}
+
+/** Whether a value written along a wire stays between its ends, so it reads as that wire's. */
+function alongWithin(box: Rect, from: Point, to: Point): boolean {
+  if (isHorizontal(from, to)) return box.x >= Math.min(from.x, to.x) && box.x + box.w <= Math.max(from.x, to.x)
+  return box.y >= Math.min(from.y, to.y) && box.y + box.h <= Math.max(from.y, to.y)
+}
+
+/** What the values are placed around: the schematic as drawn, with each part's text where it is drawn. */
+interface Drawing {
+  schematic: Schematic
+  nets: SchematicNets
+  parts: ReturnType<typeof placedParts>
+  textPlaces: Map<string, Point>
+}
+
 /**
- * Where the values go, so that none covers another: first each net's voltage, below or left of one of
- * its wires, the longest that has room; then the current along a wire, above or right of the longest
- * piece that carries it and has room. A value with no room anywhere is left out: the pointer shows it.
+ * Where the values go, so that none covers a part, its text, a net label, a wire, an arrow or another
+ * value: first each net's voltage, below or left of one of its wires, the longest that has room; then
+ * the current along a wire, above or right of the longest piece that carries it, between its ends.
+ * A value with no room anywhere is left out: the pointer shows it.
  */
 function placeTexts(
-  schematic: Schematic,
-  nets: SchematicNets,
-  parts: ReturnType<typeof placedParts>,
+  { schematic, nets, parts, textPlaces }: Drawing,
   point: OperatingPoint | undefined,
   showVolts: boolean,
   currents: [string, WirePiece[]][],
   px: number,
 ): { volts: Placed[]; amps: Placed[] } {
-  // A part's body lies between its pin ends: no value is written over it.
-  const taken: Rect[] = parts.flatMap(({ pins }) => {
-    const box = boundsOf(pins.map((p) => ({ ...p, w: 0, h: 0 })))
-    return box ? [{ x: box.x - PART_MARGIN, y: box.y - PART_MARGIN, w: box.w + 2 * PART_MARGIN, h: box.h + 2 * PART_MARGIN }] : []
-  })
+  const arrowHalf = arrowHalfOf(px)
+  const taken: Rect[] = [
+    ...parts.map(({ component, placement }) => partBodyBox(component, placement)),
+    ...parts.map(({ component, placement }) => partTextBox(textPlaces.get(placement.ref)!, component)),
+    ...schematic.labels.map((label) => labelBox(label, labelDirection(label, parts, schematic.wires))),
+    ...schematic.wires.map(wireBox),
+    ...currents.flatMap(([, pieces]) =>
+      pieces.flatMap((piece) => {
+        if (piece.amps === undefined || Math.abs(piece.amps) < LEAST_AMPS) return []
+        const mid = middleOf(piece.from, piece.to)
+        return [{ x: mid.x - arrowHalf, y: mid.y - arrowHalf, w: 2 * arrowHalf, h: 2 * arrowHalf }]
+      }),
+    ),
+  ]
   const gap = gapOf(px)
-  /** Takes the first candidate that fits beside its wire and covers no value placed before it. */
-  const place = (candidates: { text: Placed; room: number }[]): Placed | undefined => {
-    for (const { text, room } of candidates) {
+  /** Takes the first spot that fits and covers nothing placed before it. */
+  const place = (spots: { text: Placed; fits: (box: Rect) => boolean }[]): Placed | undefined => {
+    for (const { text, fits } of spots) {
       const box = boxOf(text, px)
-      const needed = text.anchor === 'middle' ? box.w : box.h
-      if (room < needed || taken.some((t) => overlaps(t, box))) continue
+      if (!fits(box) || taken.some((t) => overlaps(t, box))) continue
       taken.push(box)
       return text
     }
@@ -318,19 +357,13 @@ function placeTexts(
     for (const [net, wires] of byNet) {
       const value = point.volts.get(net)
       if (value === undefined || isGroundNet(net) || Math.abs(value) < LEAST_VOLTS) continue
-      const text = formatQuantity(value, 'V')
-      const candidates = wires
+      const text = { className: 'sch-volts', text: formatQuantity(value, 'V') }
+      const spots = wires
         .map((w) => ends(w))
         .sort((a, b) => lengthOf(...b) - lengthOf(...a))
-        .map(([from, to]) => {
-          const mid = middleOf(from, to)
-          const placed: Placed = isHorizontal(from, to)
-            ? { className: 'sch-volts', text, x: mid.x, y: mid.y + gap, anchor: 'middle', baseline: 'hanging' }
-            : { className: 'sch-volts', text, x: mid.x - gap, y: mid.y, anchor: 'end', baseline: 'middle' }
-          // Below or beside the wire a voltage needs no more room than the wire's own length.
-          return { text: placed, room: Infinity }
-        })
-      const found = place(candidates)
+        // Beside the wire a voltage needs no more room than the wire's own length: any net reads the same.
+        .flatMap(([from, to]) => spotsBeside(from, to, text, 'low', gap).map((spot) => ({ text: spot, fits: () => true })))
+      const found = place(spots)
       if (found) volts.push(found)
     }
   }
@@ -347,17 +380,13 @@ function placeTexts(
       else groups.push([piece])
     }
     for (const group of groups) {
-      const text = formatQuantity(Math.abs(group[0].amps!), 'A')
-      const candidates = [...group]
+      const text = { className: 'sch-amps', text: formatQuantity(Math.abs(group[0].amps!), 'A') }
+      const spots = [...group]
         .sort((a, b) => lengthOf(b.from, b.to) - lengthOf(a.from, a.to))
-        .map((piece) => {
-          const mid = middleOf(piece.from, piece.to)
-          const placed: Placed = isHorizontal(piece.from, piece.to)
-            ? { className: 'sch-amps', text, x: mid.x, y: mid.y - gap, anchor: 'middle', baseline: 'auto' }
-            : { className: 'sch-amps', text, x: mid.x + gap, y: mid.y, anchor: 'start', baseline: 'middle' }
-          return { text: placed, room: lengthOf(piece.from, piece.to) }
-        })
-      const found = place(candidates)
+        .flatMap((piece) =>
+          spotsBeside(piece.from, piece.to, text, 'high', gap).map((spot) => ({ text: spot, fits: (box: Rect) => alongWithin(box, piece.from, piece.to) })),
+        )
+      const found = place(spots)
       if (found) amps.push(found)
     }
   }

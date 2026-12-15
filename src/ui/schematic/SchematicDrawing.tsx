@@ -1,6 +1,7 @@
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { rotatePoint } from '../../model/geometry'
 import type { BuiltComponent, NetLabel, PinEnd, Point, SchematicPlacement, SymbolGraphic } from '../../model/types'
+import { VALUE_LINE } from './partText'
 
 /** Text placed `distance` mm from `at` along `axis`, reading upright whichever way the axis points. */
 function textAlong(at: Point, axis: Point, distance: number) {
@@ -189,14 +190,12 @@ function SymbolHitShape({ graphic }: { graphic: SymbolGraphic }) {
   }
 }
 
-/** Where the part's reference and value text starts, relative to its origin: moved by hand, or the symbol's own spot. */
-export const textOffsetOf = (component: BuiltComponent, placement: SchematicPlacement): Point =>
-  placement.textOffset ?? rotatePoint(component.symbol.label, placement.rotation)
-
 interface PartProps {
   component: BuiltComponent
   placement: SchematicPlacement
   pins: PinEnd[]
+  /** Where the reference's baseline starts, in mm on the schematic, as partTextPlaces gives it. */
+  textAt: Point
   selected: boolean
   /** Whether the browser shows the part's reference and value as a tooltip; default true. */
   showTitle?: boolean
@@ -206,12 +205,10 @@ interface PartProps {
 }
 
 /** The body rotates with the part; reference and value stay upright. Unconnected pins get an open circle. */
-export function SchematicPart({ component, placement, pins, selected, showTitle = true, onPointerDown, onTextPointerDown }: PartProps) {
+export function SchematicPart({ component, placement, pins, textAt, selected, showTitle = true, onPointerDown, onTextPointerDown }: PartProps) {
   const { symbol } = component
   const { x, y, rotation } = placement
   const mirrored = placement.mirrored ?? false
-  const textOffset = textOffsetOf(component, placement)
-  const label = { x: x + textOffset.x, y: y + textOffset.y }
   return (
     <g className={selected ? 'sch-part selected' : 'sch-part'} onPointerDown={onPointerDown}>
       {showTitle && <title>{`${component.ref} ${component.value}`}</title>}
@@ -224,8 +221,8 @@ export function SchematicPart({ component, placement, pins, selected, showTitle 
         ))}
       </g>
       <g className="sch-part-text" onPointerDown={onTextPointerDown}>
-        <text className="sch-ref" x={label.x} y={label.y}>{component.ref}</text>
-        <text className="sch-value" x={label.x} y={label.y + 2}>{component.value}</text>
+        <text className="sch-ref" x={textAt.x} y={textAt.y}>{component.ref}</text>
+        <text className="sch-value" x={textAt.x} y={textAt.y + VALUE_LINE}>{component.value}</text>
       </g>
       {pins.map((pin, k) => !component.pins[k]?.net && <circle key={k} className="sch-open-pin" cx={pin.x} cy={pin.y} r={0.5} />)}
     </g>

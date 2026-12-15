@@ -36,7 +36,7 @@ import {
   toggleSchematicItem,
   type SchematicItem,
 } from '../../model/selection'
-import type { BuiltComponent, BuiltNetlist, Point, Rect, Schematic, SchematicPlacement, Selection } from '../../model/types'
+import type { BuiltNetlist, Point, Rect, Schematic, SchematicPlacement, Selection } from '../../model/types'
 import { layerClasses, layerOpacities, type SchematicLayers } from '../layers'
 import {
   CLICK_TOLERANCE_PX,
@@ -49,7 +49,8 @@ import {
   type MarqueeDrag,
   type PanDrag,
 } from '../viewport'
-import { LabelMark, SchematicPart, textOffsetOf } from './SchematicDrawing'
+import { partTextPlaces } from './partText'
+import { LabelMark, SchematicPart } from './SchematicDrawing'
 
 /**
  * Select: drag parts; drag from a pin end to draw a wire; drag a wire end to move it, or a wire
@@ -159,6 +160,7 @@ export function SchematicView({
 
   const parts = placedParts(schematic.placements, netlist)
   const pinKeys = pinKeysOf(parts)
+  const textPlaces = partTextPlaces(parts, schematic.wires, schematic.labels)
   const grabRadius = Math.min(GRAB_RADIUS_PX / view.scale, MAX_GRAB_RADIUS_MM)
 
   // A draft belongs to the tool it was started in.
@@ -293,11 +295,13 @@ export function SchematicView({
   }
 
   /** Pressing a part's text selects the part; dragging moves only the text. */
-  const pressPartText = (e: ReactPointerEvent, component: BuiltComponent, placement: SchematicPlacement) => {
+  const pressPartText = (e: ReactPointerEvent, placement: SchematicPlacement) => {
     if (!selectToolOnly(e)) return
     e.stopPropagation()
     onSelect({ kind: 'part', ref: placement.ref })
-    beginDrag(e, { kind: 'part-text', ref: placement.ref, start: toWorld(e), origin: textOffsetOf(component, placement), moved: false })
+    const at = textPlaces.get(placement.ref)!
+    const origin = { x: at.x - placement.x, y: at.y - placement.y }
+    beginDrag(e, { kind: 'part-text', ref: placement.ref, start: toWorld(e), origin, moved: false })
   }
 
 
@@ -476,9 +480,10 @@ export function SchematicView({
               component={component}
               placement={placement}
               pins={pins}
+              textAt={textPlaces.get(placement.ref)!}
               selected={highlightedRefs.has(placement.ref)}
               onPointerDown={(e) => pressItem(e, { kind: 'part', ref: placement.ref })}
-              onTextPointerDown={(e) => pressPartText(e, component, placement)}
+              onTextPointerDown={(e) => pressPartText(e, placement)}
             />
           ))}
           {parts.flatMap(({ component, placement, pins }) =>
