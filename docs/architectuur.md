@@ -12,12 +12,12 @@ Dit document beschrijft de opzet en wat daarvan al werkt. De oude browser-editor
 | 2 | Schema, print en hun regels in C# | Klaar |
 | 3 | Versies per project, MCP-server, screenshots | Klaar |
 | 4 | Viewer voor schema en print, met live updates | Klaar |
-| 5 | Inloggen via Authentik | Volgende |
-| 6 | Online op de eigen server | |
+| 5 | Inloggen via Authentik, ook voor AI-assistenten | Klaar |
+| 6 | Online op de eigen server | Volgende |
 
 Een AI-assistent kan een volledig ontwerp maken en bekijken. In de viewer kijk je live mee, licht je onderdelen en netten uit, pas je waarden aan en ga je terug in de geschiedenis.
 
-Tot stap 5 is er geen login. Zet de app daarvoor niet op een bereikbaar adres.
+Alleen één persoon heeft toegang. Zie [Wie erin mag](#wie-erin-mag).
 
 ## De lagen van de backend
 
@@ -33,9 +33,9 @@ flowchart TD
 | Laag | Wat erin hoort | Wat er niet in hoort |
 |---|---|---|
 | [Domain](../backend/src/Manhattan.Domain) | Het ontwerp en alle regels erover, in gewone C# | Pakketten, database, HTTP, JSON |
-| [Application](../backend/src/Manhattan.Application) | Bewerkingen, versies, gegevens om te lezen, tekeningen, en de interfaces naar buiten | Regels van het ontwerp, EF Core |
+| [Application](../backend/src/Manhattan.Application) | Bewerkingen, versies, gegevens om te lezen, tekeningen, wie toegang heeft, en de interfaces naar buiten | Regels van het ontwerp, EF Core |
 | [Infrastructure](../backend/src/Manhattan.Infrastructure) | De uitwerking van die interfaces: EF Core, migraties en het tekenen van een PNG | Beslissingen |
-| [Api](../backend/src/Manhattan.Api) | Endpoints, MCP-tools, foutantwoorden en het koppelen van alles in `Program.cs` | Regels en queries |
+| [Api](../backend/src/Manhattan.Api) | Endpoints, MCP-tools, inloggen, beveiliging, foutantwoorden en het koppelen van alles in `Program.cs` | Regels en queries |
 
 ## Het domein
 
@@ -178,6 +178,45 @@ sequenceDiagram
 - De stream begint met een melding zonder project: lees alles opnieuw. Zo mist de viewer niets als de verbinding even weg was.
 - Dit werkt binnen één proces. Er kan dus maar één backend tegelijk draaien.
 
+## Wie erin mag
+
+Authentik zegt wie iemand is. Manhattan beslist of die persoon erin mag: alleen het bevestigde e-mailadres uit `Auth:AllowedEmail`. De opzet is die van Foreman en FlashLore.
+
+```mermaid
+flowchart LR
+  browser["Browser"] -- "sessiecookie" --> api["Alle endpoints<br/>en live updates"]
+  ai["AI-assistent"] -- "token" --> mcp["/api/mcp"]
+  api --> admission["Admission<br/>mag dit account erin?"]
+  mcp --> admission
+```
+
+- **Alles is dicht, tenzij het open moet.** Een nieuw endpoint vraagt vanzelf om een sessie. Open zijn alleen het inloggen zelf, de OAuth-endpoints, de bestanden van de viewer en `/api/health`. Een test loopt alle endpoints na.
+- **Een account is uitgever plus `sub`**, nooit het e-mailadres. Het adres hoort bij het eerste account dat ermee inlogt. Een ander account met hetzelfde adres wordt geweigerd.
+- **[`Admission`](../backend/src/Manhattan.Application/Access/Admission.cs) kijkt bij elk verzoek opnieuw.** Een ander adres in de instellingen sluit het oude account dus meteen buiten, met zijn tokens.
+- **Geheimen** staan alleen als hash in de database. De browser krijgt nooit een token van Authentik te zien.
+
+| | Browser | AI-assistent |
+|---|---|---|
+| Bewijs | Cookie, niet leesbaar voor scripts | Token in `Authorization` |
+| Geldig | 8 uur na het laatste gebruik, hoogstens 7 dagen | 90 dagen |
+| Stoppen | Uitloggen | **AI assistants** in de viewer |
+| Werkt op | Alles behalve MCP | Alleen MCP |
+
+**Een AI-assistent verbinden** gaat volgens OAuth 2.1, zoals MCP voorschrijft. Manhattan geeft de tokens zelf uit; Authentik speelt alleen mee als je nog moet inloggen.
+
+1. De assistent krijgt een 401 met de plek waar staat hoe het moet, en meldt zich aan.
+2. De browser opent `/connect`. Daar staat wie het vraagt en waar het antwoord heen gaat.
+3. Na **Allow** krijgt de assistent een code, die één keer werkt en 5 minuten geldig is.
+4. Die ruilt hij, met zijn PKCE-geheim, voor een token.
+
+**Verder**
+
+- Een verzoek dat iets wijzigt, heeft de header `X-Manhattan-Csrf` nodig en moet van de eigen site komen ([`CrossSiteProtection`](../backend/src/Manhattan.Api/Security/CrossSiteProtection.cs)). Een GET wijzigt dus nooit iets.
+- De live updates stoppen zodra de sessie eindigt.
+- De sleutels van de cookies staan in de database, zodat je na een herstart ingelogd blijft.
+- De app start niet met onvolledige of onveilige instellingen. `Auth:DevLogin`, inloggen zonder wachtwoord, kan alleen in Development.
+- Na het uitloggen toont Authentik zijn eigen pagina. Je bent daar dan nog wel ingelogd, dus opnieuw inloggen gaat zonder wachtwoord.
+
 ## Afspraken
 
 - **Eén plek per regel.** Een regel over het ontwerp staat alleen in Domain. HTTP en MCP roepen dezelfde klasse in Application aan. De frontend rekent niets na.
@@ -191,6 +230,7 @@ sequenceDiagram
 | Map | Inhoud |
 |---|---|
 | [src/api](../frontend/src/api) | De client en de live updates. `schema.ts` is gegenereerd, nooit met de hand wijzigen. |
+| [src/access](../frontend/src/access) | Inloggen, uitloggen en AI-assistenten toelaten |
 | [src/projects](../frontend/src/projects) | De lijst met projecten |
 | [src/viewer](../frontend/src/viewer) | Eén project: ophalen, selecteren en wijzigen. `ProjectPage` voegt alles samen. |
 | [src/viewer/canvas](../frontend/src/viewer/canvas) | De tekening, met zoomen, schuiven en aanklikken |

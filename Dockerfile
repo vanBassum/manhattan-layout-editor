@@ -1,6 +1,6 @@
 # One image: the API, which also serves the built viewer.
 #   docker build -t manhattan .
-#   docker run -p 8080:8080 -e ConnectionStrings__App="Host=…" manhattan
+# It listens on 8080, behind a reverse proxy with https. README.md has the settings it needs.
 
 FROM node:22-alpine AS frontend
 WORKDIR /frontend

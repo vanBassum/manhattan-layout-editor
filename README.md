@@ -20,13 +20,32 @@ pnpm --dir frontend install
 pnpm --dir frontend dev
 ```
 
+In development you are signed in by yourself, as `developer@example.com`. To sign in for real, use a provider of
+your own, such as [mock-oauth2-server](https://github.com/navikt/mock-oauth2-server):
+
+```
+docker run --rm -p 127.0.0.1:18095:8080 ghcr.io/navikt/mock-oauth2-server:3.0.1
+cd backend/src/Manhattan.Api
+dotnet user-secrets set Auth:DevLogin false
+dotnet user-secrets set Auth:AllowedEmail me@example.com
+dotnet user-secrets set Auth:Oidc:Authority http://localhost:18095/default
+dotnet user-secrets set Auth:Oidc:ClientId manhattan-dev
+dotnet user-secrets set Auth:Oidc:ClientSecret dev-only
+```
+
+Fill in any name there, and as claims `{"email": "me@example.com", "email_verified": true}`. Use the same name every
+time: an address belongs to the first account that signs in with it. `dotnet user-secrets clear` goes back.
+
 ## Connect an AI assistant
 
-With the backend running:
+With the backend and the viewer running:
 
 ```
-claude mcp add --transport http manhattan-local http://localhost:5310/api/mcp
+claude mcp add --transport http manhattan-local http://localhost:5178/api/mcp
 ```
+
+Choose `/mcp` in Claude Code to connect: the browser asks you to allow it. **AI assistants** in the viewer shows who
+is connected, and ends a connection.
 
 Then ask for a design, for example: "Make a project called Blinker with an astable multivibrator, and show
 me the schematic and the board." Every change is a version that can be undone and brought back.
@@ -43,7 +62,18 @@ Keep the project open at http://localhost:5178 while the assistant works: change
 | Undo and redo | Ctrl+Z and Ctrl+Y, also for changes by the assistant |
 | See or restore an older version | History |
 
-There is no login yet, so keep the backend on your own machine.
+## Who may come in
+
+One person, with the e-mail address in `Auth:AllowedEmail`, who signs in with OpenID Connect. Outside development
+the application only starts with these settings:
+
+| Setting | Value |
+|---|---|
+| `ConnectionStrings__App` | PostgreSQL |
+| `Auth__PublicOrigin` | The https address of the application, without a path |
+| `Auth__AllowedEmail` | Who may come in |
+| `Auth__Oidc__Authority`, `__ClientId`, `__ClientSecret` | The provider. It sends people back to `/api/auth/callback/oidc`, and to `/login?signedOut` after signing out |
+| `ReverseProxy__KnownNetworks__0` | The network of the reverse proxy, if there is one |
 
 ## Check a change
 
