@@ -17,7 +17,11 @@ export function NavigationBar() {
   const isInSettings = pathname === "/settings"
 
   return (
-    <div className="flex shrink-0 items-center gap-1 border-t bg-card p-1.5 md:w-12 md:flex-col md:border-t-0 md:border-r">
+    <div className="flex shrink-0 items-center gap-1 border-t bg-card p-1.5 md:w-12 md:flex-col md:border-t-0 md:border-r md:pt-0">
+      {/* With the gap under it as high as the tabs: the buttons start beside the page. */}
+      <div className="flex h-[45px] items-center max-md:hidden">
+        <img src="/icon.svg" alt="" className="size-6" />
+      </div>
       <ProjectsButton />
       <nav aria-label="Views" className="flex gap-1 md:flex-col">
         {active &&
