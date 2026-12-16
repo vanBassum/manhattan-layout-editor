@@ -3,8 +3,9 @@
 Design Manhattan-style (dead-bug, laser-cut island) circuit boards together with an AI assistant.
 
 A .NET backend holds the projects and all the rules; a React viewer shows them. It is being rebuilt
-from a browser-only editor: so far it lists and creates projects. The design, the conventions and
-what comes next are in [docs/architectuur.md](docs/architectuur.md) (Dutch).
+from a browser-only editor: so far it lists and creates projects, and has the rules of the schematic
+and the board in C#, not connected to anything yet. The design, the conventions and what comes next
+are in [docs/architectuur.md](docs/architectuur.md) (Dutch).
 
 ## Run locally
 
