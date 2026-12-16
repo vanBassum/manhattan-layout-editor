@@ -62,6 +62,29 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
     }
 
     [Fact]
+    public async Task An_arrow_on_a_wire_points_the_way_the_current_goes()
+    {
+        // From the second pin of R1 down to that of R2.
+        var (api, project) = await StartAsync(
+            new { type = "add_part", reference = "R1", component = "resistor", value = "3k", x = 0, y = 0, nets = new[] { new { pin = "1", net = "IN" } } },
+            new { type = "add_part", reference = "R2", component = "resistor", value = "1k", x = 0, y = 10, nets = new[] { new { pin = "1", net = "GND" } } },
+            new { type = "set_wires", wires = new[] { new[] { new[] { 2, 0 }, new[] { 2, 10 } } } },
+            Source("IN", 12));
+        await using var _ = api;
+
+        async Task<double> LengthDownAsync(double volts)
+        {
+            var arrow = (await MeasureAsync(project, Source("IN", volts))).GetProperty("drawing").GetProperty("items").EnumerateArray()
+                .Single(item => item.GetProperty("layer").GetString() == "currents" && item.GetProperty("net").GetString() == "R1.2");
+            var corners = arrow.GetProperty("lines")[0];
+            return corners[1][1].GetDouble() - corners[0][1].GetDouble();
+        }
+
+        Assert.True(await LengthDownAsync(12.5) > 0);
+        Assert.True(await LengthDownAsync(-5) < 0);
+    }
+
+    [Fact]
     public async Task Every_reading_has_a_name_to_find_it_by()
     {
         var (api, project) = await StartAsync(

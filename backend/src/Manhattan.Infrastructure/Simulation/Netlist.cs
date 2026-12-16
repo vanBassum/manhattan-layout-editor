@@ -54,20 +54,20 @@ internal sealed partial class Netlist
             switch (element)
             {
                 case Resistor resistor:
-                    Line($"r{k} {_nodes[resistor.From]} {_nodes[resistor.To]} {resistor.Ohms:R}");
+                    Line($"r{k} {_nodes[resistor.From.Net]} {_nodes[resistor.To.Net]} {resistor.Ohms:R}");
                     break;
                 case Capacitor capacitor:
-                    Line($"c{k} {_nodes[capacitor.From]} {_nodes[capacitor.To]} {capacitor.Farads:R}");
+                    Line($"c{k} {_nodes[capacitor.From.Net]} {_nodes[capacitor.To.Net]} {capacitor.Farads:R}");
                     break;
                 case CurrentSource source:
-                    Line($"i{k} {_nodes[source.From]} {_nodes[source.To]} DC {source.Amps:R}");
+                    Line($"i{k} {_nodes[source.From.Net]} {_nodes[source.To.Net]} DC {source.Amps:R}");
                     break;
                 case Diode diode:
-                    Line($"d{k} {_nodes[diode.Anode]} {_nodes[diode.Cathode]} {models[diode.Model]}");
+                    Line($"d{k} {_nodes[diode.Anode.Net]} {_nodes[diode.Cathode.Net]} {models[diode.Model]}");
                     saved.Add($"@d{k}[id]");
                     break;
                 case Transistor transistor:
-                    Line($"q{k} {_nodes[transistor.Collector]} {_nodes[transistor.Base]} {_nodes[transistor.Emitter]} {models[transistor.Model]}");
+                    Line($"q{k} {_nodes[transistor.Collector.Net]} {_nodes[transistor.Base.Net]} {_nodes[transistor.Emitter.Net]} {models[transistor.Model]}");
                     saved.AddRange([$"@q{k}[ic]", $"@q{k}[ib]", $"@q{k}[ie]"]);
                     break;
             }

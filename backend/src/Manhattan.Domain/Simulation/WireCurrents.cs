@@ -1,0 +1,95 @@
+using Manhattan.Domain.Designs;
+using Manhattan.Domain.Schematics;
+
+namespace Manhattan.Domain.Simulation;
+
+/// <summary>A current through a straight piece of wire, from one end to the other.</summary>
+/// <param name="Amps">Never below 0: the ends say which way it goes.</param>
+public sealed record WireCurrent(GridPoint From, GridPoint To, double Amps);
+
+/// <summary>
+/// How the currents of the parts run through the wires of the schematic. What the pins on one side of a piece of wire
+/// take, comes through that piece. Where a current can go two ways, how it divides depends on the copper and not on the
+/// schematic, so nothing is said about it: in a loop of wires, and between two labels of the same net.
+/// </summary>
+public static class WireCurrents
+{
+    /// <param name="ampsInto">What flows into each part, by pin.</param>
+    /// <returns>One for every stretch of wire without a branch, on its longest straight piece.</returns>
+    public static IReadOnlyList<WireCurrent> Of(Design design, IReadOnlyDictionary<PinId, double> ampsInto)
+    {
+        var connectivity = design.Connect();
+        var takenAt = design.Parts.Values.SelectMany(part => part.PinEnds)
+            .ToLookup(pin => pin.End, pin => ampsInto.GetValueOrDefault(pin.Pin));
+        var openAt = OpenLabels(design, connectivity);
+        var piecesAt = connectivity.Pieces.SelectMany(piece => new[] { (At: piece.Start, piece), (At: piece.End, piece) })
+            .ToLookup(end => end.At, end => end.piece);
+
+        var currents = new Dictionary<Wire, WireCurrent>();
+        foreach (var piece in connectivity.Pieces)
+        {
+            var start = Side(piece, piece.Start);
+            var end = Side(piece, piece.End);
+            var hasSource = design.Bench.Sources.ContainsKey(connectivity.NetOf(piece) ?? "");
+            if (start.Contains(piece.End) || (start.Overlaps(openAt) && end.Overlaps(openAt))
+                || (hasSource && !start.Overlaps(openAt) && !end.Overlaps(openAt)))
+            {
+                continue;
+            }
+
+            var toEnd = end.Overlaps(openAt) ? -TakenBy(start) : TakenBy(end);
+            currents[piece] = toEnd >= 0 ? new(piece.Start, piece.End, toEnd) : new(piece.End, piece.Start, -toEnd);
+        }
+
+        // Around a corner it is the same current.
+        var stretches = new UnionFind<Wire>();
+        foreach (var pieces in piecesAt)
+        {
+            if (pieces.Count() == 2 && !takenAt.Contains(pieces.Key) && !openAt.Contains(pieces.Key))
+            {
+                stretches.Join(pieces.First(), pieces.Last());
+            }
+        }
+
+        return
+        [
+            .. currents.GroupBy(current => stretches.GroupOf(current.Key), current => current.Value)
+                .Select(stretch => stretch.MaxBy(current => Length(current))!),
+        ];
+
+        double TakenBy(HashSet<GridPoint> points) => points.Sum(point => takenAt[point].Sum());
+
+        // Everything that is connected to the point without this piece.
+        HashSet<GridPoint> Side(Wire without, GridPoint point)
+        {
+            var reached = new HashSet<GridPoint> { point };
+            var next = new Queue<GridPoint>(reached);
+            while (next.TryDequeue(out var at))
+            {
+                foreach (var piece in piecesAt[at].Where(piece => piece != without))
+                {
+                    var other = piece.Start == at ? piece.End : piece.Start;
+                    if (reached.Add(other))
+                    {
+                        next.Enqueue(other);
+                    }
+                }
+            }
+
+            return reached;
+        }
+    }
+
+    /// <summary>Where a current can come in or go out: through the same label elsewhere, a source or ground.</summary>
+    private static HashSet<GridPoint> OpenLabels(Design design, Connectivity connectivity) =>
+    [
+        .. design.Wiring.Labels.GroupBy(label => connectivity.NetAt(label.Position))
+            .Where(net => net.Select(label => connectivity.GroupOf(label.Position)).Distinct().Count() > 1
+                || design.Bench.Sources.ContainsKey(net.Key ?? "")
+                || net.Any(label => NetLabel.IsGround(label.Name)))
+            .SelectMany(net => net.Select(label => label.Position)),
+    ];
+
+    private static int Length(WireCurrent current) =>
+        Math.Abs(current.To.X - current.From.X) + Math.Abs(current.To.Y - current.From.Y);
+}

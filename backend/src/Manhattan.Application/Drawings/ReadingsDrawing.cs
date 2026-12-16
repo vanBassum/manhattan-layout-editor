@@ -4,6 +4,7 @@ using Manhattan.Domain.Designs;
 using Manhattan.Domain.Geometry;
 using Manhattan.Domain.Library;
 using Manhattan.Domain.Schematics;
+using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Drawings;
 
@@ -13,7 +14,7 @@ internal static class ReadingsDrawing
     private const double TextSize = 0.62;
 
     /// <param name="readings">Null when nothing was measured.</param>
-    public static Drawing Of(Design design, OperatingPointReadings? readings)
+    public static Drawing Of(Design design, OperatingPointReadings? readings, IReadOnlyList<WireCurrent> wires)
     {
         var schematic = SchematicDrawing.Of(design);
         if (readings is null)
@@ -31,6 +32,7 @@ internal static class ReadingsDrawing
                 .On(Layer.Currents),
             .. PartReadings(readings, off).SelectMany(reading => AtPart(design.Parts[reading.Part], NamesOf(reading.Part, schematic), reading, places)),
             .. AtNets(design, readings, places),
+            .. Arrows(design, wires, places),
         ]);
     }
 
@@ -106,6 +108,37 @@ internal static class ReadingsDrawing
         }
     }
 
+    /// <summary>Which way the current goes, on every stretch of wire where there is one worth to mention.</summary>
+    private static IEnumerable<DrawingItem> Arrows(Design design, IReadOnlyList<WireCurrent> wires, FreePlaces places)
+    {
+        const double smallest = 1e-6;
+        const double smallestPart = 1e-3;
+        var connectivity = design.Connect();
+        var least = Math.Min(smallest, smallestPart * wires.Select(wire => wire.Amps).DefaultIfEmpty().Max());
+        return
+        [
+            .. from wire in wires
+               where wire.Amps > least
+               select places.Take([.. new[] { 0.5, 0.35, 0.65, 0.2, 0.8 }.Select(part => Arrow(wire, part))]) with
+               {
+                   Net = connectivity.NetAt(wire.From),
+                   Layer = Layer.Currents,
+               },
+        ];
+    }
+
+    private static PathItem Arrow(WireCurrent wire, double part)
+    {
+        const double length = 0.55;
+        const double halfWidth = 0.22;
+        Point start = wire.From;
+        var way = (Point)wire.To - start;
+        var ahead = way * (1 / Math.Max(Math.Abs(way.X), Math.Abs(way.Y)));
+        var aside = new Point(-ahead.Y, ahead.X) * halfWidth;
+        var tail = start + (way * part) + (ahead * (-length / 2));
+        return new([[tail + aside, tail + (ahead * length), tail + (aside * -1)]], Closed: true) { Fill = Ink.Unused };
+    }
+
     private static int Length(Wire wire) => Math.Abs(wire.End.X - wire.Start.X) + Math.Abs(wire.End.Y - wire.Start.Y);
 
     private static IEnumerable<TextItem> Along(Wire wire, string text)
@@ -120,8 +153,8 @@ internal static class ReadingsDrawing
             }
             else
             {
-                yield return new(at + new Point(0.2, 0.22), text, TextSize, Ink.Voltage);
-                yield return new(at + new Point(-0.2, 0.22), text, TextSize, Ink.Voltage, TextAnchor.End);
+                yield return new(at + new Point(0.3, 0.22), text, TextSize, Ink.Voltage);
+                yield return new(at + new Point(-0.3, 0.22), text, TextSize, Ink.Voltage, TextAnchor.End);
             }
         }
     }
@@ -148,7 +181,8 @@ internal static class ReadingsDrawing
         private readonly List<(Rect Space, int Cost)> _taken = [.. drawn.SelectMany(SpaceOf)];
 
         /// <summary>The first of the candidates that is in nobody's way, or the one that is the least.</summary>
-        public TextItem Take(IReadOnlyList<TextItem> candidates)
+        public T Take<T>(IReadOnlyList<T> candidates)
+            where T : DrawingItem
         {
             var best = candidates.MinBy(candidate =>
             {

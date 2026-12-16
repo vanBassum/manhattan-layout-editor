@@ -93,37 +93,39 @@ public sealed class Circuit
         { } net => net,
     };
 
+    private Terminal TerminalOf(PinId pin) => new(pin, NetOf(pin));
+
     private void Add(Part part)
     {
         var (name, definition) = (part.Reference, part.Definition);
-        var nets = definition.Pins.Select(pin => NetOf(new(name, pin.Number))).ToList();
-        string NetCalled(string pin) => NetOf(new(name, definition.PinCalled(pin)));
+        var ends = definition.Pins.Select(pin => TerminalOf(new(name, pin.Number))).ToList();
+        Terminal Called(string pin) => TerminalOf(new(name, definition.PinCalled(pin)));
         switch (definition.Behavior)
         {
             case Behavior.Resistor:
-                _conducting.Join(nets[0], nets[1]);
-                AddWithValue(part, "Ω", "10k", ohms => new Resistor(name, nets[0], nets[1], ohms));
+                _conducting.Join(ends[0].Net, ends[1].Net);
+                AddWithValue(part, "Ω", "10k", ohms => new Resistor(name, ends[0], ends[1], ohms));
                 break;
             case Behavior.Trimmer:
                 AddTrimmer(part);
                 break;
             case Behavior.Capacitor:
-                AddWithValue(part, "F", "100nF", farads => new Capacitor(name, nets[0], nets[1], farads));
+                AddWithValue(part, "F", "100nF", farads => new Capacitor(name, ends[0], ends[1], farads));
                 break;
             case Behavior.CurrentSource:
-                AddWithValue(part, "A", "1mA", amps => new CurrentSource(name, nets[0], nets[1], amps));
+                AddWithValue(part, "A", "1mA", amps => new CurrentSource(name, ends[0], ends[1], amps));
                 break;
             case Behavior.Diode:
-                _conducting.Join(nets[0], nets[1]);
-                AddWithModel(part, ModelKind.Diode, model => new Diode(name, NetCalled("A"), NetCalled("K"), model));
+                _conducting.Join(ends[0].Net, ends[1].Net);
+                AddWithModel(part, ModelKind.Diode, model => new Diode(name, Called("A"), Called("K"), model));
                 break;
             case Behavior.Npn or Behavior.Pnp:
-                _conducting.Join(nets[0], nets[1]);
-                _conducting.Join(nets[1], nets[2]);
+                _conducting.Join(ends[0].Net, ends[1].Net);
+                _conducting.Join(ends[1].Net, ends[2].Net);
                 AddWithModel(
                     part,
                     definition.Behavior == Behavior.Npn ? ModelKind.Npn : ModelKind.Pnp,
-                    model => new Transistor(name, NetCalled("C"), NetCalled("B"), NetCalled("E"), model));
+                    model => new Transistor(name, Called("C"), Called("B"), Called("E"), model));
                 break;
             default:
                 _gaps.Add(new(
@@ -163,9 +165,9 @@ public sealed class Circuit
         AddWithValue(part, "Ω", "10k", ohms =>
         {
             _elements.Add(new Resistor(
-                $"{part.Reference}.{ends[0].Number}-{wiper.Number}", NetOf(ends[0]), NetOf(wiper), Math.Max(ohms * percent / 100, WiperOhms)));
+                $"{part.Reference}.{ends[0].Number}-{wiper.Number}", TerminalOf(ends[0]), TerminalOf(wiper), Math.Max(ohms * percent / 100, WiperOhms)));
             return new Resistor(
-                $"{part.Reference}.{wiper.Number}-{ends[1].Number}", NetOf(wiper), NetOf(ends[1]), Math.Max(ohms * (100 - percent) / 100, WiperOhms));
+                $"{part.Reference}.{wiper.Number}-{ends[1].Number}", TerminalOf(wiper), TerminalOf(ends[1]), Math.Max(ohms * (100 - percent) / 100, WiperOhms));
         });
     }
 

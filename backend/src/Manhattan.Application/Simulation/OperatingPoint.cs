@@ -21,7 +21,7 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
     {
         var (_, loaded) = await projects.LoadAsync(id, version, cancellationToken);
         var design = temporary.Count > 0 ? DesignEdit.ApplyAll(loaded.Design, temporary) : loaded.Design;
-        return await MeasureAsync(loaded.Number, design, temporary, cancellationToken);
+        return ViewOf(await MeasureAsync(design, cancellationToken), loaded.Number, design, temporary);
     }
 
     /// <summary>Measures a version with the changes on it that are not saved yet, and draws what it measured in the schematic.</summary>
@@ -30,49 +30,56 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
         Guid id, int? version, IReadOnlyList<DraftChange> changes, CancellationToken cancellationToken)
     {
         var draft = await Draft.LoadAsync(projects, id, version, changes, cancellationToken);
-        var measurement = await MeasureAsync(draft.Version.Number, draft.Design, draft.Edits, cancellationToken);
+        var measured = await MeasureAsync(draft.Design, cancellationToken);
+        var measurement = ViewOf(measured, draft.Version.Number, draft.Design, draft.Edits);
         return new(
             measurement,
             BenchView.Of(draft.Version.Number, draft.Design),
             measurement.Readings is { } readings ? MeasuredThing.Of(readings) : [],
-            DrawingView.Of(ReadingsDrawing.Of(draft.Design, measurement.Readings)));
+            DrawingView.Of(ReadingsDrawing.Of(draft.Design, measured.Readings, measured.Wires)));
     }
 
     /// <summary>The schematic with what was measured in it. Refused when nothing could be measured.</summary>
     internal async Task<Drawing> DrawAsync(Design design, CancellationToken cancellationToken)
     {
-        var measured = await MeasureCircuitAsync(design, cancellationToken);
+        var measured = await MeasureAsync(design, cancellationToken);
         return measured.Readings is { } readings
-            ? ReadingsDrawing.Of(design, readings)
+            ? ReadingsDrawing.Of(design, readings, measured.Wires)
             : throw new DomainException(
                 $"Nothing was measured. {measured.Problem ?? string.Join(' ', measured.Circuit.Gaps.Select(gap => gap.Message))}");
     }
 
-    private async Task<OperatingPointView> MeasureAsync(
-        int version, Design design, IReadOnlyList<CircuitEdit> temporary, CancellationToken cancellationToken)
+    /// <param name="Readings">Null when there are none that can be trusted.</param>
+    private sealed record Measurement(
+        Circuit Circuit,
+        OperatingPointReadings? Readings = null,
+        MeasurementMethod? Method = null,
+        string? Problem = null)
     {
-        var (circuit, readings, method, problem) = await MeasureCircuitAsync(design, cancellationToken);
-        return new(
-            readings is not null
-                ? MeasurementStatus.Valid
-                : circuit.Gaps.Count > 0 ? MeasurementStatus.NotMeasured : MeasurementStatus.Invalid,
-            version,
-            temporary,
-            [.. circuit.Gaps],
-            problem,
-            design.Bench.Temperature,
-            [.. design.Bench.Trimmers.Select(trimmer => new TrimmerSetting(trimmer.Key, trimmer.Value))],
-            readings,
-            method);
+        /// <summary>Empty without readings.</summary>
+        public IReadOnlyList<WireCurrent> Wires { get; init; } = [];
     }
 
-    private async Task<(Circuit Circuit, OperatingPointReadings? Readings, MeasurementMethod? Method, string? Problem)> MeasureCircuitAsync(
-        Design design, CancellationToken cancellationToken)
+    private static OperatingPointView ViewOf(Measurement measured, int version, Design design, IReadOnlyList<CircuitEdit> temporary) =>
+        new(
+            measured.Readings is not null
+                ? MeasurementStatus.Valid
+                : measured.Circuit.Gaps.Count > 0 ? MeasurementStatus.NotMeasured : MeasurementStatus.Invalid,
+            version,
+            temporary,
+            [.. measured.Circuit.Gaps],
+            measured.Problem,
+            design.Bench.Temperature,
+            [.. design.Bench.Trimmers.Select(trimmer => new TrimmerSetting(trimmer.Key, trimmer.Value))],
+            measured.Readings,
+            measured.Method);
+
+    private async Task<Measurement> MeasureAsync(Design design, CancellationToken cancellationToken)
     {
         var circuit = new Circuit(design);
         if (circuit.Gaps.Count > 0)
         {
-            return (circuit, null, null, null);
+            return new(circuit);
         }
 
         try
@@ -80,13 +87,18 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
             var solution = await simulator.SolveAsync(circuit, Tolerances, cancellationToken);
             var balance = CurrentBalance.WorstOf(circuit, solution);
             var method = new MeasurementMethod(solution.Simulator, Tolerances, balance);
-            return balance.IsRight
-                ? (circuit, OperatingPointReadings.Of(circuit, solution), method, null)
-                : (circuit, null, method, $"The answer of the simulator is wrong: the currents on {balance.Net} do not add up.");
+            if (!balance.IsRight)
+            {
+                return new(circuit, null, method, $"The answer of the simulator is wrong: the currents on {balance.Net} do not add up.");
+            }
+
+            var ampsInto = PinCurrents.Of(circuit, solution).GroupBy(current => current.At.Pin, current => current.Amps)
+                .ToDictionary(pin => pin.Key, pin => pin.Sum());
+            return new(circuit, OperatingPointReadings.Of(circuit, solution), method) { Wires = WireCurrents.Of(design, ampsInto) };
         }
         catch (NoSolutionException problem)
         {
-            return (circuit, null, null, problem.Message);
+            return new(circuit, Problem: problem.Message);
         }
     }
 }

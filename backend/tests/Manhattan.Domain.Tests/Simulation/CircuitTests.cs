@@ -18,6 +18,13 @@ public sealed class CircuitTests
     private static readonly Design Divider =
         Add(Add(Design.Empty, "R1", "resistor", "3k", "IN", "OUT"), "R2", "resistor", "1k", "OUT", "GND").SetSource("IN", 12);
 
+    /// <param name="from">The pin and its net, as "R1.1 IN".</param>
+    private static Resistor Resistor(string name, string from, string to, double ohms)
+    {
+        static Terminal At(string text) => text.Split('.', ' ') is [var part, var pin, var net] ? new(new(part, pin), net) : default;
+        return new(name, At(from), At(to), ohms);
+    }
+
     private static List<string> Gaps(Design design) => [.. new Circuit(design).Gaps.Select(gap => $"{gap.Kind} {gap.Subject}: {gap.Message}")];
 
     [Fact]
@@ -27,7 +34,7 @@ public sealed class CircuitTests
 
         Assert.Empty(circuit.Gaps);
         Assert.Equal(["IN", "OUT"], circuit.Nets);
-        Assert.Equal([new Resistor("R1", "IN", "OUT", 3000), new Resistor("R2", "OUT", "GND", 1000)], circuit.Elements);
+        Assert.Equal([Resistor("R1", "R1.1 IN", "R1.2 OUT", 3000), Resistor("R2", "R2.1 OUT", "R2.2 GND", 1000)], circuit.Elements);
         Assert.Equal([new VoltageSource("IN", 12)], circuit.Sources);
     }
 
@@ -38,7 +45,7 @@ public sealed class CircuitTests
 
         Assert.Equal(["Trimmer RV1: The position of RV1 is not set."], Gaps(design));
         Assert.Equal(
-            [new Resistor("RV1.1-2", "A", "W", 2500), new Resistor("RV1.2-3", "W", "GND", 7500)],
+            [Resistor("RV1.1-2", "RV1.1 A", "RV1.2 W", 2500), Resistor("RV1.2-3", "RV1.2 W", "RV1.3 GND", 7500)],
             new Circuit(design.SetTrimmer("RV1", 25)).Elements);
         Assert.Equal(1e-3, new Circuit(design.SetTrimmer("RV1", 0)).Elements.OfType<Resistor>().First().Ohms);
     }

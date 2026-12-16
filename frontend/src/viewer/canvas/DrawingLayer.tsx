@@ -109,7 +109,9 @@ function Shape({ item, isMarked }: { item: Item; isMarked: boolean }) {
         <>
           <path
             d={path}
-            fill={colorOf(item.fill)}
+            fill={colorOf(
+              isMarked && isArrowOfCurrent(item) ? "current" : item.fill
+            )}
             fillRule="evenodd"
             {...outline}
             strokeLinecap="round"
@@ -143,6 +145,10 @@ function Shape({ item, isMarked }: { item: Item; isMarked: boolean }) {
       )
   }
 }
+
+/** On a wire; it stays in the background until that lights up. */
+const isArrowOfCurrent = ({ layer, net }: Item) =>
+  layer === "currents" && net !== null
 
 /** A line is too thin to click on. */
 function ClickableLine({ path }: { path: string }) {

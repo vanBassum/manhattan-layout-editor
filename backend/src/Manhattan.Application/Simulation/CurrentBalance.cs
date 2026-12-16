@@ -20,31 +20,12 @@ public sealed record CurrentBalance(string Net, double Rest, double Allowed)
 
     public static CurrentBalance WorstOf(Circuit circuit, Solution solution)
     {
-        var currents = circuit.Elements.SelectMany(element => CurrentsInto(element, solution))
+        var currents = PinCurrents.Of(circuit, solution).Select(current => (current.At.Net, current.Amps))
             .Concat(circuit.Sources.Select(source => (source.Net, Amps: -solution.SourceAmps[source.Net])))
             .Where(current => current.Net != Circuit.Ground);
         return currents.GroupBy(current => current.Net, current => current.Amps)
             .Select(net => new CurrentBalance(
                 net.Key, Math.Abs(net.Sum()), Math.Max(AllowedAmps, AllowedPart * net.Max(Math.Abs))))
             .MaxBy(balance => balance.Rest / balance.Allowed)!;
-    }
-
-    private static (string Net, double Amps)[] CurrentsInto(CircuitElement element, Solution solution)
-    {
-        switch (element)
-        {
-            case Resistor resistor:
-                var through = (solution.Volts[resistor.From] - solution.Volts[resistor.To]) / resistor.Ohms;
-                return [(resistor.From, through), (resistor.To, -through)];
-            case CurrentSource source:
-                return [(source.From, source.Amps), (source.To, -source.Amps)];
-            case Diode diode:
-                return [(diode.Anode, solution.DiodeAmps[diode.Name]), (diode.Cathode, -solution.DiodeAmps[diode.Name])];
-            case Transistor transistor:
-                var amps = solution.TransistorAmps[transistor.Name];
-                return [(transistor.Collector, amps.Collector), (transistor.Base, amps.Base), (transistor.Emitter, amps.Emitter)];
-            default:
-                return []; // a capacitor lets no direct current through
-        }
     }
 }

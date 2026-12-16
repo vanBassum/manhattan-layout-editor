@@ -50,7 +50,7 @@ public sealed record OperatingPointReadings(
 {
     internal static OperatingPointReadings Of(Circuit circuit, Solution solution)
     {
-        double Between(string net, string other) => solution.Volts[net] - solution.Volts[other];
+        double Between(Terminal from, Terminal to) => solution.Volts[from.Net] - solution.Volts[to.Net];
         return new(
             [.. circuit.Nets.Select(net => new NetReading(net, Short(solution.Volts[net])))],
             [
