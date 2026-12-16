@@ -139,20 +139,31 @@ internal static class ReadingsDrawing
     /// <summary>Where nothing is drawn yet.</summary>
     private sealed class FreePlaces(IEnumerable<DrawingItem> drawn)
     {
-        private readonly List<Rect> _taken = [.. drawn.SelectMany(SpaceOf)];
+        /// <summary>A text over another one cannot be read; a line through it is only less neat.</summary>
+        private const int TextOverText = 10;
+
+        /// <summary>What two texts beside each other need between them to be read as two.</summary>
+        private const double Between = 0.1;
+
+        private readonly List<(Rect Space, int Cost)> _taken = [.. drawn.SelectMany(SpaceOf)];
 
         /// <summary>The first of the candidates that is in nobody's way, or the one that is the least.</summary>
         public TextItem Take(IReadOnlyList<TextItem> candidates)
         {
-            var best = candidates.MinBy(candidate => _taken.Count(SpaceOf(candidate).Single().Overlaps))!;
+            var best = candidates.MinBy(candidate =>
+            {
+                var space = SpaceOf(candidate).Single().Space;
+                space = space with { X = space.X - Between, Width = space.Width + (2 * Between) };
+                return _taken.Where(taken => taken.Space.Overlaps(space)).Sum(taken => taken.Cost);
+            })!;
             _taken.AddRange(SpaceOf(best));
             return best;
         }
 
         /// <summary>Lines one by one, as a wire around a corner leaves room inside.</summary>
-        private static IEnumerable<Rect> SpaceOf(DrawingItem item) => item is PathItem { Closed: false } path
-            ? path.Lines.SelectMany(line => line.Zip(line.Skip(1), (start, end) => Rect.Around([start, end])!.Value.Inflate(0.05)))
-            : [Rect.Around([.. item.Extent])!.Value];
+        private static IEnumerable<(Rect Space, int Cost)> SpaceOf(DrawingItem item) => item is PathItem { Closed: false } path
+            ? path.Lines.SelectMany(line => line.Zip(line.Skip(1), (start, end) => (Rect.Around([start, end])!.Value.Inflate(0.05), 1)))
+            : [(Rect.Around([.. item.Extent])!.Value, item is TextItem ? TextOverText : 1)];
     }
 }
 

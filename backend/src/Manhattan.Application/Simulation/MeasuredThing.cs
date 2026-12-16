@@ -1,0 +1,66 @@
+namespace Manhattan.Application.Simulation;
+
+/// <summary>What was measured of one thing in the circuit, in the same form for every kind of thing.</summary>
+/// <param name="Name">The part or the net. Half a trimmer also has its pins.</param>
+/// <param name="Part">The reference of the part; null for a net.</param>
+public sealed record MeasuredThing(ReadingGroup Group, string Name, string? Part, string? Net, IReadOnlyList<NamedReading> Readings)
+{
+    internal static IReadOnlyList<MeasuredThing> Of(OperatingPointReadings readings) =>
+    [
+        .. readings.Sources.Select(source => OfNet(ReadingGroup.Sources, source.Net, Current(source.Net, source.Amps), Power(source.Net, source.Watts))),
+        .. readings.Transistors.Select(transistor => OfPart(
+            ReadingGroup.Transistors,
+            transistor.Reference,
+            new($"Ic({transistor.Reference})", "Ic", transistor.CollectorAmps, "A"),
+            new($"Ib({transistor.Reference})", "Ib", transistor.BaseAmps, "A"),
+            new($"Vce({transistor.Reference})", "Vce", transistor.CollectorEmitterVolts, "V"),
+            new($"Vbe({transistor.Reference})", "Vbe", transistor.BaseEmitterVolts, "V"),
+            new($"β({transistor.Reference})", "β", transistor.CurrentGain, ""),
+            Power(transistor.Reference, transistor.Watts),
+            new($"State({transistor.Reference})", "State", null, "", transistor.State.ToString().ToLowerInvariant()))),
+        .. readings.Diodes.Select(diode => OfPart(
+            ReadingGroup.Diodes,
+            diode.Reference,
+            Voltage(diode.Reference, diode.Volts), Current(diode.Reference, diode.Amps), Power(diode.Reference, diode.Watts))),
+        .. readings.Nets.Select(net => OfNet(ReadingGroup.Nets, net.Net, new NamedReading(net.Net, "Voltage", net.Volts, "V"))),
+        .. readings.Resistors.Select(resistor => OfPart(
+            ReadingGroup.Resistors,
+            resistor.Name,
+            Voltage(resistor.Name, resistor.Volts), Current(resistor.Name, resistor.Amps), Power(resistor.Name, resistor.Watts))),
+        .. readings.Capacitors.Select(capacitor =>
+            OfPart(ReadingGroup.Capacitors, capacitor.Reference, Voltage(capacitor.Reference, capacitor.Volts))),
+        .. readings.CurrentSources.Select(source => OfPart(
+            ReadingGroup.CurrentSources,
+            source.Reference,
+            Voltage(source.Reference, source.Volts), Current(source.Reference, source.Amps), Power(source.Reference, source.Watts))),
+    ];
+
+    private static MeasuredThing OfPart(ReadingGroup group, string name, params NamedReading[] readings) =>
+        new(group, name, name.Split('.')[0], null, readings);
+
+    private static MeasuredThing OfNet(ReadingGroup group, string net, params NamedReading[] readings) =>
+        new(group, net, null, net, readings);
+
+    private static NamedReading Voltage(string of, double volts) => new($"V({of})", "Voltage", volts, "V");
+
+    private static NamedReading Current(string of, double amps) => new($"I({of})", "Current", amps, "A");
+
+    private static NamedReading Power(string of, double watts) => new($"P({of})", "Power", watts, "W");
+}
+
+public enum ReadingGroup
+{
+    Sources,
+    Transistors,
+    Diodes,
+    Nets,
+    Resistors,
+    Capacitors,
+    CurrentSources,
+}
+
+/// <param name="Name">The same in every measurement, so that it can be found again: "Ic(Q2)", "I(R12)", or "VOUT" for the voltage of a net.</param>
+/// <param name="Label">What it is of the thing, such as "Ic".</param>
+/// <param name="Value">Null when there is none now, such as the current gain of a transistor that is off.</param>
+/// <param name="Text">For what is no number, such as "active".</param>
+public sealed record NamedReading(string Name, string Label, double? Value, string Unit, string? Text = null);

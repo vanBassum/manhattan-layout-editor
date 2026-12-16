@@ -1,5 +1,6 @@
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -46,10 +47,11 @@ const panel = () => screen.getByRole("complementary", { name: "Readings" })
 const inPanel = (text: string) => within(panel()).queryAllByText(text).length
 const status = () =>
   screen.getByRole("button", { name: /^Measurement/ }).textContent
+const section = (name: string) => within(panel()).getByRole("button", { name })
 const button = (name: string) => screen.getByRole("button", { name })
 
 async function change(label: string, value: string) {
-  const field = screen.getByLabelText(label)
+  const field = screen.getByRole("textbox", { name: label })
   await user.clear(field)
   await user.type(field, `${value}{Enter}`)
 }
@@ -58,8 +60,10 @@ test("it measures by itself, and shows the readings in the drawing and beside it
   await openMeasured()
 
   expect(status()).toBe("Valid")
-  expect(inPanel("1 V")).toBe(1)
   expect(inPanel("11 mW")).toBe(1)
+  expect(inPanel("1 V")).toBe(0)
+  await user.click(section("Nets"))
+  expect(inPanel("1 V")).toBe(1)
 
   await user.click(button("Voltage"))
   expect(isDrawn("1 V")).toBe(false)
@@ -111,6 +115,7 @@ test("what is no number is not sent", async () => {
 
 test("no old number is shown while a newer one is on its way", async () => {
   await openMeasured()
+  await user.click(section("Nets"))
   backend.holdMeasurements()
 
   act(() => backend.setR1("4k"))
@@ -185,7 +190,7 @@ test("what is not possible says why and stops Save, and the rest goes on", async
   expect(backend.changes).toEqual([])
 
   await user.click(asked.getByRole("button", { name: "Discard" }))
-  expect(screen.getByLabelText("Temperature")).toHaveValue("25")
+  expect(screen.getByRole("textbox", { name: "Temperature" })).toHaveValue("25")
   await user.click(button("Save"))
   await waitFor(() => expect(button("Save")).toBeDisabled())
   expect(backend.changes).toHaveLength(1)
@@ -211,6 +216,7 @@ test("an old version is measured as it was, and cannot be changed", async () => 
   act(() => backend.setR1("43k"))
   await drawn("0.5 V")
 
+  await user.click(button("History"))
   await user.click(screen.getByRole("button", { name: /Draw it/ }))
 
   await drawn("1 V")
@@ -220,4 +226,47 @@ test("an old version is measured as it was, and cannot be changed", async () => 
   // What was not saved waits where it was made.
   await user.click(button("Back to current"))
   await drawn("0.5 V")
+})
+
+test("pinned readings stay on top, up to date, also after coming back", async () => {
+  await openMeasured()
+  const watched = () =>
+    within(screen.getByRole("region", { name: "Watch List" }))
+      .queryAllByRole("listitem")
+      .map((item) => item.textContent)
+
+  // From the details of what is selected, and from the list.
+  await user.click(await drawn("R1 10k"))
+  await user.click(button("Pin I(R1)"))
+  await user.click(button("Pin a reading of IN"))
+  await user.click(
+    await screen.findByRole("menuitemcheckbox", { name: "P(IN)" })
+  )
+  await user.keyboard("{Escape}")
+  expect(watched()).toEqual(["I(R1)1 mA", "P(IN)11 mW"])
+
+  await change("Voltage of IN", "22")
+  await waitFor(() => expect(watched()).toEqual(["I(R1)2 mA", "P(IN)44 mW"]))
+  act(() => backend.removeSource())
+  await user.click(await screen.findByRole("button", { name: "Use no source" }))
+  await waitFor(() => expect(watched()).toEqual(["I(R1)–", "P(IN)–"]))
+
+  cleanup()
+  await open()
+  await waitFor(() => expect(watched()).toEqual(["I(R1)–", "P(IN)–"]))
+  await user.click(within(panel()).getByRole("button", { name: "Pin I(R1)" }))
+  expect(watched()).toEqual(["P(IN)–"])
+})
+
+test("a watched reading leads to its part in the drawing, and the selection only shows when there is one", async () => {
+  localStorage.setItem("manhattan.watch.p1.operating-point", '["I(R2)"]')
+  await openMeasured()
+  expect(screen.queryByRole("button", { name: "Selection" })).toBeNull()
+
+  await user.click(within(panel()).getByRole("button", { name: /^I\(R2\)/ }))
+
+  expect(button("Selection")).toBeInTheDocument()
+  expect(screen.getByLabelText("Value of R2")).toBeInTheDocument()
+  await user.keyboard("{Escape}")
+  expect(screen.queryByRole("button", { name: "Selection" })).toBeNull()
 })

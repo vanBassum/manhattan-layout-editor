@@ -27,6 +27,7 @@ export function PanelSection({
     <Collapsible.Root
       open={isOpen}
       onOpenChange={(open) => changeIsOpen(() => open)}
+      render={<section aria-label={title} />}
       className="border-b text-[13px]"
     >
       <h3>

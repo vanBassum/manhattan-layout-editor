@@ -1808,6 +1808,24 @@
         },
         "additionalProperties": false
       },
+      "CapacitorReading": {
+        "required": [
+          "reference",
+          "volts"
+        ],
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "volts": {
+            "type": "number",
+            "description": "From its first pin to its second.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
       "ChangeState": {
         "enum": [
           "unsaved",
@@ -3450,6 +3468,7 @@
         "required": [
           "measurement",
           "bench",
+          "things",
           "drawing"
         ],
         "type": "object",
@@ -3459,6 +3478,12 @@
           },
           "bench": {
             "$ref": "#/components/schemas/BenchView"
+          },
+          "things": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeasuredThing"
+            }
           },
           "drawing": {
             "$ref": "#/components/schemas/DrawingView"
@@ -3904,6 +3929,43 @@
         },
         "additionalProperties": false
       },
+      "MeasuredThing": {
+        "required": [
+          "group",
+          "name",
+          "part",
+          "net",
+          "readings"
+        ],
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/ReadingGroup"
+          },
+          "name": {
+            "type": "string"
+          },
+          "part": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "net": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "readings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedReading"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "MeasurementMethod": {
         "required": [
           "simulator",
@@ -3938,6 +4000,40 @@
           "diode"
         ]
       },
+      "NamedReading": {
+        "required": [
+          "name",
+          "label",
+          "value",
+          "unit"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "NetReading": {
         "required": [
           "net",
@@ -3962,6 +4058,7 @@
           "transistors",
           "diodes",
           "resistors",
+          "capacitors",
           "currentSources"
         ],
         "type": "object",
@@ -3996,6 +4093,12 @@
               "$ref": "#/components/schemas/ResistorReading"
             },
             "description": "Each half of a trimmer is one, with its pins in the name."
+          },
+          "capacitors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CapacitorReading"
+            }
           },
           "currentSources": {
             "type": "array",
@@ -4251,6 +4354,17 @@
           }
         },
         "additionalProperties": false
+      },
+      "ReadingGroup": {
+        "enum": [
+          "sources",
+          "transistors",
+          "diodes",
+          "nets",
+          "resistors",
+          "capacitors",
+          "currentSources"
+        ]
       },
       "ResistorReading": {
         "required": [
@@ -4624,6 +4738,7 @@
           "baseAmps",
           "baseEmitterVolts",
           "collectorEmitterVolts",
+          "currentGain",
           "watts",
           "state"
         ],
@@ -4648,6 +4763,14 @@
           },
           "collectorEmitterVolts": {
             "type": "number",
+            "format": "double"
+          },
+          "currentGain": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The collector current as a multiple of the base current; null when it is off.",
             "format": "double"
           },
           "watts": {

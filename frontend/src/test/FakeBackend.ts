@@ -441,6 +441,7 @@ function measured(
             transistors: [],
             diodes: [],
             resistors: [],
+            capacitors: [],
             currentSources: [],
           }
         : null,
@@ -464,6 +465,22 @@ function measured(
       missing,
       freeNets: ["IN", "OUT"].filter((net) => !(net in bench.sources)),
     },
+    things: isValid
+      ? [
+          thingOf("sources", "IN", [
+            ["I(IN)", "Current", amps, "A"],
+            ["P(IN)", "Power", amps * bench.sources.IN, "W"],
+          ]),
+          thingOf("nets", "IN", [["IN", "Voltage", bench.sources.IN, "V"]]),
+          thingOf("nets", "OUT", [["OUT", "Voltage", out, "V"]]),
+          ...["R1", "R2"].map((name) =>
+            thingOf("resistors", name, [
+              [`I(${name})`, "Current", amps, "A"],
+              [`P(${name})`, "Power", amps * amps * ohms(name), "W"],
+            ])
+          ),
+        ]
+      : [],
     drawing: isValid
       ? {
           ...drawing,
@@ -483,6 +500,27 @@ function measured(
           ],
         }
       : drawing,
+  }
+}
+
+function thingOf(
+  group: Schemas["ReadingGroup"],
+  name: string,
+  readings: [name: string, label: string, value: number, unit: string][]
+): Schemas["MeasuredThing"] {
+  const isPart = group === "resistors"
+  return {
+    group,
+    name,
+    part: isPart ? name : null,
+    net: isPart ? null : name,
+    readings: readings.map(([name, label, value, unit]) => ({
+      name,
+      label,
+      value,
+      unit,
+      text: null,
+    })),
   }
 }
 

@@ -2,7 +2,6 @@ import { useMemo } from "react"
 
 import type { Design } from "@/viewer/design"
 import { ErrorBar } from "@/viewer/ErrorBar"
-import { Field } from "@/viewer/panel/Field"
 import { HistorySection } from "@/viewer/panel/HistorySection"
 import { SelectionSection } from "@/viewer/panel/SelectionSection"
 import { SidePanel } from "@/viewer/panel/SidePanel"
@@ -15,7 +14,8 @@ import {
 } from "@/viewer/simulation/MeasurementStatus"
 import { ModelsSection } from "@/viewer/simulation/ModelsSection"
 import { Reading } from "@/viewer/simulation/Reading"
-import { readingsOf } from "@/viewer/simulation/readings"
+import { ReadingList } from "@/viewer/simulation/ReadingList"
+import { textOf, thingsOf } from "@/viewer/simulation/readings"
 import { ReadingsPanel } from "@/viewer/simulation/ReadingsPanel"
 import { SimulationTools } from "@/viewer/simulation/SimulationTools"
 import { SourcesSection } from "@/viewer/simulation/SourcesSection"
@@ -25,6 +25,7 @@ import {
   useOperatingPoint,
   type OperatingPoint,
 } from "@/viewer/simulation/useOperatingPoint"
+import { useWatchList } from "@/viewer/simulation/useWatchList"
 import { useDesign } from "@/viewer/useDesign"
 import { useProject } from "@/viewer/useProject"
 
@@ -62,7 +63,8 @@ export function SimulationPage() {
     [drawn, measured, isFresh]
   )
   const selected = design ? findSelected(design, project.selection) : null
-  const readings = measured?.measurement.readings
+  const things = measured?.things ?? []
+  const watchList = useWatchList(project.id, "operating-point")
 
   return (
     <ProjectFrame
@@ -84,8 +86,9 @@ export function SimulationPage() {
               onMeasureAgain={() => void operatingPoint.refetch()}
             />
           }
-          measurement={measured?.measurement}
+          measured={measured}
           isFresh={isFresh}
+          watchList={watchList}
           selected={selected}
           onSelect={select}
         />
@@ -99,14 +102,27 @@ export function SimulationPage() {
               selected={selected}
               onSelect={select}
               draft={draft}
+              noteOf={(net) => {
+                const reading = things.find(
+                  (thing) => thing.group === "nets" && thing.net === net
+                )?.readings[0]
+                return (
+                  reading && (
+                    <Reading text={textOf(reading)} isFresh={isFresh} />
+                  )
+                )
+              }}
             >
-              {selected &&
-                readings &&
-                readingsOf(readings, selected).map(([name, text]) => (
-                  <Field key={name} name={name}>
-                    <Reading text={text} isFresh={isFresh} />
-                  </Field>
-                ))}
+              {selected && (
+                <ReadingList
+                  things={thingsOf(things, {
+                    part: selected.part?.reference ?? null,
+                    net: selected.net,
+                  })}
+                  isFresh={isFresh}
+                  watchList={watchList}
+                />
+              )}
             </SelectionSection>
           )}
           {measured && (
@@ -124,6 +140,8 @@ export function SimulationPage() {
               history={history}
               shown={version}
               onShow={project.show}
+              id="simulation.history"
+              isOpenAtFirst={false}
             />
           )}
         </SidePanel>

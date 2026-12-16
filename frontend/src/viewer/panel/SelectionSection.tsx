@@ -16,9 +16,11 @@ interface Props {
   draft: ProjectDraft | null
   /** What more there is to say about it. */
   children?: ReactNode
+  /** What there is to say about a net in few words, beside each pin on it. */
+  noteOf?: (net: string) => ReactNode
 }
 
-/** What is selected. */
+/** What is selected. Nothing when that is nothing. */
 export function SelectionSection({
   title = "Selection",
   design,
@@ -26,8 +28,12 @@ export function SelectionSection({
   onSelect,
   draft,
   children,
+  noteOf,
 }: Props) {
   const net = design.nets.find(({ name }) => name === selected?.net)
+  if (!selected?.part && !net) {
+    return null
+  }
   return (
     <PanelSection id="selection" title={title}>
       {selected?.part ? (
@@ -38,17 +44,14 @@ export function SelectionSection({
           onSelect={onSelect}
           version={design.status.version}
           draft={draft}
+          noteOf={noteOf}
         >
           {children}
         </PartDetails>
-      ) : net ? (
-        <NetDetails net={net} onSelect={onSelect}>
+      ) : (
+        <NetDetails net={net!} onSelect={onSelect}>
           {children}
         </NetDetails>
-      ) : (
-        <p className="text-muted-foreground">
-          Click a component, a pin or a net.
-        </p>
       )}
     </PanelSection>
   )

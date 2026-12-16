@@ -9,6 +9,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Choice } from "@/drafts/Choice"
+import { isBlocked } from "@/drafts/useDraft"
+import { partsOf } from "@/viewer/edits"
 import { Field } from "@/viewer/panel/Field"
 import { PanelSection } from "@/viewer/panel/PanelSection"
 import { setterOf, type BenchProps } from "@/viewer/simulation/bench"
@@ -23,6 +25,16 @@ export function SourcesSection(props: BenchProps) {
     ((net: string, volts: number | null) =>
       change({ type: "set_source", net, volts }))
   const missing = bench.missing.filter(({ kind }) => kind === "source")
+
+  // Somebody else took the source away that was changed here.
+  const withoutSource = (draft?.pending ?? []).filter((pending) => {
+    const { edit } = pending.change
+    return (
+      isBlocked(pending) &&
+      edit.type === "set_source" &&
+      !bench.sources.some(({ net }) => net === edit.net)
+    )
+  })
 
   return (
     <PanelSection id="sources" title="Sources">
@@ -49,6 +61,14 @@ export function SourcesSection(props: BenchProps) {
                 <X />
               </IconButton>
             </div>
+            <Choice pending={pending} draft={draft} />
+          </Field>
+        )
+      })}
+      {withoutSource.map((pending) => {
+        const [net] = partsOf(pending.change.edit)
+        return (
+          <Field key={net} name={net}>
             <Choice pending={pending} draft={draft} />
           </Field>
         )

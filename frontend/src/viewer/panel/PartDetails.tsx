@@ -19,6 +19,7 @@ interface Props {
   /** Null when nothing can be changed. */
   draft: ProjectDraft | null
   children?: ReactNode
+  noteOf?: (net: string) => ReactNode
 }
 
 export function PartDetails({
@@ -28,6 +29,7 @@ export function PartDetails({
   version,
   draft,
   children,
+  noteOf,
 }: Props) {
   const { reference, component, footprint, placement, pins } = part
   const pending = draft?.pendingOf({
@@ -76,6 +78,7 @@ export function PartDetails({
           <tr>
             <th className="pl-1.5 font-normal">Pin</th>
             <th className="pl-1.5 font-normal">Net</th>
+            {noteOf && <th className="pr-1 text-right font-normal">Voltage</th>}
           </tr>
         </thead>
         <tbody>
@@ -99,6 +102,11 @@ export function PartDetails({
                   <span className="truncate">{p.net ?? "–"}</span>
                 </ListButton>
               </td>
+              {noteOf && (
+                <td className="pr-1 text-right">
+                  {p.net !== null && noteOf(p.net)}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

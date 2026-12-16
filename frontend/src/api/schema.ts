@@ -518,6 +518,14 @@ export interface components {
             /** @description Parts that are only in the schematic. */
             partsNotOnBoard: string[];
         };
+        CapacitorReading: {
+            reference: string;
+            /**
+             * Format: double
+             * @description From its first pin to its second.
+             */
+            volts: number;
+        };
         /** @enum {unknown} */
         ChangeState: "unsaved" | "same" | "conflict" | "impossible";
         CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"];
@@ -987,6 +995,7 @@ export interface components {
         DrawnOperatingPoint: {
             measurement: components["schemas"]["OperatingPointView"];
             bench: components["schemas"]["BenchView"];
+            things: components["schemas"]["MeasuredThing"][];
             drawing: components["schemas"]["DrawingView"];
         };
         DrawnSchematic: {
@@ -1105,6 +1114,13 @@ export interface components {
             email: string;
             name: string;
         };
+        MeasuredThing: {
+            group: components["schemas"]["ReadingGroup"];
+            name: string;
+            part: null | string;
+            net: null | string;
+            readings: components["schemas"]["NamedReading"][];
+        };
         MeasurementMethod: {
             simulator: string;
             tolerances: components["schemas"]["Tolerances"];
@@ -1114,6 +1130,14 @@ export interface components {
         MeasurementStatus: "valid" | "notMeasured" | "invalid";
         /** @enum {unknown} */
         ModelKind: "npn" | "pnp" | "diode";
+        NamedReading: {
+            name: string;
+            label: string;
+            /** Format: double */
+            value: null | number;
+            unit: string;
+            text?: null | string;
+        };
         NetReading: {
             net: string;
             /** Format: double */
@@ -1126,6 +1150,7 @@ export interface components {
             diodes: components["schemas"]["DiodeReading"][];
             /** @description Each half of a trimmer is one, with its pins in the name. */
             resistors: components["schemas"]["ResistorReading"][];
+            capacitors: components["schemas"]["CapacitorReading"][];
             currentSources: components["schemas"]["CurrentSourceReading"][];
         };
         OperatingPointView: {
@@ -1193,6 +1218,8 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        /** @enum {unknown} */
+        ReadingGroup: "sources" | "transistors" | "diodes" | "nets" | "resistors" | "capacitors" | "currentSources";
         ResistorReading: {
             name: string;
             /**
@@ -1316,6 +1343,11 @@ export interface components {
             baseEmitterVolts: number;
             /** Format: double */
             collectorEmitterVolts: number;
+            /**
+             * Format: double
+             * @description The collector current as a multiple of the base current; null when it is off.
+             */
+            currentGain: null | number;
             /** Format: double */
             watts: number;
             /** @description off: less than 1 µA through the collector. saturated: not off, with less than 0.3 V from collector to emitter. active: else. */

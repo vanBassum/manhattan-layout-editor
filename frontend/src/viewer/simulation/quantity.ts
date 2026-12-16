@@ -13,8 +13,8 @@ export function quantity(value: number, unit: string): string {
   const rounded = Number(value.toPrecision(4))
   const prefix = prefixes.find(([scale]) => Math.abs(rounded) >= scale)
   return prefix
-    ? `${Number((rounded / prefix[0]).toPrecision(4))} ${prefix[1]}${unit}`
-    : `0 ${unit}`
+    ? `${Number((rounded / prefix[0]).toPrecision(4))} ${prefix[1]}${unit}`.trim()
+    : `0 ${unit}`.trim()
 }
 
 /** What somebody typed as a number, also with a comma. Null when it is none. */

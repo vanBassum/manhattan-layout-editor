@@ -62,6 +62,36 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
     }
 
     [Fact]
+    public async Task Every_reading_has_a_name_to_find_it_by()
+    {
+        var (api, project) = await StartAsync(
+        [
+            .. Divider,
+            Part("RV1", "trimmer", "1k", "IN", "OUT", "GND"),
+            Part("C1", "capacitor", "1uF", "IN", "OUT"),
+            Part("Q1", "npn-cbe", "BC546", "IN", "OUT", "E"),
+            Part("Q2", "npn-cbe", "BC546", "IN", "GND", "GND"),
+            Part("R3", "resistor", "1k", "E", "GND"),
+            new { type = "set_trimmer", reference = "RV1", percent = 50 },
+            new { type = "set_model", value = "BC546", text = ".model BC546 NPN(IS=1e-14 BF=200)", origin = "Test" },
+        ]);
+        await using var _ = api;
+
+        var things = (await MeasureAsync(project)).GetProperty("things").EnumerateArray().ToList();
+        var readings = things.SelectMany(thing => thing.GetProperty("readings").EnumerateArray())
+            .ToDictionary(reading => reading.GetProperty("name").GetString()!);
+
+        Assert.Equal(12, readings["IN"].GetProperty("value").GetDouble());
+        Assert.Equal("active", readings["State(Q1)"].GetProperty("text").GetString());
+        Assert.Equal(200, readings["β(Q1)"].GetProperty("value").GetDouble(), 1);
+        Assert.Equal(JsonValueKind.Null, readings["β(Q2)"].GetProperty("value").ValueKind);
+        Assert.Subset(
+            readings.Keys.ToHashSet(),
+            new HashSet<string> { "I(IN)", "P(IN)", "Ic(Q1)", "Ib(Q1)", "Vce(Q1)", "Vbe(Q1)", "P(Q1)", "I(R3)", "V(C1)", "I(RV1.1-2)" });
+        Assert.Equal("RV1", things.Single(thing => thing.GetProperty("name").GetString() == "RV1.1-2").GetProperty("part").GetString());
+    }
+
+    [Fact]
     public async Task A_temporary_change_is_measured_and_not_saved()
     {
         var (api, project) = await StartAsync(Divider);

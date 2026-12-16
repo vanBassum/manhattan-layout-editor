@@ -27,8 +27,10 @@ public enum MeasurementStatus
 }
 
 /// <param name="Bench">What it was measured with, the temporary changes included.</param>
+/// <param name="Things">The readings once more, each with a name. Empty when there are none.</param>
 /// <param name="Drawing">The schematic, with what was measured in it.</param>
-public sealed record DrawnOperatingPoint(OperatingPointView Measurement, BenchView Bench, DrawingView Drawing);
+public sealed record DrawnOperatingPoint(
+    OperatingPointView Measurement, BenchView Bench, IReadOnlyList<MeasuredThing> Things, DrawingView Drawing);
 
 public sealed record TrimmerSetting(
     string Reference, [property: Description("How far the wiper is from pin 1.")] double Percent);
@@ -43,6 +45,7 @@ public sealed record OperatingPointReadings(
     IReadOnlyList<TransistorReading> Transistors,
     IReadOnlyList<DiodeReading> Diodes,
     [property: Description("Each half of a trimmer is one, with its pins in the name.")] IReadOnlyList<ResistorReading> Resistors,
+    IReadOnlyList<CapacitorReading> Capacitors,
     IReadOnlyList<CurrentSourceReading> CurrentSources)
 {
     internal static OperatingPointReadings Of(Circuit circuit, Solution solution)
@@ -73,6 +76,10 @@ public sealed record OperatingPointReadings(
                    let volts = Between(resistor.From, resistor.To)
                    select new ResistorReading(
                        resistor.Name, Short(volts), Short(volts / resistor.Ohms), Short(volts * volts / resistor.Ohms)),
+            ],
+            [
+                .. circuit.Elements.OfType<Capacitor>()
+                    .Select(capacitor => new CapacitorReading(capacitor.Name, Short(Between(capacitor.From, capacitor.To)))),
             ],
             [
                 .. from source in circuit.Elements.OfType<CurrentSource>()
@@ -106,6 +113,7 @@ public sealed record TransistorReading(
     [property: Description("Into the base.")] double BaseAmps,
     double BaseEmitterVolts,
     double CollectorEmitterVolts,
+    [property: Description("The collector current as a multiple of the base current; null when it is off.")] double? CurrentGain,
     double Watts,
     [property: Description("off: less than 1 µA through the collector. saturated: not off, with less than 0.3 V from collector to emitter. active: else.")]
     TransistorState State)
@@ -113,16 +121,19 @@ public sealed record TransistorReading(
     private const double OffAmps = 1e-6;
     private const double SaturatedVolts = 0.3;
 
-    internal static TransistorReading Of(Transistor transistor, TransistorAmps amps, double vbe, double vce) => new(
-        transistor.Name,
-        OperatingPointReadings.Short(amps.Collector),
-        OperatingPointReadings.Short(amps.Base),
-        OperatingPointReadings.Short(vbe),
-        OperatingPointReadings.Short(vce),
-        OperatingPointReadings.Short((vce * amps.Collector) + (vbe * amps.Base)),
-        Math.Abs(amps.Collector) < OffAmps
-            ? TransistorState.Off
-            : Math.Abs(vce) < SaturatedVolts ? TransistorState.Saturated : TransistorState.Active);
+    internal static TransistorReading Of(Transistor transistor, TransistorAmps amps, double vbe, double vce)
+    {
+        var isOff = Math.Abs(amps.Collector) < OffAmps;
+        return new(
+            transistor.Name,
+            OperatingPointReadings.Short(amps.Collector),
+            OperatingPointReadings.Short(amps.Base),
+            OperatingPointReadings.Short(vbe),
+            OperatingPointReadings.Short(vce),
+            isOff || amps.Base == 0 ? null : OperatingPointReadings.Short(amps.Collector / amps.Base),
+            OperatingPointReadings.Short((vce * amps.Collector) + (vbe * amps.Base)),
+            isOff ? TransistorState.Off : Math.Abs(vce) < SaturatedVolts ? TransistorState.Saturated : TransistorState.Active);
+    }
 }
 
 public enum TransistorState
@@ -137,6 +148,9 @@ public sealed record DiodeReading(
 
 public sealed record ResistorReading(
     string Name, [property: Description("From its first pin to its second.")] double Volts, double Amps, double Watts);
+
+public sealed record CapacitorReading(
+    string Reference, [property: Description("From its first pin to its second.")] double Volts);
 
 public sealed record CurrentSourceReading(
     string Reference,
