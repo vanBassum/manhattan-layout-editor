@@ -36,7 +36,7 @@ export const layersOf: Record<Side, [LayerName, string][]> = {
 const shown: LayerView = { isVisible: true, opacity: 1 }
 
 // The wires already say what is connected; the copper is easier to read with its name in it.
-const defaults: Record<Side, LayerViews> = {
+export const defaultLayers: Record<Side, LayerViews> = {
   schematic: { netNames: { isVisible: false, opacity: 1 } },
   board: {},
 }
@@ -52,7 +52,7 @@ export const isSolid = ({ isVisible, opacity }: LayerView) =>
 
 /** How the layers of a side look, the same for every project. */
 export function useLayers(side: Side) {
-  const [views, change] = useStored(`layers.${side}`, defaults[side])
+  const [views, change] = useStored(`layers.${side}`, defaultLayers[side])
   const changeLayer = (name: LayerName, update: Partial<LayerView>) =>
     change((current) => ({
       ...current,

@@ -3,7 +3,13 @@ import { useNavigate } from "react-router"
 import { ProjectNameDialog } from "@/projects/ProjectNameDialog"
 import { useCreateProject } from "@/projects/useProjects"
 
-export function NewProjectDialog({ onClose }: { onClose: () => void }) {
+interface Props {
+  onCancel: () => void
+  /** It is there, and comes in view. */
+  onMade: () => void
+}
+
+export function NewProjectDialog({ onCancel, onMade }: Props) {
   const navigate = useNavigate()
   const create = useCreateProject()
   return (
@@ -15,12 +21,12 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
       onSubmit={(name) =>
         create.mutate(name, {
           onSuccess: ({ id }) => {
-            onClose()
+            onMade()
             void navigate(`/projects/${id}/schematic`)
           },
         })
       }
-      onClose={onClose}
+      onClose={onCancel}
     />
   )
 }

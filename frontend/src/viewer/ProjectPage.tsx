@@ -71,7 +71,7 @@ export function ProjectPage({ side }: { side: Side }) {
           {historyError.message}
         </p>
         <Link to="/" className="underline">
-          All projects
+          Back to the editor
         </Link>
       </main>
     )

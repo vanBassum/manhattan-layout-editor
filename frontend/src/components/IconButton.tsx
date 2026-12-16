@@ -11,11 +11,19 @@ type Props = Omit<ComponentProps<typeof Button>, "aria-label" | "children"> & {
   label: string
   /** What the tooltip says, when that is more than the label. */
   hint?: string
+  /** Where the tooltip comes. */
+  hintSide?: "bottom" | "right"
   children: ReactNode
 }
 
 /** A button with only an icon. What it does is in its tooltip. */
-export function IconButton({ label, hint = label, children, ...props }: Props) {
+export function IconButton({
+  label,
+  hint = label,
+  hintSide = "bottom",
+  children,
+  ...props
+}: Props) {
   return (
     <Tooltip>
       <TooltipTrigger
@@ -25,7 +33,7 @@ export function IconButton({ label, hint = label, children, ...props }: Props) {
       >
         {children}
       </TooltipTrigger>
-      <TooltipContent side="bottom">{hint}</TooltipContent>
+      <TooltipContent side={hintSide}>{hint}</TooltipContent>
     </Tooltip>
   )
 }

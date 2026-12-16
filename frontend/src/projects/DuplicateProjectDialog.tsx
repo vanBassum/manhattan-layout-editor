@@ -6,10 +6,12 @@ import { useDuplicateProject } from "@/projects/useProjects"
 
 interface Props {
   project: Schemas["ProjectSummary"]
-  onClose: () => void
+  onCancel: () => void
+  /** It is there, and comes in view. */
+  onMade: () => void
 }
 
-export function DuplicateProjectDialog({ project, onClose }: Props) {
+export function DuplicateProjectDialog({ project, onCancel, onMade }: Props) {
   const navigate = useNavigate()
   const duplicate = useDuplicateProject(project.id)
   return (
@@ -22,12 +24,12 @@ export function DuplicateProjectDialog({ project, onClose }: Props) {
       onSubmit={(name) =>
         duplicate.mutate(name, {
           onSuccess: ({ id }) => {
-            onClose()
+            onMade()
             void navigate(`/projects/${id}/schematic`)
           },
         })
       }
-      onClose={onClose}
+      onClose={onCancel}
     />
   )
 }

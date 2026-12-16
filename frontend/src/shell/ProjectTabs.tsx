@@ -11,7 +11,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useElementSize } from "@/components/useElementSize"
-import { useProjects } from "@/projects/useProjects"
 import { divideTabs, neighbourOf, useOpenProjects } from "@/shell/openProjects"
 import { useCurrentView, views } from "@/shell/views"
 
@@ -23,35 +22,26 @@ export function ProjectTabs() {
   const list = useRef<HTMLElement>(null)
   const size = useElementSize(list)
   const navigate = useNavigate()
-  const { data: projects } = useProjects()
-  const { ids, open, close } = useOpenProjects()
+  const { tabs = [], visit, close } = useOpenProjects()
   const current = useCurrentView()
   const activeId = current?.projectId
-
-  useEffect(() => {
-    if (activeId) {
-      open(activeId)
-    }
-  }, [activeId, open])
-
   // Another project opens in the view this one is in.
   const view = current?.view ?? views[0].path
   const addressOf = (id: string) => `/projects/${id}/${view}`
 
-  // A project that is not there any more has no tab either.
-  const tabs = ids.flatMap(
-    (id) => projects?.find((project) => project.id === id) ?? []
-  )
+  useEffect(() => {
+    if (activeId) {
+      visit(activeId, view)
+    }
+  }, [activeId, view, visit])
+
   const room = size ? Math.max(1, Math.floor(size.width / tabWidth)) : 1
   const [shown, rest] = divideTabs(tabs, activeId, room)
 
   function closeTab(id: string) {
     if (id === activeId) {
-      const next = neighbourOf(
-        tabs.map((tab) => tab.id),
-        id
-      )
-      void navigate(next ? addressOf(next) : "/")
+      const next = neighbourOf(tabs, id)
+      void navigate(next ? addressOf(next.id) : "/")
     }
     close(id)
   }

@@ -1,22 +1,51 @@
 import { useCallback } from "react"
 
+import { useProjects } from "@/projects/useProjects"
 import { useStored } from "@/settings/useStored"
+import { views } from "@/shell/views"
 
 const none: string[] = []
 
-/** The ids of the projects with a tab, in the order in which they were opened. */
+interface Visit {
+  projectId: string
+  view: string
+}
+
+/** The projects with a tab, in the order in which they were opened, and which of them was in view last. */
 export function useOpenProjects() {
-  const [ids, change] = useStored("open-projects", none)
-  const open = useCallback(
-    (id: string) =>
-      change((current) => (current.includes(id) ? current : [...current, id])),
-    [change]
+  const { data: projects } = useProjects()
+  const [ids, changeIds] = useStored("open-projects", none)
+  const [last, changeLast] = useStored<Visit | null>("last-visit", null)
+
+  const visit = useCallback(
+    (projectId: string, view: string) => {
+      changeIds((current) =>
+        current.includes(projectId) ? current : [...current, projectId]
+      )
+      changeLast(() => ({ projectId, view }))
+    },
+    [changeIds, changeLast]
   )
   const close = useCallback(
-    (id: string) => change((current) => current.filter((open) => open !== id)),
-    [change]
+    (id: string) =>
+      changeIds((current) => current.filter((open) => open !== id)),
+    [changeIds]
   )
-  return { ids, open, close }
+
+  // A project that is not there any more has no tab either.
+  const tabs =
+    projects &&
+    ids.flatMap((id) => projects.find((project) => project.id === id) ?? [])
+  const view = last?.view ?? views[0].path
+  const lastTab = tabs?.find(({ id }) => id === last?.projectId) ?? tabs?.at(-1)
+  return {
+    /** Undefined until the projects are known. */
+    tabs,
+    /** Undefined as long as there is none. */
+    lastAddress: lastTab && `/projects/${lastTab.id}/${view}`,
+    visit,
+    close,
+  }
 }
 
 /** The tabs there is room for, and the rest. The active one always shows; a button for the rest takes a place too. */
@@ -36,8 +65,11 @@ export function divideTabs<T extends { id: string }>(
   return [shown, tabs.filter((tab) => !shown.includes(tab))]
 }
 
-/** Which project comes in view when this one closes: the next one, or else the one before it. */
-export function neighbourOf(ids: string[], id: string): string | undefined {
-  const index = ids.indexOf(id)
-  return ids[index + 1] ?? ids[index - 1]
+/** Which tab comes in view when this one closes: the next one, or else the one before it. */
+export function neighbourOf<T extends { id: string }>(
+  tabs: T[],
+  id: string
+): T | undefined {
+  const index = tabs.findIndex((tab) => tab.id === id)
+  return tabs[index + 1] ?? tabs[index - 1]
 }

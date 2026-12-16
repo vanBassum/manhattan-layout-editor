@@ -200,7 +200,7 @@ flowchart LR
 |---|---|---|
 | Bewijs | Cookie, niet leesbaar voor scripts | Token in `Authorization` |
 | Geldig | 8 uur na het laatste gebruik, hoogstens 7 dagen | 90 dagen |
-| Stoppen | Uitloggen | **AI assistants** in de viewer |
+| Stoppen | Uitloggen, onder de accountknop | **AI assistants** in de instellingen |
 | Werkt op | Alles behalve MCP | Alleen MCP |
 
 **Een AI-assistent verbinden** gaat volgens OAuth 2.1, zoals MCP voorschrijft. Manhattan geeft de tokens zelf uit; Authentik speelt alleen mee als je nog moet inloggen.
@@ -244,9 +244,9 @@ flowchart LR
 |---|---|
 | [src/api](../frontend/src/api) | De client en de live updates. `schema.ts` is gegenereerd, nooit met de hand wijzigen. |
 | [src/access](../frontend/src/access) | Inloggen, uitloggen en AI-assistenten toelaten |
-| [src/projects](../frontend/src/projects) | De lijst met projecten, een nieuw project en een kopie |
-| [src/shell](../frontend/src/shell) | Wat om elke pagina heen staat: menu, tabs en de balk met weergaven |
-| [src/settings](../frontend/src/settings) | Wat deze browser onthoudt |
+| [src/projects](../frontend/src/projects) | Het venster met alle projecten: openen, kopiëren en een nieuw project |
+| [src/shell](../frontend/src/shell) | Wat om elke pagina heen staat: tabs, en de balk met projecten, weergaven, instellingen en account |
+| [src/settings](../frontend/src/settings) | De instellingenpagina, en wat deze browser onthoudt |
 | [src/viewer](../frontend/src/viewer) | Eén project: ophalen, selecteren en wijzigen. `ProjectPage` voegt alles samen. |
 | [src/viewer/canvas](../frontend/src/viewer/canvas) | De tekening met raster en linialen, zoomen, schuiven en aanklikken |
 | [src/viewer/panel](../frontend/src/viewer/panel) | De panelen naast de tekening: onderdelen links, eigenschappen, controles en geschiedenis rechts |
@@ -255,6 +255,7 @@ flowchart LR
 - **Gegevens** komen via hooks. De hooks krijgen de client via `ApiProvider`. Servergegevens staan alleen in TanStack Query, niet in eigen state.
 - **Een versie verandert nooit**, dus de viewer haalt elke versie één keer op. Alleen de lijst met versies wordt ververst; die zegt welke de huidige is, en waar undo en redo heen gaan.
 - **De selectie is alleen een naam** (`R1`, `R1.2` of `GND`). Daardoor blijft ze staan bij een nieuwe versie, en geldt ze voor schema en print samen. Bestaat het niet meer, dan is er niets geselecteerd, tot het terugkomt.
+- **De start** (`/`) gaat verder in het project dat je het laatst bekeek. Is er geen tab open, dan staat er een lege editor met het projectenvenster.
 - **De browser onthoudt** via `useStored` (localStorage) hoe je kijkt: open tabs, thema, breedte van de panelen en lagen. De selectie per project, zoom en positie ook per weergave. Het staat niet in de backend, want het zegt niets over het ontwerp.
 - **De positie is een punt van de tekening** dat in het midden ligt, met de schaal. Zo klopt ze ook in een venster van een andere grootte. Zolang je niet zelf zoomt of schuift, blijft alles in beeld.
 - **Een nieuwe weergave**, zoals simulatie, is een regel in [`views.ts`](../frontend/src/shell/views.ts) en een route in `App.tsx`. Tabs en balk werken dan vanzelf.

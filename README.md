@@ -46,7 +46,7 @@ With the backend and the viewer running:
 claude mcp add --transport http manhattan-local http://localhost:5178/api/mcp
 ```
 
-Choose `/mcp` in Claude Code to connect: the browser asks you to allow it. **AI assistants** in the viewer shows who
+Choose `/mcp` in Claude Code to connect: the browser asks you to allow it. **AI assistants** in the settings shows who
 is connected, and ends a connection.
 
 Then ask for a design, for example: "Make a project called Blinker with an astable multivibrator, and show
@@ -58,7 +58,7 @@ Keep the project open at http://localhost:5178 while the assistant works: change
 
 | To | Do |
 |---|---|
-| Open more projects | Menu; each gets a tab, which the browser remembers |
+| Open, copy or begin a project | The folder at the top left; each gets a tab, which the browser remembers |
 | Zoom and move | Wheel and drag, or two fingers; F shows everything |
 | Light up a part, a net or a pin | Click it, in the drawing or in the list; Esc to stop |
 | Hide or fade a layer, such as the bodies over the copper | View |
