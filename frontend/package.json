@@ -38,6 +38,7 @@
     "eslint": "^10",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
+    "fake-indexeddb": "^6.2.9",
     "globals": "^17",
     "jsdom": "^31.3.0",
     "openapi-typescript": "^7.13.0",

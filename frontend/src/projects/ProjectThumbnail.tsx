@@ -12,18 +12,20 @@ export function ProjectThumbnail({
   project: Schemas["ProjectSummary"]
 }) {
   const api = useApi()
-  const { data: drawing } = useQuery({
+  const { data } = useQuery({
     queryKey: ["thumbnail", id, version],
     queryFn: ({ signal }) =>
       unwrap(
-        api.GET("/api/projects/{id}/schematic/drawing", {
-          params: { path: { id }, query: { version } },
+        api.POST("/api/projects/{id}/draft/schematic", {
+          params: { path: { id } },
+          body: { version, changes: [] },
           signal,
         })
       ),
     // A version never changes.
     staleTime: Infinity,
   })
+  const drawing = data?.drawing
   return (
     drawing && (
       <svg

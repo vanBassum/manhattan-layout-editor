@@ -1,5 +1,6 @@
 using Manhattan.Application.Access;
 using Manhattan.Application.Designs;
+using Manhattan.Application.Drafts;
 using Manhattan.Application.Projects;
 using Manhattan.Application.Simulation;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +16,7 @@ public static class ApplicationServices
             .AddScoped<ProjectCatalog>()
             .AddScoped<ProjectEditor>()
             .AddScoped<DesignReader>()
+            .AddScoped<DraftReader>()
             .AddScoped<OperatingPoint>()
             .AddScoped<Admission>()
             .AddScoped<Sessions>()

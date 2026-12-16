@@ -6,17 +6,17 @@ interface Props {
   /** Null when there is none yet. */
   value: number | null
   unit: string
-  isTried: boolean
-  onSave: ((value: number) => void) | null
+  isUnsaved: boolean
+  onSet: ((value: number) => void) | null
 }
 
-export function NumberField({ value, onSave, ...props }: Props) {
+export function NumberField({ value, onSet, ...props }: Props) {
   return (
     <ValueField
       {...props}
       value={value === null ? "" : `${value}`}
       accepts={(text) => parseNumber(text) !== null}
-      onSave={onSave && ((text) => onSave(parseNumber(text)!))}
+      onSet={onSet && ((text) => onSet(parseNumber(text)!))}
     />
   )
 }

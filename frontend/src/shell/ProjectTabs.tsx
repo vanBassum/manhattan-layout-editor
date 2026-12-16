@@ -11,6 +11,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useElementSize } from "@/components/useElementSize"
+import { UnsavedDot } from "@/drafts/UnsavedDot"
+import { useChanges } from "@/drafts/useDraft"
 import { divideTabs, neighbourOf, useOpenProjects } from "@/shell/openProjects"
 import { useCurrentView, views } from "@/shell/views"
 
@@ -72,6 +74,7 @@ export function ProjectTabs() {
           >
             <CircuitBoard className="size-3.5 shrink-0" />
             <span className="truncate">{name}</span>
+            <Unsaved projectId={id} />
           </Link>
           <Button
             variant="ghost"
@@ -96,6 +99,7 @@ export function ProjectTabs() {
             {rest.map(({ id, name }) => (
               <DropdownMenuItem key={id} render={<Link to={addressOf(id)} />}>
                 <span className="truncate">{name}</span>
+                <Unsaved projectId={id} />
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>
@@ -103,4 +107,9 @@ export function ProjectTabs() {
       )}
     </nav>
   )
+}
+
+function Unsaved({ projectId }: { projectId: string }) {
+  const draft = useChanges(projectId)
+  return draft && draft.changes.length > 0 && <UnsavedDot />
 }

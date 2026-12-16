@@ -1,5 +1,8 @@
+import { useMutation } from "@tanstack/react-query"
 import { useState, type SubmitEvent } from "react"
+import { useParams } from "react-router"
 
+import { useApi } from "@/api/ApiContext"
 import type { Schemas } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import {
@@ -9,33 +12,40 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { reviewChanges } from "@/drafts/useDraft"
+import type { CircuitEdit } from "@/viewer/edits"
 import type { BenchProps } from "@/viewer/simulation/bench"
 
-interface Props extends Pick<BenchProps, "onChange"> {
+interface Props extends BenchProps {
   /** Of the parts that the model is for. */
   value: string
-  /** Undefined when there is none yet. */
-  model: Schemas["BenchModel"] | undefined
-  error: Error | null
   onClose: () => void
 }
 
 /** The SPICE model of a kind of transistor or diode, to see and to replace. */
-export function ModelDialog({ value, model, error, onChange, onClose }: Props) {
+export function ModelDialog({ value, bench, draft, onClose }: Props) {
+  const model = bench.models.find((other) => other.value === value)
   const [text, setText] = useState(model ? textOf(model) : "")
   const [origin, setOrigin] = useState(model?.origin ?? "")
-  const [isRefused, setIsRefused] = useState(false)
+  const api = useApi()
+  const id = useParams().projectId!
+  const { version } = bench
 
-  async function change(edit: { text: string | null; origin?: string }) {
-    const isDone = await onChange?.({ type: "set_model", value, ...edit })
-    setIsRefused(!isDone)
-    if (isDone) {
+  // A text that is no model stays here, to be corrected.
+  const setting = useMutation({
+    mutationFn: async (edit: CircuitEdit) => {
+      const change = { edit, madeOn: version }
+      const [{ problem }] = await reviewChanges(api, id, version, [change])
+      if (problem) {
+        throw new Error(problem)
+      }
+      draft?.set(version, edit)
       onClose()
-    }
-  }
+    },
+  })
   function submit(event: SubmitEvent) {
     event.preventDefault()
-    void change({ text, origin })
+    setting.mutate({ type: "set_model", value, text, origin })
   }
 
   return (
@@ -65,9 +75,9 @@ export function ModelDialog({ value, model, error, onChange, onClose }: Props) {
               Not used by the simulator: {model.unused.join(", ")}
             </p>
           )}
-          {isRefused && error && (
+          {setting.error && (
             <p role="alert" className="text-destructive">
-              {error.message}
+              {setting.error.message}
             </p>
           )}
           <div className="flex justify-end gap-2">
@@ -75,8 +85,10 @@ export function ModelDialog({ value, model, error, onChange, onClose }: Props) {
               <Button
                 variant="destructive"
                 className="mr-auto"
-                disabled={!onChange}
-                onClick={() => void change({ text: null })}
+                disabled={!draft}
+                onClick={() =>
+                  setting.mutate({ type: "set_model", value, text: null })
+                }
               >
                 Remove
               </Button>
@@ -84,7 +96,7 @@ export function ModelDialog({ value, model, error, onChange, onClose }: Props) {
             <Button variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={!onChange}>
+            <Button type="submit" disabled={!draft || setting.isPending}>
               Set
             </Button>
           </div>

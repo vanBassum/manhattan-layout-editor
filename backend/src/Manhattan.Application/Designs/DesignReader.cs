@@ -33,11 +33,6 @@ public sealed class DesignReader(IProjectRepository projects, OperatingPoint ope
         return BenchView.Of(loaded.Number, loaded.Design);
     }
 
-    /// <summary>The schematic or the board as what there is to draw: what a screenshot is made of, without coordinates along the edges.</summary>
-    /// <param name="version">Left out: the current one.</param>
-    public async Task<DrawingView> GetDrawingAsync(Guid id, DesignSide side, int? version, CancellationToken cancellationToken) =>
-        DrawingView.Of(await DrawAsync((await projects.LoadAsync(id, version, cancellationToken)).Version.Design, side, cancellationToken));
-
     /// <summary>A picture of the schematic or the board, with its coordinates along the edges.</summary>
     /// <param name="region">What to show, in grid steps or in mm: [x, y, width, height]. Left out: everything.</param>
     /// <param name="version">Left out: the current one.</param>

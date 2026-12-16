@@ -66,22 +66,38 @@ test("it measures by itself, and shows the readings in the drawing and beside it
   expect(inPanel("1 V")).toBe(1)
 })
 
-test("a setting is saved as a version, and measured again", async () => {
+test("a setting is measured at once and not saved, until Save", async () => {
   await openMeasured()
 
   await change("Voltage of IN", "22")
-
   await drawn("2 V")
+  await user.click(await drawn("R1 10k"))
+  await change("Value of R1", "21k")
+  await drawn("R1 21k")
+  await drawn("1 V")
+  expect(screen.getByLabelText("Voltage of IN")).toHaveAttribute(
+    "title",
+    "Not saved"
+  )
+  expect(backend.changes).toEqual([])
+
+  await user.click(button("Save"))
+  await waitFor(() => expect(button("Save")).toBeDisabled())
   expect(backend.changes).toEqual([
     {
       path: "edits",
       body: {
         version: 1,
-        summary: "Put 22 V on IN",
-        edits: [{ type: "set_source", net: "IN", volts: 22 }],
+        summary: "Put 22 V on IN, set R1 to 21k",
+        edits: [
+          { type: "set_source", net: "IN", volts: 22 },
+          { type: "set_value", reference: "R1", value: "21k" },
+        ],
       },
     },
   ])
+  await drawn("1 V")
+  expect(isDrawn("R1 21k")).toBe(true)
 })
 
 test("what is no number is not sent", async () => {
@@ -156,82 +172,23 @@ test("a wrong answer of the simulator gives no numbers, and can be measured agai
   await drawn("1 V")
 })
 
-test("what is tried is measured and not saved, until it is kept", async () => {
+test("what is not possible says why and stops Save, and the rest goes on", async () => {
   await openMeasured()
-  await user.click(button("Try"))
-
-  await change("Voltage of IN", "22")
-  await drawn("2 V")
-  await user.click(await drawn("R1 10k"))
-  await change("Value of R1", "21k")
-  await drawn("R1 21k")
-  await drawn("1 V")
-
-  const bar = within(screen.getByRole("status", { name: "Not saved" }))
-  expect(bar.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-    "IN 22 V",
-    "R1 21k",
-  ])
-  expect(screen.getByLabelText("Value of R1")).toHaveValue("21k")
-  expect(screen.getByLabelText("Value of R1")).toHaveAttribute(
-    "title",
-    "Tried, not saved"
-  )
-  expect(backend.changes).toEqual([])
-
-  await user.click(button("Keep"))
-  await waitFor(() =>
-    expect(screen.queryByText("Not saved")).not.toBeInTheDocument()
-  )
-  expect(backend.changes).toEqual([
-    {
-      path: "edits",
-      body: {
-        version: 1,
-        summary: "Put 22 V on IN, set R1 to 21k",
-        edits: [
-          { type: "set_source", net: "IN", volts: 22 },
-          { type: "set_value", reference: "R1", value: "21k" },
-        ],
-      },
-    },
-  ])
-  await drawn("1 V")
-  expect(isDrawn("R1 21k")).toBe(true)
-})
-
-test("undo takes back the last thing that was tried, and discard everything", async () => {
-  await openMeasured()
-  await user.click(button("Try"))
-  expect(button("Undo")).toBeDisabled()
-  await change("Voltage of IN", "22")
-  await drawn("2 V")
-  await change("Voltage of IN", "33")
-  await drawn("3 V")
-
-  await user.click(button("Undo"))
-  await drawn("2 V")
-  expect(screen.getByLabelText("Voltage of IN")).toHaveValue("22")
-
-  await user.click(button("Discard"))
-  await drawn("1 V")
-  expect(screen.queryByText("Not saved")).not.toBeInTheDocument()
-  expect(backend.changes).toEqual([])
-})
-
-test("what cannot be tried is refused, and the rest stays", async () => {
-  await openMeasured()
-  await user.click(button("Try"))
-  await change("Voltage of IN", "22")
-  await drawn("2 V")
-  backend.refusal = "That is too hot."
-
   await change("Temperature", "999")
+  await change("Voltage of IN", "22")
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("That is too hot.")
-  expect(isDrawn("2 V")).toBe(true)
-  expect(screen.getByText("IN 22 V")).toBeInTheDocument()
-  expect(screen.queryByText("999 °C")).not.toBeInTheDocument()
+  await drawn("2 V")
+  expect(await screen.findByText("That is too hot.")).toBeInTheDocument()
+  await user.click(button("Save"))
+  const asked = within(await screen.findByRole("dialog"))
+  expect(asked.getByText("That is too hot.")).toBeInTheDocument()
+  expect(backend.changes).toEqual([])
+
+  await user.click(asked.getByRole("button", { name: "Discard" }))
+  expect(screen.getByLabelText("Temperature")).toHaveValue("25")
+  await user.click(button("Save"))
+  await waitFor(() => expect(button("Save")).toBeDisabled())
+  expect(backend.changes).toHaveLength(1)
 })
 
 test("a trimmer counts once it is let go", async () => {
@@ -240,18 +197,15 @@ test("a trimmer counts once it is let go", async () => {
 
   fireEvent.change(slider, { target: { value: "60.04" } })
   fireEvent.change(slider, { target: { value: "35.04" } })
-  expect(backend.changes).toEqual([])
+  expect(screen.getByLabelText("Position of RV1")).toHaveValue("80")
   fireEvent.pointerUp(slider)
 
-  await waitFor(() =>
-    expect(screen.getByLabelText("Position of RV1")).toHaveValue("35")
-  )
-  expect(backend.changes).toHaveLength(1)
+  expect(screen.getByLabelText("Position of RV1")).toHaveValue("35")
+  await waitFor(() => expect(backend.measurements).toHaveLength(2))
 })
 
 test("an old version is measured as it was, and cannot be changed", async () => {
   await openMeasured()
-  await user.click(button("Try"))
   await change("Voltage of IN", "22")
   await drawn("2 V")
   act(() => backend.setR1("43k"))
@@ -261,6 +215,9 @@ test("an old version is measured as it was, and cannot be changed", async () => 
 
   await drawn("1 V")
   expect(screen.getByLabelText("Voltage of IN")).toHaveAttribute("readonly")
-  expect(button("Try")).toBeDisabled()
-  expect(screen.queryByText("Not saved")).not.toBeInTheDocument()
+  expect(button("Undo")).toBeDisabled()
+
+  // What was not saved waits where it was made.
+  await user.click(button("Back to current"))
+  await drawn("0.5 V")
 })

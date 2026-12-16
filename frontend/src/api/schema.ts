@@ -214,38 +214,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/projects/{id}/schematic/drawing": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetSchematicDrawing"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{id}/board/drawing": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetBoardDrawing"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/projects/{id}/schematic.png": {
         parameters: {
             query?: never;
@@ -288,6 +256,55 @@ export interface paths {
         get: operations["ListVersions"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Says of each change whether it can be saved. */
+        post: operations["ReviewDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/draft/schematic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DrawSchematic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/draft/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DrawBoard"];
         delete?: never;
         options?: never;
         head?: never;
@@ -501,6 +518,8 @@ export interface components {
             /** @description Parts that are only in the schematic. */
             partsNotOnBoard: string[];
         };
+        /** @enum {unknown} */
+        ChangeState: "unsaved" | "same" | "conflict" | "impossible";
         CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"];
         /** @description Says how all transistors or diodes with a value behave, with a SPICE model, or takes that model away. */
         CircuitEditSetModel: {
@@ -900,9 +919,23 @@ export interface components {
         };
         /** @enum {unknown} */
         Direction: "right" | "down" | "left" | "up";
+        DraftChange: {
+            edit: components["schemas"]["CircuitEdit"];
+            /** Format: int32 */
+            madeOn: number;
+        };
+        DraftRequest: {
+            /** Format: int32 */
+            version: null | number;
+            changes: components["schemas"]["DraftChange"][];
+        };
         DrawingView: {
             bounds: number[];
             items: components["schemas"]["DrawnItem"][];
+        };
+        DrawnBoard: {
+            board: components["schemas"]["BoardView"];
+            drawing: components["schemas"]["DrawingView"];
         };
         DrawnItem: components["schemas"]["DrawnItemDrawnPath"] | components["schemas"]["DrawnItemDrawnCircle"] | components["schemas"]["DrawnItemDrawnText"];
         DrawnItemDrawnCircle: {
@@ -954,6 +987,10 @@ export interface components {
         DrawnOperatingPoint: {
             measurement: components["schemas"]["OperatingPointView"];
             bench: components["schemas"]["BenchView"];
+            drawing: components["schemas"]["DrawingView"];
+        };
+        DrawnSchematic: {
+            schematic: components["schemas"]["SchematicView"];
             drawing: components["schemas"]["DrawingView"];
         };
         DuplicateProjectRequest: {
@@ -1075,11 +1112,6 @@ export interface components {
         };
         /** @enum {unknown} */
         MeasurementStatus: "valid" | "notMeasured" | "invalid";
-        MeasureRequest: {
-            /** Format: int32 */
-            version: null | number;
-            temporary: components["schemas"]["CircuitEdit"][];
-        };
         /** @enum {unknown} */
         ModelKind: "npn" | "pnp" | "diode";
         NetReading: {
@@ -1172,6 +1204,11 @@ export interface components {
             amps: number;
             /** Format: double */
             watts: number;
+        };
+        ReviewedChange: {
+            state: components["schemas"]["ChangeState"];
+            saved: null | string;
+            problem: null | string;
         };
         SchematicPart: {
             reference: string;
@@ -1825,90 +1862,6 @@ export interface operations {
             };
         };
     };
-    GetSchematicDrawing: {
-        parameters: {
-            query?: {
-                version?: number;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DrawingView"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    GetBoardDrawing: {
-        parameters: {
-            query?: {
-                version?: number;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DrawingView"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
     GetSchematicImage: {
         parameters: {
             query?: {
@@ -2009,6 +1962,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectHistory"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReviewDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewedChange"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DrawSchematic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrawnSchematic"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DrawBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrawnBoard"];
                 };
             };
             /** @description Bad Request */
@@ -2255,7 +2340,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MeasureRequest"];
+                "application/json": components["schemas"]["DraftRequest"];
             };
         };
         responses: {

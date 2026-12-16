@@ -655,124 +655,6 @@
         }
       }
     },
-    "/api/projects/{id}/schematic/drawing": {
-      "get": {
-        "tags": [
-          "Designs"
-        ],
-        "operationId": "GetSchematicDrawing",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "version",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DrawingView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/projects/{id}/board/drawing": {
-      "get": {
-        "tags": [
-          "Designs"
-        ],
-        "operationId": "GetBoardDrawing",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "version",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DrawingView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/projects/{id}/schematic.png": {
       "get": {
         "tags": [
@@ -935,6 +817,193 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProjectHistory"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/draft": {
+      "post": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "Says of each change whether it can be saved.",
+        "operationId": "ReviewDraft",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewedChange"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/draft/schematic": {
+      "post": {
+        "tags": [
+          "Designs"
+        ],
+        "operationId": "DrawSchematic",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrawnSchematic"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/draft/board": {
+      "post": {
+        "tags": [
+          "Designs"
+        ],
+        "operationId": "DrawBoard",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrawnBoard"
                 }
               }
             }
@@ -1258,7 +1327,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MeasureRequest"
+                "$ref": "#/components/schemas/DraftRequest"
               }
             }
           },
@@ -1738,6 +1807,14 @@
           }
         },
         "additionalProperties": false
+      },
+      "ChangeState": {
+        "enum": [
+          "unsaved",
+          "same",
+          "conflict",
+          "impossible"
+        ]
       },
       "CircuitEdit": {
         "required": [
@@ -3029,6 +3106,46 @@
           "up"
         ]
       },
+      "DraftChange": {
+        "required": [
+          "edit",
+          "madeOn"
+        ],
+        "type": "object",
+        "properties": {
+          "edit": {
+            "$ref": "#/components/schemas/CircuitEdit"
+          },
+          "madeOn": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DraftRequest": {
+        "required": [
+          "version",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftChange"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "DrawingView": {
         "required": [
           "bounds",
@@ -3048,6 +3165,22 @@
             "items": {
               "$ref": "#/components/schemas/DrawnItem"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "DrawnBoard": {
+        "required": [
+          "board",
+          "drawing"
+        ],
+        "type": "object",
+        "properties": {
+          "board": {
+            "$ref": "#/components/schemas/BoardView"
+          },
+          "drawing": {
+            "$ref": "#/components/schemas/DrawingView"
           }
         },
         "additionalProperties": false
@@ -3326,6 +3459,22 @@
           },
           "bench": {
             "$ref": "#/components/schemas/BenchView"
+          },
+          "drawing": {
+            "$ref": "#/components/schemas/DrawingView"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DrawnSchematic": {
+        "required": [
+          "schematic",
+          "drawing"
+        ],
+        "type": "object",
+        "properties": {
+          "schematic": {
+            "$ref": "#/components/schemas/SchematicView"
           },
           "drawing": {
             "$ref": "#/components/schemas/DrawingView"
@@ -3782,29 +3931,6 @@
           "invalid"
         ]
       },
-      "MeasureRequest": {
-        "required": [
-          "version",
-          "temporary"
-        ],
-        "type": "object",
-        "properties": {
-          "version": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int32"
-          },
-          "temporary": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CircuitEdit"
-            }
-          }
-        },
-        "additionalProperties": false
-      },
       "ModelKind": {
         "enum": [
           "npn",
@@ -4150,6 +4276,32 @@
           "watts": {
             "type": "number",
             "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReviewedChange": {
+        "required": [
+          "state",
+          "saved",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/ChangeState"
+          },
+          "saved": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "additionalProperties": false

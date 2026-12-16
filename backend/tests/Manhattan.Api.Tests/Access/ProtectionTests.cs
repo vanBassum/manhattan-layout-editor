@@ -52,7 +52,7 @@ public sealed class ProtectionTests(PostgresFixture postgres)
         Assert.Equal(Open.Order(), open.Order());
         Assert.Contains("GET /api/events", closed);
         Assert.Contains("GET /api/projects/{id:guid}/schematic.png", closed);
-        Assert.Contains("GET /api/projects/{id:guid}/board/drawing", closed);
+        Assert.Contains("POST /api/projects/{id:guid}/draft/board", closed);
         Assert.Contains("POST /api/mcp/", closed);
         Assert.True(closed.Count > 20, string.Join('\n', closed));
     }

@@ -114,6 +114,32 @@ flowchart LR
 3. **Wie wijzigt, noemt de versie waarop dat gebaseerd is.** Is die niet meer de huidige, dan volgt een weigering met wat er intussen veranderd is. Dat geldt ook voor undo, redo en terugzetten.
 4. **De database bewaakt dat nog een keer**, voor wijzigingen op hetzelfde moment: het versienummer is de sleutel, en de projectrij wordt alleen bijgewerkt als die nog op de gelezen versie staat.
 
+### Nog niet bewaard
+
+In de viewer is elke wijziging eerst tijdelijk. Pas **Save** maakt er samen één versie van, via dezelfde `ProjectEditor`.
+
+```mermaid
+flowchart LR
+  field["veld in de viewer"] --> store["DraftStore<br/>IndexedDB, voor alle tabs samen"]
+  store -- "versie + wijzigingen" --> draft["Draft<br/>wat kan erbij?"]
+  draft --> draw["tekening en meting<br/>met de wijzigingen erop"]
+  store -- "Save" --> editor["ProjectEditor<br/>één versie"]
+```
+
+- **De browser bewaart ze, de backend tekent en meet ermee.** Elke vraag om een tekening of meting neemt de versie en de wijzigingen mee. De backend onthoudt er niets van. De AI en andere apparaten zien ze dus pas na Save.
+- **Alleen een [`CircuitEdit`](../backend/src/Manhattan.Application/Edits/CircuitEdit.cs) kan wachten**: een bewerking die verandert wat de schakeling doet, niet hoe ze getekend is. Elke instelling heeft er hoogstens één.
+- **Een wijziging onthoudt op welke versie ze gemaakt is.** Daarmee ziet [`Draft`](../backend/src/Manhattan.Application/Drafts/Draft.cs) of een ander intussen iets bewaard heeft:
+
+| Wat een ander bewaarde | Wat er gebeurt |
+|---|---|
+| Een andere instelling | De wijziging schuift mee naar de nieuwe versie |
+| Dezelfde instelling, andere waarde | Het veld toont beide, en Save wacht op een keuze |
+| Dezelfde waarde | De wijziging vervalt |
+| Het onderdeel is weg | Save wacht tot de wijziging weg is |
+
+- **Tabs overschrijven elkaar niet.** [`DraftStore`](../frontend/src/drafts/DraftStore.ts) schrijft nooit zijn hele lijst weg, maar voert elke stap uit op wat er op dat moment opgeslagen is, in één transactie. Andere tabs krijgen bericht en lezen het opnieuw.
+- **Undo in de viewer** gaat alleen over wat niet bewaard is, ook na Discard. Terug naar een versie gaat via History.
+
 ### Versies
 
 Een versie verandert nooit en verdwijnt nooit. Samen vormen ze een boom.
@@ -182,7 +208,7 @@ flowchart LR
 
 - **De meetopstelling hoort bij het ontwerp.** Een versienummer legt een meting dus vast, en undo en kopiëren werken vanzelf.
 - **Er zijn drie uitkomsten.** `valid`; `notMeasured` als er iets ontbreekt; `invalid` als ngspice geen antwoord gaf of de stromen niet kloppen. Alleen `valid` heeft getallen.
-- **Iets proberen** kan zonder versie. Een meting neemt tijdelijke bewerkingen aan: de [`CircuitEdit`](../backend/src/Manhattan.Application/Edits/CircuitEdit.cs)s, een deel van `DesignEdit`. Ze veranderen wat de schakeling doet, niet hoe ze getekend is.
+- **Meten kan zonder versie.** De viewer stuurt mee wat [nog niet bewaard](#nog-niet-bewaard) is; de AI geeft tijdelijke bewerkingen mee.
 - **[`NgspiceEngine`](../backend/src/Manhattan.Infrastructure/Simulation/NgspiceEngine.cs) is de enige die ngspice kent.** Per meting draait één proces, met invoer en uitvoer via stdin en stdout: hoogstens 10 seconden, en twee tegelijk.
 - **Tekst van buiten komt nooit in ngspice**, want die kan commando's uitvoeren. `SpiceModel` leest een model als getallen, en [`Netlist`](../backend/src/Manhattan.Infrastructure/Simulation/Netlist.cs) geeft alles een eigen naam.
 - **De gemeten waarden zijn lagen van de tekening** (`voltages`, `currents`, `powers`), zodat de AI in een screenshot hetzelfde ziet.
@@ -260,7 +286,7 @@ flowchart LR
 
 - **Eén plek per regel.** Een regel over het ontwerp staat alleen in Domain. HTTP en MCP roepen dezelfde klasse in Application aan. De frontend rekent niets na.
 - **Fouten met een tekst voor de gebruiker** zijn `DomainException` (400), `NotFoundException` (404) en `VersionConflictException` (409). MCP geeft dezelfde tekst als fout van de tool; de frontend toont hem ongewijzigd.
-- **Wie doet wat in Application:** `ProjectCatalog` gaat over projecten als geheel, `ProjectEditor` wijzigt ontwerpen, `DesignReader` geeft ze terug om te bekijken.
+- **Wie doet wat in Application:** `ProjectCatalog` gaat over projecten als geheel, `ProjectEditor` wijzigt ontwerpen, `DesignReader` geeft ze terug om te bekijken, `DraftReader` ook met wat niet bewaard is.
 - **Afhankelijkheden** komen binnen via de constructor, uit de standaardcontainer van .NET. Elke laag registreert zichzelf: `AddApplication`, `AddInfrastructure`.
 - **Tests** controleren regels in `Manhattan.Domain.Tests`, zonder database, en gedrag via HTTP, op een echte PostgreSQL, in `Manhattan.Api.Tests`.
 
@@ -273,25 +299,25 @@ flowchart LR
 | [src/projects](../frontend/src/projects) | Het venster met alle projecten: openen, kopiëren en een nieuw project |
 | [src/shell](../frontend/src/shell) | Wat om elke pagina heen staat: tabs, en de balk met projecten, weergaven, instellingen en account |
 | [src/settings](../frontend/src/settings) | De instellingenpagina, en wat deze browser onthoudt |
+| [src/drafts](../frontend/src/drafts) | Wat niet bewaard is: de opslag in de browser, undo, Save en kiezen bij een conflict |
 | [src/viewer](../frontend/src/viewer) | Eén project: ophalen, selecteren en wijzigen. `useProject` en `ProjectFrame` zijn wat alle weergaven delen; `ProjectPage` is het schema of de print. |
-| [src/viewer/simulation](../frontend/src/viewer/simulation) | De weergave Simulation: metingen links, de meetopstelling rechts, en iets proberen. `SimulationPage` voegt alles samen. |
+| [src/viewer/simulation](../frontend/src/viewer/simulation) | De weergave Simulation: metingen links, de meetopstelling rechts. `SimulationPage` voegt alles samen. |
 | [src/viewer/canvas](../frontend/src/viewer/canvas) | De tekening met raster en linialen, zoomen, schuiven en aanklikken |
 | [src/viewer/panel](../frontend/src/viewer/panel) | De panelen naast de tekening: onderdelen links, eigenschappen, controles en geschiedenis rechts |
 | [src/components](../frontend/src/components) | Bouwstenen, met die van shadcn/ui in `ui` |
 
 - **Gegevens** komen via hooks. De hooks krijgen de client via `ApiProvider`. Servergegevens staan alleen in TanStack Query, niet in eigen state.
-- **Een versie verandert nooit**, dus de viewer haalt elke versie één keer op. Alleen de lijst met versies wordt ververst; die zegt welke de huidige is, en waar undo en redo heen gaan.
+- **Een versie verandert nooit**, dus de viewer haalt elke versie één keer op. Alleen de lijst met versies wordt ververst; die zegt welke de huidige is.
 - **De selectie is alleen een naam** (`R1`, `R1.2` of `GND`). Daardoor blijft ze staan bij een nieuwe versie, en geldt ze voor schema en print samen. Bestaat het niet meer, dan is er niets geselecteerd, tot het terugkomt.
 - **De start** (`/`) gaat verder in het project dat je het laatst bekeek. Is er geen tab open, dan staat er een lege editor met het projectenvenster.
 - **De instellingen** staan los van een project. Het laatste project blijft daar de actieve tab, met zijn weergaven in de balk.
 - **De browser onthoudt** via `useStored` (localStorage) hoe je kijkt: open tabs, thema, breedte van de panelen en lagen. De selectie per project, zoom en positie ook per weergave. Het staat niet in de backend, want het zegt niets over het ontwerp.
 - **De positie is een punt van de tekening** dat in het midden ligt, met de schaal. Zo klopt ze ook in een venster van een andere grootte. Zolang je niet zelf zoomt of schuift, blijft alles in beeld.
-- **Een meting hoort bij een versie en wat je probeert.** Dat samen is de sleutel van de query, dus een antwoord dat te laat komt, raakt nooit op het scherm. Tot het nieuwe er is, staat er geen getal, ook geen oud.
-- **Wat je probeert** staat in de browser (`useTrial`) en gaat met elke meting mee. **Keep** maakt er één versie van.
+- **Een tekening en een meting horen bij een versie en wat daarop niet bewaard is.** Dat samen is de sleutel van de query, dus een antwoord dat te laat komt, raakt nooit op het scherm. Tot een nieuwe meting er is, staat er geen getal, ook geen oud.
 - **Een nieuwe weergave** is een regel in [`views.ts`](../frontend/src/shell/views.ts) en een route in `App.tsx`. Tabs en balk werken dan vanzelf.
 - **Licht en donker** staan samen in elke kleur (`light-dark()` in `index.css` en `inks.ts`). Alleen `data-theme` op de pagina kiest.
 - **Zoomen verandert alleen de `transform`** van de tekening. De lijst zelf wordt dan niet opnieuw getekend.
-- **Een wijziging** gaat via `useDesignChange` en noemt de versie die op het scherm staat. Een weigering toont de tekst van de backend.
+- **Een wijziging** gaat via `useDraft` en noemt de versie die op het scherm staat. Een weigering toont de tekst van de backend, bij het veld of bij Save.
 - **De tests** bedienen de hele pagina zoals een gebruiker, tegen een kleine nagemaakte backend met de gegenereerde types ([`FakeBackend`](../frontend/src/test/FakeBackend.ts)).
 
 ## Van endpoint naar frontend

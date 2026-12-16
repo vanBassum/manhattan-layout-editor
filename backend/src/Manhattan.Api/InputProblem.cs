@@ -22,9 +22,12 @@ internal static partial class InputProblem
         _ => null,
     };
 
-    /// <summary>A measurement takes fewer of them.</summary>
+    /// <summary>What is not saved takes fewer of them.</summary>
     private static string KnownEdits(string? path) =>
-        $"The types of edits are {string.Join(", ", path?.StartsWith("$.temporary", StringComparison.Ordinal) == true ? CircuitEdit.Types : DesignEdit.Types)}.";
+        $"The types of edits are {string.Join(", ", IsUnsaved(path) ? CircuitEdit.Types : DesignEdit.Types)}.";
+
+    private static bool IsUnsaved(string? path) =>
+        path is not null && (path.StartsWith("$.temporary", StringComparison.Ordinal) || path.StartsWith("$.changes", StringComparison.Ordinal));
 
     private static string Place(string? path) => path is null or "" or "$" ? "" : $"At {path}: ";
 

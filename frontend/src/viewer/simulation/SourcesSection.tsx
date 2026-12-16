@@ -8,41 +8,51 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Choice } from "@/drafts/Choice"
 import { Field } from "@/viewer/panel/Field"
 import { PanelSection } from "@/viewer/panel/PanelSection"
-import { isTried, type BenchProps } from "@/viewer/simulation/bench"
+import { setterOf, type BenchProps } from "@/viewer/simulation/bench"
 import { NumberField } from "@/viewer/simulation/NumberField"
 
 /** The voltages on the circuit, from outside. */
-export function SourcesSection({ bench, tried, onChange }: BenchProps) {
-  const set = (net: string, volts: number | null) =>
-    void onChange?.({ type: "set_source", net, volts })
+export function SourcesSection(props: BenchProps) {
+  const { bench, draft } = props
+  const change = setterOf(props)
+  const set =
+    change &&
+    ((net: string, volts: number | null) =>
+      change({ type: "set_source", net, volts }))
   const missing = bench.missing.filter(({ kind }) => kind === "source")
 
   return (
     <PanelSection id="sources" title="Sources">
-      {bench.sources.map(({ net, volts }) => (
-        <Field key={net} name={net}>
-          <div className="flex items-center gap-1 py-0.5">
-            <NumberField
-              label={`Voltage of ${net}`}
-              value={volts}
-              unit="V"
-              isTried={isTried(tried, { type: "set_source", net, volts })}
-              onSave={onChange && ((value) => set(net, value))}
-            />
-            <IconButton
-              label={`Remove the source on ${net}`}
-              size="icon-sm"
-              className="ml-auto text-muted-foreground"
-              disabled={!onChange}
-              onClick={() => set(net, null)}
-            >
-              <X />
-            </IconButton>
-          </div>
-        </Field>
-      ))}
+      {bench.sources.map(({ net, volts }) => {
+        const pending = draft?.pendingOf({ type: "set_source", net, volts })
+        const edit = pending?.change.edit
+        return (
+          <Field key={net} name={net}>
+            <div className="flex items-center gap-1 py-0.5">
+              <NumberField
+                label={`Voltage of ${net}`}
+                value={edit?.type === "set_source" ? edit.volts : volts}
+                unit="V"
+                isUnsaved={edit !== undefined}
+                onSet={set && ((value) => set(net, value))}
+              />
+              <IconButton
+                label={`Remove the source on ${net}`}
+                size="icon-sm"
+                className="ml-auto text-muted-foreground"
+                disabled={!set}
+                onClick={() => set?.(net, null)}
+              >
+                <X />
+              </IconButton>
+            </div>
+            <Choice pending={pending} draft={draft} />
+          </Field>
+        )
+      })}
       {missing.map(({ subject, message }) => (
         <div key={message} className="flex items-center gap-2 py-1">
           <p className="flex-1 text-destructive">{message}</p>
@@ -50,8 +60,8 @@ export function SourcesSection({ bench, tried, onChange }: BenchProps) {
             <Button
               size="sm"
               variant="outline"
-              disabled={!onChange}
-              onClick={() => set(subject, 0)}
+              disabled={!set}
+              onClick={() => set?.(subject, 0)}
             >
               Put 0 V on {subject}
             </Button>
@@ -65,7 +75,7 @@ export function SourcesSection({ bench, tried, onChange }: BenchProps) {
               <Button
                 variant="ghost"
                 size="sm"
-                disabled={!onChange}
+                disabled={!set}
                 className="-ml-2 text-muted-foreground"
               >
                 <Plus />
@@ -75,7 +85,7 @@ export function SourcesSection({ bench, tried, onChange }: BenchProps) {
           />
           <DropdownMenuContent className="w-40">
             {bench.freeNets.map((net) => (
-              <DropdownMenuItem key={net} onClick={() => set(net, 0)}>
+              <DropdownMenuItem key={net} onClick={() => set?.(net, 0)}>
                 {net}
               </DropdownMenuItem>
             ))}

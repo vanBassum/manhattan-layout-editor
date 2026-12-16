@@ -1,4 +1,3 @@
-using System.Net;
 using System.Text.Json;
 using Manhattan.Api.Tests.Projects;
 
@@ -32,8 +31,10 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
         return (api, project);
     }
 
-    private static Task<JsonElement> MeasureAsync(ProjectClient project, params object[] temporary) =>
-        project.SendAsync("/measurements/operating-point", new { version = (int?)null, temporary });
+    /// <param name="edits">Made on the current version, 2, and not saved.</param>
+    private static Task<JsonElement> MeasureAsync(ProjectClient project, params object[] edits) =>
+        project.SendAsync(
+            "/measurements/operating-point", new { version = (int?)null, changes = edits.Select(edit => new { edit, madeOn = 2 }) });
 
     /// <summary>The voltages, as "IN=12 OUT=3".</summary>
     private static string Nets(JsonElement measurement) => string.Join(
@@ -116,26 +117,5 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
         Assert.Equal("""[{"net":"IN","volts":12}]""", bench.GetProperty("sources").GetRawText());
         Assert.Equal("""[{"reference":"RV1","value":"10k","percent":null}]""", bench.GetProperty("trimmers").GetRawText());
         Assert.Equal(25, bench.GetProperty("temperature").GetDouble());
-    }
-
-    [Fact]
-    public async Task A_temporary_change_that_is_not_possible_is_refused()
-    {
-        var (api, project) = await StartAsync(Divider);
-        await using var _ = api;
-
-        var response = await project.PostAsync(
-            "/measurements/operating-point", new { version = 2, temporary = new[] { Source("V+", 5) } });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains("no net with the label \"V+\"", await ProjectClient.ProblemAsync(response), StringComparison.Ordinal);
-
-        // Nothing that changes the drawing.
-        response = await project.PostAsync(
-            "/measurements/operating-point", new { version = 2, temporary = new[] { Part("R3", "resistor", "1k", "IN", "GND") } });
-        Assert.Equal(
-            "At $.temporary[0]: There is no type \"add_part\" here. "
-            + "The types of edits are set_value, set_source, set_trimmer, set_temperature, set_model.",
-            await ProjectClient.ProblemAsync(response));
     }
 }

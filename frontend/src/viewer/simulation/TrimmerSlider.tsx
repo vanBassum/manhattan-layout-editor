@@ -8,7 +8,7 @@ interface Props {
   onSet: ((percent: number) => void) | null
 }
 
-/** How long to wait for another key, in ms. Every change is a measurement, and often a version. */
+/** How long to wait for another key, in ms. Every change is a measurement. */
 const pause = 500
 
 /** Turns a trimmer. It counts once it is let go. */
@@ -39,14 +39,12 @@ export function TrimmerSlider({ label, percent, onSet }: Props) {
     <input
       type="range"
       aria-label={label}
-      // Not disabled: that would take the focus away at every step.
-      aria-disabled={!onSet}
+      disabled={!onSet}
       min={0}
       max={100}
       step="any"
       value={shown ?? 50}
       onChange={({ target }) =>
-        onSet &&
         setDraft({
           percent: Math.round(target.valueAsNumber * 10) / 10,
           of: percent,
@@ -56,7 +54,7 @@ export function TrimmerSlider({ label, percent, onSet }: Props) {
       onKeyUp={onKeyUp}
       onBlur={letGo}
       className={cn(
-        "w-full min-w-0 accent-primary aria-disabled:opacity-40",
+        "w-full min-w-0 accent-primary disabled:opacity-40",
         shown === null && "opacity-60"
       )}
     />

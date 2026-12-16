@@ -1,6 +1,11 @@
 import "@testing-library/jest-dom/vitest"
 import { cleanup, configure } from "@testing-library/react"
-import { afterEach } from "vitest"
+import { IDBFactory } from "fake-indexeddb"
+import { afterEach, beforeEach } from "vitest"
+
+beforeEach(() => {
+  globalThis.indexedDB = new IDBFactory()
+})
 
 afterEach(() => {
   cleanup()

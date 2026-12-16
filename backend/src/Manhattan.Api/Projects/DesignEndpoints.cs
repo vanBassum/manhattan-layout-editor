@@ -1,5 +1,6 @@
 using System.Globalization;
 using Manhattan.Application.Designs;
+using Manhattan.Application.Drafts;
 using Manhattan.Application.Drawings;
 using Manhattan.Application.Edits;
 using Manhattan.Application.Projects;
@@ -18,13 +19,16 @@ internal static class DesignEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
         design.MapGet("/schematic", GetSchematicAsync).WithName("GetSchematic");
         design.MapGet("/board", GetBoardAsync).WithName("GetBoard");
-        design.MapGet("/schematic/drawing", GetSchematicDrawingAsync).WithName("GetSchematicDrawing");
-        design.MapGet("/board/drawing", GetBoardDrawingAsync).WithName("GetBoardDrawing");
         design.MapGet("/schematic.png", GetSchematicImageAsync).WithName("GetSchematicImage")
             .Produces(StatusCodes.Status200OK, contentType: "image/png");
         design.MapGet("/board.png", GetBoardImageAsync).WithName("GetBoardImage")
             .Produces(StatusCodes.Status200OK, contentType: "image/png");
         design.MapGet("/versions", ListVersionsAsync).WithName("ListVersions");
+
+        // These change nothing. They are posts because a draft is too long for an address.
+        design.MapPost("/draft", ReviewDraftAsync).WithName("ReviewDraft").WithSummary("Says of each change whether it can be saved.");
+        design.MapPost("/draft/schematic", DrawSchematicAsync).WithName("DrawSchematic");
+        design.MapPost("/draft/board", DrawBoardAsync).WithName("DrawBoard");
 
         var changes = design.MapGroup("").ProducesProblem(StatusCodes.Status409Conflict);
         changes.MapPost("/edits", EditAsync).WithName("EditDesign").WithSummary("Makes all edits as one version, or none of them.");
@@ -41,13 +45,17 @@ internal static class DesignEndpoints
         Guid id, DesignReader designs, CancellationToken cancellationToken, int? version = null) =>
         TypedResults.Ok(await designs.GetBoardAsync(id, version, cancellationToken));
 
-    private static async Task<Ok<DrawingView>> GetSchematicDrawingAsync(
-        Guid id, DesignReader designs, CancellationToken cancellationToken, int? version = null) =>
-        TypedResults.Ok(await designs.GetDrawingAsync(id, DesignSide.Schematic, version, cancellationToken));
+    private static async Task<Ok<IReadOnlyList<ReviewedChange>>> ReviewDraftAsync(
+        Guid id, DraftRequest request, DraftReader drafts, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await drafts.ReviewAsync(id, request.Version, request.Changes, cancellationToken));
 
-    private static async Task<Ok<DrawingView>> GetBoardDrawingAsync(
-        Guid id, DesignReader designs, CancellationToken cancellationToken, int? version = null) =>
-        TypedResults.Ok(await designs.GetDrawingAsync(id, DesignSide.Board, version, cancellationToken));
+    private static async Task<Ok<DrawnSchematic>> DrawSchematicAsync(
+        Guid id, DraftRequest request, DraftReader drafts, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await drafts.GetSchematicAsync(id, request.Version, request.Changes, cancellationToken));
+
+    private static async Task<Ok<DrawnBoard>> DrawBoardAsync(
+        Guid id, DraftRequest request, DraftReader drafts, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await drafts.GetBoardAsync(id, request.Version, request.Changes, cancellationToken));
 
     /// <param name="region">What to show: x,y,width,height in grid steps.</param>
     private static Task<FileContentHttpResult> GetSchematicImageAsync(
@@ -90,6 +98,11 @@ internal static class DesignEndpoints
         Guid id, int number, VersionRequest request, ProjectEditor editor, CancellationToken cancellationToken) =>
         TypedResults.Ok(await editor.RestoreAsync(id, request.Version, number, cancellationToken));
 }
+
+/// <summary>A version with the changes on it that are not saved yet.</summary>
+/// <param name="Version">Null for the current one.</param>
+/// <param name="Changes">At most one for each setting. Those that cannot be saved as they are, are left out of what comes back.</param>
+internal sealed record DraftRequest(int? Version, IReadOnlyList<DraftChange> Changes);
 
 /// <param name="Version">The version the change is based on. It is refused when that is no longer the current one.</param>
 internal sealed record VersionRequest(int Version);

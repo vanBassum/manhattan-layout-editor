@@ -8,7 +8,7 @@ interface Shortcuts {
 }
 
 /** Where the keys have a meaning of their own. */
-const busy = "input, [role=menu], [role=dialog]"
+const busy = "input:not([type=range]), textarea, [role=menu], [role=dialog]"
 
 /** The keys for the whole page. */
 export function useShortcuts({ undo, redo, escape, fit }: Shortcuts) {

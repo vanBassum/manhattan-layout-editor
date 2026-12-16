@@ -1,6 +1,6 @@
 import type { Schemas } from "@/api/client"
 
-/** A change to what a circuit does, and not to how it is drawn. It can be tried before it is saved. */
+/** A change to what a circuit does, and not to how it is drawn. It shows before it is saved. */
 export type CircuitEdit = Schemas["CircuitEdit"]
 
 /** What an edit is about. A later edit with the same target takes the place of the one before it. */
@@ -18,30 +18,25 @@ export function targetOf(edit: CircuitEdit): string {
   }
 }
 
-/** The edits that still count, in the order in which they were first made. */
-export const latestOf = (edits: CircuitEdit[]): CircuitEdit[] => [
-  ...new Map(edits.map((edit) => [targetOf(edit), edit])).values(),
-]
-
-/** An edit in a few words, such as "RV1 80 %". */
-export function nameOf(edit: CircuitEdit): string {
+/** An edit as a setting and what it becomes, such as "RV1" and "80 %". */
+export function partsOf(edit: CircuitEdit): [setting: string, text: string] {
   switch (edit.type) {
     case "set_value":
-      return `${edit.reference} ${edit.value || "without a value"}`
+      return [edit.reference, edit.value || "no value"]
     case "set_trimmer":
-      return edit.percent === null
-        ? `${edit.reference} not set`
-        : `${edit.reference} ${edit.percent} %`
+      return [
+        edit.reference,
+        edit.percent === null ? "not set" : `${edit.percent} %`,
+      ]
     case "set_source":
-      return edit.volts === null
-        ? `no source on ${edit.net}`
-        : `${edit.net} ${edit.volts} V`
+      return [edit.net, edit.volts === null ? "no source" : `${edit.volts} V`]
     case "set_model":
-      return edit.text === null
-        ? `no model for ${edit.value}`
-        : `model for ${edit.value}`
+      return [
+        `Model of ${edit.value}`,
+        edit.text === null ? "no model" : (edit.text.split(/\s+/)[1] ?? ""),
+      ]
     case "set_temperature":
-      return `${edit.celsius} °C`
+      return ["Temperature", `${edit.celsius} °C`]
   }
 }
 

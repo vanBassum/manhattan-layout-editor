@@ -4,6 +4,7 @@ const actions = [
   ["Move the drawing", "Drag"],
   ["Zoom", "Scroll or pinch"],
   ["Fit the drawing", "F"],
+  ["Save", "Ctrl S"],
   ["Undo", "Ctrl Z"],
   ["Redo", "Ctrl Y"],
 ]

@@ -84,6 +84,13 @@ public sealed record SetValue : CircuitEdit
     public required string Value { get; init; }
 
     public override Design Apply(Design design) => design.SetValue(Reference, Value);
+
+    internal override Setting Setting => Of(Value.Trim());
+
+    internal override Setting? SettingIn(Design design) =>
+        design.Parts.TryGetValue(Reference, out var part) ? Of(part.Value) : null;
+
+    private static Setting Of(string value) => new(value.Length > 0 ? value : "no value");
 }
 
 [Description("Builds parts in another package. Their leads are straightened; their place on the board stays.")]

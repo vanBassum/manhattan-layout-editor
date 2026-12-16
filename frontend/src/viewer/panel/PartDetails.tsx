@@ -1,5 +1,7 @@
 import type { ReactNode } from "react"
 
+import { Choice } from "@/drafts/Choice"
+import type { ProjectDraft } from "@/drafts/useDraft"
 import type { DesignPart, DesignPin } from "@/viewer/design"
 import { Field } from "@/viewer/panel/Field"
 import { KindBadge } from "@/viewer/panel/KindBadge"
@@ -12,8 +14,10 @@ interface Props {
   /** The pin that is selected. */
   pin: DesignPin | null
   onSelect: (selection: Selection) => void
-  onSetValue: ((reference: string, value: string) => void) | null
-  isValueTried?: boolean
+  /** The version it is in. */
+  version: number
+  /** Null when nothing can be changed. */
+  draft: ProjectDraft | null
   children?: ReactNode
 }
 
@@ -21,11 +25,17 @@ export function PartDetails({
   part,
   pin,
   onSelect,
-  onSetValue,
-  isValueTried,
+  version,
+  draft,
   children,
 }: Props) {
-  const { reference, component, footprint, value, placement, pins } = part
+  const { reference, component, footprint, placement, pins } = part
+  const pending = draft?.pendingOf({
+    type: "set_value",
+    reference,
+    value: part.value,
+  })
+  const edit = pending?.change.edit
   return (
     <>
       <div className="flex items-center gap-2.5 pb-2">
@@ -41,10 +51,15 @@ export function PartDetails({
       <Field name="Value">
         <ValueField
           label={`Value of ${reference}`}
-          value={value}
-          isTried={isValueTried}
-          onSave={onSetValue && ((newValue) => onSetValue(reference, newValue))}
+          value={edit?.type === "set_value" ? edit.value : part.value}
+          isUnsaved={edit !== undefined}
+          onSet={
+            draft &&
+            ((value) =>
+              draft.set(version, { type: "set_value", reference, value }))
+          }
         />
+        <Choice pending={pending} draft={draft} />
       </Field>
       {footprint && <Field name="Footprint">{footprint}</Field>}
       {placement && (

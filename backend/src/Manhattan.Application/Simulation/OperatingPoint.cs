@@ -1,4 +1,5 @@
 using Manhattan.Application.Designs;
+using Manhattan.Application.Drafts;
 using Manhattan.Application.Drawings;
 using Manhattan.Application.Edits;
 using Manhattan.Application.Projects;
@@ -16,16 +17,24 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
     /// <param name="version">Left out: the current one.</param>
     /// <param name="temporary">What is different for this measurement only. It makes no version.</param>
     public async Task<OperatingPointView> MeasureAsync(
-        Guid id, int? version, IReadOnlyList<CircuitEdit> temporary, CancellationToken cancellationToken) =>
-        (await MeasureDesignAsync(id, version, temporary, cancellationToken)).Measurement;
-
-    /// <inheritdoc cref="MeasureAsync"/>
-    /// <summary>The measurement with the schematic it is of, and what was measured in it.</summary>
-    public async Task<DrawnOperatingPoint> MeasureAndDrawAsync(
         Guid id, int? version, IReadOnlyList<CircuitEdit> temporary, CancellationToken cancellationToken)
     {
-        var (design, measurement) = await MeasureDesignAsync(id, version, temporary, cancellationToken);
-        return new(measurement, BenchView.Of(measurement.Version, design), DrawingView.Of(ReadingsDrawing.Of(design, measurement.Readings)));
+        var (_, loaded) = await projects.LoadAsync(id, version, cancellationToken);
+        var design = temporary.Count > 0 ? DesignEdit.ApplyAll(loaded.Design, temporary) : loaded.Design;
+        return await MeasureAsync(loaded.Number, design, temporary, cancellationToken);
+    }
+
+    /// <summary>Measures a version with the changes on it that are not saved yet, and draws what it measured in the schematic.</summary>
+    /// <param name="version">Left out: the current one.</param>
+    public async Task<DrawnOperatingPoint> MeasureAndDrawAsync(
+        Guid id, int? version, IReadOnlyList<DraftChange> changes, CancellationToken cancellationToken)
+    {
+        var draft = await Draft.LoadAsync(projects, id, version, changes, cancellationToken);
+        var measurement = await MeasureAsync(draft.Version.Number, draft.Design, draft.Edits, cancellationToken);
+        return new(
+            measurement,
+            BenchView.Of(draft.Version.Number, draft.Design),
+            DrawingView.Of(ReadingsDrawing.Of(draft.Design, measurement.Readings)));
     }
 
     /// <summary>The schematic with what was measured in it. Refused when nothing could be measured.</summary>
@@ -38,24 +47,22 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
                 $"Nothing was measured. {measured.Problem ?? string.Join(' ', measured.Circuit.Gaps.Select(gap => gap.Message))}");
     }
 
-    private async Task<(Design Design, OperatingPointView Measurement)> MeasureDesignAsync(
-        Guid id, int? version, IReadOnlyList<CircuitEdit> temporary, CancellationToken cancellationToken)
+    private async Task<OperatingPointView> MeasureAsync(
+        int version, Design design, IReadOnlyList<CircuitEdit> temporary, CancellationToken cancellationToken)
     {
-        var (_, loaded) = await projects.LoadAsync(id, version, cancellationToken);
-        var design = temporary.Count > 0 ? DesignEdit.ApplyAll(loaded.Design, temporary) : loaded.Design;
         var (circuit, readings, method, problem) = await MeasureCircuitAsync(design, cancellationToken);
-        return (design, new(
+        return new(
             readings is not null
                 ? MeasurementStatus.Valid
                 : circuit.Gaps.Count > 0 ? MeasurementStatus.NotMeasured : MeasurementStatus.Invalid,
-            loaded.Number,
+            version,
             temporary,
             [.. circuit.Gaps],
             problem,
             design.Bench.Temperature,
             [.. design.Bench.Trimmers.Select(trimmer => new TrimmerSetting(trimmer.Key, trimmer.Value))],
             readings,
-            method));
+            method);
     }
 
     private async Task<(Circuit Circuit, OperatingPointReadings? Readings, MeasurementMethod? Method, string? Problem)> MeasureCircuitAsync(

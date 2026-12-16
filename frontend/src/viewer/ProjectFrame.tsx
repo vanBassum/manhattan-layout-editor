@@ -7,7 +7,6 @@ import { DrawingArea } from "@/viewer/DrawingArea"
 import { ErrorBar } from "@/viewer/ErrorBar"
 import { OldVersionBar } from "@/viewer/OldVersionBar"
 import type { Selected } from "@/viewer/selection"
-import type { Step } from "@/viewer/Toolbar"
 import type { Project } from "@/viewer/useProject"
 
 interface Props {
@@ -16,9 +15,6 @@ interface Props {
   design: Design | undefined
   designError: Error | null
   selected: Selected | null
-  /** In place of the steps through the history. */
-  undo?: Step
-  redo?: Step
   /** More for the toolbar. */
   tools?: ReactNode
   /** More messages about the drawing. */
@@ -34,14 +30,12 @@ export function ProjectFrame({
   design,
   designError,
   selected,
-  undo = project.undo,
-  redo = project.redo,
   tools,
   messages,
   left,
   right,
 }: Props) {
-  const { history, historyError, version, isCurrent, change } = project
+  const { history, historyError, version, isCurrent, restoring } = project
 
   // A backend that is away for a moment is no reason to take away what is on the screen.
   const isGone = historyError instanceof ApiError && historyError.isRefusal
@@ -67,22 +61,25 @@ export function ProjectFrame({
         design={design}
         selected={selected}
         onSelect={project.select}
-        undo={undo}
-        redo={redo}
+        undo={project.undo}
+        redo={project.redo}
         tools={tools}
       >
         {history && !isCurrent && version !== undefined && (
           <OldVersionBar
             version={version}
-            isPending={change.isPending}
+            isPending={restoring.isPending}
             onLeave={() => project.show(history.version)}
             onRestore={() => project.restore(version)}
           />
         )}
         {messages}
         {designError && <ErrorBar message={designError.message} />}
-        {change.error && (
-          <ErrorBar message={change.error.message} onClose={change.reset} />
+        {restoring.error && (
+          <ErrorBar
+            message={restoring.error.message}
+            onClose={restoring.reset}
+          />
         )}
       </DrawingArea>
       {/* Columns on both sides of the drawing; on a phone together in one that scrolls, under it. */}

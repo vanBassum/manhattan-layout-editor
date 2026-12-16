@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Manhattan.Domain.Designs;
 using Manhattan.Domain.Projects;
 
 namespace Manhattan.Application.Projects;
@@ -14,12 +15,15 @@ public sealed record DesignStatus(
     [property: Description("The pins that the schematic connects otherwise than the board, until the edit update_board.")]
     IReadOnlyList<string> PinsToUpdate)
 {
-    internal static DesignStatus Of(Project project, ProjectVersion version) => new(
+    internal static DesignStatus Of(Project project, ProjectVersion version) => Of(project, version, version.Design);
+
+    /// <param name="design">The version, or what it would be with changes that are not saved yet.</param>
+    internal static DesignStatus Of(Project project, ProjectVersion version, Design design) => new(
         project.Id,
         project.Name.Value,
         version.Number,
         version.Summary,
-        [.. version.Design.CheckSchematic().Select(problem => problem.Message)],
-        [.. version.Design.AnalyzeBoard().Problems.Select(problem => problem.Message)],
-        [.. version.Design.PinsToUpdate().Select(pin => pin.ToString())]);
+        [.. design.CheckSchematic().Select(problem => problem.Message)],
+        [.. design.AnalyzeBoard().Problems.Select(problem => problem.Message)],
+        [.. design.PinsToUpdate().Select(pin => pin.ToString())]);
 }

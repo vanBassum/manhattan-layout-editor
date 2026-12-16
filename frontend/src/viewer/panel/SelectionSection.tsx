@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 
+import type { ProjectDraft } from "@/drafts/useDraft"
 import type { Design } from "@/viewer/design"
 import { NetDetails } from "@/viewer/panel/NetDetails"
 import { PanelSection } from "@/viewer/panel/PanelSection"
@@ -11,10 +12,8 @@ interface Props {
   design: Design
   selected: Selected | null
   onSelect: (selection: Selection) => void
-  /** Null when the design cannot be changed now. */
-  onSetValue: ((reference: string, value: string) => void) | null
-  /** Whether the value of the part is tried and not saved. */
-  isValueTried?: boolean
+  /** Null when nothing can be changed. */
+  draft: ProjectDraft | null
   /** What more there is to say about it. */
   children?: ReactNode
 }
@@ -25,8 +24,7 @@ export function SelectionSection({
   design,
   selected,
   onSelect,
-  onSetValue,
-  isValueTried,
+  draft,
   children,
 }: Props) {
   const net = design.nets.find(({ name }) => name === selected?.net)
@@ -38,8 +36,8 @@ export function SelectionSection({
           part={selected.part}
           pin={selected.pin}
           onSelect={onSelect}
-          onSetValue={onSetValue}
-          isValueTried={isValueTried}
+          version={design.status.version}
+          draft={draft}
         >
           {children}
         </PartDetails>

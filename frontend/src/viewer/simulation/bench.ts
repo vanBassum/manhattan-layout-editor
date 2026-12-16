@@ -1,15 +1,14 @@
 import type { Schemas } from "@/api/client"
-import { targetOf, type CircuitEdit } from "@/viewer/edits"
+import type { ProjectDraft } from "@/drafts/useDraft"
+import type { CircuitEdit } from "@/viewer/edits"
 
 /** What every section with settings needs. */
 export interface BenchProps {
   bench: Schemas["BenchView"]
-  /** What is tried and not saved. */
-  tried: CircuitEdit[]
-  /** Changes it; true once that is done, false when it is refused. Null when it cannot be changed now. */
-  onChange: ((edit: CircuitEdit) => Promise<boolean>) | null
+  /** Null when nothing can be changed. */
+  draft: ProjectDraft | null
 }
 
-/** Whether the setting that this edit is about is tried. */
-export const isTried = (tried: CircuitEdit[], edit: CircuitEdit) =>
-  tried.some((other) => targetOf(other) === targetOf(edit))
+/** Changes what is on the bench. Null when that is not possible. */
+export const setterOf = ({ bench, draft }: BenchProps) =>
+  draft && ((edit: CircuitEdit) => draft.set(bench.version, edit))

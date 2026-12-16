@@ -63,10 +63,11 @@ Keep the project open at http://localhost:5178 while the assistant works: change
 | Light up a part, a net or a pin | Click it, in the drawing or in the list; Esc to stop |
 | Hide or fade a layer, such as the bodies over the copper | View |
 | Change the value of a part | Select it, type, Enter |
-| Undo and redo | Ctrl+Z and Ctrl+Y, also for changes by the assistant |
+| Save all changes as one version | Save, or Ctrl+S. Until then the tab of the project has a dot, and the assistant does not see them |
+| Drop all changes | The arrow beside Save > Discard changes |
+| Undo and redo what is not saved | Ctrl+Z and Ctrl+Y |
 | Measure the circuit at rest | Simulation, at the left; it measures by itself after every change |
-| Change something without saving it | Simulation > Try, then Keep or Discard |
-| See or restore an older version | History |
+| See or restore an older version, also one of the assistant | History |
 
 ## Who may come in
 

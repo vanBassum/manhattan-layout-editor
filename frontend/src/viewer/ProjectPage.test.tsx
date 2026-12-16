@@ -25,7 +25,7 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers())
 
-async function open(address = "/projects/p1/schematic") {
+async function open(address = "/projects/p1/schematic", r1 = "R1 10k") {
   render(
     <AppProviders>
       <MemoryRouter initialEntries={[address]}>
@@ -33,13 +33,16 @@ async function open(address = "/projects/p1/schematic") {
       </MemoryRouter>
     </AppProviders>
   )
-  await screen.findByRole("group")
-  await drawn("R1 10k")
+  await screen.findByRole("group", sides)
+  await drawn(r1)
 }
 
+const sides = { name: /^(Schematic|Board|PCB)$/ }
+const canvas = () => screen.getByRole("group", sides)
 /** A text in the drawing, once it is there. */
-const drawn = (text: string) =>
-  within(screen.getByRole("group")).findByText(text)
+const drawn = (text: string) => within(canvas()).findByText(text)
+
+const isDrawn = (text: string) => within(canvas()).queryByText(text) !== null
 
 const place = () => screen.getByTestId("view").getAttribute("transform")
 const isDimmed = (element: Element) => element.closest("[opacity]") !== null
@@ -122,7 +125,7 @@ test("dragging moves the drawing and selects nothing", async () => {
 test("a change by somebody else comes in, and the user stays where they are", async () => {
   await open()
   await user.click(await drawn("R1 10k"))
-  fireEvent.wheel(screen.getByRole("group"), { deltaY: -300, clientX: 200 })
+  fireEvent.wheel(canvas(), { deltaY: -300, clientX: 200 })
   const before = place()
 
   act(() => backend.setR1("22k"))
@@ -155,7 +158,7 @@ test("each side keeps its own place and both share the selection, per project an
   await open()
   const fitted = place()
   await user.click(await drawn("R1 10k"))
-  fireEvent.wheel(screen.getByRole("group"), { deltaY: -300 })
+  fireEvent.wheel(canvas(), { deltaY: -300 })
   const before = place()
 
   await user.click(screen.getByRole("link", { name: "PCB" }))
@@ -181,43 +184,103 @@ test("each side keeps its own place and both share the selection, per project an
   expect(place()).toBe(before)
 })
 
-test("a new value is sent as an edit of the version on the screen", async () => {
-  await open()
-  await user.click(await drawn("R1 10k"))
-
+async function setR1(value: string) {
   const field = screen.getByLabelText("Value of R1")
   await user.clear(field)
-  await user.type(field, "4k7{Enter}")
+  await user.type(field, `${value}{Enter}`)
+}
+const save = () => screen.getByRole("button", { name: "Save" })
+const dot = () =>
+  within(screen.getByRole("link", { name: /Divider/ })).queryByRole("img", {
+    name: "Not saved",
+  })
+const onlyEdit = (version: number, value: string) => [
+  {
+    path: "edits",
+    body: {
+      version,
+      summary: `Set R1 to ${value}`,
+      edits: [{ type: "set_value", reference: "R1", value }],
+    },
+  },
+]
+
+test("a change shows at once on every side, and is one version after Save", async () => {
+  await open()
+  expect(save()).toBeDisabled()
+  await user.click(await drawn("R1 10k"))
+  await setR1("5k")
+  await setR1("4k7")
 
   await drawn("R1 4k7")
-  expect(backend.changes).toEqual([
-    {
-      path: "edits",
-      body: {
-        version: 1,
-        summary: "Set R1 to 4k7",
-        edits: [{ type: "set_value", reference: "R1", value: "4k7" }],
-      },
-    },
-  ])
-  expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument()
+  expect(dot()).toBeInTheDocument()
+  await user.click(screen.getByRole("link", { name: "PCB" }))
+  await drawn("R1 4k7")
+  expect(screen.getByLabelText("Value of R1")).toHaveValue("4k7")
+  expect(backend.changes).toEqual([])
+
+  await user.click(save())
+  await waitFor(() => expect(save()).toBeDisabled())
+  expect(backend.changes).toEqual(onlyEdit(1, "4k7"))
+  expect(dot()).toBeNull()
+  expect(isDrawn("R1 4k7")).toBe(true)
+  expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled()
 })
 
-test("after undo the field has the value of before, not what was typed then", async () => {
+test("Ctrl+S saves too, with what is still being typed", async () => {
   await open()
   await user.click(await drawn("R1 10k"))
   const field = screen.getByLabelText("Value of R1")
   await user.clear(field)
-  await user.type(field, "4k7{Enter}")
+  await user.type(field, "4k7{Control>}s{/Control}")
+
+  await waitFor(() => expect(backend.changes).toEqual(onlyEdit(1, "4k7")))
+  await drawn("R1 4k7")
+})
+
+test("what is not saved is still there after the browser closed, and can be discarded", async () => {
+  await open()
+  await user.click(await drawn("R1 10k"))
+  await setR1("4k7")
+  await drawn("R1 4k7")
+
+  cleanup()
+  await open("/projects/p1/schematic", "R1 4k7")
+  await user.click(screen.getByRole("button", { name: "More about saving" }))
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Discard changes" })
+  )
+
+  await drawn("R1 10k")
+  expect(dot()).toBeNull()
+  expect(screen.getByLabelText("Value of R1")).toHaveValue("10k")
+  await user.click(screen.getByRole("button", { name: "Undo" }))
+  await drawn("R1 4k7")
+})
+
+test("undo and redo go through what is not saved, with the buttons and with the keys", async () => {
+  await open()
+  act(() => backend.setR1("22k"))
+  await user.click(await drawn("R1 22k"))
+  // A version of somebody else is not undone.
+  expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled()
+  await setR1("4k7")
   await drawn("R1 4k7")
 
   await user.click(screen.getByRole("button", { name: "Undo" }))
+  await drawn("R1 22k")
+  expect(screen.getByLabelText("Value of R1")).toHaveValue("22k")
+  await user.click(screen.getByRole("button", { name: "Redo" }))
+  await drawn("R1 4k7")
 
-  await drawn("R1 10k")
-  expect(screen.getByLabelText("Value of R1")).toHaveValue("10k")
+  await user.keyboard("{Control>}z{/Control}")
+  await drawn("R1 22k")
+  await user.keyboard("{Control>}y{/Control}")
+  await drawn("R1 4k7")
+  expect(backend.changes).toEqual([])
 })
 
-test("a value that somebody else changes meanwhile is not overwritten", async () => {
+test("what is typed when somebody else changes the value does not count", async () => {
   await open()
   await user.click(await drawn("R1 10k"))
   await user.type(screen.getByLabelText("Value of R1"), "5")
@@ -225,39 +288,74 @@ test("a value that somebody else changes meanwhile is not overwritten", async ()
   act(() => backend.setR1("22k"))
   await drawn("R1 22k")
 
-  await user.type(screen.getByLabelText("Value of R1"), "{Enter}")
   expect(screen.getByLabelText("Value of R1")).toHaveValue("22k")
-  expect(backend.changes).toEqual([])
 })
 
-test("a refused change says why, and what was typed stays", async () => {
+test("a value that somebody else saved meanwhile waits for a choice, and then goes the chosen way", async () => {
   await open()
   await user.click(await drawn("R1 10k"))
+  await setR1("4k7")
+  await drawn("R1 4k7")
+
+  act(() => backend.setR1("22k"))
+  const choice = await screen.findByRole("group", {
+    name: "R1 cannot be saved",
+  })
+  expect(choice).toHaveTextContent("Saved meanwhile: 22k")
+  expect(screen.getByLabelText("Value of R1")).toHaveValue("4k7")
+  await drawn("R1 22k")
+
+  // Save says the same, also where the field is not in sight.
+  await user.keyboard("{Escape}")
+  expect(screen.queryByText("Saved meanwhile: 22k")).not.toBeInTheDocument()
+  await user.click(save())
+  await user.click(await screen.findByRole("button", { name: "Keep 4k7" }))
+  await drawn("R1 4k7")
+  expect(backend.changes).toEqual([])
+
+  await user.click(save())
+  await waitFor(() => expect(save()).toBeDisabled())
+  expect(backend.changes).toEqual(onlyEdit(2, "4k7"))
+})
+
+test("choosing for what somebody else saved leaves nothing to save", async () => {
+  await open()
+  await user.click(await drawn("R1 10k"))
+  await setR1("4k7")
+  act(() => backend.setR1("22k"))
+
+  await user.click(await screen.findByRole("button", { name: "Use 22k" }))
+
+  expect(screen.getByLabelText("Value of R1")).toHaveValue("22k")
+  expect(save()).toBeDisabled()
+})
+
+test("what somebody else saved just the same is not unsaved any more", async () => {
+  await open()
+  await user.click(await drawn("R1 10k"))
+  await setR1("22k")
+  expect(dot()).toBeInTheDocument()
+
+  act(() => backend.setR1("22k"))
+
+  await waitFor(() => expect(dot()).toBeNull())
+  expect(isDrawn("R1 22k")).toBe(true)
+})
+
+test("a save that fails says why, and nothing is lost", async () => {
+  await open()
+  await user.click(await drawn("R1 10k"))
+  await setR1("4k7")
   backend.refusal = "That is not possible."
 
-  await user.type(screen.getByLabelText("Value of R1"), "!{Enter}")
+  await user.click(save())
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "That is not possible."
   )
-  expect(screen.getByLabelText("Value of R1")).toHaveValue("10k!")
-})
-
-test("undo and redo, with the buttons and with the keys", async () => {
-  await open()
-  expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled()
-  act(() => backend.setR1("22k"))
-  await drawn("R1 22k")
-
-  await user.click(screen.getByRole("button", { name: "Undo" }))
-  await drawn("R1 10k")
-  await user.click(screen.getByRole("button", { name: "Redo" }))
-  await drawn("R1 22k")
-
-  await user.keyboard("{Control>}z{/Control}")
-  await drawn("R1 10k")
-  await user.keyboard("{Control>}y{/Control}")
-  await drawn("R1 22k")
+  expect(dot()).toBeInTheDocument()
+  await user.click(save())
+  await waitFor(() => expect(dot()).toBeNull())
 })
 
 test("an old version can be looked at and brought back, but not changed", async () => {
@@ -312,15 +410,13 @@ test("a component can be found by any word about it", async () => {
 
 test("the net names are hidden until somebody shows them", async () => {
   await open()
-  expect(
-    within(screen.getByRole("group")).queryByText("OUT", { selector: "text" })
-  ).toBeNull()
+  expect(within(canvas()).queryByText("OUT", { selector: "text" })).toBeNull()
 
   await user.click(screen.getByRole("button", { name: "View" }))
   await user.click(await screen.findByRole("button", { name: "Net names" }))
 
   expect(
-    within(screen.getByRole("group")).getByText("OUT", { selector: "text" })
+    within(canvas()).getByText("OUT", { selector: "text" })
   ).toBeInTheDocument()
 })
 

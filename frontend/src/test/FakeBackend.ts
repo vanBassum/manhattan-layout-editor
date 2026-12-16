@@ -40,8 +40,8 @@ export class FakeBackend {
   /** The message with which the next change is refused. */
   refusal: string | null = null
   isSignedIn = true
-  /** The version and the temporary edits of every measurement that was asked for. */
-  readonly measurements: Schemas["MeasureRequest"][] = []
+  /** The version and the unsaved changes of every measurement that was asked for. */
+  readonly measurements: Schemas["DraftRequest"][] = []
   /** Why the simulator has no answer. */
   simulatorProblem: string | null = null
   /** How long after signing out the session is gone, in ms. With 0 that is before the answer. */
@@ -177,25 +177,62 @@ export class FakeBackend {
     if (path === "measurements/operating-point") {
       return this.measure(await request.json())
     }
-    if (request.method === "POST") {
-      return this.change(path, await request.json())
+    if (path.startsWith("draft")) {
+      return this.draft(path, await request.json())
     }
-    const shown = this.versionOf(
-      Number(url.searchParams.get("version") ?? this.current)
-    )
+    return path === "versions"
+      ? Response.json(this.history(project))
+      : this.change(path, await request.json())
+  }
+
+  private draft(path: string, request: Schemas["DraftRequest"]): Response {
+    const shown = this.withChanges(request)
+    const drawing = drawingOf(shown)
     switch (path) {
-      case "versions":
-        return Response.json(this.history(project))
-      case "schematic":
-        return Response.json(schematicOf(shown))
-      case "board":
-        return Response.json(boardOf(shown))
-      case "schematic/drawing":
-      case "board/drawing":
-        return Response.json(drawingOf(shown))
+      case "draft":
+        return Response.json(this.review(request))
+      case "draft/schematic":
+        return Response.json({
+          schematic: schematicOf(shown),
+          drawing,
+        } satisfies Schemas["DrawnSchematic"])
+      case "draft/board":
+        return Response.json({
+          board: boardOf(shown),
+          drawing,
+        } satisfies Schemas["DrawnBoard"])
       default:
         return refuse(404, `There is nothing at ${path}.`)
     }
+  }
+
+  private review({
+    version,
+    changes,
+  }: Schemas["DraftRequest"]): Schemas["ReviewedChange"][] {
+    const shown = this.versionOf(Number(version))
+    return changes.map(({ edit, madeOn }) => {
+      const saved = settingOf(shown, edit)
+      if (edit.type === "set_temperature" && edit.celsius > 200) {
+        return { state: "impossible", saved: null, problem: "That is too hot." }
+      }
+      if (settingOf(edited(shown, edit), edit) === saved) {
+        return { state: "same", saved: null, problem: null }
+      }
+      return settingOf(this.versionOf(madeOn), edit) === saved
+        ? { state: "unsaved", saved: null, problem: null }
+        : { state: "conflict", saved, problem: null }
+    })
+  }
+
+  /** The version with the changes that can be saved. */
+  private withChanges(request: Schemas["DraftRequest"]): Version {
+    const shown = this.versionOf(Number(request.version))
+    const reviewed = this.review(request)
+    const edits = request.changes
+      .filter((_, k) => reviewed[k].state === "unsaved")
+      .map(({ edit }) => edit)
+    return { ...shown, ...edits.reduce(edited, shown) }
   }
 
   private addProject({ name }: Schemas["ProjectNameRequest"]) {
@@ -267,16 +304,9 @@ export class FakeBackend {
     return Response.json(statusOf(this.design))
   }
 
-  private async measure(request: Schemas["MeasureRequest"]): Promise<Response> {
+  private async measure(request: Schemas["DraftRequest"]): Promise<Response> {
     this.measurements.push(request)
-    if (this.refusal) {
-      const message = this.refusal
-      this.refusal = null
-      return refuse(400, message)
-    }
-    const version = this.versionOf(Number(request.version))
-    const circuit = request.temporary.reduce(edited, version)
-    const answer = measured(request, circuit, this.simulatorProblem)
+    const answer = measured(this.withChanges(request), this.simulatorProblem)
     await new Promise<void>((resolve) =>
       this.held ? this.held.push(resolve) : resolve()
     )
@@ -351,10 +381,29 @@ function edited(circuit: Circuit, edit: Schemas["CircuitEdit"]): Circuit {
   }
 }
 
+function settingOf(
+  { values, bench }: Circuit,
+  edit: Schemas["CircuitEdit"]
+): string {
+  switch (edit.type) {
+    case "set_value":
+      return values[edit.reference]
+    case "set_trimmer":
+      return bench.percent === null ? "not set" : `${bench.percent} %`
+    case "set_temperature":
+      return `${bench.temperature} °C`
+    case "set_source":
+      return edit.net in bench.sources
+        ? `${bench.sources[edit.net]} V`
+        : "no source"
+    case "set_model":
+      return ""
+  }
+}
+
 /** The voltage on OUT, and no numbers without a source on IN. */
 function measured(
-  { version, temporary }: Schemas["MeasureRequest"],
-  { values, bench }: Circuit,
+  { number: version, values, bench }: Version,
   problem: string | null
 ): Schemas["DrawnOperatingPoint"] {
   const missing: Schemas["CircuitGap"][] =
@@ -365,12 +414,12 @@ function measured(
   const ohms = (reference: string) => 1000 * parseFloat(values[reference])
   const amps = bench.sources.IN / (ohms("R1") + ohms("R2"))
   const out = amps * ohms("R2")
-  const drawing = drawingOf({ number: Number(version), values })
+  const drawing = drawingOf({ number: version, values })
   return {
     measurement: {
       status: isValid ? "valid" : problem ? "invalid" : "notMeasured",
-      version: Number(version),
-      temporary,
+      version,
+      temporary: [],
       missing,
       problem,
       temperature: bench.temperature,
@@ -404,7 +453,7 @@ function measured(
         : null,
     },
     bench: {
-      version: Number(version),
+      version,
       sources: Object.entries(bench.sources).map(([net, volts]) => ({
         net,
         volts,

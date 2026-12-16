@@ -1,77 +1,67 @@
 import { cn } from "cn"
-import { Check } from "lucide-react"
-import { useState, type KeyboardEvent, type SubmitEvent } from "react"
+import { useState, type KeyboardEvent } from "react"
 
-import { IconButton } from "@/components/IconButton"
 import { Input } from "@/components/ui/input"
-import { tried } from "@/viewer/panel/tried"
 
 interface Props {
   label: string
   value: string
   unit?: string
-  /** Whether the value is tried and not saved. */
-  isTried?: boolean
+  /** Whether the value is not saved yet. */
+  isUnsaved: boolean
   /** Whether this can be a value. */
   accepts?: (text: string) => boolean
-  /** Null when it cannot be changed now. */
-  onSave: ((value: string) => void) | null
+  /** Null when it cannot be changed. */
+  onSet: ((value: string) => void) | null
 }
 
-/** Enter saves, Escape gives the old value back. */
+/** Counts with Enter and when the field is left. Escape gives the old value back. */
 export function ValueField({
   label,
   value,
   unit,
-  isTried = false,
+  isUnsaved,
   accepts = () => true,
-  onSave,
+  onSet,
 }: Props) {
-  const [draft, setDraft] = useState({ text: value, of: value })
+  const [typed, setTyped] = useState({ text: value, of: value })
 
   // What was typed was meant for the value it started from. Once that changes, the new value counts.
-  if (draft.of !== value) {
-    setDraft({ text: value, of: value })
+  if (typed.of !== value) {
+    setTyped({ text: value, of: value })
   }
-  const { text } = draft
-  const isChanged = text.trim() !== value
-  const isAccepted = !isChanged || accepts(text.trim())
+  const text = typed.text.trim()
+  const isChanged = text !== value
+  const isAccepted = !isChanged || accepts(text)
 
-  function submit(event: SubmitEvent) {
-    event.preventDefault()
+  function leave() {
     if (isChanged && isAccepted) {
-      onSave?.(text.trim())
+      onSet?.(text)
     }
+    setTyped({ text: value, of: value })
   }
-  function onKeyDown(event: KeyboardEvent) {
-    if (event.key === "Escape") {
-      setDraft({ text: value, of: value })
+  function onKeyDown({ key, currentTarget }: KeyboardEvent<HTMLElement>) {
+    if (key === "Escape") {
+      setTyped({ text: value, of: value })
+    } else if (key === "Enter" && isAccepted) {
+      currentTarget.blur()
     }
   }
 
   return (
-    <form onSubmit={submit} className="flex items-center gap-1">
+    <div className="flex items-center gap-1">
       <Input
         aria-label={label}
-        value={text}
-        readOnly={!onSave}
-        onChange={(event) => setDraft({ text: event.target.value, of: value })}
+        value={typed.text}
+        readOnly={!onSet}
+        onChange={(event) => setTyped({ text: event.target.value, of: value })}
         onKeyDown={onKeyDown}
+        onBlur={leave}
         aria-invalid={!isAccepted}
-        title={isTried ? "Tried, not saved" : undefined}
-        className={cn("read-only:opacity-60", isTried && tried)}
+        title={isUnsaved ? "Not saved" : undefined}
+        className={cn("read-only:opacity-60", isUnsaved && "border-primary")}
       />
       {unit && <span className="text-muted-foreground">{unit}</span>}
-      {isChanged && (
-        <IconButton
-          label="Save"
-          hint="Save (Enter)"
-          type="submit"
-          disabled={!onSave || !isAccepted}
-        >
-          <Check />
-        </IconButton>
-      )}
-    </form>
+    </div>
   )
 }

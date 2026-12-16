@@ -88,13 +88,11 @@ Drie soorten instellingen, elk op één plek:
 - Undo, kopiëren en de controle op gelijktijdige wijzigingen werken meteen.
 - De AI wijzigt de opstelling met dezelfde `edit_design`.
 
-Het nadeel is dat een trimmer verdraaien een versie maakt. Dat gebeurt pas bij loslaten, niet tijdens het slepen.
-
 ### Iets proberen zonder te bewaren
 
 Een meting mag een lijst tijdelijke bewerkingen meekrijgen: vijf soorten uit `edit_design` (waarde, bron, trimmer, temperatuur en model), maar er komt geen versie bij. Zo kan de AI tien standen van RV1 proberen zonder tien versies te maken. Het resultaat noemt altijd wat er tijdelijk anders was.
 
-In de viewer zet je dit aan met **Try**. Boven het schema staat dan wat er niet bewaard is. **Keep** maakt er samen één versie van, **Discard** gooit het weg, en undo haalt alleen het laatste eraf.
+In de viewer is elke wijziging eerst tijdelijk. Ze wordt meteen gemeten, en **Save** maakt er samen één versie van. Zie [architectuur.md](architectuur.md#nog-niet-bewaard).
 
 ### Als een instrument een bron overneemt
 

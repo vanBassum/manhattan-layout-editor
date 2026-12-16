@@ -1,11 +1,15 @@
 import { useParams, useSearchParams } from "react-router"
 
+import type { Change } from "@/drafts/draft"
+import { useDraft } from "@/drafts/useDraft"
 import { useStored } from "@/settings/useStored"
-import type { CircuitEdit } from "@/viewer/edits"
 import type { Selection } from "@/viewer/selection"
 import type { Step } from "@/viewer/Toolbar"
 import { useHistory } from "@/viewer/useDesign"
-import { useDesignChange } from "@/viewer/useDesignChange"
+import { useRestore } from "@/viewer/useRestore"
+
+const noChanges: Change[] = []
+const noStep: Step = { summary: undefined, take: undefined }
 
 /**
  * The project in the address, and the version of it to look at: what every way of looking at it has in common.
@@ -19,22 +23,14 @@ export function useProject() {
     null
   )
   const { data: history, error: historyError } = useHistory(id)
-  const version = Number(search.get("version")) || history?.version
-  const change = useDesignChange(id)
-  const isCurrent = version === history?.version
+  const draft = useDraft(id, history?.version)
+  const restoring = useRestore(id)
 
-  const canStep = history && isCurrent && !change.isPending
-  const stepOf = (
-    kind: "undo" | "redo",
-    to: number | null | undefined,
-    about: number | null | undefined
-  ): Step => ({
-    summary: history?.versions.find(({ number }) => number === about)?.summary,
-    take:
-      canStep && to !== null
-        ? () => change.mutate({ kind, version: history.version })
-        : undefined,
-  })
+  const version = draft.isLoaded
+    ? Number(search.get("version")) || history?.version
+    : undefined
+  // What is not saved is about the current version. An older one shows as it was.
+  const isCurrent = version === history?.version
 
   return {
     id,
@@ -47,21 +43,18 @@ export function useProject() {
       setSearch(number === history?.version ? {} : { version: `${number}` }),
     selection,
     select: (next: Selection | null) => changeSelection(() => next),
-    /** The change that is being made, or that was refused. */
-    change,
-    /** Makes a new version. False when it is refused; why is in the change. */
-    save: (on: number, edits: CircuitEdit[]) =>
-      change.mutateAsync({ kind: "edit", version: on, edits }).then(
-        () => true,
-        () => false
-      ),
+    /** Null when nothing can be changed. */
+    draft: isCurrent ? draft : null,
+    /** What to show on top of the version. */
+    changes: isCurrent ? draft.changes : noChanges,
+    undo: isCurrent ? draft.undo : noStep,
+    redo: isCurrent ? draft.redo : noStep,
+    restoring,
     restore: (number: number) =>
-      change.mutate(
-        { kind: "restore", number, version: history!.version },
+      restoring.mutate(
+        { number, version: history!.version },
         { onSuccess: () => setSearch({}) }
       ),
-    undo: stepOf("undo", history?.undoTo, history?.version),
-    redo: stepOf("redo", history?.redoTo, history?.redoTo),
   }
 }
 

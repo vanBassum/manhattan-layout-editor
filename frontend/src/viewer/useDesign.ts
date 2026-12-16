@@ -1,14 +1,14 @@
-import { useQuery } from "@tanstack/react-query"
+import { queryOptions, useQuery } from "@tanstack/react-query"
 
 import { useApi } from "@/api/ApiContext"
-import { unwrap, type ApiClient } from "@/api/client"
+import { unwrap, type ApiClient, type Schemas } from "@/api/client"
 import { historyKey } from "@/api/queryClient"
+import type { Change } from "@/drafts/draft"
 import { designOfBoard, designOfSchematic, type Side } from "@/viewer/design"
 
 /** The versions of a project, and which one it is at. Read again whenever the project changes. */
-export function useHistory(projectId: string) {
-  const api = useApi()
-  return useQuery({
+export const historyQuery = (api: ApiClient, projectId: string) =>
+  queryOptions({
     queryKey: historyKey(projectId),
     queryFn: ({ signal }) =>
       unwrap(
@@ -18,21 +18,25 @@ export function useHistory(projectId: string) {
         })
       ),
   })
-}
+
+export const useHistory = (projectId: string) =>
+  useQuery(historyQuery(useApi(), projectId))
 
 /**
- * One version of a design. A version never changes, so it is read once. The last one stays in sight until another
- * one is there.
+ * One version of a design with what is not saved on it. A version never changes, so it is read once. The last one
+ * stays in sight until another one is there.
  */
 export function useDesign(
   projectId: string,
   side: Side,
-  version: number | undefined
+  version: number | undefined,
+  changes: Change[]
 ) {
   const api = useApi()
   return useQuery({
-    queryKey: ["design", projectId, side, version],
-    queryFn: ({ signal }) => readDesign(api, projectId, side, version!, signal),
+    queryKey: ["design", projectId, side, version, changes],
+    queryFn: ({ signal }) =>
+      readDesign(api, projectId, side, { version: version!, changes }, signal),
     enabled: version !== undefined,
     staleTime: Infinity,
     placeholderData: (previous, query) =>
@@ -46,21 +50,18 @@ async function readDesign(
   api: ApiClient,
   id: string,
   side: Side,
-  version: number,
+  body: Schemas["DraftRequest"],
   signal: AbortSignal
 ) {
-  const request = { params: { path: { id }, query: { version } }, signal }
-  return side === "schematic"
-    ? designOfSchematic(
-        ...(await Promise.all([
-          unwrap(api.GET("/api/projects/{id}/schematic", request)),
-          unwrap(api.GET("/api/projects/{id}/schematic/drawing", request)),
-        ]))
-      )
-    : designOfBoard(
-        ...(await Promise.all([
-          unwrap(api.GET("/api/projects/{id}/board", request)),
-          unwrap(api.GET("/api/projects/{id}/board/drawing", request)),
-        ]))
-      )
+  const request = { params: { path: { id } }, body, signal }
+  if (side === "schematic") {
+    const { schematic, drawing } = await unwrap(
+      api.POST("/api/projects/{id}/draft/schematic", request)
+    )
+    return designOfSchematic(schematic, drawing)
+  }
+  const { board, drawing } = await unwrap(
+    api.POST("/api/projects/{id}/draft/board", request)
+  )
+  return designOfBoard(board, drawing)
 }

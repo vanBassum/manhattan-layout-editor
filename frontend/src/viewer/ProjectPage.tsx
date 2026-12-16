@@ -14,16 +14,9 @@ import { useProject } from "@/viewer/useProject"
 /** One project: its drawing with everything around it. The address says which side and which version. */
 export function ProjectPage({ side }: { side: Side }) {
   const project = useProject()
-  const { history, version, isCurrent, change, select } = project
-  const { data: design, error } = useDesign(project.id, side, version)
+  const { history, version, changes, draft, select } = project
+  const { data: design, error } = useDesign(project.id, side, version, changes)
   const selected = design ? findSelected(design, project.selection) : null
-
-  function setValue(reference: string, value: string) {
-    // Based on the version that is on the screen: that is the one the user looked at.
-    void project.save(design!.status.version, [
-      { type: "set_value", reference, value },
-    ])
-  }
 
   return (
     <ProjectFrame
@@ -50,7 +43,7 @@ export function ProjectPage({ side }: { side: Side }) {
                 design={design}
                 selected={selected}
                 onSelect={select}
-                onSetValue={isCurrent && !change.isPending ? setValue : null}
+                draft={draft}
               />
               <NetsSection
                 nets={design.nets}

@@ -209,35 +209,38 @@ public sealed class DesignEndpointsTests(PostgresFixture postgres)
             new { type = "set_island", net = "IN", rects = new[] { new[] { 0, 0, 10, 10 } } },
             new { type = "move_part", reference = "R1", x = 10, y = 5 });
 
-        var schematic = await ItemsAsync("/schematic/drawing");
+        var schematic = await ItemsAsync("schematic");
         Assert.Contains("""wire R1.2 [[[12,10],[18,10]]]""", schematic);
         Assert.Contains("mutedText R1 10k", schematic);
         Assert.Contains("netName IN IN", schematic);
 
         // A lead belongs to its part and is on a net.
-        var board = await ItemsAsync("/board/drawing");
+        var board = await ItemsAsync("board");
         Assert.Contains("lead R1 IN [[[6.85,5],[5,5]]]", board.Select(item => item.Replace("[4.92,5]", "[5,5]", StringComparison.Ordinal)));
         Assert.Contains("copperText IN IN", board);
         Assert.Contains(board, item => item.StartsWith("copper IN [[[", StringComparison.Ordinal));
 
         // What can be hidden says with what; a wire always shows.
-        Assert.Equal(["netNames", "references", "values"], await LayersAsync("/schematic/drawing"));
-        Assert.Equal(["components", "copper", "leads", "netNames", "references", "values"], await LayersAsync("/board/drawing"));
+        Assert.Equal(["netNames", "references", "values"], await LayersAsync("schematic"));
+        Assert.Equal(["components", "copper", "leads", "netNames", "references", "values"], await LayersAsync("board"));
 
         // An older version has its own drawing.
-        Assert.Empty(await ItemsAsync("/schematic/drawing?version=1"));
+        Assert.Empty(await ItemsAsync("schematic", version: 1));
 
-        async Task<IEnumerable<string>> LayersAsync(string path) =>
-            (await project.GetAsync(path)).GetProperty("items").EnumerateArray()
+        async Task<JsonElement> DrawAsync(string side, int? version = null) =>
+            (await project.SendAsync($"/draft/{side}", new { version, changes = Array.Empty<object>() })).GetProperty("drawing");
+
+        async Task<IEnumerable<string>> LayersAsync(string side) =>
+            (await DrawAsync(side)).GetProperty("items").EnumerateArray()
                 .Select(item => item.GetProperty("layer").GetString())
                 .OfType<string>()
                 .Distinct()
                 .Order(StringComparer.Ordinal);
 
         // Per item its colour, part, net and what is drawn.
-        async Task<List<string>> ItemsAsync(string path) =>
+        async Task<List<string>> ItemsAsync(string side, int? version = null) =>
         [
-            .. (await project.GetAsync(path)).GetProperty("items").EnumerateArray().Select(item => string.Join(
+            .. (await DrawAsync(side, version)).GetProperty("items").EnumerateArray().Select(item => string.Join(
                 ' ',
                 new[] { "ink", "stroke", "fill", "part", "net", "text", "lines" }
                     .Select(name => item.TryGetProperty(name, out var value) ? value.ToString() : "")
