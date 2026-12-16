@@ -2,7 +2,7 @@ import { useCallback } from "react"
 
 import { useProjects } from "@/projects/useProjects"
 import { useStored } from "@/settings/useStored"
-import { views } from "@/shell/views"
+import { useCurrentView, views } from "@/shell/views"
 
 const none: string[] = []
 
@@ -11,9 +11,10 @@ interface Visit {
   view: string
 }
 
-/** The projects with a tab, in the order in which they were opened, and which of them was in view last. */
+/** The projects with a tab, in the order in which they were opened, and which of them is the active one. */
 export function useOpenProjects() {
   const { data: projects } = useProjects()
+  const current = useCurrentView()
   const [ids, changeIds] = useStored("open-projects", none)
   const [last, changeLast] = useStored<Visit | null>("last-visit", null)
 
@@ -43,6 +44,8 @@ export function useOpenProjects() {
     tabs,
     /** Undefined as long as there is none. */
     lastAddress: lastTab && `/projects/${lastTab.id}/${view}`,
+    /** The one on the screen. On a page that is not about a project, such as the settings, the last one stays active. */
+    active: current ?? (lastTab && { projectId: lastTab.id, view }),
     visit,
     close,
   }

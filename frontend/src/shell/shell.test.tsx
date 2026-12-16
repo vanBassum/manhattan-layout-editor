@@ -136,6 +136,30 @@ test("closing the settings goes back to where somebody was", async () => {
   expect(address()).toBe("/projects/p2/board")
 })
 
+test("the project stays open behind the settings", async () => {
+  localStorage.setItem("manhattan.open-projects", '["p1","p2"]')
+  open("/projects/p2/board")
+  await user.click(await screen.findByRole("link", { name: "Settings" }))
+
+  expect(screen.getByRole("link", { current: true })).toHaveTextContent(
+    "Amplifier"
+  )
+  await user.click(screen.getByRole("link", { name: "PCB" }))
+  expect(address()).toBe("/projects/p2/board")
+})
+
+test("a project that is closed from the settings stays closed", async () => {
+  localStorage.setItem("manhattan.open-projects", '["p1","p2"]')
+  open("/projects/p2/board")
+  await user.click(await screen.findByRole("link", { name: "Settings" }))
+
+  await user.click(screen.getByRole("button", { name: "Close Amplifier" }))
+  expect(address()).toBe("/settings")
+  await user.click(screen.getByRole("button", { name: "Close settings" }))
+  expect(address()).toBe("/projects/p1/board")
+  expect(tabs()).toEqual(["Divider"])
+})
+
 test("tabs that do not fit go together in one, but never the active one", () => {
   const all = ["a", "b", "c", "d"].map((id) => ({ id }))
   const divide = (active: string, room: number) =>

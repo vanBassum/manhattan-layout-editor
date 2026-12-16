@@ -1,7 +1,7 @@
 import { ChevronDown, CircuitBoard, X } from "lucide-react"
 import { cn } from "cn"
 import { useEffect, useRef } from "react"
-import { Link, useNavigate } from "react-router"
+import { Link, useLocation, useNavigate } from "react-router"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -22,24 +22,29 @@ export function ProjectTabs() {
   const list = useRef<HTMLElement>(null)
   const size = useElementSize(list)
   const navigate = useNavigate()
-  const { tabs = [], visit, close } = useOpenProjects()
+  const { pathname } = useLocation()
+  const { tabs = [], active, visit, close } = useOpenProjects()
   const current = useCurrentView()
-  const activeId = current?.projectId
+  const { projectId: shownId, view: shownView } = current ?? {}
+  const activeId = active?.projectId
   // Another project opens in the view this one is in.
-  const view = current?.view ?? views[0].path
+  const view = active?.view ?? views[0].path
   const addressOf = (id: string) => `/projects/${id}/${view}`
 
   useEffect(() => {
-    if (activeId) {
-      visit(activeId, view)
+    if (shownId && shownView) {
+      visit(shownId, shownView)
     }
-  }, [activeId, view, visit])
+  }, [shownId, shownView, visit])
 
   const room = size ? Math.max(1, Math.floor(size.width / tabWidth)) : 1
   const [shown, rest] = divideTabs(tabs, activeId, room)
 
   function closeTab(id: string) {
-    if (id === activeId) {
+    if (id === activeId && !current) {
+      // This page stays, but does not lead back to the closed project any more.
+      void navigate(pathname, { replace: true, state: null })
+    } else if (id === activeId) {
       const next = neighbourOf(tabs, id)
       void navigate(next ? addressOf(next.id) : "/")
     }
@@ -62,7 +67,7 @@ export function ProjectTabs() {
         >
           <Link
             to={addressOf(id)}
-            aria-current={id === activeId ? "page" : undefined}
+            aria-current={id === activeId && (current ? "page" : "true")}
             className="flex h-full min-w-0 items-center gap-2 rounded-md pr-1 pl-3 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             <CircuitBoard className="size-3.5 shrink-0" />
