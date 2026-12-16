@@ -1,79 +1,87 @@
-import { memo, useRef, useState } from "react"
+import { memo, type CSSProperties, type RefObject } from "react"
 
 import { DrawingLayer } from "@/viewer/canvas/DrawingLayer"
+import { Grid } from "@/viewer/canvas/Grid"
 import { PinLayer } from "@/viewer/canvas/PinLayer"
-import { useElementSize } from "@/viewer/canvas/useElementSize"
+import { Rulers } from "@/viewer/canvas/Rulers"
 import { useGestures } from "@/viewer/canvas/useGestures"
-import { fitTo, zoomAt, type Viewport } from "@/viewer/canvas/viewport"
-import { ZoomControls } from "@/viewer/canvas/ZoomControls"
+import type { View } from "@/viewer/canvas/useView"
 import type { Design, DesignPart, Side } from "@/viewer/design"
+import { isSolid, viewOfLayer, type LayerViews } from "@/viewer/layers"
 import type { Selected, Selection } from "@/viewer/selection"
 
 interface Props {
+  svg: RefObject<SVGSVGElement | null>
   side: Side
-  /** Undefined while it is loading. Where the user was looking is kept. */
+  /** Undefined while it is loading. */
   design: Design | undefined
+  view: View | null
+  layers: LayerViews
+  linesPerMajor: number
   selected: Selected | null
   onSelect: (selection: Selection | null) => void
 }
 
 /** The drawing, to move around in and to pick things from. */
-export function DesignCanvas({ side, design, selected, onSelect }: Props) {
-  const svg = useRef<SVGSVGElement>(null)
-  const size = useElementSize(svg)
-
-  // Each side has its own place. Without one the whole drawing is in view, also when it grows.
-  const [views, setViews] = useState<Partial<Record<Side, Viewport>>>({})
-  const fitted = design && size && fitTo(design.drawing.bounds, size)
-  const view = views[side] ?? fitted
-
-  const move = (update: (view: Viewport) => Viewport) =>
-    setViews((current) => {
-      const from = current[side] ?? fitted
-      return from ? { ...current, [side]: update(from) } : current
-    })
-  const gestures = useGestures(svg, move, (target) =>
-    onSelect(selectionAt(target))
+export function DesignCanvas({
+  svg,
+  side,
+  design,
+  view,
+  layers,
+  linesPerMajor,
+  selected,
+  onSelect,
+}: Props) {
+  const gestures = useGestures(
+    svg,
+    (update) => view?.move(update),
+    (target) => onSelect(selectionAt(target))
   )
-  const zoom = (factor: number) =>
-    move((from) =>
-      zoomAt(from, { x: size!.width / 2, y: size!.height / 2 }, factor)
-    )
+  const grid = viewOfLayer(layers, "grid")
+  const bodyText = isSolid(viewOfLayer(layers, "components"))
+    ? undefined
+    : "var(--foreground)"
 
   return (
-    <div className="relative size-full">
-      <svg
-        ref={svg}
-        role="group"
-        aria-label={side === "schematic" ? "Schematic" : "Board"}
-        className="size-full touch-none font-medium select-none"
-        {...gestures}
-      >
-        {design && view && (
-          <g
-            data-testid="view"
-            transform={`translate(${view.x} ${view.y}) scale(${view.scale})`}
-          >
-            <PartAreas parts={design.parts} />
-            <DrawingLayer
-              items={design.drawing.items}
-              part={selected?.part?.reference ?? null}
-              net={selected?.net ?? null}
-            />
-            <PinLayer
-              parts={design.parts}
-              net={selected?.net ?? null}
-              pin={selected?.pin ?? null}
-            />
-          </g>
-        )}
-      </svg>
-      <ZoomControls
-        onZoomIn={() => zoom(1.4)}
-        onZoomOut={() => zoom(1 / 1.4)}
-        onFit={() => setViews((current) => ({ ...current, [side]: undefined }))}
-      />
-    </div>
+    <svg
+      ref={svg}
+      role="group"
+      aria-label={side === "schematic" ? "Schematic" : "PCB"}
+      className="size-full touch-none font-medium select-none"
+      {...gestures}
+    >
+      {view && grid.isVisible && (
+        <Grid
+          view={view.view}
+          size={view.size}
+          linesPerMajor={linesPerMajor}
+          hasAxes={side === "board"}
+          opacity={grid.opacity}
+        />
+      )}
+      {view && design && (
+        <g
+          data-testid="view"
+          style={{ "--body-text": bodyText } as CSSProperties}
+          transform={`translate(${view.view.x} ${view.view.y}) scale(${view.view.scale})`}
+        >
+          <PartAreas parts={design.parts} />
+          <DrawingLayer
+            items={design.drawing.items}
+            layers={layers}
+            part={selected?.part?.reference ?? null}
+            net={selected?.net ?? null}
+          />
+          <PinLayer
+            parts={design.parts}
+            net={selected?.net ?? null}
+            pin={selected?.pin ?? null}
+          />
+        </g>
+      )}
+      {view && side === "board" && <Rulers view={view.view} size={view.size} />}
+    </svg>
   )
 }
 

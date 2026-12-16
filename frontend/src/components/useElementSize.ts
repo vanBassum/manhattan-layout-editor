@@ -1,6 +1,9 @@
 import { useEffect, useState, type RefObject } from "react"
 
-import type { Size } from "@/viewer/canvas/viewport"
+export interface Size {
+  width: number
+  height: number
+}
 
 /** The size of an element, also when it changes. Null until it is known. */
 export function useElementSize(ref: RefObject<Element | null>): Size | null {

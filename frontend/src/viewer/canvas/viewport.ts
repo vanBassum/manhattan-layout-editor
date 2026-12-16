@@ -1,13 +1,10 @@
+import type { Size } from "@/components/useElementSize"
+
 /** Where a drawing is on the screen: a point p of it is at p × scale + (x, y), in pixels. */
 export interface Viewport {
   x: number
   y: number
   scale: number
-}
-
-export interface Size {
-  width: number
-  height: number
 }
 
 export interface ScreenPoint {
@@ -38,6 +35,26 @@ export function fitTo(bounds: number[], size: Size): Viewport {
     scale,
   }
 }
+
+/** What somebody looks at: this point [x, y] of the drawing in the middle. It holds for a screen of any size. */
+export interface Place {
+  center: number[]
+  scale: number
+}
+
+export const placeOf = (view: Viewport, size: Size): Place => ({
+  center: [
+    (size.width / 2 - view.x) / view.scale,
+    (size.height / 2 - view.y) / view.scale,
+  ],
+  scale: view.scale,
+})
+
+export const viewOf = ({ center, scale }: Place, size: Size): Viewport => ({
+  x: size.width / 2 - center[0] * scale,
+  y: size.height / 2 - center[1] * scale,
+  scale,
+})
 
 /** Larger or smaller, with what is at the point staying there. */
 export function zoomAt(

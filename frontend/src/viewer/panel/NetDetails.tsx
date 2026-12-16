@@ -1,23 +1,22 @@
 import type { DesignNet } from "@/viewer/design"
 import { ListButton } from "@/viewer/panel/ListButton"
-import { Section } from "@/viewer/panel/Section"
-import { SelectionHeader } from "@/viewer/panel/SelectionHeader"
 import type { Selection } from "@/viewer/selection"
 
 interface Props {
   net: DesignNet
-  onSelect: (selection: Selection | null) => void
+  onSelect: (selection: Selection) => void
 }
 
 export function NetDetails({ net, onSelect }: Props) {
   return (
     <>
-      <SelectionHeader
-        name={net.name}
-        description="Net"
-        onClear={() => onSelect(null)}
-      />
-      <Section title="Pins">
+      <p className="truncate font-semibold">{net.name}</p>
+      <p className="pb-2 text-muted-foreground">
+        {net.pins.length === 1
+          ? "Net with 1 pin"
+          : `Net with ${net.pins.length} pins`}
+      </p>
+      <div className="-mx-1.5 grid grid-cols-3">
         {net.pins.map(({ part, pin }) => (
           <ListButton
             key={`${part}.${pin}`}
@@ -26,7 +25,7 @@ export function NetDetails({ net, onSelect }: Props) {
             {part}.{pin}
           </ListButton>
         ))}
-      </Section>
+      </div>
     </>
   )
 }

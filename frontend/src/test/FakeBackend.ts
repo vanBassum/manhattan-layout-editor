@@ -4,14 +4,17 @@ import type { Schemas } from "@/api/client"
 
 type Values = Record<string, string>
 
+interface Project {
+  id: string
+  name: string
+}
+
 interface Version {
   number: number
   parent: number | null
   summary: string
   values: Values
 }
-
-const projectId = "p1"
 
 /** IN – R1 – OUT – R2 – GND. Each part is 4 wide, from pin to pin. */
 const parts = [
@@ -20,7 +23,7 @@ const parts = [
 ]
 
 /**
- * Enough of the backend for one project with two resistors: versions, values, and the stream of changes. And for one
+ * Enough of the backend for a design with two resistors: versions, values, and the stream of changes. And for one
  * AI assistant. Its answers have the types of the real one.
  */
 export class FakeBackend {
@@ -30,6 +33,8 @@ export class FakeBackend {
   refusal: string | null = null
   isSignedIn = true
   connections: Schemas["AiConnectionSummary"][] = []
+  /** They all have the same design. */
+  projects = [{ id: "p1", name: "Divider" }]
 
   private readonly versions: Version[] = [
     { number: 1, parent: null, summary: "Draw it", values: values("10k") },
@@ -91,7 +96,7 @@ export class FakeBackend {
 
   private moveTo(number: number) {
     this.current = number
-    this.streams.forEach((stream) => stream.send({ projectId }))
+    this.streams.forEach((stream) => stream.send({ projectId: "p1" }))
   }
 
   private async answer(request: Request): Promise<Response> {
@@ -109,7 +114,22 @@ export class FakeBackend {
     if (access) {
       return access
     }
-    const path = url.pathname.replace(`/api/projects/${projectId}/`, "")
+    if (url.pathname === "/api/projects") {
+      return Response.json(
+        request.method === "POST"
+          ? this.addProject(await request.json())
+          : this.projects.map(summaryOf)
+      )
+    }
+    const [id, ...rest] = url.pathname.replace("/api/projects/", "").split("/")
+    const project = this.projects.find((p) => p.id === id)
+    const path = rest.join("/")
+    if (!project) {
+      return refuse(404, `There is nothing at ${url.pathname}.`)
+    }
+    if (path === "duplicate") {
+      return Response.json(this.addProject(await request.json()))
+    }
     if (request.method === "POST") {
       return this.change(path, await request.json())
     }
@@ -118,7 +138,7 @@ export class FakeBackend {
     )
     switch (path) {
       case "versions":
-        return Response.json(this.history())
+        return Response.json(this.history(project))
       case "schematic":
         return Response.json(schematicOf(shown))
       case "board":
@@ -129,6 +149,12 @@ export class FakeBackend {
       default:
         return refuse(404, `There is nothing at ${path}.`)
     }
+  }
+
+  private addProject({ name }: Schemas["ProjectNameRequest"]) {
+    const project = { id: `p${this.projects.length + 1}`, name }
+    this.projects.push(project)
+    return summaryOf(project)
   }
 
   private answerAccess(method: string, path: string): Response | null {
@@ -186,7 +212,7 @@ export class FakeBackend {
     } else if (path === "undo") {
       this.moveTo(this.design.parent!)
     } else if (path === "redo") {
-      this.moveTo(this.history().redoTo!)
+      this.moveTo(this.redoTo!)
     } else {
       const number = Number(path.split("/")[1])
       this.commit(`Back to version ${number}`, this.versionOf(number).values)
@@ -194,14 +220,18 @@ export class FakeBackend {
     return Response.json(statusOf(this.design))
   }
 
-  private history(): Schemas["ProjectHistory"] {
+  private get redoTo() {
     const made = this.versions.filter((v) => v.parent === this.current)
+    return made.at(-1)?.number ?? null
+  }
+
+  private history(project: Project): Schemas["ProjectHistory"] {
     return {
-      projectId,
-      project: "Divider",
+      projectId: project.id,
+      project: project.name,
       version: this.current,
       undoTo: this.design.parent,
-      redoTo: made.at(-1)?.number ?? null,
+      redoTo: this.redoTo,
       versions: this.versions
         .map(({ number, parent, summary }) => ({
           number,
@@ -241,8 +271,15 @@ function values(r1: string): Values {
 const refuse = (status: number, detail: string) =>
   Response.json({ status, detail }, { status })
 
+const summaryOf = ({ id, name }: Project): Schemas["ProjectSummary"] => ({
+  id,
+  name,
+  createdAt: "2026-12-16T12:00:00Z",
+  version: 1,
+})
+
 const statusOf = (version: Version): Schemas["DesignStatus"] => ({
-  projectId,
+  projectId: "p1",
   project: "Divider",
   version: version.number,
   summary: version.summary,
@@ -298,7 +335,10 @@ const boardOf = (version: Version): Schemas["BoardView"] => ({
       status: "connected" as const,
     })),
   })),
-  islands: [],
+  islands: [
+    { net: "IN", rects: [[0, 0, 8, 10]], plane: false, pins: [] },
+    { net: "OUT", rects: [[8, 0, 12.5, 10]], plane: false, pins: [] },
+  ],
   partsNotOnBoard: [],
 })
 
@@ -310,6 +350,7 @@ const drawingOf = (version: Version): Schemas["DrawingView"] => ({
       type: "path",
       part: null,
       net: "OUT",
+      layer: null,
       lines: [
         [
           [12, 5],
@@ -321,10 +362,33 @@ const drawingOf = (version: Version): Schemas["DrawingView"] => ({
       stroke: "wire",
       strokeWidth: 0.1,
     },
+    {
+      type: "text",
+      part: null,
+      net: "OUT",
+      layer: "netNames",
+      position: [15, 4.5],
+      text: "OUT",
+      size: 0.6,
+      ink: "netName",
+      anchor: "middle",
+    },
+    ...parts.map(({ reference, x }) => ({
+      type: "circle" as const,
+      part: reference,
+      net: null,
+      layer: "components" as const,
+      center: [x, 5],
+      radius: 1,
+      fill: null,
+      stroke: "symbol" as const,
+      strokeWidth: 0.1,
+    })),
     ...parts.map(({ reference, x }) => ({
       type: "text" as const,
       part: reference,
       net: null,
+      layer: "references" as const,
       position: [x, 4],
       text: `${reference} ${version.values[reference]}`,
       size: 0.6,

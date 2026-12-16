@@ -21,3 +21,19 @@ export function useCreateProject() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: projectsKey }),
   })
 }
+
+/** Makes a new project of how this one is now. */
+export function useDuplicateProject(id: string) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (name: string) =>
+      unwrap(
+        api.POST("/api/projects/{id}/duplicate", {
+          params: { path: { id } },
+          body: { name },
+        })
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectsKey }),
+  })
+}

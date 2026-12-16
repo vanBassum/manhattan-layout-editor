@@ -3,13 +3,26 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
 
-/* Follows the computer: there is no switch. */
-@custom-variant dark (@media (prefers-color-scheme: dark));
+/* The data-theme of the page is "light" or "dark", or "system" to follow the computer. */
+@custom-variant dark {
+  &:where([data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where([data-theme="system"] *) {
+      @slot;
+    }
+  }
+}
 
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: "Inter Variable", sans-serif;
   --color-selection: var(--selection);
+  --color-canvas: var(--canvas);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-destructive-soft: var(--destructive-soft);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -37,52 +50,41 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Every colour has a light and a dark side; color-scheme says which one counts. */
 :root {
   color-scheme: light dark;
-  --selection: oklch(0.55 0.22 264);
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --radius: 0.625rem;
+  --background: light-dark(#eef0f3, #131518);
+  --foreground: light-dark(#1f2328, #e3e6ea);
+  --card: light-dark(#ffffff, #1c1f24);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: light-dark(#3b5bdb, #5b7cfa);
+  --primary-foreground: #ffffff;
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --muted: light-dark(#f3f4f7, #252930);
+  --muted-foreground: light-dark(#626b75, #9aa3ad);
+  --accent: light-dark(#e7ecfd, #232f52);
+  --accent-foreground: light-dark(#3b5bdb, #9db1ff);
+  --good: light-dark(#23713a, #51cf66);
+  --good-soft: light-dark(#e6f4ea, #1d3324);
+  --destructive: light-dark(#c90f0f, #ff6b6b);
+  --destructive-soft: light-dark(#fde8e8, #3d1f1f);
+  --border: light-dark(#dde1e6, #30353d);
+  --input: light-dark(#c7cdd4, #434a54);
+  --ring: var(--primary);
+  --canvas: light-dark(#ffffff, #16181c);
+  --selection: light-dark(#2f6bff, #7ea0ff);
+  --radius: 0.5rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --selection: oklch(0.72 0.16 258);
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-  }
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 @layer base {

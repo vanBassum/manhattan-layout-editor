@@ -32,7 +32,7 @@ export function ValueField({ label, value, onSave }: Props) {
   }
 
   return (
-    <form onSubmit={submit} className="flex gap-1 px-1">
+    <form onSubmit={submit} className="flex gap-1">
       <Input
         aria-label={label}
         value={text}

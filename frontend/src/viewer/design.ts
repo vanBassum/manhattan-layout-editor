@@ -9,6 +9,15 @@ export interface Design {
   parts: DesignPart[]
   nets: DesignNet[]
   partsNotOnBoard: string[]
+  /** Null for a schematic. */
+  board: BoardFacts | null
+}
+
+/** In mm. */
+export interface BoardFacts {
+  isolation: number
+  /** Of everything with copper together: width and height. Null without copper. */
+  size: [number, number] | null
 }
 
 export interface DesignPart {
@@ -18,6 +27,8 @@ export interface DesignPart {
   footprint: string | null
   /** The space of a symbol, [x, y, width, height]. A part on the board is as large as its body. */
   area: number[] | null
+  /** Where it lies on the board, in mm and degrees. Null in a schematic. */
+  placement: { x: number; y: number; rotation: number } | null
   pins: DesignPin[]
 }
 
@@ -46,6 +57,7 @@ export function designOfSchematic(
     value: part.value,
     footprint: part.footprint,
     area: part.area,
+    placement: null,
     pins: part.pins.map((pin) => ({
       number: pin.number,
       name: pin.name,
@@ -60,6 +72,7 @@ export function designOfSchematic(
     parts,
     nets: netsOf(parts, drawing),
     partsNotOnBoard: [],
+    board: null,
   }
 }
 
@@ -73,6 +86,7 @@ export function designOfBoard(
     value: part.value,
     footprint: part.footprint,
     area: null,
+    placement: { x: part.x, y: part.y, rotation: part.rotation },
     pins: part.leads.map((lead) => ({
       number: lead.pin,
       name: lead.name,
@@ -87,7 +101,19 @@ export function designOfBoard(
     parts,
     nets: netsOf(parts, drawing),
     partsNotOnBoard: view.partsNotOnBoard,
+    board: { isolation: view.isolation, size: sizeOf(view.islands) },
   }
+}
+
+function sizeOf(islands: Schemas["BoardIsland"][]): [number, number] | null {
+  const rects = islands.flatMap((island) => island.rects)
+  if (rects.length === 0) {
+    return null
+  }
+  const spread = (from: number, length: number) =>
+    Math.max(...rects.map((rect) => rect[from] + rect[length])) -
+    Math.min(...rects.map((rect) => rect[from]))
+  return [spread(0, 2), spread(1, 3)]
 }
 
 const byName = new Intl.Collator("en", { numeric: true }).compare

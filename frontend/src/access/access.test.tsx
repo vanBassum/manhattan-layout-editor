@@ -80,7 +80,8 @@ test("the login does not repeat what somebody put in its address", async () => {
 
 test("signing out goes on to the provider, and does not sign in again", async () => {
   open("/")
-  await user.click(await screen.findByRole("button", { name: "Sign out" }))
+  await user.click(await screen.findByRole("button", { name: "Menu" }))
+  await user.click(await screen.findByRole("menuitem", { name: /Sign out/ }))
   expect(await screen.findByText("You are signed out.")).toBeVisible()
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
   expect(vi.mocked(leaveFor).mock.calls).toEqual([
@@ -139,7 +140,10 @@ test("a connection can be taken away", async () => {
     },
   ]
   open("/")
-  await user.click(await screen.findByRole("button", { name: "AI assistants" }))
+  await user.click(await screen.findByRole("button", { name: "Menu" }))
+  await user.click(
+    await screen.findByRole("menuitem", { name: "AI assistants" })
+  )
   await user.click(
     await screen.findByRole("button", { name: "Disconnect Claude" })
   )

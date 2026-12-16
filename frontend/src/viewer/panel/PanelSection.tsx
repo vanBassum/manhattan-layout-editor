@@ -1,0 +1,42 @@
+import { Collapsible } from "@base-ui/react/collapsible"
+import { ChevronDown } from "lucide-react"
+import type { ReactNode } from "react"
+
+import { useStored } from "@/settings/useStored"
+
+interface Props {
+  /** Under this name the browser remembers whether it is open. */
+  id: string
+  title: string
+  /** What is in it in one word or number, also to see when it is closed. */
+  badge?: ReactNode
+  isOpenAtFirst?: boolean
+  children: ReactNode
+}
+
+/** A part of a panel that can be closed. */
+export function PanelSection({
+  id,
+  title,
+  badge,
+  isOpenAtFirst = true,
+  children,
+}: Props) {
+  const [isOpen, changeIsOpen] = useStored(`section.${id}`, isOpenAtFirst)
+  return (
+    <Collapsible.Root
+      open={isOpen}
+      onOpenChange={(open) => changeIsOpen(() => open)}
+      className="border-b text-[13px]"
+    >
+      <h3>
+        <Collapsible.Trigger className="group flex min-h-9 w-full items-center gap-1 px-3 text-left font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset">
+          <ChevronDown className="size-3.5 shrink-0 -rotate-90 text-muted-foreground group-data-panel-open:rotate-0" />
+          <span className="flex-1">{title}</span>
+          {badge}
+        </Collapsible.Trigger>
+      </h3>
+      <Collapsible.Panel className="px-3.5 pb-3">{children}</Collapsible.Panel>
+    </Collapsible.Root>
+  )
+}

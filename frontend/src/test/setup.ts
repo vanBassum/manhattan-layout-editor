@@ -2,7 +2,10 @@ import "@testing-library/jest-dom/vitest"
 import { cleanup, configure } from "@testing-library/react"
 import { afterEach } from "vitest"
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+})
 
 // The page is long; the message itself says what was not found.
 configure({ getElementError: (message) => new Error(message ?? "") })

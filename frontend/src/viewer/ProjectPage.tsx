@@ -1,27 +1,32 @@
-import { useState } from "react"
 import { Link, useParams, useSearchParams } from "react-router"
 
 import { ApiError } from "@/api/client"
-import { DesignCanvas } from "@/viewer/canvas/DesignCanvas"
+import { useStored } from "@/settings/useStored"
 import type { Side } from "@/viewer/design"
+import { DrawingArea } from "@/viewer/DrawingArea"
 import { ErrorBar } from "@/viewer/ErrorBar"
 import { OldVersionBar } from "@/viewer/OldVersionBar"
-import { DetailsPanel } from "@/viewer/panel/DetailsPanel"
-import { HistoryList } from "@/viewer/panel/HistoryList"
-import { countProblems, ProblemList } from "@/viewer/panel/ProblemList"
-import { SidePanel, type PanelTab } from "@/viewer/panel/SidePanel"
-import { ProjectHeader } from "@/viewer/ProjectHeader"
+import { BoardSection } from "@/viewer/panel/BoardSection"
+import { CheckSection } from "@/viewer/panel/CheckSection"
+import { HistorySection } from "@/viewer/panel/HistorySection"
+import { NetsSection } from "@/viewer/panel/NetsSection"
+import { PartsPanel } from "@/viewer/panel/PartsPanel"
+import { SelectionSection } from "@/viewer/panel/SelectionSection"
+import { SidePanel } from "@/viewer/panel/SidePanel"
 import { findSelected, type Selection } from "@/viewer/selection"
+import type { Step } from "@/viewer/Toolbar"
 import { useDesign, useHistory } from "@/viewer/useDesign"
 import { useDesignChange } from "@/viewer/useDesignChange"
-import { useShortcuts } from "@/viewer/useShortcuts"
 
 /** One project: its drawing with everything around it. The address says which side and which version. */
 export function ProjectPage({ side }: { side: Side }) {
   const projectId = useParams().projectId!
   const [search, setSearch] = useSearchParams()
-  const [selection, setSelection] = useState<Selection | null>(null)
-  const [tab, setTab] = useState<PanelTab>("details")
+  const [selection, changeSelection] = useStored<Selection | null>(
+    `selection.${projectId}.${side}`,
+    null
+  )
+  const select = (next: Selection | null) => changeSelection(() => next)
 
   const { data: history, error: historyError } = useHistory(projectId)
   const asked = Number(search.get("version")) || history?.version
@@ -31,12 +36,6 @@ export function ProjectPage({ side }: { side: Side }) {
   const isCurrent = asked === history?.version
   const selected = design ? findSelected(design, selection) : null
 
-  function select(next: Selection | null) {
-    setSelection(next)
-    if (next) {
-      setTab("details")
-    }
-  }
   function show(version: number) {
     setSearch(version === history?.version ? {} : { version: `${version}` })
   }
@@ -48,15 +47,19 @@ export function ProjectPage({ side }: { side: Side }) {
   }
 
   const canStep = history && isCurrent && !change.isPending
-  const undo =
-    canStep && history.undoTo !== null
-      ? () => change.mutate({ kind: "undo", version: history.version })
-      : undefined
-  const redo =
-    canStep && history.redoTo !== null
-      ? () => change.mutate({ kind: "redo", version: history.version })
-      : undefined
-  useShortcuts({ undo, redo, escape: () => setSelection(null) })
+  const stepOf = (
+    kind: "undo" | "redo",
+    to: number | null | undefined,
+    about: number | null | undefined
+  ): Step => ({
+    summary: history?.versions.find(({ number }) => number === about)?.summary,
+    take:
+      canStep && to !== null
+        ? () => change.mutate({ kind, version: history.version })
+        : undefined,
+  })
+  const undo = stepOf("undo", history?.undoTo, history?.version)
+  const redo = stepOf("redo", history?.redoTo, history?.redoTo)
 
   // A backend that is away for a moment is no reason to take away what is on the screen.
   const isGone = historyError instanceof ApiError && historyError.isRefusal
@@ -74,63 +77,69 @@ export function ProjectPage({ side }: { side: Side }) {
   }
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="flex h-full flex-col gap-2 p-2 md:flex-row">
       <title>{history?.project}</title>
-      <ProjectHeader side={side} history={history} undo={undo} redo={redo} />
-      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <main className="relative min-h-0 flex-1">
-          <DesignCanvas
-            side={side}
-            design={design}
-            selected={selected}
-            onSelect={select}
+      <DrawingArea
+        projectId={projectId}
+        side={side}
+        design={design}
+        selected={selected}
+        onSelect={select}
+        undo={undo}
+        redo={redo}
+      >
+        {history && !isCurrent && asked !== undefined && (
+          <OldVersionBar
+            version={asked}
+            isPending={change.isPending}
+            onLeave={() => show(history.version)}
+            onRestore={() =>
+              change.mutate(
+                {
+                  kind: "restore",
+                  number: asked,
+                  version: history.version,
+                },
+                { onSuccess: () => setSearch({}) }
+              )
+            }
           />
-          {/* On top of the drawing, so that it stays where it is. */}
-          <div className="absolute inset-x-0 top-0 bg-background">
-            {history && !isCurrent && asked !== undefined && (
-              <OldVersionBar
-                version={asked}
-                isPending={change.isPending}
-                onLeave={() => show(history.version)}
-                onRestore={() =>
-                  change.mutate(
-                    {
-                      kind: "restore",
-                      number: asked,
-                      version: history.version,
-                    },
-                    { onSuccess: () => setSearch({}) }
-                  )
-                }
-              />
-            )}
-            {designError && <ErrorBar message={designError.message} />}
-            {change.error && (
-              <ErrorBar message={change.error.message} onClose={change.reset} />
-            )}
-          </div>
-        </main>
+        )}
+        {designError && <ErrorBar message={designError.message} />}
+        {change.error && (
+          <ErrorBar message={change.error.message} onClose={change.reset} />
+        )}
+      </DrawingArea>
+      {/* Columns on both sides of the drawing; on a phone together in one that scrolls, under it. */}
+      <div className="flex h-2/5 shrink-0 flex-col gap-2 overflow-y-auto md:contents">
         <SidePanel
-          tab={tab}
-          onTab={setTab}
-          problemCount={design ? countProblems(design.status) : 0}
-          details={
-            design && (
-              <DetailsPanel
+          side="right"
+          title={side === "schematic" ? "Schematic" : "PCB"}
+          initialWidth={320}
+        >
+          {design && (
+            <>
+              <SelectionSection
+                side={side}
                 design={design}
                 selected={selected}
                 onSelect={select}
                 onSetValue={isCurrent && !change.isPending ? setValue : null}
               />
-            )
-          }
-          problems={design && <ProblemList status={design.status} />}
-          history={
-            history && (
-              <HistoryList history={history} shown={asked} onShow={show} />
-            )
-          }
-        />
+              <NetsSection
+                nets={design.nets}
+                selected={selected}
+                onSelect={select}
+              />
+              {design.board && <BoardSection {...design.board} />}
+              <CheckSection side={side} status={design.status} />
+            </>
+          )}
+          {history && (
+            <HistorySection history={history} shown={asked} onShow={show} />
+          )}
+        </SidePanel>
+        <PartsPanel design={design} selected={selected} onSelect={select} />
       </div>
     </div>
   )

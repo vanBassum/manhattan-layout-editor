@@ -2,61 +2,86 @@ import { memo } from "react"
 
 import type { Schemas } from "@/api/client"
 import { colorOf } from "@/viewer/canvas/inks"
+import { isSolid, viewOfLayer, type LayerViews } from "@/viewer/layers"
 
 type Item = Schemas["DrawnItem"]
 
 interface Props {
   items: Item[]
-  /** Everything that does not belong to this part or net steps back. Both null: everything is equally clear. */
+  layers: LayerViews
+  /** The part with a line around it. */
   part: string | null
+  /** Everything that is not on this net, or of the part, steps back. */
   net: string | null
 }
 
 /** The drawing as the backend made it. It does not change by zooming, so it is not drawn again for that. */
 export const DrawingLayer = memo(function DrawingLayer({
   items,
+  layers,
   part,
   net,
 }: Props) {
-  const highlighting = part !== null || net !== null
-  return items.map((item, index) => (
-    <DrawnItem
-      key={index}
-      item={item}
-      dimmed={
-        highlighting &&
-        !(part !== null && item.part === part) &&
-        !(net !== null && item.net === net)
-      }
-    />
-  ))
+  return items.map((item, index) => {
+    const layer = viewOfLayer(layers, item.layer)
+    if (!layer.isVisible) {
+      return null
+    }
+    const isSelected = part !== null && item.part === part
+    const isDimmed = net !== null && item.net !== net && !isSelected
+    return (
+      <DrawnItem
+        key={index}
+        item={item}
+        isSelected={isSelected}
+        opacity={layer.opacity * (isDimmed ? dimmed : 1)}
+        isClickable={
+          (item.part !== null || item.net !== null) && isSolid(layer)
+        }
+      />
+    )
+  })
 })
+
+const dimmed = 0.18
 
 const DrawnItem = memo(function DrawnItem({
   item,
-  dimmed,
+  isSelected,
+  opacity,
+  isClickable,
 }: {
   item: Item
-  dimmed: boolean
+  isSelected: boolean
+  opacity: number
+  isClickable: boolean
 }) {
   return (
     <g
       data-part={item.part ?? undefined}
       data-net={item.net ?? undefined}
-      className={
-        item.part === null && item.net === null
-          ? "pointer-events-none"
-          : "cursor-pointer"
-      }
-      opacity={dimmed ? 0.18 : undefined}
+      className={isClickable ? "cursor-pointer" : "pointer-events-none"}
+      opacity={opacity < 1 ? opacity : undefined}
     >
       {item.part === null && item.net !== null && <title>{item.net}</title>}
-      <Shape item={item} />
+      <Shape item={item} isSelected={isSelected} />
     </g>
   )
 })
 
-function Shape({ item }: { item: Item }) {
+/** The outline of what is selected stands out on a board too, where that is a hairline. */
+const selectedWidth = 0.15
+
+function Shape({ item, isSelected }: { item: Item; isSelected: boolean }) {
+  const outline =
+    item.type !== "text" && item.stroke
+      ? isSelected
+        ? {
+            stroke: "var(--selection)",
+            strokeWidth: Math.max(selectedWidth, item.strokeWidth),
+          }
+        : { stroke: colorOf(item.stroke), strokeWidth: item.strokeWidth }
+      : undefined
   switch (item.type) {
     case "path": {
       const path = pathOf(item)
@@ -66,8 +91,7 @@ function Shape({ item }: { item: Item }) {
             d={path}
             fill={colorOf(item.fill)}
             fillRule="evenodd"
-            stroke={colorOf(item.stroke)}
-            strokeWidth={item.strokeWidth}
+            {...outline}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -82,8 +106,7 @@ function Shape({ item }: { item: Item }) {
           cy={item.center[1]}
           r={item.radius}
           fill={colorOf(item.fill)}
-          stroke={colorOf(item.stroke)}
-          strokeWidth={item.strokeWidth}
+          {...outline}
         />
       )
     case "text":
