@@ -13,7 +13,7 @@ Dit document beschrijft de opzet en wat daarvan al werkt. De oude browser-editor
 | 3 | Versies per project, MCP-server, screenshots | Klaar |
 | 4 | Viewer voor schema en print, met live updates | Klaar |
 | 5 | Inloggen via Authentik, ook voor AI-assistenten | Klaar |
-| 6 | Online op de eigen server | Volgende |
+| 6 | Online op de eigen server: https://manhattan.vanbassum.com | Klaar |
 
 Een AI-assistent kan een volledig ontwerp maken en bekijken. In de viewer kijk je live mee, licht je onderdelen en netten uit, pas je waarden aan en ga je terug in de geschiedenis.
 

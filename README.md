@@ -7,6 +7,8 @@ its MCP server, and gets them back as data and as pictures. The viewer in the br
 board, and follows along while the assistant works. The design, the conventions and what comes next are in
 [docs/architectuur.md](docs/architectuur.md) (Dutch).
 
+It runs at https://manhattan.vanbassum.com, for its owner only.
+
 ## Run locally
 
 Needs Docker, the .NET 10 SDK, Node 22 and pnpm.
