@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "manhattan": {
-      "command": "npx",
-      "args": ["-y", "github:vanBassum/manhattan-layout-editor#editor-v1"]
-    }
-  }
-}
