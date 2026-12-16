@@ -1,5 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useNavigate } from "react-router"
+import {
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 
 import { leaveFor } from "@/access/leave"
 import { useApi } from "@/api/ApiContext"
@@ -25,19 +29,28 @@ export function useMe() {
   })
 }
 
+const signOutKey = ["sign-out"]
+
+/** Where somebody comes after signing out. It does not go on to the login by itself. */
+export const signedOutPage = "/login?signedOut"
+
 export function useSignOut() {
   const api = useApi()
-  const navigate = useNavigate()
   return useMutation({
+    mutationKey: signOutKey,
     mutationFn: () => unwrap(api.POST("/api/auth/logout")),
-    onSuccess: ({ continueAt }) => {
-      const signedOut = "/login?signedOut"
-      // First away from the pages that need a session: they would notice that it ended, and sign in again.
-      void navigate(signedOut)
-      leaveFor(continueAt ?? signedOut)
-    },
+    onSuccess: ({ continueAt }) => leaveFor(continueAt ?? signedOutPage),
   })
 }
+
+/** Whether somebody asked to sign out, so that the end of the session is no surprise. */
+export const useIsSigningOut = () =>
+  useMutationState({
+    filters: {
+      mutationKey: signOutKey,
+      predicate: ({ state }) => state.status !== "error",
+    },
+  }).length > 0
 
 export function useAiClient(id: string) {
   const api = useApi()

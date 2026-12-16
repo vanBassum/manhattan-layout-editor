@@ -78,17 +78,24 @@ test("the login does not repeat what somebody put in its address", async () => {
   await wentTo("sign in for /")
 })
 
-test("signing out goes on to the provider, and does not sign in again", async () => {
-  open("/")
-  await user.click(await screen.findByRole("button", { name: "Account" }))
-  expect(await screen.findByText("owner@example.com")).toBeVisible()
-  await user.click(screen.getByRole("menuitem", { name: "Sign out" }))
-  expect(await screen.findByText("You are signed out.")).toBeVisible()
-  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
-  expect(vi.mocked(leaveFor).mock.calls).toEqual([
-    ["https://login.test/end-session"],
-  ])
-})
+test.each([
+  ["before", 0],
+  ["after", 20],
+])(
+  "signing out does not sign in again, when the session ends %s the answer",
+  async (_, delay) => {
+    backend.signOutDelay = delay
+    open("/")
+    await user.click(await screen.findByRole("button", { name: "Account" }))
+    expect(await screen.findByText("owner@example.com")).toBeVisible()
+    await user.click(screen.getByRole("menuitem", { name: "Sign out" }))
+    expect(await screen.findByText("You are signed out.")).toBeVisible()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(vi.mocked(leaveFor).mock.calls).toEqual([
+      ["https://login.test/end-session"],
+    ])
+  }
+)
 
 const request = {
   response_type: "code",

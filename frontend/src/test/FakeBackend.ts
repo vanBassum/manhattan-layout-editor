@@ -32,6 +32,8 @@ export class FakeBackend {
   /** The message with which the next change is refused. */
   refusal: string | null = null
   isSignedIn = true
+  /** How long after signing out the session is gone, in ms. With 0 that is before the answer. */
+  signOutDelay = 0
   connections: Schemas["AiConnectionSummary"][] = []
   /** They all have the same design. */
   projects = [{ id: "p1", name: "Divider" }]
@@ -166,7 +168,11 @@ export class FakeBackend {
         } satisfies Schemas["Me"])
       case "POST /api/auth/logout":
         // The stream breaks off when the browser leaves the page.
-        setTimeout(() => this.endSession())
+        if (this.signOutDelay > 0) {
+          setTimeout(() => this.endSession(), this.signOutDelay)
+        } else {
+          this.endSession()
+        }
         return Response.json({
           continueAt: "https://login.test/end-session",
         } satisfies Schemas["SignedOut"])
