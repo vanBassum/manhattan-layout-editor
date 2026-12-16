@@ -53,6 +53,7 @@ jobs:
         run: pnpm api:generate && git diff --exit-code src/api/schema.ts
       - run: pnpm lint
       - run: pnpm build
+      - run: pnpm test
 
   image:
     runs-on: ubuntu-latest

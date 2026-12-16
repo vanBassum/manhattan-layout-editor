@@ -1,0 +1,282 @@
+import { vi } from "vitest"
+
+import type { Schemas } from "@/api/client"
+
+type Values = Record<string, string>
+
+interface Version {
+  number: number
+  parent: number | null
+  summary: string
+  values: Values
+}
+
+const projectId = "p1"
+
+/** IN – R1 – OUT – R2 – GND. Each part is 4 wide, from pin to pin. */
+const parts = [
+  { reference: "R1", x: 10, nets: ["IN", "OUT"] },
+  { reference: "R2", x: 20, nets: ["OUT", "GND"] },
+]
+
+/**
+ * Enough of the backend for one project with two resistors: versions, values, and the stream of changes. Its answers
+ * have the types of the real one.
+ */
+export class FakeBackend {
+  /** Every change that was asked for: the last part of its address, and what was sent. */
+  readonly changes: { path: string; body: unknown }[] = []
+  /** The message with which the next change is refused. */
+  refusal: string | null = null
+
+  private readonly versions: Version[] = [
+    { number: 1, parent: null, summary: "Draw it", values: values("10k") },
+  ]
+  private current = 1
+  private readonly streams = new Set<FakeEventSource>()
+
+  constructor() {
+    const { streams } = this
+    vi.stubGlobal("fetch", (request: Request) => this.answer(request))
+    vi.stubGlobal(
+      "EventSource",
+      class extends FakeEventSource {
+        constructor() {
+          super()
+          streams.add(this)
+          queueMicrotask(() => this.send({ projectId: null }))
+        }
+      }
+    )
+  }
+
+  /** Somebody else changes R1. */
+  setR1(value: string) {
+    this.commit(`R1 is ${value}`, { ...this.design.values, R1: value })
+  }
+
+  /** The streams end, as when the backend starts again. */
+  disconnect() {
+    const open = [...this.streams]
+    this.streams.clear()
+    open.forEach((stream) => stream.fail())
+  }
+
+  private get design() {
+    return this.versionOf(this.current)
+  }
+
+  private versionOf(number: number) {
+    return this.versions.find((version) => version.number === number)!
+  }
+
+  private commit(summary: string, newValues: Values) {
+    const number = this.versions.length + 1
+    this.versions.push({
+      number,
+      parent: this.current,
+      summary,
+      values: newValues,
+    })
+    this.moveTo(number)
+  }
+
+  private moveTo(number: number) {
+    this.current = number
+    this.streams.forEach((stream) => stream.send({ projectId }))
+  }
+
+  private async answer(request: Request): Promise<Response> {
+    const url = new URL(request.url)
+    const path = url.pathname.replace(`/api/projects/${projectId}/`, "")
+    if (request.method === "POST") {
+      return this.change(path, await request.json())
+    }
+    const shown = this.versionOf(
+      Number(url.searchParams.get("version") ?? this.current)
+    )
+    switch (path) {
+      case "versions":
+        return Response.json(this.history())
+      case "schematic":
+        return Response.json(schematicOf(shown))
+      case "board":
+        return Response.json(boardOf(shown))
+      case "schematic/drawing":
+      case "board/drawing":
+        return Response.json(drawingOf(shown))
+      default:
+        return refuse(404, `There is nothing at ${path}.`)
+    }
+  }
+
+  private change(
+    path: string,
+    body: Schemas["EditRequest"] | Schemas["VersionRequest"]
+  ): Response {
+    this.changes.push({ path, body })
+    if (this.refusal) {
+      const message = this.refusal
+      this.refusal = null
+      return refuse(400, message)
+    }
+    if (body.version !== this.current) {
+      return refuse(409, `It is at version ${this.current}.`)
+    }
+    if ("edits" in body) {
+      const edits = body.edits as Schemas["DesignEditSetValue"][]
+      const changed = edits.map((edit) => [edit.reference, edit.value])
+      this.commit(body.summary, {
+        ...this.design.values,
+        ...Object.fromEntries(changed),
+      })
+    } else if (path === "undo") {
+      this.moveTo(this.design.parent!)
+    } else if (path === "redo") {
+      this.moveTo(this.history().redoTo!)
+    } else {
+      const number = Number(path.split("/")[1])
+      this.commit(`Back to version ${number}`, this.versionOf(number).values)
+    }
+    return Response.json(statusOf(this.design))
+  }
+
+  private history(): Schemas["ProjectHistory"] {
+    const made = this.versions.filter((v) => v.parent === this.current)
+    return {
+      projectId,
+      project: "Divider",
+      version: this.current,
+      undoTo: this.design.parent,
+      redoTo: made.at(-1)?.number ?? null,
+      versions: this.versions
+        .map(({ number, parent, summary }) => ({
+          number,
+          parent,
+          summary,
+          createdAt: "2026-12-16T12:00:00Z",
+        }))
+        .reverse(),
+    }
+  }
+}
+
+class FakeEventSource {
+  static readonly CLOSED = 2
+  readyState = 1
+  onmessage: ((event: { data: string }) => void) | null = null
+  onerror: (() => void) | null = null
+
+  send(change: Schemas["ProjectChanged"]) {
+    this.onmessage?.({ data: JSON.stringify(change) })
+  }
+
+  fail() {
+    this.readyState = FakeEventSource.CLOSED
+    this.onerror?.()
+  }
+
+  close() {
+    this.onmessage = null
+  }
+}
+
+function values(r1: string): Values {
+  return { R1: r1, R2: "1k" }
+}
+
+const refuse = (status: number, detail: string) =>
+  Response.json({ status, detail }, { status })
+
+const statusOf = (version: Version): Schemas["DesignStatus"] => ({
+  projectId,
+  project: "Divider",
+  version: version.number,
+  summary: version.summary,
+  schematicProblems: [],
+  boardProblems: ["R2.2 does not reach the copper of GND."],
+  pinsToUpdate: [],
+})
+
+const schematicOf = (version: Version): Schemas["SchematicView"] => ({
+  status: statusOf(version),
+  parts: parts.map(({ reference, x, nets }) => ({
+    reference,
+    component: "resistor",
+    value: version.values[reference],
+    x,
+    y: 5,
+    rotation: 0,
+    mirrored: false,
+    area: [x - 2, 4, 4, 2],
+    footprint: "1206",
+    pins: nets.map((net, k) => ({
+      number: `${k + 1}`,
+      name: null,
+      x: x - 2 + 4 * k,
+      y: 5,
+      net,
+      noConnect: null,
+    })),
+  })),
+  wires: [],
+  labels: [],
+})
+
+const boardOf = (version: Version): Schemas["BoardView"] => ({
+  status: statusOf(version),
+  isolation: 0.5,
+  parts: parts.map(({ reference, x, nets }) => ({
+    reference,
+    component: "resistor",
+    value: version.values[reference],
+    footprint: "1206",
+    x,
+    y: 5,
+    rotation: 0,
+    body: [],
+    maxLeadLength: 5,
+    leads: nets.map((net, k) => ({
+      pin: `${k + 1}`,
+      name: null,
+      net,
+      from: [x - 1 + 2 * k, 5],
+      to: [x - 2 + 4 * k, 5],
+      status: "connected" as const,
+    })),
+  })),
+  islands: [],
+  partsNotOnBoard: [],
+})
+
+const drawingOf = (version: Version): Schemas["DrawingView"] => ({
+  // Every version is a bit larger than the one before.
+  bounds: [6, 2, 18 + version.number, 6],
+  items: [
+    {
+      type: "path",
+      part: null,
+      net: "OUT",
+      lines: [
+        [
+          [12, 5],
+          [18, 5],
+        ],
+      ],
+      closed: false,
+      fill: null,
+      stroke: "wire",
+      strokeWidth: 0.1,
+    },
+    ...parts.map(({ reference, x }) => ({
+      type: "text" as const,
+      part: reference,
+      net: null,
+      position: [x, 4],
+      text: `${reference} ${version.values[reference]}`,
+      size: 0.6,
+      ink: "text" as const,
+      anchor: "start" as const,
+    })),
+  ],
+})

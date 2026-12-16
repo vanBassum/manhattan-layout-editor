@@ -2,8 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { useApi } from "@/api/ApiContext"
 import { unwrap } from "@/api/client"
-
-const projectsKey = ["projects"]
+import { projectsKey } from "@/api/queryClient"
 
 export function useProjects() {
   const api = useApi()

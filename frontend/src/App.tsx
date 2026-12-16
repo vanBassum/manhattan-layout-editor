@@ -1,12 +1,21 @@
-import { CreateProjectForm } from "@/projects/CreateProjectForm"
-import { ProjectList } from "@/projects/ProjectList"
+import { Navigate, Route, Routes } from "react-router"
+
+import { ProjectsPage } from "@/projects/ProjectsPage"
+import { ProjectPage } from "@/viewer/ProjectPage"
 
 export function App() {
   return (
-    <main className="mx-auto max-w-xl space-y-4 p-6">
-      <h1 className="text-lg font-semibold">Projects</h1>
-      <CreateProjectForm />
-      <ProjectList />
-    </main>
+    <Routes>
+      <Route path="/" element={<ProjectsPage />} />
+      <Route
+        path="/projects/:projectId/schematic"
+        element={<ProjectPage side="schematic" />}
+      />
+      <Route
+        path="/projects/:projectId/board"
+        element={<ProjectPage side="board" />}
+      />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   )
 }

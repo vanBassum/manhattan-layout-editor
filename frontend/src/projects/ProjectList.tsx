@@ -1,3 +1,5 @@
+import { Link } from "react-router"
+
 import { useProjects } from "@/projects/useProjects"
 
 const createdFormat = new Intl.DateTimeFormat(undefined, {
@@ -24,19 +26,21 @@ export function ProjectList() {
   return (
     <ul className="divide-y rounded-lg border">
       {projects.map((project) => (
-        <li
-          key={project.id}
-          className="flex items-baseline justify-between gap-4 px-3 py-2"
-        >
-          <span className="min-w-0 truncate text-sm font-medium">
-            {project.name}
-          </span>
-          <time
-            dateTime={project.createdAt}
-            className="shrink-0 text-xs text-muted-foreground"
+        <li key={project.id}>
+          <Link
+            to={`/projects/${project.id}/schematic`}
+            className="flex items-baseline justify-between gap-4 px-3 py-2 outline-none hover:bg-muted focus-visible:bg-muted"
           >
-            {createdFormat.format(new Date(project.createdAt))}
-          </time>
+            <span className="min-w-0 truncate text-sm font-medium">
+              {project.name}
+            </span>
+            <time
+              dateTime={project.createdAt}
+              className="shrink-0 text-xs text-muted-foreground"
+            >
+              {createdFormat.format(new Date(project.createdAt))}
+            </time>
+          </Link>
         </li>
       ))}
     </ul>

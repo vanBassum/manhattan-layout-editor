@@ -14,6 +14,20 @@ export function createApiClient() {
 
 export type ApiClient = ReturnType<typeof createApiClient>
 
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+
+  /** The backend understood and said no. Asking again gives the same answer. */
+  get isRefusal() {
+    return this.status < 500
+  }
+}
+
 /** The data of an answer, or an error with the message of the backend. */
 export async function unwrap<T>(
   request: Promise<{
@@ -24,8 +38,10 @@ export async function unwrap<T>(
 ): Promise<T> {
   const { data, error, response } = await request
   if (!response.ok || data === undefined) {
-    throw new Error(
-      error?.detail ?? `The server answered with an error (${response.status}).`
+    throw new ApiError(
+      error?.detail ??
+        `The server answered with an error (${response.status}).`,
+      response.status
     )
   }
   return data
