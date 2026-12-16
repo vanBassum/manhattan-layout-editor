@@ -8,7 +8,7 @@ namespace Manhattan.Application.Projects;
 /// Every change to a design goes through here, whoever makes it. A change names the version it is based on and is refused
 /// when that is no longer the current one, so nobody overwrites work they have not seen.
 /// </summary>
-public sealed class ProjectEditor(IProjectRepository projects, TimeProvider clock)
+public sealed class ProjectEditor(IProjectRepository projects, ProjectChanges changes, TimeProvider clock)
 {
     /// <summary>Makes all edits as one version, or none of them.</summary>
     /// <param name="version">The version the edits are based on.</param>
@@ -75,6 +75,8 @@ public sealed class ProjectEditor(IProjectRepository projects, TimeProvider cloc
             throw await ConflictAsync(
                 await projects.GetAsync(project.Id, cancellationToken), basedOn, cancellationToken);
         }
+
+        changes.Publish(project.Id);
     }
 
     private async Task<VersionConflictException> ConflictAsync(Project project, int basedOn, CancellationToken cancellationToken)

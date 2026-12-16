@@ -60,7 +60,10 @@ public sealed class Connectivity
     }
 
     /// <summary>The net the wire is on; null when it reaches no label and at most one pin.</summary>
-    public string? NetOf(Wire wire) => _netByGroup.GetValueOrDefault(GroupOf(wire.Start));
+    public string? NetOf(Wire wire) => NetAt(wire.Start);
+
+    /// <summary>The net of whatever connects at the point; null when that is nothing, or on no net.</summary>
+    public string? NetAt(GridPoint point) => _netByGroup.GetValueOrDefault(GroupOf(point));
 
     /// <summary>The point that stands for everything that touches <paramref name="point"/>, directly or through wires.</summary>
     internal GridPoint GroupOf(GridPoint point) => _touching.GroupOf(point);

@@ -5,7 +5,7 @@ using Manhattan.Domain.Projects;
 namespace Manhattan.Application.Projects;
 
 /// <summary>The projects as a whole: starting, copying, renaming and throwing away.</summary>
-public sealed class ProjectCatalog(IProjectRepository projects, TimeProvider clock)
+public sealed class ProjectCatalog(IProjectRepository projects, ProjectChanges changes, TimeProvider clock)
 {
     /// <summary>The id of the project that somebody means by its name or id, among those in use or those in the bin.</summary>
     public async Task<Guid> FindAsync(string nameOrId, bool deleted, CancellationToken cancellationToken)
@@ -61,6 +61,7 @@ public sealed class ProjectCatalog(IProjectRepository projects, TimeProvider clo
         projects.Add(project);
         projects.Add(project.Commit(design, summary, now));
         await projects.TrySaveAsync(cancellationToken);
+        changes.Publish(project.Id);
         return project;
     }
 
@@ -76,6 +77,7 @@ public sealed class ProjectCatalog(IProjectRepository projects, TimeProvider clo
         }
         while (!await projects.TrySaveAsync(cancellationToken));
 
+        changes.Publish(project.Id);
         return project;
     }
 }

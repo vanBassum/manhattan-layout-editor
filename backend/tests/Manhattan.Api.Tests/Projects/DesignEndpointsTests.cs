@@ -29,6 +29,29 @@ public sealed class DesignEndpointsTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task The_history_says_where_undo_and_redo_go()
+    {
+        await using var api = new ApiFactory(postgres);
+        var project = await ProjectClient.CreateAsync(api.CreateClient());
+        async Task<string> StepsAsync()
+        {
+            var history = await project.GetAsync("/versions");
+            return $"{history.GetProperty("undoTo")}<{history.GetProperty("version")}>{history.GetProperty("redoTo")}";
+        }
+
+        Assert.Equal("<1>", await StepsAsync());
+        await project.EditAsync(1, Resistor("R1"));
+        await project.ChangeAsync("/undo", 2);
+        await project.EditAsync(1, Resistor("R2"));
+        Assert.Equal("1<3>", await StepsAsync());
+
+        // Both 2 and 3 were made from 1. The newest counts, as it does for a redo.
+        await project.ChangeAsync("/undo", 3);
+        Assert.Equal("<1>3", await StepsAsync());
+        Assert.Equal(3, (await project.ChangeAsync("/redo", 1)).GetProperty("version").GetInt32());
+    }
+
+    [Fact]
     public async Task One_impossible_edit_leaves_everything_as_it_was()
     {
         await using var api = new ApiFactory(postgres);
@@ -170,6 +193,45 @@ public sealed class DesignEndpointsTests(PostgresFixture postgres)
         Assert.Equal("""{"pin":"2","name":null,"net":"GND","from":[23.15,5],"to":[27,8],"status":"connected"}""", lead.GetRawText());
         var wire = (await project.GetAsync("/schematic")).GetProperty("wires")[0];
         Assert.Equal("""{"net":"R1.2","points":[[12,10],[18,10]]}""", wire.GetRawText());
+    }
+
+    [Fact]
+    public async Task A_drawing_says_what_part_and_net_everything_in_it_shows()
+    {
+        await using var api = new ApiFactory(postgres);
+        var project = await ProjectClient.CreateAsync(api.CreateClient());
+        await project.EditAsync(
+            1,
+            new { type = "add_part", reference = "R1", component = "resistor", value = "10k", x = 10, y = 10, nets = new[] { new { pin = "1", net = "IN" } } },
+            new { type = "add_part", reference = "R2", component = "resistor", x = 20, y = 10 },
+            new { type = "add_wires", wires = new[] { new[] { new[] { 12, 10 }, new[] { 18, 10 } } } },
+            new { type = "update_board" },
+            new { type = "set_island", net = "IN", rects = new[] { new[] { 0, 0, 10, 10 } } },
+            new { type = "move_part", reference = "R1", x = 10, y = 5 });
+
+        var schematic = await ItemsAsync("/schematic/drawing");
+        Assert.Contains("""wire R1.2 [[[12,10],[18,10]]]""", schematic);
+        Assert.Contains("mutedText R1 10k", schematic);
+        Assert.Contains("netName IN IN", schematic);
+
+        // A lead belongs to its part and is on a net.
+        var board = await ItemsAsync("/board/drawing");
+        Assert.Contains("lead R1 IN [[[6.85,5],[5,5]]]", board.Select(item => item.Replace("[4.92,5]", "[5,5]", StringComparison.Ordinal)));
+        Assert.Contains("copperText IN IN", board);
+        Assert.Contains(board, item => item.StartsWith("copper IN [[[", StringComparison.Ordinal));
+
+        // An older version has its own drawing.
+        Assert.Empty(await ItemsAsync("/schematic/drawing?version=1"));
+
+        // Per item its colour, part, net and what is drawn.
+        async Task<List<string>> ItemsAsync(string path) =>
+        [
+            .. (await project.GetAsync(path)).GetProperty("items").EnumerateArray().Select(item => string.Join(
+                ' ',
+                new[] { "ink", "stroke", "fill", "part", "net", "text", "lines" }
+                    .Select(name => item.TryGetProperty(name, out var value) ? value.ToString() : "")
+                    .Where(value => value.Length > 0))),
+        ];
     }
 
     [Theory]

@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Globalization;
 using Manhattan.Domain;
 using Manhattan.Domain.Geometry;
@@ -29,14 +28,14 @@ internal static class Screenshot
     private const double RulerTextPixels = 14;
 
     /// <param name="region">What to show; left out: everything.</param>
-    public static (Drawing Drawing, double Scale) Compose(ImmutableArray<DrawingItem> items, Rect? region)
+    public static (Drawing Drawing, double Scale) Compose(Drawing drawing, Rect? region)
     {
         if (region is { } asked && !(asked is { Width: > 0, Height: > 0 } && double.IsFinite(asked.X + asked.Y + asked.Right + asked.Bottom)))
         {
             throw new DomainException("The region to show needs a width and a height above 0.");
         }
 
-        var shown = region ?? Rect.Around(items.SelectMany(item => item.Extent))?.Inflate(1.5) ?? new Rect(0, 0, 20, 12);
+        var shown = region ?? drawing.Bounds;
         var scale = (MaxPixels - RulerPixels) / Math.Max(shown.Width, shown.Height);
         if (region is null)
         {
@@ -57,7 +56,7 @@ internal static class Screenshot
                 [
                     .. Marks(shown.X, shown.Right, step / 2.0).Select(x => GridLine(new(x, shown.Y), new(x, shown.Bottom), line)),
                     .. Marks(shown.Y, shown.Bottom, step / 2.0).Select(y => GridLine(new(shown.X, y), new(shown.Right, y), line)),
-                    .. items,
+                    .. drawing.Items,
                     Band(bounds with { Height = ruler }),
                     Band(bounds with { Width = ruler }),
                     .. Marks(shown.X, shown.Right, step).Select(x => new TextItem(

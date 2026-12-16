@@ -9,10 +9,21 @@ namespace Manhattan.Application.Drawings;
 /// has to draw lines, circles and texts.
 /// </summary>
 /// <param name="Bounds">The space it takes, in the units of its points.</param>
-public sealed record Drawing(Rect Bounds, ImmutableArray<DrawingItem> Items);
+public sealed record Drawing(Rect Bounds, ImmutableArray<DrawingItem> Items)
+{
+    /// <summary>The items with some room around them.</summary>
+    public static Drawing Of(ImmutableArray<DrawingItem> items) =>
+        new(Rect.Around(items.SelectMany(item => item.Extent))?.Inflate(1.5) ?? new Rect(0, 0, 20, 12), items);
+}
 
 public abstract record DrawingItem
 {
+    /// <summary>The reference of the part it belongs to.</summary>
+    public string? Part { get; init; }
+
+    /// <summary>The net it is on.</summary>
+    public string? Net { get; init; }
+
     /// <summary>Corners of the space it takes.</summary>
     internal abstract IEnumerable<Point> Extent { get; }
 }
@@ -56,6 +67,13 @@ public sealed record TextItem(Point Position, string Text, double Size, Ink Ink,
             return new Rect(left, Position.Y - Size, width, Size * 1.2).Corners;
         }
     }
+}
+
+internal static class DrawingItems
+{
+    /// <summary>Says of all items what part or net they show.</summary>
+    public static IEnumerable<DrawingItem> Showing(this IEnumerable<DrawingItem> items, string? part = null, string? net = null) =>
+        items.Select(item => item with { Part = part ?? item.Part, Net = net ?? item.Net });
 }
 
 /// <summary>What a colour stands for. Which colour that is, is up to what shows the drawing.</summary>

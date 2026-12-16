@@ -24,6 +24,11 @@ public sealed class DesignReader(IProjectRepository projects, IDrawingRenderer r
         return BoardView.Of(DesignStatus.Of(project, loaded), loaded.Design);
     }
 
+    /// <summary>The schematic or the board as what there is to draw: what a screenshot is made of, without coordinates along the edges.</summary>
+    /// <param name="version">Left out: the current one.</param>
+    public async Task<DrawingView> GetDrawingAsync(Guid id, DesignSide side, int? version, CancellationToken cancellationToken) =>
+        DrawingView.Of(Draw((await LoadAsync(id, version, cancellationToken)).Version.Design, side));
+
     /// <summary>A picture of the schematic or the board, with its coordinates along the edges.</summary>
     /// <param name="region">What to show, in grid steps or in mm: [x, y, width, height]. Left out: everything.</param>
     /// <param name="version">Left out: the current one.</param>
@@ -32,17 +37,21 @@ public sealed class DesignReader(IProjectRepository projects, IDrawingRenderer r
         Guid id, DesignSide side, double[]? region, int? version, CancellationToken cancellationToken)
     {
         var design = (await LoadAsync(id, version, cancellationToken)).Version.Design;
-        var (drawing, scale) = Screenshot.Compose(
-            side == DesignSide.Schematic ? SchematicDrawing.Of(design) : BoardDrawing.Of(design),
-            region is null ? null : Numbers.Rect(region));
+        var (drawing, scale) = Screenshot.Compose(Draw(design, side), region is null ? null : Numbers.Rect(region));
         return renderer.RenderPng(drawing, scale);
     }
 
     public async Task<ProjectHistory> GetHistoryAsync(Guid id, CancellationToken cancellationToken)
     {
         var project = await projects.GetAsync(id, cancellationToken);
+        var versions = await projects.ListVersionsAsync(id, cancellationToken);
         return new(
-            project.Id, project.Name.Value, project.CurrentVersion, await projects.ListVersionsAsync(id, cancellationToken));
+            project.Id,
+            project.Name.Value,
+            project.CurrentVersion,
+            versions.Single(version => version.Number == project.CurrentVersion).Parent,
+            Project.RedoTarget(versions.Where(version => version.Parent == project.CurrentVersion).Select(version => version.Number)),
+            versions);
     }
 
     /// <summary>The built-in components, and those of a project when one is given. The project's own come first.</summary>
@@ -66,6 +75,9 @@ public sealed class DesignReader(IProjectRepository projects, IDrawingRenderer r
             ?? throw new NotFoundException($"There is no component \"{component}\"."));
     }
 
+    private static Drawing Draw(Design design, DesignSide side) =>
+        side == DesignSide.Schematic ? SchematicDrawing.Of(design) : BoardDrawing.Of(design);
+
     private async Task<(Project Project, ProjectVersion Version)> LoadAsync(
         Guid id, int? version, CancellationToken cancellationToken)
     {
@@ -75,5 +87,8 @@ public sealed class DesignReader(IProjectRepository projects, IDrawingRenderer r
 }
 
 /// <param name="Version">The current version.</param>
+/// <param name="UndoTo">The version an undo goes to; null when there is nothing to undo.</param>
+/// <param name="RedoTo">The version a redo goes to; null when there is nothing to redo.</param>
 /// <param name="Versions">All versions, the newest first. Those after an undo are still among them.</param>
-public sealed record ProjectHistory(Guid ProjectId, string Project, int Version, IReadOnlyList<VersionSummary> Versions);
+public sealed record ProjectHistory(
+    Guid ProjectId, string Project, int Version, int? UndoTo, int? RedoTo, IReadOnlyList<VersionSummary> Versions);

@@ -5,6 +5,26 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/events": {
+      "get": {
+        "tags": [
+          "Projects"
+        ],
+        "operationId": "ListenToProjects",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SseItemOfProjectChanged"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects": {
       "get": {
         "tags": [
@@ -421,6 +441,124 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BoardView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/schematic/drawing": {
+      "get": {
+        "tags": [
+          "Designs"
+        ],
+        "operationId": "GetSchematicDrawing",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrawingView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/board/drawing": {
+      "get": {
+        "tags": [
+          "Designs"
+        ],
+        "operationId": "GetBoardDrawing",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrawingView"
                 }
               }
             }
@@ -1082,8 +1220,7 @@
             "description": "Parts that are only in the schematic."
           }
         },
-        "additionalProperties": false,
-        "description": "The board as data, in mm."
+        "additionalProperties": false
       },
       "ComponentData": {
         "required": [
@@ -1251,7 +1388,6 @@
             "$ref": "#/components/schemas/DesignEditSetIsolation"
           }
         ],
-        "description": "One edit of a design, as an AI or the viewer asks for it.",
         "discriminator": {
           "propertyName": "type",
           "mapping": {
@@ -1283,7 +1419,8 @@
       },
       "DesignEditAddLabels": {
         "required": [
-          "labels"
+          "labels",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1305,7 +1442,8 @@
       "DesignEditAddPart": {
         "required": [
           "reference",
-          "component"
+          "component",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1370,7 +1508,8 @@
       },
       "DesignEditAddWires": {
         "required": [
-          "wires"
+          "wires",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1393,7 +1532,8 @@
           "reference",
           "pin",
           "x",
-          "y"
+          "y",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1424,7 +1564,8 @@
       },
       "DesignEditDefineComponent": {
         "required": [
-          "component"
+          "component",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1444,7 +1585,8 @@
         "required": [
           "net",
           "dx",
-          "dy"
+          "dy",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1471,7 +1613,8 @@
       },
       "DesignEditMovePart": {
         "required": [
-          "reference"
+          "reference",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1512,7 +1655,8 @@
       },
       "DesignEditMoveSymbols": {
         "required": [
-          "symbols"
+          "symbols",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1538,7 +1682,8 @@
       },
       "DesignEditMoveText": {
         "required": [
-          "reference"
+          "reference",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1571,7 +1716,8 @@
       },
       "DesignEditRemoveLabels": {
         "required": [
-          "positions"
+          "positions",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1591,7 +1737,8 @@
       },
       "DesignEditRemoveParts": {
         "required": [
-          "references"
+          "references",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1612,7 +1759,8 @@
       },
       "DesignEditRemoveWires": {
         "required": [
-          "wires"
+          "wires",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1633,7 +1781,8 @@
       "DesignEditRenamePart": {
         "required": [
           "reference",
-          "newReference"
+          "newReference",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1655,7 +1804,8 @@
       "DesignEditSetComponent": {
         "required": [
           "references",
-          "component"
+          "component",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1681,7 +1831,8 @@
       "DesignEditSetFootprint": {
         "required": [
           "references",
-          "footprint"
+          "footprint",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1710,7 +1861,8 @@
       "DesignEditSetIsland": {
         "required": [
           "net",
-          "rects"
+          "rects",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1740,7 +1892,8 @@
       },
       "DesignEditSetIsolation": {
         "required": [
-          "width"
+          "width",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1760,7 +1913,8 @@
       },
       "DesignEditSetLabels": {
         "required": [
-          "labels"
+          "labels",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1782,7 +1936,8 @@
       "DesignEditSetNoConnects": {
         "required": [
           "reference",
-          "pins"
+          "pins",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1808,7 +1963,8 @@
       "DesignEditSetValue": {
         "required": [
           "reference",
-          "value"
+          "value",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1829,7 +1985,8 @@
       },
       "DesignEditSetWires": {
         "required": [
-          "wires"
+          "wires",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1858,7 +2015,8 @@
       },
       "DesignEditStraightenLeads": {
         "required": [
-          "reference"
+          "reference",
+          "type"
         ],
         "properties": {
           "type": {
@@ -1875,6 +2033,9 @@
         "description": "Puts all leads of a part back to how they leave its package."
       },
       "DesignEditUpdateBoard": {
+        "required": [
+          "type"
+        ],
         "properties": {
           "type": {
             "enum": [
@@ -1936,8 +2097,7 @@
             "description": "The pins that the schematic connects otherwise than the board, until the edit update_board."
           }
         },
-        "additionalProperties": false,
-        "description": "Where a project is after a change, and what is still wrong with its design."
+        "additionalProperties": false
       },
       "Direction": {
         "enum": [
@@ -1946,6 +2106,254 @@
           "left",
           "up"
         ]
+      },
+      "DrawingView": {
+        "required": [
+          "bounds",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "bounds": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DrawnItem"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "DrawnItem": {
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/DrawnItemDrawnPath"
+          },
+          {
+            "$ref": "#/components/schemas/DrawnItemDrawnCircle"
+          },
+          {
+            "$ref": "#/components/schemas/DrawnItemDrawnText"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "path": "#/components/schemas/DrawnItemDrawnPath",
+            "circle": "#/components/schemas/DrawnItemDrawnCircle",
+            "text": "#/components/schemas/DrawnItemDrawnText"
+          }
+        }
+      },
+      "DrawnItemDrawnCircle": {
+        "required": [
+          "center",
+          "radius",
+          "fill",
+          "stroke",
+          "strokeWidth",
+          "part",
+          "net",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "circle"
+            ],
+            "type": "string"
+          },
+          "center": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "radius": {
+            "type": "number",
+            "format": "double"
+          },
+          "fill": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Ink"
+              }
+            ]
+          },
+          "stroke": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Ink"
+              }
+            ]
+          },
+          "strokeWidth": {
+            "type": "number",
+            "format": "double"
+          },
+          "part": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The reference of the part it belongs to."
+          },
+          "net": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The net it is on."
+          }
+        },
+        "additionalProperties": false
+      },
+      "DrawnItemDrawnPath": {
+        "required": [
+          "lines",
+          "closed",
+          "fill",
+          "stroke",
+          "strokeWidth",
+          "part",
+          "net",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "path"
+            ],
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "format": "double"
+                }
+              }
+            }
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "fill": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Ink"
+              }
+            ]
+          },
+          "stroke": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Ink"
+              }
+            ]
+          },
+          "strokeWidth": {
+            "type": "number",
+            "format": "double"
+          },
+          "part": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The reference of the part it belongs to."
+          },
+          "net": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The net it is on."
+          }
+        },
+        "additionalProperties": false
+      },
+      "DrawnItemDrawnText": {
+        "required": [
+          "position",
+          "text",
+          "size",
+          "ink",
+          "anchor",
+          "part",
+          "net",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "text"
+            ],
+            "type": "string"
+          },
+          "position": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "text": {
+            "type": "string"
+          },
+          "size": {
+            "type": "number",
+            "format": "double"
+          },
+          "ink": {
+            "$ref": "#/components/schemas/Ink"
+          },
+          "anchor": {
+            "$ref": "#/components/schemas/TextAnchor"
+          },
+          "part": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The reference of the part it belongs to."
+          },
+          "net": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The net it is on."
+          }
+        },
+        "additionalProperties": false
       },
       "DuplicateProjectRequest": {
         "required": [
@@ -1961,7 +2369,6 @@
               "null",
               "integer"
             ],
-            "description": "Left out: the current one.",
             "format": "int32"
           }
         },
@@ -1977,12 +2384,10 @@
         "properties": {
           "version": {
             "type": "integer",
-            "description": "The version the edits are based on. They are refused when that is no longer the current one.",
             "format": "int32"
           },
           "summary": {
-            "type": "string",
-            "description": "What the edits do, in one line."
+            "type": "string"
           },
           "edits": {
             "type": "array",
@@ -2112,7 +2517,8 @@
       "GraphicDataCircleData": {
         "required": [
           "center",
-          "radius"
+          "radius",
+          "type"
         ],
         "properties": {
           "type": {
@@ -2140,7 +2546,8 @@
       },
       "GraphicDataLineData": {
         "required": [
-          "points"
+          "points",
+          "type"
         ],
         "properties": {
           "type": {
@@ -2164,7 +2571,8 @@
       },
       "GraphicDataPolygonData": {
         "required": [
-          "points"
+          "points",
+          "type"
         ],
         "properties": {
           "type": {
@@ -2186,7 +2594,8 @@
       },
       "GraphicDataRectData": {
         "required": [
-          "rect"
+          "rect",
+          "type"
         ],
         "properties": {
           "type": {
@@ -2212,7 +2621,8 @@
       "GraphicDataTextData": {
         "required": [
           "position",
-          "text"
+          "text",
+          "type"
         ],
         "properties": {
           "type": {
@@ -2237,6 +2647,33 @@
           }
         },
         "additionalProperties": false
+      },
+      "Ink": {
+        "enum": [
+          "background",
+          "grid",
+          "ruler",
+          "rulerText",
+          "text",
+          "mutedText",
+          "symbol",
+          "symbolBody",
+          "wire",
+          "netName",
+          "copper",
+          "planeCopper",
+          "copperText",
+          "lead",
+          "lightBody",
+          "darkBody",
+          "blueBody",
+          "metal",
+          "bodyText",
+          "good",
+          "problem",
+          "unused",
+          null
+        ]
       },
       "LabelData": {
         "required": [
@@ -2307,8 +2744,7 @@
           "trimmer",
           "dip",
           "row"
-        ],
-        "description": "What a package looks like from above."
+        ]
       },
       "PinNet": {
         "required": [
@@ -2366,11 +2802,29 @@
         },
         "additionalProperties": false
       },
+      "ProjectChanged": {
+        "required": [
+          "projectId"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
       "ProjectHistory": {
         "required": [
           "projectId",
           "project",
           "version",
+          "undoTo",
+          "redoTo",
           "versions"
         ],
         "type": "object",
@@ -2384,15 +2838,27 @@
           },
           "version": {
             "type": "integer",
-            "description": "The current version.",
+            "format": "int32"
+          },
+          "undoTo": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "redoTo": {
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "int32"
           },
           "versions": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/VersionSummary"
-            },
-            "description": "All versions, the newest first. Those after an undo are still among them."
+            }
           }
         },
         "additionalProperties": false
@@ -2576,8 +3042,7 @@
             }
           }
         },
-        "additionalProperties": false,
-        "description": "The schematic as data, in grid steps."
+        "additionalProperties": false
       },
       "SchematicWire": {
         "required": [
@@ -2601,6 +3066,34 @@
                 "format": "int32"
               }
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "SseItemOfProjectChanged": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ProjectChanged"
+          },
+          "eventType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "eventId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reconnectionInterval": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "additionalProperties": false
@@ -2662,7 +3155,6 @@
         "properties": {
           "version": {
             "type": "integer",
-            "description": "The version the change is based on. It is refused when that is no longer the current one.",
             "format": "int32"
           }
         },
@@ -2686,12 +3178,10 @@
               "null",
               "integer"
             ],
-            "description": "The version it was made from; null for the first.",
             "format": "int32"
           },
           "summary": {
-            "type": "string",
-            "description": "What changed."
+            "type": "string"
           },
           "createdAt": {
             "type": "string",

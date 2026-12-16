@@ -9,6 +9,7 @@ public static class ApplicationServices
     public static IServiceCollection AddApplication(this IServiceCollection services) =>
         services
             .AddSingleton(TimeProvider.System)
+            .AddSingleton<ProjectChanges>()
             .AddScoped<ProjectCatalog>()
             .AddScoped<ProjectEditor>()
             .AddScoped<DesignReader>();

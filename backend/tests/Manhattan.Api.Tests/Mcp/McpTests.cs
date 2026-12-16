@@ -172,6 +172,35 @@ public sealed class McpTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Who_is_looking_hears_of_every_change()
+    {
+        await using var api = new ApiFactory(postgres);
+        var viewer = api.CreateClient();
+        using var events = new StreamReader(await viewer.GetStreamAsync("/api/events", Token));
+        async Task<string?> NextAsync()
+        {
+            var line = await events.ReadLineAsync(Token).AsTask().WaitAsync(TimeSpan.FromSeconds(10), Token);
+            return line is null || line.StartsWith("data: ", StringComparison.Ordinal) ? line : await NextAsync();
+        }
+
+        Assert.Equal("""data: {"projectId":null}""", await NextAsync());
+
+        await using var mcp = await ConnectAsync(api);
+        var created = await CallAsync(mcp, "create_project", new { name = "Test" });
+        var changed = $$"""data: {"projectId":"{{created.GetProperty("id").GetString()}}"}""";
+        Assert.Equal(changed, await NextAsync());
+
+        // A refused change is not one: what comes next is the undo and the new name, and then of another project.
+        await EditAsync(mcp, 1, new { type = "add_part", reference = "R1", component = "resistor" });
+        Assert.True((await TryAsync(mcp, "undo", new { project = "Test", version = 1 })).IsError);
+        await CallAsync(mcp, "undo", new { project = "Test", version = 2 });
+        await CallAsync(mcp, "rename_project", new { project = "Test", name = "Amp" });
+        await CallAsync(mcp, "create_project", new { name = "Other" });
+        Assert.Equal([changed, changed, changed], [await NextAsync(), await NextAsync(), await NextAsync()]);
+        Assert.NotEqual(changed, await NextAsync());
+    }
+
+    [Fact]
     public async Task Says_which_projects_there_are()
     {
         await using var api = new ApiFactory(postgres);

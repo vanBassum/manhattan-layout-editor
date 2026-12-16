@@ -12,21 +12,21 @@ internal static class BoardDrawing
     private const double OutlineWidth = 0.08;
     private const double LeadEndRadius = 0.5;
 
-    public static ImmutableArray<DrawingItem> Of(Design design)
+    public static Drawing Of(Design design)
     {
         var leads = design.AnalyzeBoard().Leads.ToLookup(lead => lead.Pin.Part);
         var parts = design.Parts.Values.Where(part => part.BoardPlacement is not null).ToList();
-        return
+        return Drawing.Of(
         [
             // The pads lie on top of a plane.
             .. design.Board.Islands.Values.OrderByDescending(island => island.IsPlane)
-                .SelectMany(island => Copper(island, design.Board.Isolation)),
+                .SelectMany(island => Copper(island, design.Board.Isolation).Showing(net: island.Net)),
             .. NetNames(design.Board, parts, leads),
-            .. parts.SelectMany(part => Leads(leads[part.Reference])),
-            .. parts.SelectMany(part => Body(part.BoardPlacement!)),
-            .. parts.SelectMany(part => LeadEnds(part, leads[part.Reference])),
-            .. parts.SelectMany(Text),
-        ];
+            .. parts.SelectMany(part => Leads(leads[part.Reference]).Showing(part.Reference)),
+            .. parts.SelectMany(part => Body(part.BoardPlacement!).Showing(part.Reference)),
+            .. parts.SelectMany(part => LeadEnds(part, leads[part.Reference]).Showing(part.Reference)),
+            .. parts.SelectMany(part => Text(part).Showing(part.Reference)),
+        ]);
     }
 
     private static IEnumerable<DrawingItem> Copper(Island island, double isolation)
@@ -68,13 +68,13 @@ internal static class BoardDrawing
                 })
                 .ToList();
             var spot = corners.Find(corner => !covered.Exists(corner.Overlaps)) is { Width: > 0 } free ? free : corners[0];
-            yield return new TextItem(new(spot.X, spot.Bottom - (size * 0.15)), island.Net, size, Ink.CopperText);
+            yield return new TextItem(new(spot.X, spot.Bottom - (size * 0.15)), island.Net, size, Ink.CopperText) { Net = island.Net };
         }
     }
 
     private static IEnumerable<DrawingItem> Leads(IEnumerable<Lead> leads) =>
         leads.Where(lead => lead.Length > 0)
-            .Select(lead => new PathItem([[lead.Exit, lead.End]]) { Stroke = Ink.Lead, StrokeWidth = 0.4 });
+            .Select(lead => new PathItem([[lead.Exit, lead.End]]) { Stroke = Ink.Lead, StrokeWidth = 0.4, Net = lead.Net });
 
     /// <summary>A dot where each lead ends, in the colour of what it connects to. That of pin 1 is square.</summary>
     private static IEnumerable<DrawingItem> LeadEnds(Part part, IEnumerable<Lead> leads)
@@ -90,8 +90,8 @@ internal static class BoardDrawing
                 _ => Ink.Problem,
             };
             yield return lead.Pin.Number == "1"
-                ? Filled(new Rect(lead.End.X - LeadEndRadius, lead.End.Y - LeadEndRadius, 2 * LeadEndRadius, 2 * LeadEndRadius).Corners, ink)
-                : new CircleItem(lead.End, LeadEndRadius) { Fill = ink };
+                ? Filled(new Rect(lead.End.X - LeadEndRadius, lead.End.Y - LeadEndRadius, 2 * LeadEndRadius, 2 * LeadEndRadius).Corners, ink) with { Net = lead.Net }
+                : new CircleItem(lead.End, LeadEndRadius) { Fill = ink, Net = lead.Net };
 
             if (!showNames)
             {
@@ -102,8 +102,8 @@ internal static class BoardDrawing
             var name = pins.First(pin => pin.Number == lead.Pin.Number).Name ?? lead.Pin.Number;
             var onward = lead.Length > 0 ? (lead.End - lead.Exit) * (1.1 / lead.Length) : new Point(0, 1.1);
             yield return name.Length <= 2
-                ? new TextItem(lead.End + new Point(0, 0.26), name, 0.72, Ink.BodyText, TextAnchor.Middle)
-                : new TextItem(lead.End + onward + new Point(0, 0.3), name, 0.8, Ink.Text, TextAnchor.Middle);
+                ? new TextItem(lead.End + new Point(0, 0.26), name, 0.72, Ink.BodyText, TextAnchor.Middle) { Net = lead.Net }
+                : new TextItem(lead.End + onward + new Point(0, 0.3), name, 0.8, Ink.Text, TextAnchor.Middle) { Net = lead.Net };
         }
     }
 

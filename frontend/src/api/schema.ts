@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListenToProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects": {
         parameters: {
             query?: never;
@@ -94,6 +110,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["GetBoard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/schematic/drawing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSchematicDrawing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/board/drawing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetBoardDrawing"];
         put?: never;
         post?: never;
         delete?: never;
@@ -259,7 +307,6 @@ export interface components {
             maxLeadLength: number;
             leads: components["schemas"]["BoardLead"][];
         };
-        /** @description The board as data, in mm. */
         BoardView: {
             status: components["schemas"]["DesignStatus"];
             /**
@@ -300,18 +347,17 @@ export interface components {
             /** @description The way the wire leaves the symbol. */
             direction: components["schemas"]["Direction"];
         };
-        /** @description One edit of a design, as an AI or the viewer asks for it. */
         DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"];
         /** @description Puts more net labels in the schematic. */
         DesignEditAddLabels: {
             /** @enum {string} */
-            type?: "add_labels";
+            type: "add_labels";
             labels: components["schemas"]["LabelData"][];
         };
         /** @description Adds a part to the schematic, and to the board in a free spot. The board connects it at the next update_board. */
         DesignEditAddPart: {
             /** @enum {string} */
-            type?: "add_part";
+            type: "add_part";
             /** @description A new reference, such as "R5". */
             reference: string;
             /** @description The id of a component, from list_components or a define_component before this. */
@@ -340,14 +386,14 @@ export interface components {
         /** @description Draws more wires. */
         DesignEditAddWires: {
             /** @enum {string} */
-            type?: "add_wires";
+            type: "add_wires";
             /** @description Each wire is a list of points [[x, y], [x, y], ...] in grid steps, with every step horizontal or vertical. A wire connects at its ends and to whatever ends on it; wires that only cross do not connect. */
             wires: unknown[];
         };
         /** @description Bends a lead so that it ends at this point of the board. The lead runs straight from the body of the part to there. */
         DesignEditBendLead: {
             /** @enum {string} */
-            type?: "bend_lead";
+            type: "bend_lead";
             reference: string;
             /** @description The pin number. */
             pin: string;
@@ -362,13 +408,13 @@ export interface components {
         /** @description Adds a component to this design, or changes it here and in every part that is one. For what list_components does not have. get_component gives an existing one in this form, to start from. */
         DesignEditDefineComponent: {
             /** @enum {string} */
-            type?: "define_component";
+            type: "define_component";
             component: components["schemas"]["ComponentData"];
         };
         /** @description Moves the whole island of a net. */
         DesignEditMoveIsland: {
             /** @enum {string} */
-            type?: "move_island";
+            type: "move_island";
             net: string;
             /**
              * Format: double
@@ -381,7 +427,7 @@ export interface components {
         /** @description Moves or turns a part on the board. Bent leads go along. */
         DesignEditMovePart: {
             /** @enum {string} */
-            type?: "move_part";
+            type: "move_part";
             reference: string;
             /**
              * Format: double
@@ -399,7 +445,7 @@ export interface components {
         /** @description Moves and turns symbols in the schematic. The wires go along and no connection changes; it is refused when there is no room for that. */
         DesignEditMoveSymbols: {
             /** @enum {string} */
-            type?: "move_symbols";
+            type: "move_symbols";
             /** @description The symbols to move, all at once. */
             symbols: components["schemas"]["SymbolPlace"][];
             /** @description True leaves the wires where they are, to draw them again with set_wires. Connections then do change. */
@@ -408,7 +454,7 @@ export interface components {
         /** @description Moves the reference and value of a part in the schematic, when they are in the way of something. */
         DesignEditMoveText: {
             /** @enum {string} */
-            type?: "move_text";
+            type: "move_text";
             reference: string;
             /**
              * Format: double
@@ -421,34 +467,34 @@ export interface components {
         /** @description Removes the net labels at these points. */
         DesignEditRemoveLabels: {
             /** @enum {string} */
-            type?: "remove_labels";
+            type: "remove_labels";
             /** @description Each [x, y], in grid steps. */
             positions: unknown[];
         };
         /** @description Removes parts from the schematic and the board. Wires stay where they are. */
         DesignEditRemoveParts: {
             /** @enum {string} */
-            type?: "remove_parts";
+            type: "remove_parts";
             references: string[];
         };
         /** @description Removes wires. */
         DesignEditRemoveWires: {
             /** @enum {string} */
-            type?: "remove_wires";
+            type: "remove_wires";
             /** @description The wires to remove, from end to end, exactly as get_schematic gives them. */
             wires: unknown[];
         };
         /** @description Gives a part another reference. Everything else about it stays. */
         DesignEditRenamePart: {
             /** @enum {string} */
-            type?: "rename_part";
+            type: "rename_part";
             reference: string;
             newReference: string;
         };
         /** @description Makes parts another kind of component, for example a transistor with its pins in another order. Wires do not move, so check the nets afterwards. */
         DesignEditSetComponent: {
             /** @enum {string} */
-            type?: "set_component";
+            type: "set_component";
             references: string[];
             /** @description The id of a component, as for add_part. */
             component: string;
@@ -456,7 +502,7 @@ export interface components {
         /** @description Builds parts in another package. Their leads are straightened; their place on the board stays. */
         DesignEditSetFootprint: {
             /** @enum {string} */
-            type?: "set_footprint";
+            type: "set_footprint";
             references: string[];
             /** @description The name of a footprint that their component has, or null to take them off the board: they are then only in the schematic. */
             footprint: null | string;
@@ -464,7 +510,7 @@ export interface components {
         /** @description Gives a net this copper instead of what it has. Let islands of different nets share an edge: the cut runs along it. They must not overlap. */
         DesignEditSetIsland: {
             /** @enum {string} */
-            type?: "set_island";
+            type: "set_island";
             net: string;
             /** @description The rectangles [x, y, width, height] in mm, with x and y the top left corner. Together they are the island, so they have to touch or overlap over more than the isolation width. */
             rects: unknown[];
@@ -474,7 +520,7 @@ export interface components {
         /** @description Sets the width of the cut between islands, for the whole board. */
         DesignEditSetIsolation: {
             /** @enum {string} */
-            type?: "set_isolation";
+            type: "set_isolation";
             /**
              * Format: double
              * @description In mm, such as 0.4. Half of it comes off every edge of an island.
@@ -484,13 +530,13 @@ export interface components {
         /** @description Replaces all net labels of the schematic. */
         DesignEditSetLabels: {
             /** @enum {string} */
-            type?: "set_labels";
+            type: "set_labels";
             labels: components["schemas"]["LabelData"][];
         };
         /** @description Says which pins of a part are left unconnected on purpose. They get a cross and are no problem any more. */
         DesignEditSetNoConnects: {
             /** @enum {string} */
-            type?: "set_no_connects";
+            type: "set_no_connects";
             reference: string;
             /** @description All pin numbers that are meant to be open; none for an empty list. */
             pins: string[];
@@ -498,29 +544,28 @@ export interface components {
         /** @description Sets the value of a part, such as "4k7" or "BD140". */
         DesignEditSetValue: {
             /** @enum {string} */
-            type?: "set_value";
+            type: "set_value";
             reference: string;
             value: string;
         };
         /** @description Replaces all wires of the schematic. */
         DesignEditSetWires: {
             /** @enum {string} */
-            type?: "set_wires";
+            type: "set_wires";
             /** @description Each wire is a list of points [[x, y], [x, y], ...] in grid steps, with every step horizontal or vertical. A wire connects at its ends and to whatever ends on it; wires that only cross do not connect. */
             wires: number[][][];
         };
         /** @description Puts all leads of a part back to how they leave its package. */
         DesignEditStraightenLeads: {
             /** @enum {string} */
-            type?: "straighten_leads";
+            type: "straighten_leads";
             reference: string;
         };
         /** @description Takes the connections of the schematic over on the board. Needed after every change of connections, and after add_part. Copper goes along with its pins when a net is renamed or joined; a new net gets an island in a free spot. */
         DesignEditUpdateBoard: {
             /** @enum {string} */
-            type?: "update_board";
+            type: "update_board";
         };
-        /** @description Where a project is after a change, and what is still wrong with its design. */
         DesignStatus: {
             /** Format: uuid */
             projectId: string;
@@ -541,21 +586,62 @@ export interface components {
         };
         /** @enum {unknown} */
         Direction: "right" | "down" | "left" | "up";
+        DrawingView: {
+            bounds: number[];
+            items: components["schemas"]["DrawnItem"][];
+        };
+        DrawnItem: components["schemas"]["DrawnItemDrawnPath"] | components["schemas"]["DrawnItemDrawnCircle"] | components["schemas"]["DrawnItemDrawnText"];
+        DrawnItemDrawnCircle: {
+            /** @enum {string} */
+            type: "circle";
+            center: number[];
+            /** Format: double */
+            radius: number;
+            fill: null | components["schemas"]["Ink"];
+            stroke: null | components["schemas"]["Ink"];
+            /** Format: double */
+            strokeWidth: number;
+            /** @description The reference of the part it belongs to. */
+            part: null | string;
+            /** @description The net it is on. */
+            net: null | string;
+        };
+        DrawnItemDrawnPath: {
+            /** @enum {string} */
+            type: "path";
+            lines: number[][][];
+            closed: boolean;
+            fill: null | components["schemas"]["Ink"];
+            stroke: null | components["schemas"]["Ink"];
+            /** Format: double */
+            strokeWidth: number;
+            /** @description The reference of the part it belongs to. */
+            part: null | string;
+            /** @description The net it is on. */
+            net: null | string;
+        };
+        DrawnItemDrawnText: {
+            /** @enum {string} */
+            type: "text";
+            position: number[];
+            text: string;
+            /** Format: double */
+            size: number;
+            ink: components["schemas"]["Ink"];
+            anchor: components["schemas"]["TextAnchor"];
+            /** @description The reference of the part it belongs to. */
+            part: null | string;
+            /** @description The net it is on. */
+            net: null | string;
+        };
         DuplicateProjectRequest: {
             name: string;
-            /**
-             * Format: int32
-             * @description Left out: the current one.
-             */
+            /** Format: int32 */
             version?: null | number;
         };
         EditRequest: {
-            /**
-             * Format: int32
-             * @description The version the edits are based on. They are refused when that is no longer the current one.
-             */
+            /** Format: int32 */
             version: number;
-            /** @description What the edits do, in one line. */
             summary: string;
             edits: components["schemas"]["DesignEdit"][];
         };
@@ -596,7 +682,7 @@ export interface components {
         GraphicData: components["schemas"]["GraphicDataLineData"] | components["schemas"]["GraphicDataPolygonData"] | components["schemas"]["GraphicDataRectData"] | components["schemas"]["GraphicDataCircleData"] | components["schemas"]["GraphicDataTextData"];
         GraphicDataCircleData: {
             /** @enum {string} */
-            type?: "circle";
+            type: "circle";
             center: number[];
             /** Format: double */
             radius: number;
@@ -604,31 +690,33 @@ export interface components {
         };
         GraphicDataLineData: {
             /** @enum {string} */
-            type?: "line";
+            type: "line";
             points: number[][];
         };
         GraphicDataPolygonData: {
             /** @enum {string} */
-            type?: "polygon";
+            type: "polygon";
             points: unknown[];
             /** @description none: only the outline. solid: the colour of the lines. open: the background, hiding what is behind. body: the colour of a component. */
             fill?: components["schemas"]["Fill"];
         };
         GraphicDataRectData: {
             /** @enum {string} */
-            type?: "rect";
+            type: "rect";
             /** @description [x, y, width, height], with x and y the top left corner. */
             rect: number[];
             fill?: components["schemas"]["Fill"];
         };
         GraphicDataTextData: {
             /** @enum {string} */
-            type?: "text";
+            type: "text";
             /** @description [x, y] of the start, middle or end of the text, on its baseline. */
             position: number[];
             text: string;
             anchor?: components["schemas"]["TextAnchor"];
         };
+        /** @enum {unknown} */
+        Ink: "background" | "grid" | "ruler" | "rulerText" | "text" | "mutedText" | "symbol" | "symbolBody" | "wire" | "netName" | "copper" | "planeCopper" | "copperText" | "lead" | "lightBody" | "darkBody" | "blueBody" | "metal" | "bodyText" | "good" | "problem" | "unused" | null;
         /** @description Names the net at a point. Labels with the same name are one net, wherever they are. */
         LabelData: {
             name: string;
@@ -650,10 +738,7 @@ export interface components {
         LabelStyle: "name" | "flag" | "ground" | "power" | "terminal" | null;
         /** @enum {unknown} */
         LeadStatus: "unused" | "connected" | "open" | "shorted";
-        /**
-         * @description What a package looks like from above.
-         * @enum {unknown}
-         */
+        /** @enum {unknown} */
         PackageShape: "axial" | "can" | "box" | "chip" | "to92" | "powerTab" | "trimmer" | "dip" | "row";
         /** @description Connects one pin of a new part to a net. */
         PinNet: {
@@ -670,16 +755,20 @@ export interface components {
             detail?: null | string;
             instance?: null | string;
         };
+        ProjectChanged: {
+            /** Format: uuid */
+            projectId: null | string;
+        };
         ProjectHistory: {
             /** Format: uuid */
             projectId: string;
             project: string;
-            /**
-             * Format: int32
-             * @description The current version.
-             */
+            /** Format: int32 */
             version: number;
-            /** @description All versions, the newest first. Those after an undo are still among them. */
+            /** Format: int32 */
+            undoTo: null | number;
+            /** Format: int32 */
+            redoTo: null | number;
             versions: components["schemas"]["VersionSummary"][];
         };
         ProjectNameRequest: {
@@ -726,7 +815,6 @@ export interface components {
             /** @description True when it is left unconnected on purpose. */
             noConnect: null | boolean;
         };
-        /** @description The schematic as data, in grid steps. */
         SchematicView: {
             status: components["schemas"]["DesignStatus"];
             parts: components["schemas"]["SchematicPart"][];
@@ -736,6 +824,12 @@ export interface components {
         SchematicWire: {
             net: null | string;
             points: number[][];
+        };
+        SseItemOfProjectChanged: {
+            data?: components["schemas"]["ProjectChanged"];
+            eventType?: null | string;
+            eventId?: null | string;
+            reconnectionInterval?: null | string;
         };
         SymbolPlace: {
             reference: string;
@@ -757,21 +851,14 @@ export interface components {
         /** @enum {unknown} */
         TextAnchor: "start" | "middle" | "end";
         VersionRequest: {
-            /**
-             * Format: int32
-             * @description The version the change is based on. It is refused when that is no longer the current one.
-             */
+            /** Format: int32 */
             version: number;
         };
         VersionSummary: {
             /** Format: int32 */
             number: number;
-            /**
-             * Format: int32
-             * @description The version it was made from; null for the first.
-             */
+            /** Format: int32 */
             parent: null | number;
-            /** @description What changed. */
             summary: string;
             /** Format: date-time */
             createdAt: string;
@@ -785,6 +872,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    ListenToProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["SseItemOfProjectChanged"];
+                };
+            };
+        };
+    };
     ListProjects: {
         parameters: {
             query?: {
@@ -1079,6 +1186,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BoardView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSchematicDrawing: {
+        parameters: {
+            query?: {
+                version?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrawingView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetBoardDrawing: {
+        parameters: {
+            query?: {
+                version?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrawingView"];
                 };
             };
             /** @description Bad Request */

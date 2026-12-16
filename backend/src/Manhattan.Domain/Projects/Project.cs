@@ -53,8 +53,12 @@ public sealed class Project
     /// <summary>Steps forward again to the newest version that was made from the current one.</summary>
     /// <param name="children">The versions that were made from the current one.</param>
     public void Redo(IEnumerable<int> children) =>
-        CurrentVersion = children.Select(child => (int?)child).Max()
+        CurrentVersion = RedoTarget(children)
             ?? throw new DomainException($"There is nothing to redo: no change was undone after version {CurrentVersion}.");
+
+    /// <summary>Where <see cref="Redo"/> goes from a version; null when nothing was made from it.</summary>
+    /// <param name="children">The versions that were made from it.</param>
+    public static int? RedoTarget(IEnumerable<int> children) => children.Select(child => (int?)child).Max();
 
     public void Rename(ProjectName name) => Name = name;
 

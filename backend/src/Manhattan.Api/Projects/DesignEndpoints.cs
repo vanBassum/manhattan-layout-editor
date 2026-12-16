@@ -18,6 +18,8 @@ internal static class DesignEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
         design.MapGet("/schematic", GetSchematicAsync).WithName("GetSchematic");
         design.MapGet("/board", GetBoardAsync).WithName("GetBoard");
+        design.MapGet("/schematic/drawing", GetSchematicDrawingAsync).WithName("GetSchematicDrawing");
+        design.MapGet("/board/drawing", GetBoardDrawingAsync).WithName("GetBoardDrawing");
         design.MapGet("/schematic.png", GetSchematicImageAsync).WithName("GetSchematicImage")
             .Produces(StatusCodes.Status200OK, contentType: "image/png");
         design.MapGet("/board.png", GetBoardImageAsync).WithName("GetBoardImage")
@@ -38,6 +40,14 @@ internal static class DesignEndpoints
     private static async Task<Ok<BoardView>> GetBoardAsync(
         Guid id, DesignReader designs, CancellationToken cancellationToken, int? version = null) =>
         TypedResults.Ok(await designs.GetBoardAsync(id, version, cancellationToken));
+
+    private static async Task<Ok<DrawingView>> GetSchematicDrawingAsync(
+        Guid id, DesignReader designs, CancellationToken cancellationToken, int? version = null) =>
+        TypedResults.Ok(await designs.GetDrawingAsync(id, DesignSide.Schematic, version, cancellationToken));
+
+    private static async Task<Ok<DrawingView>> GetBoardDrawingAsync(
+        Guid id, DesignReader designs, CancellationToken cancellationToken, int? version = null) =>
+        TypedResults.Ok(await designs.GetDrawingAsync(id, DesignSide.Board, version, cancellationToken));
 
     /// <param name="region">What to show: x,y,width,height in grid steps.</param>
     private static Task<FileContentHttpResult> GetSchematicImageAsync(

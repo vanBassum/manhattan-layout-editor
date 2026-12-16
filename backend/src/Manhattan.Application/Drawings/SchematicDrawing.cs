@@ -16,21 +16,22 @@ internal static class SchematicDrawing
     /// <summary>From the middle of a capital to its baseline.</summary>
     private const double HalfCapital = 0.22;
 
-    public static ImmutableArray<DrawingItem> Of(Design design)
+    public static Drawing Of(Design design)
     {
         var connectivity = design.Connect();
         var parts = design.Parts.Values.ToList();
-        return
+        return Drawing.Of(
         [
-            .. design.Wiring.Wires.Select(wire => Line(Ink.Wire, wire.Start, wire.End)),
-            .. parts.SelectMany(Symbol),
-            .. connectivity.Junctions.Select(point => new CircleItem(point, 0.17) { Fill = Ink.Wire }),
-            .. design.Wiring.Labels.SelectMany(label => Label(label, AwayFrom(label.Position, design))),
-            .. parts.SelectMany(PartText),
-            .. parts.SelectMany(part => PinMarks(part, connectivity.Netlist)),
-            .. connectivity.LooseEnds.Select(Mark),
-            .. connectivity.LooseLabels.Select(label => Mark(label.Position)),
-        ];
+            .. design.Wiring.Wires.Select(wire => Line(Ink.Wire, wire.Start, wire.End) with { Net = connectivity.NetOf(wire) }),
+            .. parts.SelectMany(part => Symbol(part).Showing(part.Reference)),
+            .. connectivity.Junctions.Select(point => new CircleItem(point, 0.17) { Fill = Ink.Wire, Net = connectivity.NetAt(point) }),
+            .. design.Wiring.Labels.SelectMany(label => Label(label, AwayFrom(label.Position, design))
+                .Showing(net: connectivity.NetAt(label.Position))),
+            .. parts.SelectMany(part => PartText(part).Showing(part.Reference)),
+            .. parts.SelectMany(part => PinMarks(part, connectivity.Netlist).Showing(part.Reference)),
+            .. connectivity.LooseEnds.Concat(connectivity.LooseLabels.Select(label => label.Position))
+                .Select(point => Mark(point) with { Net = connectivity.NetAt(point) }),
+        ]);
     }
 
     private static IEnumerable<DrawingItem> Symbol(Part part)
