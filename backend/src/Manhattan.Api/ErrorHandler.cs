@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Manhattan.Application.Projects;
 using Manhattan.Domain;
 using Microsoft.AspNetCore.Diagnostics;
@@ -14,8 +13,9 @@ internal sealed class ErrorHandler(IProblemDetailsService problemDetails) : IExc
         (int Status, string Detail)? answer = exception switch
         {
             DomainException => (StatusCodes.Status400BadRequest, exception.Message),
-            BadHttpRequestException { InnerException: JsonException json } => (StatusCodes.Status400BadRequest, Json.Explain(json)),
-            BadHttpRequestException bad => (bad.StatusCode, bad.Message),
+            BadHttpRequestException bad => (
+                bad.StatusCode, (bad.InnerException is { } cause ? InputProblem.Explain(cause) : null) ?? bad.Message),
+            NotSupportedException when InputProblem.Explain(exception) is { } explanation => (StatusCodes.Status400BadRequest, explanation),
             NotFoundException => (StatusCodes.Status404NotFound, exception.Message),
             VersionConflictException => (StatusCodes.Status409Conflict, exception.Message),
             _ => null,

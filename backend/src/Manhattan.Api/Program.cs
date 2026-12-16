@@ -1,4 +1,5 @@
 using Manhattan.Api;
+using Manhattan.Api.Mcp;
 using Manhattan.Api.Projects;
 using Manhattan.Application;
 using Manhattan.Infrastructure;
@@ -11,6 +12,7 @@ builder.Services
     .AddProblemDetails()
     .AddExceptionHandler<ErrorHandler>()
     .AddOpenApi()
+    .AddMcp()
     .ConfigureHttpJsonOptions(options => Json.Configure(options.SerializerOptions))
     // A request that cannot be read gets its explanation from the error handler, also in production.
     .Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
@@ -28,6 +30,7 @@ app.UseStatusCodePages();
 app.MapHealthChecks("/api/health");
 app.MapProjects();
 app.MapDesigns();
+app.MapDesignMcp();
 
 // The built viewer (wwwroot in the image). Its routes all load index.html, but an unknown API path is an error.
 app.UseStaticFiles();

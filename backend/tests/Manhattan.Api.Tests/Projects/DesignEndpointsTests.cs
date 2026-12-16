@@ -85,6 +85,19 @@ public sealed class DesignEndpointsTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task An_undo_at_the_same_moment_as_an_edit_does_not_hide_it()
+    {
+        await using var api = new ApiFactory(postgres);
+        var project = await ProjectClient.CreateAsync(api.CreateClient());
+        await project.EditAsync(1, Resistor("R1"));
+
+        var responses = await Task.WhenAll(Enumerable.Range(1, 8).Select(k =>
+            k % 2 == 0 ? project.PostAsync("/undo", new { version = 2 }) : project.TryEditAsync(2, Resistor($"C{k}"))));
+
+        Assert.Single(responses, response => response.IsSuccessStatusCode);
+    }
+
+    [Fact]
     public async Task Every_version_can_be_read_and_brought_back()
     {
         await using var api = new ApiFactory(postgres);
@@ -161,6 +174,7 @@ public sealed class DesignEndpointsTests(PostgresFixture postgres)
 
     [Theory]
     [InlineData("""{ "type": "set_valeu" }""", "set_valeu")]
+    [InlineData("""{ "reference": "R1" }""", "\"type\" is missing")]
     [InlineData("""{ "type": "set_value", "ref": "R1", "value": "1k" }""", "ref")]
     [InlineData("""{ "type": "set_value", "value": "1k" }""", "reference")]
     [InlineData("""{ "type": "add_labels", "labels": [{ "name": "GND", "x": 1.5, "y": 0 }] }""", "$.edits[0].labels[0].x")]

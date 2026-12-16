@@ -1,3 +1,4 @@
+using Manhattan.Domain;
 using Manhattan.Domain.Designs;
 using Manhattan.Domain.Projects;
 
@@ -6,6 +7,27 @@ namespace Manhattan.Application.Projects;
 /// <summary>The projects as a whole: starting, copying, renaming and throwing away.</summary>
 public sealed class ProjectCatalog(IProjectRepository projects, TimeProvider clock)
 {
+    /// <summary>The id of the project that somebody means by its name or id, among those in use or those in the bin.</summary>
+    public async Task<Guid> FindAsync(string nameOrId, bool deleted, CancellationToken cancellationToken)
+    {
+        const int mentioned = 20;
+        var all = await projects.ListAsync(deleted, cancellationToken);
+        var found = all.Where(project => Guid.TryParse(nameOrId, out var id)
+            ? project.Id == id
+            : project.Name.Value.Equals(nameOrId.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+        var where = deleted ? " in the bin" : "";
+        return found switch
+        {
+            [var one] => one.Id,
+            [] when all.Count == 0 => throw new NotFoundException($"There is no project \"{nameOrId}\"{where}: there are none."),
+            [] => throw new NotFoundException(
+                $"There is no project \"{nameOrId}\"{where}. There are: {string.Join(", ", all.Take(mentioned).Select(p => $"\"{p.Name}\""))}"
+                + $"{(all.Count > mentioned ? ", and more" : "")}."),
+            _ => throw new DomainException(
+                $"There are {found.Count} projects called \"{nameOrId}\"{where}. Use the id of the one you mean: {string.Join(", ", found.Select(p => p.Id))}."),
+        };
+    }
+
     public Task<Project> CreateAsync(string? name, CancellationToken cancellationToken) =>
         StartAsync(name, Design.Empty, "Empty design", cancellationToken);
 

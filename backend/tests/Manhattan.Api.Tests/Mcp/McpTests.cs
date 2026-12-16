@@ -1,0 +1,246 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+using SkiaSharp;
+
+namespace Manhattan.Api.Tests.Mcp;
+
+/// <summary>What an AI assistant does, through a real MCP client.</summary>
+public sealed class McpTests(PostgresFixture postgres)
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Makes_a_design_from_nothing_to_a_board_without_problems()
+    {
+        await using var api = new ApiFactory(postgres);
+        await using var mcp = await ConnectAsync(api);
+        await CallAsync(mcp, "create_project", new { name = "Divider" });
+
+        var drawn = await CallAsync(mcp, "edit_design", new
+        {
+            project = "divider",
+            version = 1,
+            summary = "Draw the divider",
+            edits = new object[]
+            {
+                new { type = "add_part", reference = "R1", component = "resistor", value = "10k", x = 10, y = 10, nets = new[] { new { pin = "1", net = "IN" } } },
+                new { type = "add_part", reference = "R2", component = "resistor", value = "1k", x = 20, y = 10, nets = new[] { new { pin = "2", net = "GND" } } },
+                new { type = "add_wires", wires = new[] { new[] { new[] { 12, 10 }, new[] { 18, 10 } } } },
+            },
+        });
+        Assert.Equal(2, drawn.GetProperty("version").GetInt32());
+        Assert.Empty(drawn.GetProperty("schematicProblems").EnumerateArray());
+
+        var built = await CallAsync(mcp, "edit_design", new
+        {
+            project = "Divider",
+            version = 2,
+            summary = "Lay out the board",
+            edits = new object[]
+            {
+                new { type = "update_board" },
+                new { type = "set_island", net = "IN", rects = new[] { new[] { 0, 0, 10, 10 } } },
+                new { type = "set_island", net = "R1.2", rects = new[] { new[] { 10, 0, 10, 10 } } },
+                new { type = "set_island", net = "GND", rects = new[] { new[] { 20, 0, 10, 10 } } },
+                new { type = "move_part", reference = "R1", x = 10, y = 5 },
+                new { type = "move_part", reference = "R2", x = 20, y = 5 },
+            },
+        });
+        Assert.Equal(3, built.GetProperty("version").GetInt32());
+        Assert.Empty(built.GetProperty("boardProblems").EnumerateArray());
+        Assert.Empty(built.GetProperty("pinsToUpdate").EnumerateArray());
+
+        // Over HTTP it is the same design.
+        var id = built.GetProperty("projectId").GetGuid();
+        var board = await api.CreateClient().GetFromJsonAsync<JsonElement>($"/api/projects/{id}/board", Token);
+        Assert.Equal(["GND", "IN", "R1.2"], board.GetProperty("islands").EnumerateArray().Select(island => island.GetProperty("net").GetString()));
+
+        // One undo takes the whole layout back.
+        var undone = await CallAsync(mcp, "undo", new { project = "Divider", version = 3 });
+        Assert.Equal("Draw the divider", undone.GetProperty("summary").GetString());
+        Assert.Empty((await CallAsync(mcp, "get_board", new { project = "Divider" })).GetProperty("islands").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Sees_in_a_picture_what_is_wrong()
+    {
+        await using var api = new ApiFactory(postgres);
+        await using var mcp = await ConnectAsync(api);
+        await CallAsync(mcp, "create_project", new { name = "Test" });
+        await EditAsync(mcp, 1, new { type = "add_part", reference = "R1", component = "resistor", x = 5, y = 5 });
+        await EditAsync(mcp, 2, new { type = "set_no_connects", reference = "R1", pins = new[] { "1", "2" } });
+
+        var withOpenPins = await ScreenshotAsync(mcp, new { project = "Test", view = "schematic", version = 2 });
+        var withoutOpenPins = await ScreenshotAsync(mcp, new { project = "Test", view = "schematic" });
+        var body = await ScreenshotAsync(mcp, new { project = "Test", view = "schematic", version = 2, region = new[] { 4, 4, 2, 2 } });
+
+        Assert.True(HasRed(withOpenPins));
+        Assert.False(HasRed(withoutOpenPins));
+        Assert.False(HasRed(body));
+    }
+
+    [Fact]
+    public async Task Uses_a_component_of_its_own()
+    {
+        await using var api = new ApiFactory(postgres);
+        await using var mcp = await ConnectAsync(api);
+        await CallAsync(mcp, "create_project", new { name = "Test" });
+
+        // Without a drawing it gets a box with the pin names.
+        await EditAsync(
+            mcp,
+            1,
+            new
+            {
+                type = "define_component",
+                component = new
+                {
+                    id = "regulator",
+                    name = "Regulator",
+                    pins = new[]
+                    {
+                        new { number = "1", name = "IN", x = -3, y = 0, direction = "left" },
+                        new { number = "2", name = "GND", x = 0, y = 3, direction = "down" },
+                        new { number = "3", name = "OUT", x = 3, y = 0, direction = "right" },
+                    },
+                    footprints = Array.Empty<object>(),
+                },
+            },
+            new { type = "add_part", reference = "U1", component = "regulator" });
+
+        var component = await CallAsync(mcp, "get_component", new { component = "regulator", project = "Test" });
+        Assert.Equal(
+            ["IN", "GND", "OUT"],
+            component.GetProperty("graphics").EnumerateArray()
+                .Where(graphic => graphic.GetProperty("type").GetString() == "text")
+                .Select(graphic => graphic.GetProperty("text").GetString()));
+
+        // What get_component answers can go straight back in.
+        await EditAsync(mcp, 2, new { type = "define_component", component });
+        Assert.Equal(
+            component.GetRawText(),
+            (await CallAsync(mcp, "get_component", new { component = "regulator", project = "Test" })).GetRawText());
+    }
+
+    [Fact]
+    public async Task Changes_wires_and_labels_one_by_one()
+    {
+        await using var api = new ApiFactory(postgres);
+        await using var mcp = await ConnectAsync(api);
+        await CallAsync(mcp, "create_project", new { name = "Test" });
+        int[][] corner = [[0, 0], [4, 0], [4, 3]];
+        await EditAsync(
+            mcp,
+            1,
+            new { type = "add_wires", wires = new[] { corner } },
+            new { type = "add_labels", labels = new object[] { new { name = "A", x = 0, y = 0 }, new { name = "GND", x = 4, y = 3 } } });
+
+        await EditAsync(
+            mcp,
+            2,
+            new { type = "remove_wires", wires = new[] { new[] { new[] { 4, 3 }, new[] { 4, 0 } } } },
+            new { type = "remove_labels", positions = new[] { new[] { 4, 3 } } });
+
+        var schematic = await CallAsync(mcp, "get_schematic", new { project = "Test" });
+        Assert.Equal("""[{"net":"A","points":[[0,0],[4,0]]}]""", schematic.GetProperty("wires").GetRawText());
+        Assert.Equal("""[{"name":"A","x":0,"y":0,"style":"name","rotation":0}]""", schematic.GetProperty("labels").GetRawText());
+    }
+
+    [Theory]
+    [InlineData("""{ "type": "set_value", "ref": "R1", "value": "1k" }""", "At $[0].ref: There is no field \"ref\" here. The fields are reference, value.")]
+    [InlineData("""{ "type": "set_value", "value": "1k" }""", "At $[0]: A field is missing: 'reference'.")]
+    [InlineData("""{ "type": "set_valeu" }""", "At $[0]: There is no type \"set_valeu\" here. The types of edits are add_part,")]
+    [InlineData("""{ "reference": "R1" }""", "At $[0]: \"type\" is missing. The types of edits are add_part,")]
+    [InlineData("""{ "type": "add_labels", "labels": [{ "name": "A", "x": 1.5, "y": 0 }] }""", "At $[0].labels[0].x: This has to be a whole number.")]
+    [InlineData("""{ "type": "add_labels", "labels": [{ "name": "A", "x": 1, "y": 0, "style": "big" }] }""", "This has to be one of name, flag, ground, power, terminal.")]
+    [InlineData("""{ "type": "add_wires", "wires": [[[0, 0], [1, 1]]] }""", "Edit 1 of 1 (add_wires): A wire from (0, 0) to (1, 1) is not possible: wires are horizontal or vertical.")]
+    [InlineData("""{ "type": "set_value", "reference": "R1", "value": "1k" }""", "Edit 1 of 1 (set_value): There is no part \"R1\": the design is empty.")]
+    public async Task Says_what_is_wrong_with_an_edit(string edit, string explanation)
+    {
+        await using var api = new ApiFactory(postgres);
+        await using var mcp = await ConnectAsync(api);
+        await CallAsync(mcp, "create_project", new { name = "Test" });
+
+        var answer = await TryAsync(
+            mcp, "edit_design", new { project = "Test", version = 1, summary = "Try", edits = new[] { JsonDocument.Parse(edit).RootElement } });
+
+        Assert.True(answer.IsError);
+        Assert.Contains(explanation, TextOf(answer), StringComparison.Ordinal);
+        Assert.EndsWith("Nothing was changed.", TextOf(answer), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Says_which_projects_there_are()
+    {
+        await using var api = new ApiFactory(postgres);
+        await using var mcp = await ConnectAsync(api);
+        await CallAsync(mcp, "create_project", new { name = "Amp" });
+
+        Assert.Equal(
+            "There is no project \"Radio\". There are: \"Amp\".",
+            TextOf(await TryAsync(mcp, "get_schematic", new { project = "Radio" })));
+
+        await CallAsync(mcp, "create_project", new { name = "amp" });
+        Assert.StartsWith(
+            "There are 2 projects called \"Amp\". Use the id of the one you mean: ",
+            TextOf(await TryAsync(mcp, "get_schematic", new { project = "Amp" })),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Every_tool_and_parameter_is_described_where_it_is_used()
+    {
+        await using var api = new ApiFactory(postgres);
+        await using var mcp = await ConnectAsync(api);
+
+        var tools = await mcp.ListToolsAsync(cancellationToken: Token);
+
+        Assert.Contains(tools, tool => tool.Name == "edit_design");
+        Assert.All(tools, tool =>
+        {
+            Assert.False(string.IsNullOrEmpty(tool.Description), tool.Name);
+            Assert.DoesNotContain("$ref", tool.JsonSchema.GetRawText(), StringComparison.Ordinal);
+            Assert.All(
+                tool.JsonSchema.GetProperty("properties").EnumerateObject(),
+                parameter => Assert.True(parameter.Value.TryGetProperty("description", out _), $"{tool.Name}.{parameter.Name}"));
+        });
+    }
+
+    private static async Task<McpClient> ConnectAsync(ApiFactory api)
+    {
+        var http = api.CreateClient();
+        return await McpClient.CreateAsync(
+            new HttpClientTransport(new() { Endpoint = new(http.BaseAddress!, "/api/mcp") }, http), cancellationToken: Token);
+    }
+
+    private static Task<JsonElement> EditAsync(McpClient mcp, int version, params object[] edits) =>
+        CallAsync(mcp, "edit_design", new { project = "Test", version, summary = "Edit", edits });
+
+    private static async Task<JsonElement> CallAsync(McpClient mcp, string tool, object arguments)
+    {
+        var answer = await TryAsync(mcp, tool, arguments);
+        Assert.False(answer.IsError ?? false, TextOf(answer));
+        return JsonDocument.Parse(TextOf(answer)).RootElement;
+    }
+
+    private static async Task<SKBitmap> ScreenshotAsync(McpClient mcp, object arguments)
+    {
+        var image = Assert.IsType<ImageContentBlock>(Assert.Single((await TryAsync(mcp, "screenshot", arguments)).Content));
+        Assert.Equal("image/png", image.MimeType);
+        return SKBitmap.Decode(image.DecodedData.Span);
+    }
+
+    private static async Task<CallToolResult> TryAsync(McpClient mcp, string tool, object arguments) =>
+        await mcp.CallToolAsync(
+            tool,
+            JsonSerializer.SerializeToElement(arguments).EnumerateObject()
+                .ToDictionary(argument => argument.Name, argument => (object?)argument.Value),
+            cancellationToken: Token);
+
+    private static string TextOf(CallToolResult answer) => Assert.IsType<TextContentBlock>(Assert.Single(answer.Content)).Text;
+
+    private static bool HasRed(SKBitmap image) =>
+        image.Pixels.Any(pixel => pixel is { Red: > 200, Green: < 60, Blue: < 60 });
+}
