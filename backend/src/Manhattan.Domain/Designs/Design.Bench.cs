@@ -1,0 +1,45 @@
+using Manhattan.Domain.Library;
+using Manhattan.Domain.Simulation;
+
+namespace Manhattan.Domain.Designs;
+
+public sealed partial record Design
+{
+    /// <summary>Puts a direct voltage between a net and ground.</summary>
+    /// <param name="net">The name of a label, as other names change with the design.</param>
+    /// <param name="volts">Null takes the source away.</param>
+    public Design SetSource(string net, double? volts)
+    {
+        if (volts is null)
+        {
+            return Bench.Sources.ContainsKey(net)
+                ? this with { Bench = Bench.WithSource(net, null) }
+                : throw new DomainException($"There is no source on {net}.");
+        }
+
+        if (Schematics.NetLabel.IsGround(net))
+        {
+            throw new DomainException($"{net} is ground: every voltage is measured from there, so it cannot have a source.");
+        }
+
+        return Wiring.Labels.Any(label => label.Name == net)
+            ? this with { Bench = Bench.WithSource(net, volts) }
+            : throw new DomainException($"There is no net with the label \"{net}\". Put a label on the net first.");
+    }
+
+    /// <param name="percent">How far the wiper is from the first pin; null when it is not known.</param>
+    public Design SetTrimmer(string reference, double? percent) => Part(reference).Definition.Behavior == Behavior.Trimmer
+        ? this with { Bench = Bench.WithTrimmer(reference, percent) }
+        : throw new DomainException($"{reference} is no trimmer.");
+
+    public Design SetTemperature(double celsius) => this with { Bench = Bench.WithTemperature(celsius) };
+
+    /// <summary>Says how all parts with a value behave.</summary>
+    /// <param name="model">Null takes the model away.</param>
+    public Design SetModel(string value, SpiceModel? model) => model is not null || Bench.Models.ContainsKey(value.Trim())
+        ? this with { Bench = Bench.WithModel(value, model) }
+        : throw new DomainException($"There is no model for \"{value}\".");
+
+    private bool IsTrimmer(string reference) =>
+        Parts.TryGetValue(reference, out var part) && part.Definition.Behavior == Behavior.Trimmer;
+}

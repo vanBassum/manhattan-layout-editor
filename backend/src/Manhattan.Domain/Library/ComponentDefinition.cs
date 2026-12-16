@@ -22,8 +22,15 @@ public sealed partial class ComponentDefinition
 
     public ImmutableArray<Footprint> Footprints { get; }
 
+    public Behavior Behavior { get; }
+
     public ComponentDefinition(
-        string id, string name, ImmutableArray<PinDefinition> pins, Symbol symbol, ImmutableArray<Footprint> footprints)
+        string id,
+        string name,
+        ImmutableArray<PinDefinition> pins,
+        Symbol symbol,
+        ImmutableArray<Footprint> footprints,
+        Behavior behavior = Behavior.Unknown)
     {
         if (!IdPattern().IsMatch(id))
         {
@@ -68,7 +75,18 @@ public sealed partial class ComponentDefinition
             }
         }
 
-        (Id, Name, Pins, Symbol, Footprints) = (id, name.Trim(), pins, symbol, footprints);
+        if (!HasPinsFor(behavior, pins))
+        {
+            throw new DomainException(behavior switch
+            {
+                Behavior.Npn or Behavior.Pnp => $"The component \"{id}\" needs three pins named C, B and E to be a transistor.",
+                Behavior.Diode => $"The component \"{id}\" needs two pins named A and K to be a diode.",
+                Behavior.Trimmer => $"The component \"{id}\" needs three pins, one of them named W, to be a trimmer.",
+                _ => $"The component \"{id}\" needs two pins for what it does.",
+            });
+        }
+
+        (Id, Name, Pins, Symbol, Footprints, Behavior) = (id, name.Trim(), pins, symbol, footprints, behavior);
     }
 
     public bool HasPin(string number) => Pins.Any(pin => pin.Number == number);
@@ -78,6 +96,23 @@ public sealed partial class ComponentDefinition
         ?? throw new DomainException(Footprints.Length == 0
             ? $"A {Name} has no footprints: it is never on a board."
             : $"A {Name} has no footprint \"{name}\". It has {string.Join(", ", Footprints.Select(f => f.Name))}.");
+
+    /// <summary>The number of the pin with this name.</summary>
+    internal string PinCalled(string name) => Pins.First(pin => pin.Name == name).Number;
+
+    private static bool HasPinsFor(Behavior behavior, ImmutableArray<PinDefinition> pins)
+    {
+        bool AreCalled(params string[] names) =>
+            pins.Length == names.Length && names.All(name => pins.Any(pin => pin.Name == name));
+        return behavior switch
+        {
+            Behavior.Unknown or Behavior.None => true,
+            Behavior.Npn or Behavior.Pnp => AreCalled("C", "B", "E"),
+            Behavior.Diode => AreCalled("A", "K"),
+            Behavior.Trimmer => pins.Length == 3 && pins.Count(pin => pin.Name == "W") == 1,
+            _ => pins.Length == 2,
+        };
+    }
 
     private static void RequireSamePins(List<string> expected, IEnumerable<string> actual, string what)
     {

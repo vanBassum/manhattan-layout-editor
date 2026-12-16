@@ -44,28 +44,30 @@ public static class BuiltInLibrary
             FootprintTemplates.Chip("1206", two, 3.2, 1.6),
             FootprintTemplates.Chip("0805", two, 2, 1.25),
             FootprintTemplates.Chip("0603", two, 1.6, 0.8),
-        ]);
+        ], Behavior.Resistor);
         yield return new("trimmer", "Trimmer", [new("1"), new("2", "W"), new("3")], SymbolTemplates.Trimmer("1", "2", "3"),
-            [FootprintTemplates.Trimmer("3296W", three)]);
+            [FootprintTemplates.Trimmer("3296W", three)], Behavior.Trimmer);
         yield return new("capacitor", "Capacitor", [new("1"), new("2")], SymbolTemplates.Capacitor("1", "2"),
         [
             FootprintTemplates.Box("Box-5.00", two, 5.5, 2.5, pitch: 5),
             FootprintTemplates.Chip("1206", two, 3.2, 1.6),
             FootprintTemplates.Chip("0805", two, 2, 1.25),
-        ]);
+        ], Behavior.Capacitor);
         yield return new("electrolytic", "Electrolytic capacitor", [new("1", "+"), new("2", "-")],
             SymbolTemplates.Electrolytic("1", "2"),
-            [FootprintTemplates.Can("Can-5.0", two, 5, pitch: 2), FootprintTemplates.Can("Can-6.3", two, 6.3, pitch: 2.5)]);
+            [FootprintTemplates.Can("Can-5.0", two, 5, pitch: 2), FootprintTemplates.Can("Can-6.3", two, 6.3, pitch: 2.5)],
+            Behavior.Capacitor);
         yield return new("diode", "Diode", [new("1", "K"), new("2", "A")], SymbolTemplates.Diode("1", "2"),
         [
             FootprintTemplates.Axial("DO-35", two, 3.8, 1.9, holeSpacing: 7.62),
             FootprintTemplates.Axial("DO-41", two, 5.2, 2.7, holeSpacing: 10.16),
             FootprintTemplates.Chip("SOD-123", two, 2.7, 1.6),
-        ]);
+        ], Behavior.Diode);
         yield return new("led", "LED", [new("1", "K"), new("2", "A")], SymbolTemplates.Led("1", "2"),
-            [FootprintTemplates.Can("LED-5mm", two, 5, pitch: 2.54), FootprintTemplates.Chip("1206", two, 3.2, 1.6)]);
+            [FootprintTemplates.Can("LED-5mm", two, 5, pitch: 2.54), FootprintTemplates.Chip("1206", two, 3.2, 1.6)],
+            Behavior.Diode);
         yield return new("current-source", "Ideal current source", [new("1"), new("2")],
-            SymbolTemplates.CurrentSource("1", "2"), []);
+            SymbolTemplates.CurrentSource("1", "2"), [], Behavior.CurrentSource);
 
         // Which pin is which differs per type and package, so there is one for every order.
         foreach (var order in new[] { "CBE", "ECB", "EBC", "BEC", "BCE", "CEB" })
@@ -90,7 +92,8 @@ public static class BuiltInLibrary
                 FootprintTemplates.PowerTab("TO-126", numbers, 7.6, 2.7, pitch: 2.3),
                 FootprintTemplates.PowerTab("TO-220", numbers, 10, 4.5, pitch: 2.54),
                 FootprintTemplates.Sot23("SOT-23", numbers),
-            ]);
+            ],
+            pnp ? Behavior.Pnp : Behavior.Npn);
     }
 
     private static ComponentDefinition Generic(int pinCount)

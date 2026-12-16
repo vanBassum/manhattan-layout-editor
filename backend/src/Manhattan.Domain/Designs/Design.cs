@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Manhattan.Domain.Boards;
 using Manhattan.Domain.Library;
 using Manhattan.Domain.Schematics;
+using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Domain.Designs;
 
@@ -28,15 +29,17 @@ public sealed partial record Design
 
     public Board Board { get; private init; } = Board.Empty;
 
+    public Bench Bench { get; private init; } = Bench.Empty;
+
     private Design()
     {
     }
 
     /// <summary>Puts a saved design together again. Refused when its pieces do not belong together.</summary>
     public static Design Restore(
-        IEnumerable<ComponentDefinition> library, IEnumerable<Part> parts, Wiring wiring, Board board)
+        IEnumerable<ComponentDefinition> library, IEnumerable<Part> parts, Wiring wiring, Board board, Bench bench)
     {
-        var design = Empty with { Wiring = wiring, Board = board };
+        var design = Empty with { Wiring = wiring, Board = board, Bench = bench };
         foreach (var definition in library)
         {
             design = design with { Library = design.Library.Add(definition.Id, definition) };

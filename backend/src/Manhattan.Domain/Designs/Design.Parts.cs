@@ -51,7 +51,7 @@ public sealed partial record Design
         var pinEnds = removed.SelectMany(part => part.PinEnds).Select(pin => pin.End).ToHashSet();
         var labels = Wiring.Labels.RemoveRange(
             design.Connect().LooseLabels.Where(label => pinEnds.Contains(label.Position)));
-        return (design with { Wiring = Wiring with { Labels = labels } }).WithoutMissingPins();
+        return (design with { Wiring = Wiring with { Labels = labels } }).WithoutMissingPins().WithoutMissingTrimmers();
     }
 
     public Design RenamePart(string reference, string newReference)
@@ -64,7 +64,11 @@ public sealed partial record Design
 
         var others = this with { Parts = Parts.Remove(reference) };
         others.RequireNewReference(newReference);
-        return others.With(part.Rename(newReference)) with { Board = Board.RenamePart(reference, newReference) };
+        return others.With(part.Rename(newReference)) with
+        {
+            Board = Board.RenamePart(reference, newReference),
+            Bench = Bench.RenameTrimmer(reference, newReference),
+        };
     }
 
     public Design SetValue(string reference, string value) => With(Part(reference) with { Value = value.Trim() });
@@ -118,7 +122,10 @@ public sealed partial record Design
     }
 
     private Design UseDefinition(IEnumerable<Part> parts, ComponentDefinition definition) =>
-        parts.Aggregate(this, (design, part) => design.With(part.WithDefinition(definition))).WithoutMissingPins();
+        parts.Aggregate(this, (design, part) => design.With(part.WithDefinition(definition)))
+            .WithoutMissingPins().WithoutMissingTrimmers();
+
+    private Design WithoutMissingTrimmers() => this with { Bench = Bench.WhereTrimmers(IsTrimmer) };
 
     private ComponentDefinition FindDefinition(string id) =>
         Library.GetValueOrDefault(id) ?? BuiltInLibrary.Find(id)
