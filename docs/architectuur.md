@@ -10,12 +10,12 @@ Dit document beschrijft de opzet en wat daarvan al werkt. De oude browser-editor
 |---|---|---|
 | 1 | Nieuwe backend en frontend, projecten in PostgreSQL | Klaar |
 | 2 | Schema, print en hun regels in C# | Klaar |
-| 3 | Versies per project, MCP-server, screenshots | Volgende |
-| 4 | Viewer voor schema en print, met live updates | |
+| 3 | Versies per project, MCP-server, screenshots | Klaar |
+| 4 | Viewer voor schema en print, met live updates | Volgende |
 | 5 | Inloggen via Authentik | |
 | 6 | Online op de eigen server | |
 
-De regels uit stap 2 zijn nog nergens op aangesloten: een project is in de database nog alleen een naam.
+Een AI-assistent kan nu een volledig ontwerp maken en bekijken. De frontend kan dat nog niet: die toont alleen de lijst met projecten.
 
 Tot stap 5 is er geen login. Zet de app daarvoor niet op een bereikbaar adres.
 
@@ -23,8 +23,8 @@ Tot stap 5 is er geen login. Zet de app daarvoor niet op een bereikbaar adres.
 
 ```mermaid
 flowchart TD
-  api["Manhattan.Api<br/>HTTP, straks MCP, samenstelling"]
-  infra["Manhattan.Infrastructure<br/>PostgreSQL"]
+  api["Manhattan.Api<br/>HTTP, MCP, samenstelling"]
+  infra["Manhattan.Infrastructure<br/>PostgreSQL, PNG"]
   app["Manhattan.Application<br/>wat je kunt doen"]
   domain["Manhattan.Domain<br/>de regels"]
   api --> infra --> app --> domain
@@ -33,13 +33,13 @@ flowchart TD
 | Laag | Wat erin hoort | Wat er niet in hoort |
 |---|---|---|
 | [Domain](../backend/src/Manhattan.Domain) | Het ontwerp en alle regels erover, in gewone C# | Pakketten, database, HTTP, JSON |
-| [Application](../backend/src/Manhattan.Application) | Eén klasse per wijziging, en de interfaces naar buiten | Regels van het ontwerp, EF Core |
-| [Infrastructure](../backend/src/Manhattan.Infrastructure) | De uitwerking van die interfaces: EF Core en migraties | Beslissingen |
-| [Api](../backend/src/Manhattan.Api) | Endpoints, foutantwoorden en het koppelen van alles in `Program.cs` | Regels en queries |
+| [Application](../backend/src/Manhattan.Application) | Bewerkingen, versies, gegevens om te lezen, tekeningen, en de interfaces naar buiten | Regels van het ontwerp, EF Core |
+| [Infrastructure](../backend/src/Manhattan.Infrastructure) | De uitwerking van die interfaces: EF Core, migraties en het tekenen van een PNG | Beslissingen |
+| [Api](../backend/src/Manhattan.Api) | Endpoints, MCP-tools, foutantwoorden en het koppelen van alles in `Program.cs` | Regels en queries |
 
 ## Het domein
 
-Alles draait om [`Design`](../backend/src/Manhattan.Domain/Designs/Design.cs): de schakeling met zijn print. Een `Design` verandert nooit. Elke bewerking geeft een nieuw `Design` terug, of een `DomainException`, en dan is er niets half gedaan. Daardoor is een versie straks gewoon een bewaard `Design`.
+Alles draait om [`Design`](../backend/src/Manhattan.Domain/Designs/Design.cs): de schakeling met zijn print. Een `Design` verandert nooit. Elke bewerking geeft een nieuw `Design` terug, of een `DomainException`, en dan is er niets half gedaan. Daardoor is een versie gewoon een bewaard `Design`.
 
 ```mermaid
 flowchart LR
@@ -72,7 +72,7 @@ flowchart LR
 
 Problemen zijn geen fouten maar gegevens: `CheckSchematic` en `AnalyzeBoard` geven een lijst, elk met een leesbare tekst. Een half ontwerp mag dus problemen hebben.
 
-**Klaar voor simulatie en MCP, zonder dat die er al zijn**
+**Klaar voor simulatie, zonder dat die er al is**
 
 - Pinnen hebben een naam die zegt wat ze doen, zoals `B`, `C` en `E`.
 - Een onderdeel kan alleen in het schema staan, zoals een ideale stroombron of de belasting.
@@ -91,11 +91,70 @@ Problemen zijn geen fouten maar gegevens: `CheckSchematic` en `AnalyzeBoard` gev
 
 De tests bouwen beide voorbeeldprojecten van de oude editor na en vergelijken de netten en de plek van elke aansluitdraad met wat die editor ervan maakte.
 
+## Een ontwerp wijzigen
+
+MCP en REST gebruiken dezelfde klassen. Er is maar één weg naar een ander ontwerp: [`ProjectEditor`](../backend/src/Manhattan.Application/Projects/ProjectEditor.cs).
+
+```mermaid
+flowchart LR
+  mcp["MCP: edit_design"] --> editor["ProjectEditor"]
+  rest["REST: POST /edits"] --> editor
+  editor --> apply["DesignEdit.ApplyAll<br/>alle bewerkingen of geen"]
+  apply --> commit["Project.Commit<br/>nieuwe versie"]
+  commit --> save["opslaan, alleen als<br/>niemand eerder was"]
+```
+
+1. **Een wijziging is een lijst bewerkingen met een samenvatting.** Samen worden ze één versie, en één undo. Kan er één niet, dan gebeurt er niets en zegt de fout welke het was.
+2. **Elke bewerking is een klein record** in [Edits](../backend/src/Manhattan.Application/Edits), dat één methode van `Design` aanroept. Een nieuwe bewerking toevoegen is: het record schrijven, en het een naam geven boven [`DesignEdit`](../backend/src/Manhattan.Application/Edits/DesignEdit.cs). Het schema voor MCP en OpenAPI volgt daaruit.
+3. **Wie wijzigt, noemt de versie waarop dat gebaseerd is.** Is die niet meer de huidige, dan volgt een weigering met wat er intussen veranderd is. Dat geldt ook voor undo, redo en terugzetten.
+4. **De database bewaakt dat nog een keer**, voor wijzigingen op hetzelfde moment: het versienummer is de sleutel, en de projectrij wordt alleen bijgewerkt als die nog op de gelezen versie staat.
+
+### Versies
+
+Een versie verandert nooit en verdwijnt nooit. Samen vormen ze een boom.
+
+```mermaid
+flowchart LR
+  v1["1 leeg"] --> v2["2 schema"] --> v3["3 andere weerstand"]
+  v2 --> v4["4 na undo: iets anders"] --> v5["5 terug naar versie 3"]
+```
+
+| Actie | Wat er gebeurt |
+|---|---|
+| Bewerken | Nieuwe versie, met de huidige als ouder |
+| Undo | Het project gaat naar de ouder; er komt geen versie bij |
+| Redo | Het project gaat naar de nieuwste versie die van de huidige is gemaakt |
+| Oude versie terugzetten | Nieuwe versie met die inhoud, dus ook weer ongedaan te maken |
+| Project verwijderen | Het gaat in de prullenbak, met alle versies |
+
+In de database is een ontwerp één JSON-document per versie, met een formaatnummer ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
+
+## De MCP-server
+
+Staat op `/api/mcp`. De tools staan in [Mcp](../backend/src/Manhattan.Api/Mcp) en bevatten geen logica: ze zoeken het project op en roepen Application aan.
+
+| Doel | Tools |
+|---|---|
+| Projecten | `list_projects`, `create_project`, `duplicate_project`, `rename_project`, `delete_project`, `undelete_project` |
+| Lezen | `get_schematic`, `get_board`, `screenshot`, `list_components`, `get_component` |
+| Wijzigen | `edit_design`, met 23 soorten bewerkingen |
+| Geschiedenis | `undo`, `redo`, `list_versions`, `restore_version` |
+
+- **Een project** is zijn naam of zijn id. Een naam die twee keer voorkomt, geeft een fout met de id's.
+- **Lezen** kan van elke versie, als gegevens en als plaatje. De coördinaten langs de rand van het plaatje zijn die uit de gegevens.
+- **Elk antwoord op een wijziging** geeft de nieuwe versie en alle problemen die er nog zijn.
+- **Beschrijvingen** staan als `[Description]` bij de velden zelf. `ToolSchema` schrijft verwijzingen uit, want niet elke client volgt die.
+- **Fouten** zijn voor de AI geschreven: wat er mis is, waar, en wat wel kan. `InputProblem` vertaalt invoer die niet te lezen is. Een onverwachte fout komt alleen in het log.
+
+## Tekeningen
+
+Hoe een ontwerp eruitziet, staat op één plek: [Drawings](../backend/src/Manhattan.Application/Drawings). Daar wordt een ontwerp een lijst van lijnen, cirkels en teksten, met kleuren als betekenis (`Ink.Copper`, `Ink.Problem`). [`PngRenderer`](../backend/src/Manhattan.Infrastructure/Drawings/PngRenderer.cs) maakt daar met Skia een plaatje van. Het lettertype zit erbij, want het image heeft er geen. De viewer gaat in stap 4 dezelfde lijst tekenen.
+
 ## Afspraken
 
 - **Eén plek per regel.** Een regel over het ontwerp staat alleen in Domain. HTTP en MCP roepen dezelfde klasse in Application aan. De frontend rekent niets na.
-- **Een gebroken regel** is een `DomainException` met een tekst voor de gebruiker. De API maakt er een 400 met die tekst van; de frontend toont hem ongewijzigd.
-- **Lezen gaat rechtstreeks** via de repository-interface. Alleen een wijziging krijgt een eigen klasse.
+- **Fouten met een tekst voor de gebruiker** zijn `DomainException` (400), `NotFoundException` (404) en `VersionConflictException` (409). MCP geeft dezelfde tekst als fout van de tool; de frontend toont hem ongewijzigd.
+- **Wie doet wat in Application:** `ProjectCatalog` gaat over projecten als geheel, `ProjectEditor` wijzigt ontwerpen, `DesignReader` geeft ze terug om te bekijken.
 - **Afhankelijkheden** komen binnen via de constructor, uit de standaardcontainer van .NET. Elke laag registreert zichzelf: `AddApplication`, `AddInfrastructure`.
 - **Tests** controleren regels in `Manhattan.Domain.Tests`, zonder database, en gedrag via HTTP, op een echte PostgreSQL, in `Manhattan.Api.Tests`.
 
@@ -119,8 +178,7 @@ Componenten krijgen data via hooks. De hooks krijgen de client via `ApiProvider`
 
 Deze keuzes liggen vast, maar zijn nog niet gebouwd:
 
-- **Versies.** Elke wijziging is een opdracht en maakt een nieuwe versie van het project. Undo en redo werken op die versies.
-- **Tekenlijst.** De backend levert lijnen, vormen en teksten, elk met zijn onderdeel en net. De viewer tekent die lokaal. Screenshots komen uit dezelfde lijst.
+- **Tekenlijst naar de viewer.** De lijst waar screenshots uit komen, gaat ook naar de viewer, dan met bij elk deel zijn onderdeel en net. De viewer tekent die lokaal.
 - **Live.** De backend meldt een nieuwe versie; de viewer haalt die op.
-- **Viewer.** Zoomen, lagen, selecteren en problemen bekijken. Alleen componentwaarden zijn er te wijzigen.
+- **Viewer.** Zoomen, lagen, selecteren en problemen bekijken. Alleen componentwaarden zijn er te wijzigen, met de bewerking `set_value`.
 - **Simulatie.** Komt later terug met ngspice op de backend, volgens [het onderzoek](onderzoek-amplifier-test.md).

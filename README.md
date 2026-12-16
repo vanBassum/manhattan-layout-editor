@@ -2,9 +2,9 @@
 
 Design Manhattan-style (dead-bug, laser-cut island) circuit boards together with an AI assistant.
 
-A .NET backend holds the projects and all the rules; a React viewer shows them. It is being rebuilt
-from a browser-only editor: so far it lists and creates projects, and has the rules of the schematic
-and the board in C#, not connected to anything yet. The design, the conventions and what comes next
+A .NET backend holds the projects and all the rules. An AI assistant makes and changes designs through
+its MCP server, and gets them back as data and as pictures. It is being rebuilt from a browser-only
+editor: the viewer in the browser only lists projects so far. The design, the conventions and what comes next
 are in [docs/architectuur.md](docs/architectuur.md) (Dutch).
 
 ## Run locally
@@ -19,6 +19,19 @@ dotnet run --project backend/src/Manhattan.Api
 pnpm --dir frontend install
 pnpm --dir frontend dev
 ```
+
+## Connect an AI assistant
+
+With the backend running:
+
+```
+claude mcp add --transport http manhattan-local http://localhost:5310/api/mcp
+```
+
+Then ask for a design, for example: "Make a project called Blinker with an astable multivibrator, and show
+me the schematic and the board." Every change is a version that can be undone and brought back.
+
+There is no login yet, so keep the backend on your own machine.
 
 ## Check a change
 
