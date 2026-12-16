@@ -9,6 +9,9 @@ public enum DesignSide
 {
     Schematic,
     Board,
+
+    /// <summary>The schematic with its operating point in it.</summary>
+    Simulation,
 }
 
 /// <summary>Turns a drawing into a picture.</summary>

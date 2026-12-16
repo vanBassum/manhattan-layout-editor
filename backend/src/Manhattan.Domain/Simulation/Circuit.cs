@@ -1,0 +1,218 @@
+using System.Collections.Immutable;
+using Manhattan.Domain.Designs;
+using Manhattan.Domain.Library;
+using Manhattan.Domain.Schematics;
+
+namespace Manhattan.Domain.Simulation;
+
+/// <summary>
+/// The schematic as an electrical circuit, on its bench. It can be simulated when nothing is missing; it says what is.
+/// </summary>
+/// <remarks>All nets with a name for ground are the same net here.</remarks>
+public sealed class Circuit
+{
+    public const string Ground = "GND";
+
+    /// <summary>A wiper keeps some resistance at the ends, and a simulator cannot solve a resistor of 0 Ω.</summary>
+    private const double WiperOhms = 1e-3;
+
+    private readonly Bench _bench;
+    private readonly Netlist _netlist;
+    private readonly List<CircuitElement> _elements = [];
+    private readonly List<CircuitGap> _gaps = [];
+
+    /// <summary>The nets that a direct current can flow between.</summary>
+    private readonly UnionFind<string> _conducting = new();
+
+    /// <summary>All nets but ground. A pin that is left open on purpose has a net of its own.</summary>
+    public ImmutableSortedSet<string> Nets { get; }
+
+    public IReadOnlyList<CircuitElement> Elements => _elements;
+
+    public ImmutableArray<VoltageSource> Sources { get; }
+
+    /// <summary>In °C.</summary>
+    public double Temperature => _bench.Temperature;
+
+    public IReadOnlyList<CircuitGap> Gaps => _gaps;
+
+    public Circuit(Design design)
+    {
+        _bench = design.Bench;
+        var connectivity = design.Connect();
+        _netlist = connectivity.Netlist;
+        _gaps.AddRange(design.CheckSchematic()
+            .Where(problem => problem is NetsShorted or PinUnconnected)
+            .Select(problem => new CircuitGap(GapKind.Schematic, (problem as PinUnconnected)?.Pin.Part, problem.Message)));
+
+        var parts = design.Parts.Values.Where(part => part.Definition.Behavior != Behavior.None).ToList();
+        Nets = parts.SelectMany(part => part.Pins).Select(NetOf).Where(net => net != Ground)
+            .ToImmutableSortedSet(NaturalOrder.Comparer);
+        foreach (var part in parts)
+        {
+            Add(part);
+        }
+
+        if (parts.Count == 0)
+        {
+            _gaps.Add(new(GapKind.Schematic, null, "There are no parts to measure."));
+        }
+        else if (!parts.SelectMany(part => part.Pins).Any(pin => NetOf(pin) == Ground))
+        {
+            _gaps.Add(new(GapKind.Schematic, null, "Nothing is connected to ground. Put a label GND on the net to measure from."));
+        }
+
+        var sources = ImmutableArray.CreateBuilder<VoltageSource>();
+        foreach (var (net, volts) in _bench.Sources)
+        {
+            if (Nets.Contains(net))
+            {
+                sources.Add(new(net, volts));
+                _conducting.Join(net, Ground);
+            }
+            else if (connectivity.Shorts.All(names => !names.Contains(net)))
+            {
+                _gaps.Add(new(GapKind.Source, net, $"There is a source on {net}, but no part is on a net with that label."));
+            }
+        }
+
+        Sources = sources.ToImmutable();
+
+        // What a forgotten wire or an unknown part does to the rest is no news.
+        if (_gaps.TrueForAll(gap => gap.Kind is not (GapKind.Schematic or GapKind.Behavior)))
+        {
+            AddFloatingNets([.. design.Wiring.Labels.Select(label => label.Name)]);
+        }
+    }
+
+    /// <summary>The net of a pin; that of a pin on no net is called after the pin.</summary>
+    private string NetOf(PinId pin) => _netlist.NetOf(pin) switch
+    {
+        null => pin.ToString(),
+        { } net when NetLabel.IsGround(net) => Ground,
+        { } net => net,
+    };
+
+    private void Add(Part part)
+    {
+        var (name, definition) = (part.Reference, part.Definition);
+        var nets = definition.Pins.Select(pin => NetOf(new(name, pin.Number))).ToList();
+        string NetCalled(string pin) => NetOf(new(name, definition.PinCalled(pin)));
+        switch (definition.Behavior)
+        {
+            case Behavior.Resistor:
+                _conducting.Join(nets[0], nets[1]);
+                AddWithValue(part, "Ω", "10k", ohms => new Resistor(name, nets[0], nets[1], ohms));
+                break;
+            case Behavior.Trimmer:
+                AddTrimmer(part);
+                break;
+            case Behavior.Capacitor:
+                AddWithValue(part, "F", "100nF", farads => new Capacitor(name, nets[0], nets[1], farads));
+                break;
+            case Behavior.CurrentSource:
+                AddWithValue(part, "A", "1mA", amps => new CurrentSource(name, nets[0], nets[1], amps));
+                break;
+            case Behavior.Diode:
+                _conducting.Join(nets[0], nets[1]);
+                AddWithModel(part, ModelKind.Diode, model => new Diode(name, NetCalled("A"), NetCalled("K"), model));
+                break;
+            case Behavior.Npn or Behavior.Pnp:
+                _conducting.Join(nets[0], nets[1]);
+                _conducting.Join(nets[1], nets[2]);
+                AddWithModel(
+                    part,
+                    definition.Behavior == Behavior.Npn ? ModelKind.Npn : ModelKind.Pnp,
+                    model => new Transistor(name, NetCalled("C"), NetCalled("B"), NetCalled("E"), model));
+                break;
+            default:
+                _gaps.Add(new(
+                    GapKind.Behavior, name, $"{name} is a {definition.Name}, and it is not known what that does in a circuit."));
+                break;
+        }
+    }
+
+    private void AddWithValue(Part part, string unit, string example, Func<double, CircuitElement> element)
+    {
+        if (Quantity.Parse(part.Value, unit) is > 0 and var value)
+        {
+            _elements.Add(element(value));
+            return;
+        }
+
+        _gaps.Add(new(GapKind.Value, part.Reference, part.Value.Length == 0
+            ? $"{part.Reference} has no value. Give it one, such as {example}."
+            : $"The value \"{part.Value}\" of {part.Reference} cannot be used. Write it as {example}."));
+    }
+
+    private void AddTrimmer(Part part)
+    {
+        var wiper = new PinId(part.Reference, part.Definition.PinCalled("W"));
+        var ends = part.Pins.Where(pin => pin != wiper).ToList();
+        foreach (var end in ends)
+        {
+            _conducting.Join(NetOf(end), NetOf(wiper));
+        }
+
+        // With a gap nothing is simulated, so it does not matter that the position is 0 then.
+        if (!_bench.Trimmers.TryGetValue(part.Reference, out var percent))
+        {
+            _gaps.Add(new(GapKind.Trimmer, part.Reference, $"The position of {part.Reference} is not set."));
+        }
+
+        AddWithValue(part, "Ω", "10k", ohms =>
+        {
+            _elements.Add(new Resistor(
+                $"{part.Reference}.{ends[0].Number}-{wiper.Number}", NetOf(ends[0]), NetOf(wiper), Math.Max(ohms * percent / 100, WiperOhms)));
+            return new Resistor(
+                $"{part.Reference}.{wiper.Number}-{ends[1].Number}", NetOf(wiper), NetOf(ends[1]), Math.Max(ohms * (100 - percent) / 100, WiperOhms));
+        });
+    }
+
+    private void AddWithModel(Part part, ModelKind kind, Func<SpiceModel, CircuitElement> element)
+    {
+        var name = part.Reference;
+        if (part.Value.Length == 0)
+        {
+            _gaps.Add(new(GapKind.Value, name, $"{name} has no value. Give it its type, such as BC546."));
+        }
+        else if (!_bench.Models.TryGetValue(part.Value, out var model))
+        {
+            // Once for all parts with this value.
+            if (!_gaps.Exists(gap => gap.Kind == GapKind.Model && part.Value.Equals(gap.Subject, StringComparison.OrdinalIgnoreCase)))
+            {
+                _gaps.Add(new(GapKind.Model, part.Value, $"There is no model for {part.Value}."));
+            }
+        }
+        else if (model.Kind != kind)
+        {
+            _gaps.Add(new(
+                GapKind.Model, part.Value, $"The model for {part.Value} is that of {Describe(model.Kind)}, but {name} is {Describe(kind)}."));
+        }
+        else
+        {
+            _elements.Add(element(model));
+        }
+    }
+
+    /// <summary>
+    /// Nets that no direct current can reach have no voltage that follows from the circuit. A simulator gives one all the same.
+    /// </summary>
+    private void AddFloatingNets(HashSet<string> labels)
+    {
+        var groups = Nets.Where(net => _conducting.GroupOf(net) != _conducting.GroupOf(Ground)).GroupBy(_conducting.GroupOf);
+        foreach (var nets in groups.Select(group => group.ToList()))
+        {
+            _gaps.Add(nets.Find(labels.Contains) is { } labelled
+                ? new(GapKind.Source, labelled, $"No direct current can reach {labelled}. Put a source on it, such as 0 V.")
+                : new(GapKind.Schematic, null, $"No direct current can reach {nets[0]}, so its voltage is not known."));
+        }
+    }
+
+    private static string Describe(ModelKind kind) => kind switch
+    {
+        ModelKind.Npn => "an NPN",
+        ModelKind.Pnp => "a PNP",
+        _ => "a diode",
+    };
+}

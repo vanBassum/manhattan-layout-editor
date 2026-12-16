@@ -17,6 +17,7 @@ COPY backend/ ./
 RUN dotnet publish src/Manhattan.Api -c Release -o /app -p:UseAppHost=false -p:OpenApiGenerateDocuments=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
+RUN apt-get update && apt-get install -y --no-install-recommends ngspice && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=backend /app ./
 COPY --from=frontend /frontend/dist ./wwwroot

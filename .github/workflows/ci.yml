@@ -75,7 +75,7 @@ jobs:
           --label "org.opencontainers.image.revision=${{ github.sha }}" .
       - name: The image starts, updates the database and serves the viewer
         run: |
-          docker compose up -d --wait
+          docker compose up -d --wait db
           docker run -d --name manhattan --network host \
             -e ConnectionStrings__App="Host=localhost;Port=5433;Database=manhattan;Username=manhattan;Password=manhattan" \
             -e Auth__PublicOrigin=https://manhattan.example.com \
@@ -89,6 +89,8 @@ jobs:
             docker logs manhattan
             exit 1
           fi
+      - name: The simulator is in the image
+        run: docker exec manhattan ngspice --version
       - name: Publish
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |

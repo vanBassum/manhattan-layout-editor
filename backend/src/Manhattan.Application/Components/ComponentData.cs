@@ -25,6 +25,10 @@ public sealed record ComponentData
     [Description("The preferred one first. Empty for something that is never on a board, such as an ideal source.")]
     public required IReadOnlyList<FootprintData> Footprints { get; init; }
 
+    [Description("What it does in a circuit, for a simulation. npn and pnp need pins named C, B and E, a diode A and K, and a trimmer W. "
+        + "none: it does nothing, such as a connector. Left out or unknown: a circuit with it cannot be simulated.")]
+    public Behavior Behavior { get; init; }
+
     internal ComponentDefinition ToDefinition()
     {
         var pins = Pins.Select(pin => new SymbolPin(pin.Number, new(pin.X, pin.Y), pin.Direction)).ToImmutableArray();
@@ -38,7 +42,8 @@ public sealed record ComponentData
                 pins,
                 Graphics is null ? box.Graphics : [.. Graphics.Select(graphic => graphic.ToGraphic())],
                 TextPosition is null ? box.TextPosition : Numbers.Point(TextPosition)),
-            [.. Footprints.Select(footprint => footprint.ToFootprint())]);
+            [.. Footprints.Select(footprint => footprint.ToFootprint())],
+            Behavior);
     }
 
     public static ComponentData From(ComponentDefinition definition) => new()
@@ -49,6 +54,7 @@ public sealed record ComponentData
         Graphics = [.. definition.Symbol.Graphics.Select(GraphicData.From)],
         TextPosition = Numbers.Of(definition.Symbol.TextPosition),
         Footprints = [.. definition.Footprints.Select(FootprintData.From)],
+        Behavior = definition.Behavior,
     };
 }
 

@@ -19,6 +19,8 @@ internal sealed class ProjectClient(HttpClient http, Guid id)
     public Task<HttpResponseMessage> PostAsync(string path, object body) =>
         http.PostAsJsonAsync($"/api/projects/{id}{path}", body, Token);
 
+    public async Task<JsonElement> SendAsync(string path, object body) => await ReadAsync(await PostAsync(path, body));
+
     public Task<HttpResponseMessage> TryEditAsync(int version, params object[] edits) =>
         PostAsync("/edits", new { version, summary = $"Edit of version {version}", edits });
 

@@ -38,14 +38,15 @@ internal sealed class DesignTools(ProjectCatalog catalog, DesignReader designs, 
         await designs.GetBoardAsync(await FindAsync(project, cancellationToken), version, cancellationToken);
 
     [McpServerTool(Name = "screenshot", ReadOnly = true, OpenWorld = false)]
-    [Description("A picture of the schematic or the board, with the coordinates of get_schematic or get_board along its edges. Use it to judge "
+    [Description("A picture of the schematic or the board, with the coordinates of get_schematic or get_board along its edges. simulation is "
+        + "the schematic with its operating point in it: green voltages, orange collector and diode currents, purple power. Use it to judge "
         + "what the data does not tell: whether it reads well, and whether things are in each other's way. Red is a problem: an open pin or "
         + "loose wire in the schematic, a lead that is not on its island on the board. A green dot is a lead on its own island; pin 1 is square.")]
     public async Task<ImageContentBlock> Screenshot(
         [Description(Project)] string project,
         [Description("What to show.")] DesignSide view,
         CancellationToken cancellationToken,
-        [Description("Only this part of it, larger: [x, y, width, height], in grid steps for the schematic and in mm for the board. "
+        [Description("Only this part of it, larger: [x, y, width, height], in mm for the board and in grid steps for the others. "
             + "Left out: everything.")]
         double[]? region = null,
         [Description(OldVersion)] int? version = null) =>

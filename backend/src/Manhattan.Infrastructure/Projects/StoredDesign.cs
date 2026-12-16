@@ -25,12 +25,9 @@ internal sealed record StoredDesign(
     ImmutableArray<StoredLabel> Labels,
     double Isolation,
     ImmutableArray<StoredIsland> Islands,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] StoredBench? Bench = null)
+    StoredBench? Bench = null)
 {
-    /// <summary>The format to write. The next version writes 2: this one can then still read it after a roll back.</summary>
-    private const int CurrentFormat = 1;
-
-    private const int NewestFormat = 2;
+    private const int CurrentFormat = 2;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -43,7 +40,7 @@ internal sealed record StoredDesign(
             new NumbersConverter<GridPoint>(2, n => new((int)n[0], (int)n[1]), p => [p.X, p.Y]),
             new NumbersConverter<Rect>(4, n => new(n[0], n[1], n[2], n[3]), r => [r.X, r.Y, r.Width, r.Height]),
         },
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { NameSymbolGraphics, LeaveOutBehavior } },
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { NameSymbolGraphics } },
     };
 
     public static string Write(Design design) => JsonSerializer.Serialize(From(design), Json);
@@ -51,7 +48,7 @@ internal sealed record StoredDesign(
     public static Design Read(string json)
     {
         var stored = JsonSerializer.Deserialize<StoredDesign>(json, Json)!;
-        return stored.Format is 1 or NewestFormat
+        return stored.Format is 1 or CurrentFormat
             ? stored.ToDesign()
             : throw new NotSupportedException($"This design was stored in format {stored.Format}, which this version cannot read.");
     }
@@ -66,7 +63,8 @@ internal sealed record StoredDesign(
         [
             .. design.Board.Islands.Values.Select(island => new StoredIsland(
                 island.Net, island.Rects, island.IsPlane, [.. design.Board.Netlist.Nets[island.Net].Select(pin => pin.ToString())])),
-        ]);
+        ],
+        StoredBench.From(design.Bench));
 
     private Design ToDesign()
     {
@@ -89,14 +87,6 @@ internal sealed record StoredDesign(
         BuiltInLibrary.Find(definition.Id) is { } known && known.Pins.SequenceEqual(definition.Pins)
             ? new(definition.Id, definition.Name, definition.Pins, definition.Symbol, definition.Footprints, known.Behavior)
             : definition;
-
-    private static void LeaveOutBehavior(JsonTypeInfo type)
-    {
-        if (type.Type == typeof(ComponentDefinition))
-        {
-            type.Properties.Single(property => property.Name == "behavior").ShouldSerialize = (_, _) => CurrentFormat > 1;
-        }
-    }
 
     /// <summary>A reference has no dot in it, so the first one is where the pin number starts.</summary>
     private static PinId ParsePin(string pin)

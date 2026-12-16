@@ -15,6 +15,14 @@ internal static class ProjectLoading
             : throw new NotFoundException($"The project \"{project.Name}\" ({id}) is in the bin. Take it out to use it again.");
     }
 
+    /// <param name="version">Left out: the current one.</param>
+    public static async Task<(Project Project, ProjectVersion Version)> LoadAsync(
+        this IProjectRepository projects, Guid id, int? version, CancellationToken cancellationToken)
+    {
+        var project = await projects.GetAsync(id, cancellationToken);
+        return (project, await projects.GetVersionAsync(project, version ?? project.CurrentVersion, cancellationToken));
+    }
+
     public static async Task<ProjectVersion> GetVersionAsync(
         this IProjectRepository projects, Project project, int number, CancellationToken cancellationToken) =>
         await projects.FindVersionAsync(project.Id, number, cancellationToken)

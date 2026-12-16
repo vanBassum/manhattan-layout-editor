@@ -1,0 +1,143 @@
+using System.ComponentModel;
+using Manhattan.Application.Designs;
+using Manhattan.Application.Edits;
+using Manhattan.Domain.Simulation;
+
+namespace Manhattan.Application.Simulation;
+
+/// <summary>A measurement of the operating point, with everything that is needed to do it again.</summary>
+public sealed record OperatingPointView(
+    [property: Description("valid: the readings can be used. notMeasured: something is missing first. invalid: the simulator gave no answer, "
+        + "or a wrong one. Without valid there are no readings.")]
+    MeasurementStatus Status,
+    int Version,
+    [property: Description("What was different from that version for this measurement only.")] IReadOnlyList<CircuitEdit> Temporary,
+    [property: Description("What has to be known or done first.")] IReadOnlyList<CircuitGap> Missing,
+    [property: Description("Why it is invalid.")] string? Problem,
+    [property: Description("Of all parts, in °C.")] double Temperature,
+    IReadOnlyList<TrimmerSetting> Trimmers,
+    OperatingPointReadings? Readings,
+    MeasurementMethod? Method);
+
+public enum MeasurementStatus
+{
+    Valid,
+    NotMeasured,
+    Invalid,
+}
+
+public sealed record DrawnOperatingPoint(OperatingPointView Measurement, DrawingView Drawing);
+
+public sealed record TrimmerSetting(
+    string Reference, [property: Description("How far the wiper is from pin 1.")] double Percent);
+
+/// <param name="Balance">The net on which the currents add up the least well. The answer is only valid when the rest is allowed.</param>
+public sealed record MeasurementMethod(string Simulator, Tolerances Tolerances, CurrentBalance Balance);
+
+/// <summary>Everything in V, A and W, measured from ground.</summary>
+public sealed record OperatingPointReadings(
+    IReadOnlyList<NetReading> Nets,
+    IReadOnlyList<SourceReading> Sources,
+    IReadOnlyList<TransistorReading> Transistors,
+    IReadOnlyList<DiodeReading> Diodes,
+    [property: Description("Each half of a trimmer is one, with its pins in the name.")] IReadOnlyList<ResistorReading> Resistors,
+    IReadOnlyList<CurrentSourceReading> CurrentSources)
+{
+    internal static OperatingPointReadings Of(Circuit circuit, Solution solution)
+    {
+        double Between(string net, string other) => solution.Volts[net] - solution.Volts[other];
+        return new(
+            [.. circuit.Nets.Select(net => new NetReading(net, Short(solution.Volts[net])))],
+            [
+                .. from source in circuit.Sources
+                   let amps = solution.SourceAmps[source.Net]
+                   select new SourceReading(source.Net, source.Volts, Short(amps), Short(source.Volts * amps)),
+            ],
+            [
+                .. circuit.Elements.OfType<Transistor>().Select(transistor => TransistorReading.Of(
+                    transistor,
+                    solution.TransistorAmps[transistor.Name],
+                    vbe: Between(transistor.Base, transistor.Emitter),
+                    vce: Between(transistor.Collector, transistor.Emitter))),
+            ],
+            [
+                .. from diode in circuit.Elements.OfType<Diode>()
+                   let volts = Between(diode.Anode, diode.Cathode)
+                   let amps = solution.DiodeAmps[diode.Name]
+                   select new DiodeReading(diode.Name, Short(volts), Short(amps), Short(volts * amps)),
+            ],
+            [
+                .. from resistor in circuit.Elements.OfType<Resistor>()
+                   let volts = Between(resistor.From, resistor.To)
+                   select new ResistorReading(
+                       resistor.Name, Short(volts), Short(volts / resistor.Ohms), Short(volts * volts / resistor.Ohms)),
+            ],
+            [
+                .. from source in circuit.Elements.OfType<CurrentSource>()
+                   let volts = Between(source.To, source.From)
+                   select new CurrentSourceReading(source.Name, Short(volts), source.Amps, Short(volts * source.Amps)),
+            ]);
+    }
+
+    /// <summary>Seven digits: more than any model is worth, and enough to calculate on with.</summary>
+    internal static double Short(double value)
+    {
+        const int digits = 7;
+        if (value == 0)
+        {
+            return 0;
+        }
+
+        var scale = Math.Pow(10, digits - 1 - Math.Floor(Math.Log10(Math.Abs(value))));
+        return double.IsFinite(scale) ? Math.Round(value * scale) / scale : 0;
+    }
+}
+
+public sealed record NetReading(string Net, double Volts);
+
+public sealed record SourceReading(
+    string Net, double Volts, [property: Description("What it delivers; below 0 it takes current.")] double Amps, double Watts);
+
+public sealed record TransistorReading(
+    string Reference,
+    [property: Description("Into the collector; below 0 for a PNP.")] double CollectorAmps,
+    [property: Description("Into the base.")] double BaseAmps,
+    double BaseEmitterVolts,
+    double CollectorEmitterVolts,
+    double Watts,
+    [property: Description("off: less than 1 µA through the collector. saturated: not off, with less than 0.3 V from collector to emitter. active: else.")]
+    TransistorState State)
+{
+    private const double OffAmps = 1e-6;
+    private const double SaturatedVolts = 0.3;
+
+    internal static TransistorReading Of(Transistor transistor, TransistorAmps amps, double vbe, double vce) => new(
+        transistor.Name,
+        OperatingPointReadings.Short(amps.Collector),
+        OperatingPointReadings.Short(amps.Base),
+        OperatingPointReadings.Short(vbe),
+        OperatingPointReadings.Short(vce),
+        OperatingPointReadings.Short((vce * amps.Collector) + (vbe * amps.Base)),
+        Math.Abs(amps.Collector) < OffAmps
+            ? TransistorState.Off
+            : Math.Abs(vce) < SaturatedVolts ? TransistorState.Saturated : TransistorState.Active);
+}
+
+public enum TransistorState
+{
+    Off,
+    Active,
+    Saturated,
+}
+
+public sealed record DiodeReading(
+    string Reference, [property: Description("From anode to cathode.")] double Volts, double Amps, double Watts);
+
+public sealed record ResistorReading(
+    string Name, [property: Description("From its first pin to its second.")] double Volts, double Amps, double Watts);
+
+public sealed record CurrentSourceReading(
+    string Reference,
+    [property: Description("What it needs to drive its current: from the pin it takes it in to the one it drives it out of.")] double Volts,
+    double Amps,
+    [property: Description("What it delivers.")] double Watts);

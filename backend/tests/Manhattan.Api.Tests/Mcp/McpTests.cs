@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using Manhattan.Api.Tests.Simulation;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using SkiaSharp;
@@ -7,7 +8,7 @@ using SkiaSharp;
 namespace Manhattan.Api.Tests.Mcp;
 
 /// <summary>What an AI assistant does, through a real MCP client.</summary>
-public sealed class McpTests(PostgresFixture postgres)
+public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -216,6 +217,38 @@ public sealed class McpTests(PostgresFixture postgres)
             "There are 2 projects called \"Amp\". Use the id of the one you mean: ",
             TextOf(await TryAsync(mcp, "get_schematic", new { project = "Amp" })),
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Puts_a_circuit_on_the_bench_and_measures_it()
+    {
+        await using var api = new ApiFactory(postgres, settings: await ngspice.SettingsAsync());
+        await using var mcp = await api.ConnectAssistantAsync();
+        await CallAsync(mcp, "create_project", new { name = "Test" });
+        await EditAsync(
+            mcp,
+            1,
+            new { type = "add_part", reference = "R1", component = "resistor", value = "3k", x = 5, y = 5, nets = new[] { new { pin = "1", net = "IN" }, new { pin = "2", net = "OUT" } } },
+            new { type = "add_part", reference = "RV1", component = "trimmer", value = "1k", x = 15, y = 5, nets = new[] { new { pin = "1", net = "OUT" }, new { pin = "2", net = "W" }, new { pin = "3", net = "GND" } } });
+
+        var bench = await CallAsync(mcp, "get_bench", new { project = "Test" });
+        Assert.Equal("The position of RV1 is not set.", bench.GetProperty("missing")[0].GetProperty("message").GetString());
+
+        await EditAsync(mcp, 2, new { type = "set_source", net = "IN", volts = 12 }, new { type = "set_trimmer", reference = "RV1", percent = 50 });
+        var measured = await CallAsync(mcp, "measure_operating_point", new { project = "Test" });
+        Assert.Equal(1.5, VoltsAtWiper(measured));
+        var tried = await CallAsync(
+            mcp, "measure_operating_point", new { project = "Test", temporary = new[] { new { type = "set_trimmer", reference = "RV1", percent = 0 } } });
+        Assert.Equal(3, VoltsAtWiper(tried), 1e-5);
+
+        using var plain = await ScreenshotAsync(mcp, new { project = "Test", view = "schematic" });
+        using var withReadings = await ScreenshotAsync(mcp, new { project = "Test", view = "simulation" });
+        Assert.False(HasVoltages(plain));
+        Assert.True(HasVoltages(withReadings));
+
+        static double VoltsAtWiper(JsonElement measurement) => measurement.GetProperty("readings").GetProperty("nets").EnumerateArray()
+            .Single(net => net.GetProperty("net").GetString() == "W").GetProperty("volts").GetDouble();
+        static bool HasVoltages(SKBitmap image) => image.Pixels.Any(pixel => pixel is { Red: < 30, Green: > 100 and < 130, Blue: > 90 and < 125 });
     }
 
     [Fact]

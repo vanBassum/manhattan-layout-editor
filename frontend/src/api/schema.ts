@@ -359,6 +359,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/bench": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetBench"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/measurements/operating-point": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Measures without changing anything. */
+        post: operations["MeasureOperatingPoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -385,6 +418,52 @@ export interface components {
             redirectUri: string;
             codeChallenge: string;
             state?: null | string;
+        };
+        /** @enum {unknown} */
+        Behavior: "unknown" | "none" | "resistor" | "trimmer" | "capacitor" | "diode" | "npn" | "pnp" | "currentSource";
+        BenchModel: {
+            /** @description The value of the parts it is for. */
+            value: string;
+            name: string;
+            kind: components["schemas"]["ModelKind"];
+            origin: string;
+            parts: string[];
+            parameters: {
+                [key: string]: number;
+            };
+            /** @description What the model says as well, but the simulator has no use for. */
+            unused: string[];
+        };
+        BenchSource: {
+            net: string;
+            /** Format: double */
+            volts: number;
+        };
+        BenchTrimmer: {
+            reference: string;
+            value: string;
+            /**
+             * Format: double
+             * @description How far the wiper is from pin 1. Null when it is not set.
+             */
+            percent: null | number;
+        };
+        BenchView: {
+            /** Format: int32 */
+            version: number;
+            sources: components["schemas"]["BenchSource"][];
+            /** @description All trimmers of the design. */
+            trimmers: components["schemas"]["BenchTrimmer"][];
+            /**
+             * Format: double
+             * @description Of all parts, in °C.
+             */
+            temperature: number;
+            models: components["schemas"]["BenchModel"][];
+            /** @description What has to be known or done before anything can be measured. */
+            missing: components["schemas"]["CircuitGap"][];
+            /** @description The nets that have no source and can get one. */
+            freeNets: string[];
         };
         BoardIsland: {
             net: string;
@@ -438,6 +517,60 @@ export interface components {
             /** @description Parts that are only in the schematic. */
             partsNotOnBoard: string[];
         };
+        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"];
+        /** @description Says how all transistors or diodes with a value behave, with a SPICE model, or takes that model away. */
+        CircuitEditSetModel: {
+            /** @enum {string} */
+            type: "set_model";
+            /** @description The value of the parts it is for, such as "BC546". */
+            value: string;
+            /** @description One .model of the type NPN, PNP or D, as it is in a SPICE library. Subcircuits cannot be used. Null takes the model away. */
+            text: null | string;
+            /** @description Where the model comes from, such as "LTspice standard.bjt". Needed with a text. */
+            origin?: null | string;
+        };
+        /** @description Puts a direct voltage between a net and ground for measurements, in place of what is on it, or takes it away. */
+        CircuitEditSetSource: {
+            /** @enum {string} */
+            type: "set_source";
+            /** @description The name of a net label, such as "V+". An input needs a source too, of 0 V, when only capacitors are connected to it. */
+            net: string;
+            /**
+             * Format: double
+             * @description The voltage. Null takes the source away.
+             */
+            volts: null | number;
+        };
+        /** @description Sets the temperature of all parts for measurements. It is 25 °C when nobody sets it. */
+        CircuitEditSetTemperature: {
+            /** @enum {string} */
+            type: "set_temperature";
+            /** Format: double */
+            celsius: number;
+        };
+        /** @description Says how a trimmer is set for measurements. */
+        CircuitEditSetTrimmer: {
+            /** @enum {string} */
+            type: "set_trimmer";
+            reference: string;
+            /**
+             * Format: double
+             * @description How far the wiper is from pin 1, from 0 to 100: at 0 it is at pin 1. Null when it is not known; nothing can be measured then.
+             */
+            percent: null | number;
+        };
+        /** @description Sets the value of a part, such as "4k7" or "BD140". */
+        CircuitEditSetValue: {
+            /** @enum {string} */
+            type: "set_value";
+            reference: string;
+            value: string;
+        };
+        CircuitGap: {
+            kind: components["schemas"]["GapKind"];
+            subject: null | string;
+            message: string;
+        };
         /** @description A kind of component: its pins, its symbol and the packages it comes in. */
         ComponentData: {
             /** @description Small letters, digits and dashes, such as "lm1875". An id that is in use is changed. */
@@ -450,6 +583,8 @@ export interface components {
             textPosition?: null | number[];
             /** @description The preferred one first. Empty for something that is never on a board, such as an ideal source. */
             footprints: components["schemas"]["FootprintData"][];
+            /** @description What it does in a circuit, for a simulation. npn and pnp need pins named C, B and E, a diode A and K, and a trimmer W. none: it does nothing, such as a connector. Left out or unknown: a circuit with it cannot be simulated. */
+            behavior?: components["schemas"]["Behavior"];
         };
         /** @description A pin of a symbol. */
         ComponentPin: {
@@ -466,7 +601,30 @@ export interface components {
             /** @description The way the wire leaves the symbol. */
             direction: components["schemas"]["Direction"];
         };
-        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"];
+        CurrentBalance: {
+            net: string;
+            /** Format: double */
+            rest: number;
+            /** Format: double */
+            allowed: number;
+            isRight?: boolean;
+        };
+        CurrentSourceReading: {
+            reference: string;
+            /**
+             * Format: double
+             * @description What it needs to drive its current: from the pin it takes it in to the one it drives it out of.
+             */
+            volts: number;
+            /** Format: double */
+            amps: number;
+            /**
+             * Format: double
+             * @description What it delivers.
+             */
+            watts: number;
+        };
+        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"];
         /** @description Puts more net labels in the schematic. */
         DesignEditAddLabels: {
             /** @enum {string} */
@@ -652,6 +810,17 @@ export interface components {
             type: "set_labels";
             labels: components["schemas"]["LabelData"][];
         };
+        /** @description Says how all transistors or diodes with a value behave, with a SPICE model, or takes that model away. */
+        DesignEditSetModel: {
+            /** @enum {string} */
+            type: "set_model";
+            /** @description The value of the parts it is for, such as "BC546". */
+            value: string;
+            /** @description One .model of the type NPN, PNP or D, as it is in a SPICE library. Subcircuits cannot be used. Null takes the model away. */
+            text: null | string;
+            /** @description Where the model comes from, such as "LTspice standard.bjt". Needed with a text. */
+            origin?: null | string;
+        };
         /** @description Says which pins of a part are left unconnected on purpose. They get a cross and are no problem any more. */
         DesignEditSetNoConnects: {
             /** @enum {string} */
@@ -659,6 +828,36 @@ export interface components {
             reference: string;
             /** @description All pin numbers that are meant to be open; none for an empty list. */
             pins: string[];
+        };
+        /** @description Puts a direct voltage between a net and ground for measurements, in place of what is on it, or takes it away. */
+        DesignEditSetSource: {
+            /** @enum {string} */
+            type: "set_source";
+            /** @description The name of a net label, such as "V+". An input needs a source too, of 0 V, when only capacitors are connected to it. */
+            net: string;
+            /**
+             * Format: double
+             * @description The voltage. Null takes the source away.
+             */
+            volts: null | number;
+        };
+        /** @description Sets the temperature of all parts for measurements. It is 25 °C when nobody sets it. */
+        DesignEditSetTemperature: {
+            /** @enum {string} */
+            type: "set_temperature";
+            /** Format: double */
+            celsius: number;
+        };
+        /** @description Says how a trimmer is set for measurements. */
+        DesignEditSetTrimmer: {
+            /** @enum {string} */
+            type: "set_trimmer";
+            reference: string;
+            /**
+             * Format: double
+             * @description How far the wiper is from pin 1, from 0 to 100: at 0 it is at pin 1. Null when it is not known; nothing can be measured then.
+             */
+            percent: null | number;
         };
         /** @description Sets the value of a part, such as "4k7" or "BD140". */
         DesignEditSetValue: {
@@ -702,6 +901,18 @@ export interface components {
             boardProblems: string[];
             /** @description The pins that the schematic connects otherwise than the board, until the edit update_board. */
             pinsToUpdate: string[];
+        };
+        DiodeReading: {
+            reference: string;
+            /**
+             * Format: double
+             * @description From anode to cathode.
+             */
+            volts: number;
+            /** Format: double */
+            amps: number;
+            /** Format: double */
+            watts: number;
         };
         /** @enum {unknown} */
         Direction: "right" | "down" | "left" | "up";
@@ -756,6 +967,10 @@ export interface components {
             net: null | string;
             layer: null | components["schemas"]["Layer"];
         };
+        DrawnOperatingPoint: {
+            measurement: components["schemas"]["OperatingPointView"];
+            drawing: components["schemas"]["DrawingView"];
+        };
         DuplicateProjectRequest: {
             name: string;
             /** Format: int32 */
@@ -801,6 +1016,8 @@ export interface components {
             /** @description The way an unbent lead goes. */
             direction: components["schemas"]["Direction"];
         };
+        /** @enum {unknown} */
+        GapKind: "schematic" | "value" | "behavior" | "source" | "trimmer" | "model";
         GraphicData: components["schemas"]["GraphicDataLineData"] | components["schemas"]["GraphicDataPolygonData"] | components["schemas"]["GraphicDataRectData"] | components["schemas"]["GraphicDataCircleData"] | components["schemas"]["GraphicDataTextData"];
         GraphicDataCircleData: {
             /** @enum {string} */
@@ -838,7 +1055,7 @@ export interface components {
             anchor?: components["schemas"]["TextAnchor"];
         };
         /** @enum {unknown} */
-        Ink: "background" | "grid" | "ruler" | "rulerText" | "text" | "mutedText" | "symbol" | "symbolBody" | "wire" | "netName" | "copper" | "planeCopper" | "copperText" | "lead" | "lightBody" | "darkBody" | "blueBody" | "metal" | "bodyText" | "good" | "problem" | "unused" | null;
+        Ink: "background" | "grid" | "ruler" | "rulerText" | "text" | "mutedText" | "symbol" | "symbolBody" | "wire" | "netName" | "copper" | "planeCopper" | "copperText" | "lead" | "lightBody" | "darkBody" | "blueBody" | "metal" | "bodyText" | "good" | "problem" | "unused" | "voltage" | "current" | "power" | null;
         /** @description Names the net at a point. Labels with the same name are one net, wherever they are. */
         LabelData: {
             name: string;
@@ -859,12 +1076,60 @@ export interface components {
         /** @enum {unknown} */
         LabelStyle: "name" | "flag" | "ground" | "power" | "terminal" | null;
         /** @enum {unknown} */
-        Layer: "copper" | "components" | "leads" | "references" | "values" | "pinNames" | "netNames" | null;
+        Layer: "copper" | "components" | "leads" | "references" | "values" | "pinNames" | "netNames" | "voltages" | "currents" | "powers" | null;
         /** @enum {unknown} */
         LeadStatus: "unused" | "connected" | "open" | "shorted";
         Me: {
             email: string;
             name: string;
+        };
+        MeasurementMethod: {
+            simulator: string;
+            tolerances: components["schemas"]["Tolerances"];
+            balance: components["schemas"]["CurrentBalance"];
+        };
+        /** @enum {unknown} */
+        MeasurementStatus: "valid" | "notMeasured" | "invalid";
+        MeasureRequest: {
+            /** Format: int32 */
+            version: null | number;
+            temporary: components["schemas"]["CircuitEdit"][];
+        };
+        /** @enum {unknown} */
+        ModelKind: "npn" | "pnp" | "diode";
+        NetReading: {
+            net: string;
+            /** Format: double */
+            volts: number;
+        };
+        OperatingPointReadings: {
+            nets: components["schemas"]["NetReading"][];
+            sources: components["schemas"]["SourceReading"][];
+            transistors: components["schemas"]["TransistorReading"][];
+            diodes: components["schemas"]["DiodeReading"][];
+            /** @description Each half of a trimmer is one, with its pins in the name. */
+            resistors: components["schemas"]["ResistorReading"][];
+            currentSources: components["schemas"]["CurrentSourceReading"][];
+        };
+        OperatingPointView: {
+            /** @description valid: the readings can be used. notMeasured: something is missing first. invalid: the simulator gave no answer, or a wrong one. Without valid there are no readings. */
+            status: components["schemas"]["MeasurementStatus"];
+            /** Format: int32 */
+            version: number;
+            /** @description What was different from that version for this measurement only. */
+            temporary: components["schemas"]["CircuitEdit"][];
+            /** @description What has to be known or done first. */
+            missing: components["schemas"]["CircuitGap"][];
+            /** @description Why it is invalid. */
+            problem: null | string;
+            /**
+             * Format: double
+             * @description Of all parts, in °C.
+             */
+            temperature: number;
+            trimmers: components["schemas"]["TrimmerSetting"][];
+            readings: null | components["schemas"]["OperatingPointReadings"];
+            method: null | components["schemas"]["MeasurementMethod"];
         };
         /** @enum {unknown} */
         PackageShape: "axial" | "can" | "box" | "chip" | "to92" | "powerTab" | "trimmer" | "dip" | "row";
@@ -911,6 +1176,18 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        ResistorReading: {
+            name: string;
+            /**
+             * Format: double
+             * @description From its first pin to its second.
+             */
+            volts: number;
+            /** Format: double */
+            amps: number;
+            /** Format: double */
+            watts: number;
+        };
         SchematicPart: {
             reference: string;
             component: string;
@@ -956,6 +1233,18 @@ export interface components {
         SignedOut: {
             continueAt: null | string;
         };
+        SourceReading: {
+            net: string;
+            /** Format: double */
+            volts: number;
+            /**
+             * Format: double
+             * @description What it delivers; below 0 it takes current.
+             */
+            amps: number;
+            /** Format: double */
+            watts: number;
+        };
         SseItemOfProjectChanged: {
             data?: components["schemas"]["ProjectChanged"];
             eventType?: null | string;
@@ -981,6 +1270,45 @@ export interface components {
         };
         /** @enum {unknown} */
         TextAnchor: "start" | "middle" | "end";
+        Tolerances: {
+            /** Format: double */
+            relative: number;
+            /** Format: double */
+            volts: number;
+            /** Format: double */
+            amps: number;
+        };
+        TransistorReading: {
+            reference: string;
+            /**
+             * Format: double
+             * @description Into the collector; below 0 for a PNP.
+             */
+            collectorAmps: number;
+            /**
+             * Format: double
+             * @description Into the base.
+             */
+            baseAmps: number;
+            /** Format: double */
+            baseEmitterVolts: number;
+            /** Format: double */
+            collectorEmitterVolts: number;
+            /** Format: double */
+            watts: number;
+            /** @description off: less than 1 µA through the collector. saturated: not off, with less than 0.3 V from collector to emitter. active: else. */
+            state: components["schemas"]["TransistorState"];
+        };
+        /** @enum {unknown} */
+        TransistorState: "off" | "active" | "saturated";
+        TrimmerSetting: {
+            reference: string;
+            /**
+             * Format: double
+             * @description How far the wiper is from pin 1.
+             */
+            percent: number;
+        };
         VersionRequest: {
             /** Format: int32 */
             version: number;
@@ -1922,6 +2250,92 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetBench: {
+        parameters: {
+            query?: {
+                version?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MeasureOperatingPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeasureRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrawnOperatingPoint"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,10 +1,12 @@
 using Manhattan.Application.Access;
 using Manhattan.Application.Drawings;
 using Manhattan.Application.Projects;
+using Manhattan.Application.Simulation;
 using Manhattan.Infrastructure.Access;
 using Manhattan.Infrastructure.Drawings;
 using Manhattan.Infrastructure.Persistence;
 using Manhattan.Infrastructure.Projects;
+using Manhattan.Infrastructure.Simulation;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -30,6 +32,7 @@ public static class InfrastructureServices
         services.AddScoped<ISessionRepository, SessionRepository>();
         services.AddScoped<IAiConnectionRepository, AiConnectionRepository>();
         services.AddSingleton<IDrawingRenderer, PngRenderer>();
+        services.AddSingleton<ICircuitSimulator, NgspiceEngine>();
         return services;
     }
 

@@ -92,6 +92,9 @@ public enum Layer
     Values,
     PinNames,
     NetNames,
+    Voltages,
+    Currents,
+    Powers,
 }
 
 /// <summary>What a colour stands for. Which colour that is, is up to what shows the drawing.</summary>
@@ -119,4 +122,7 @@ public enum Ink
     Good,
     Problem,
     Unused,
+    Voltage,
+    Current,
+    Power,
 }

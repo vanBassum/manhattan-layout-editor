@@ -31,6 +31,9 @@ internal static class McpSetup
         The schematic decides what is connected. Draw it first, then use the edit update_board to take the connections over,
         then lay out the islands, and then place the parts with their leads on them.
 
+        To measure a circuit, put sources, trimmer positions and models on it with edit_design, and then use a tool that
+        starts with measure_. get_bench says what is still missing.
+
         Coordinates: x to the right, y down, rotation clockwise. The schematic is in grid steps of 0.1 inch, whole numbers.
         The board is in mm.
         """;
@@ -53,6 +56,7 @@ internal static class McpSetup
             .WithHttpTransport(options => options.Stateless = true)
             .WithTools<ProjectTools>(json)
             .WithTools<DesignTools>(json)
+            .WithTools<SimulationTools>(json)
             .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (request, cancellationToken) =>
             {
                 try

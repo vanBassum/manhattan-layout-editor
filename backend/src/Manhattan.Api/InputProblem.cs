@@ -14,19 +14,21 @@ internal static partial class InputProblem
     /// <summary>Null for a failure that has nothing to do with the input.</summary>
     public static string? Explain(Exception problem) => problem switch
     {
-        JsonException json => Place(json.Path) + Explain(json.Message),
-        NotSupportedException { Source: "System.Text.Json" } => Place(PathPattern().Match(problem.Message).Groups[1].Value)
-            + $"\"type\" is missing. {KnownEdits}",
+        JsonException json => Place(json.Path) + Explain(json.Message, json.Path),
+        NotSupportedException { Source: "System.Text.Json" } when PathPattern().Match(problem.Message).Groups[1].Value is var path =>
+            $"{Place(path)}\"type\" is missing. {KnownEdits(path)}",
         ArgumentException when MissingParameter().Match(problem.Message) is { Success: true } missing =>
             $"The parameter \"{missing.Groups[1].Value}\" is missing.",
         _ => null,
     };
 
-    private static string KnownEdits => $"The types of edits are {string.Join(", ", DesignEdit.Types)}.";
+    /// <summary>A measurement takes fewer of them.</summary>
+    private static string KnownEdits(string? path) =>
+        $"The types of edits are {string.Join(", ", path?.StartsWith("$.temporary", StringComparison.Ordinal) == true ? CircuitEdit.Types : DesignEdit.Types)}.";
 
     private static string Place(string? path) => path is null or "" or "$" ? "" : $"At {path}: ";
 
-    private static string Explain(string message)
+    private static string Explain(string message, string? path)
     {
         if (UnknownField().Match(message) is { Success: true } unknown)
         {
@@ -40,7 +42,7 @@ internal static partial class InputProblem
 
         if (UnknownType().Match(message) is { Success: true } type)
         {
-            return $"There is no type \"{type.Groups[1].Value}\" here. {KnownEdits}";
+            return $"There is no type \"{type.Groups[1].Value}\" here. {KnownEdits(path)}";
         }
 
         return NotConverted().Match(message) is { Success: true } expected

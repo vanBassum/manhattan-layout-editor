@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <None Include="Projects/*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../ngspice.Dockerfile" Link="Ngspice/Dockerfile" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

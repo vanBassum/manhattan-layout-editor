@@ -53,6 +53,7 @@ app.MapOAuth();
 app.MapAiConnections();
 app.MapProjects();
 app.MapDesigns();
+app.MapSimulation();
 app.MapProjectEvents();
 app.MapDesignMcp();
 app.MapViewerPages();

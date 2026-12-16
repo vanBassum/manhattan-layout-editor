@@ -31,11 +31,13 @@ namespace Manhattan.Application.Edits;
 [JsonDerivedType(typeof(SetIsland), "set_island")]
 [JsonDerivedType(typeof(MoveIsland), "move_island")]
 [JsonDerivedType(typeof(SetIsolation), "set_isolation")]
+[JsonDerivedType(typeof(SetSource), "set_source")]
+[JsonDerivedType(typeof(SetTrimmer), "set_trimmer")]
+[JsonDerivedType(typeof(SetTemperature), "set_temperature")]
+[JsonDerivedType(typeof(SetModel), "set_model")]
 public abstract record DesignEdit
 {
-    private static readonly Dictionary<Type, string> TypeNames = typeof(DesignEdit)
-        .GetCustomAttributes<JsonDerivedTypeAttribute>()
-        .ToDictionary(type => type.DerivedType, type => (string)type.TypeDiscriminator!);
+    private static readonly Dictionary<Type, string> TypeNames = TypesOf(typeof(DesignEdit));
 
     /// <summary>The value of "type" of every edit there is.</summary>
     public static IReadOnlyCollection<string> Types => TypeNames.Values;
@@ -65,6 +67,10 @@ public abstract record DesignEdit
 
         return design;
     }
+
+    protected static Dictionary<Type, string> TypesOf(Type edits) => edits
+        .GetCustomAttributes<JsonDerivedTypeAttribute>(inherit: false)
+        .ToDictionary(type => type.DerivedType, type => (string)type.TypeDiscriminator!);
 }
 
 [Description("Connects one pin of a new part to a net.")]

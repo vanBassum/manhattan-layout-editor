@@ -77,7 +77,7 @@ public sealed record RenamePart : DesignEdit
 }
 
 [Description("Sets the value of a part, such as \"4k7\" or \"BD140\".")]
-public sealed record SetValue : DesignEdit
+public sealed record SetValue : CircuitEdit
 {
     public required string Reference { get; init; }
 

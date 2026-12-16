@@ -1,0 +1,70 @@
+using System.ComponentModel;
+using Manhattan.Domain.Designs;
+using Manhattan.Domain.Library;
+using Manhattan.Domain.Schematics;
+using Manhattan.Domain.Simulation;
+
+namespace Manhattan.Application.Simulation;
+
+/// <summary>What a design is measured with.</summary>
+public sealed record BenchView(
+    int Version,
+    IReadOnlyList<BenchSource> Sources,
+    [property: Description("All trimmers of the design.")] IReadOnlyList<BenchTrimmer> Trimmers,
+    [property: Description("Of all parts, in °C.")] double Temperature,
+    IReadOnlyList<BenchModel> Models,
+    [property: Description("What has to be known or done before anything can be measured.")] IReadOnlyList<CircuitGap> Missing,
+    [property: Description("The nets that have no source and can get one.")] IReadOnlyList<string> FreeNets)
+{
+    internal static BenchView Of(int version, Design design)
+    {
+        var bench = design.Bench;
+        return new(
+            version,
+            [.. bench.Sources.Select(source => new BenchSource(source.Key, source.Value))],
+            [
+                .. design.Parts.Values.Where(part => part.Definition.Behavior == Behavior.Trimmer).Select(part => new BenchTrimmer(
+                    part.Reference,
+                    part.Value,
+                    bench.Trimmers.TryGetValue(part.Reference, out var percent) ? percent : null)),
+            ],
+            bench.Temperature,
+            [
+                .. bench.Models.Select(model => new BenchModel(
+                    model.Key,
+                    model.Value.Name,
+                    model.Value.Kind,
+                    model.Value.Origin,
+                    [.. UsersOf(model.Key, design)],
+                    model.Value.Parameters,
+                    model.Value.Unused)),
+            ],
+            new Circuit(design).Gaps,
+            [
+                .. design.Wiring.Labels.Select(label => label.Name).Distinct()
+                    .Where(net => !NetLabel.IsGround(net) && !bench.Sources.ContainsKey(net))
+                    .Order(Domain.NaturalOrder.Comparer),
+            ]);
+    }
+
+    private static IEnumerable<string> UsersOf(string value, Design design) => design.Parts.Values
+        .Where(part => part.Definition.Behavior is Behavior.Npn or Behavior.Pnp or Behavior.Diode
+            && part.Value.Equals(value, StringComparison.OrdinalIgnoreCase))
+        .Select(part => part.Reference);
+}
+
+public sealed record BenchSource(string Net, double Volts);
+
+public sealed record BenchTrimmer(
+    string Reference,
+    string Value,
+    [property: Description("How far the wiper is from pin 1. Null when it is not set.")] double? Percent);
+
+public sealed record BenchModel(
+    [property: Description("The value of the parts it is for.")] string Value,
+    string Name,
+    ModelKind Kind,
+    string Origin,
+    IReadOnlyList<string> Parts,
+    IReadOnlyDictionary<string, double> Parameters,
+    [property: Description("What the model says as well, but the simulator has no use for.")] IReadOnlyList<string> Unused);

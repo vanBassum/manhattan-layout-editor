@@ -1235,6 +1235,127 @@
           }
         }
       }
+    },
+    "/api/projects/{id}/bench": {
+      "get": {
+        "tags": [
+          "Simulation"
+        ],
+        "operationId": "GetBench",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/measurements/operating-point": {
+      "post": {
+        "tags": [
+          "Simulation"
+        ],
+        "summary": "Measures without changing anything.",
+        "operationId": "MeasureOperatingPoint",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrawnOperatingPoint"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1323,6 +1444,166 @@
               "null",
               "string"
             ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "Behavior": {
+        "enum": [
+          "unknown",
+          "none",
+          "resistor",
+          "trimmer",
+          "capacitor",
+          "diode",
+          "npn",
+          "pnp",
+          "currentSource"
+        ]
+      },
+      "BenchModel": {
+        "required": [
+          "value",
+          "name",
+          "kind",
+          "origin",
+          "parts",
+          "parameters",
+          "unused"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "The value of the parts it is for."
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ModelKind"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "unused": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the model says as well, but the simulator has no use for."
+          }
+        },
+        "additionalProperties": false
+      },
+      "BenchSource": {
+        "required": [
+          "net",
+          "volts"
+        ],
+        "type": "object",
+        "properties": {
+          "net": {
+            "type": "string"
+          },
+          "volts": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BenchTrimmer": {
+        "required": [
+          "reference",
+          "value",
+          "percent"
+        ],
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "percent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "How far the wiper is from pin 1. Null when it is not set.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BenchView": {
+        "required": [
+          "version",
+          "sources",
+          "trimmers",
+          "temperature",
+          "models",
+          "missing",
+          "freeNets"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BenchSource"
+            }
+          },
+          "trimmers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BenchTrimmer"
+            },
+            "description": "All trimmers of the design."
+          },
+          "temperature": {
+            "type": "number",
+            "description": "Of all parts, in °C.",
+            "format": "double"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BenchModel"
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CircuitGap"
+            },
+            "description": "What has to be known or done before anything can be measured."
+          },
+          "freeNets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The nets that have no source and can get one."
           }
         },
         "additionalProperties": false
@@ -1517,6 +1798,197 @@
         },
         "additionalProperties": false
       },
+      "CircuitEdit": {
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/CircuitEditSetValue"
+          },
+          {
+            "$ref": "#/components/schemas/CircuitEditSetSource"
+          },
+          {
+            "$ref": "#/components/schemas/CircuitEditSetTrimmer"
+          },
+          {
+            "$ref": "#/components/schemas/CircuitEditSetTemperature"
+          },
+          {
+            "$ref": "#/components/schemas/CircuitEditSetModel"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "set_value": "#/components/schemas/CircuitEditSetValue",
+            "set_source": "#/components/schemas/CircuitEditSetSource",
+            "set_trimmer": "#/components/schemas/CircuitEditSetTrimmer",
+            "set_temperature": "#/components/schemas/CircuitEditSetTemperature",
+            "set_model": "#/components/schemas/CircuitEditSetModel"
+          }
+        }
+      },
+      "CircuitEditSetModel": {
+        "required": [
+          "value",
+          "text",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_model"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "type": "string",
+            "description": "The value of the parts it is for, such as \"BC546\"."
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "One .model of the type NPN, PNP or D, as it is in a SPICE library. Subcircuits cannot be used. Null takes the model away."
+          },
+          "origin": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where the model comes from, such as \"LTspice standard.bjt\". Needed with a text."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says how all transistors or diodes with a value behave, with a SPICE model, or takes that model away."
+      },
+      "CircuitEditSetSource": {
+        "required": [
+          "net",
+          "volts",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_source"
+            ],
+            "type": "string"
+          },
+          "net": {
+            "type": "string",
+            "description": "The name of a net label, such as \"V+\". An input needs a source too, of 0 V, when only capacitors are connected to it."
+          },
+          "volts": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The voltage. Null takes the source away.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Puts a direct voltage between a net and ground for measurements, in place of what is on it, or takes it away."
+      },
+      "CircuitEditSetTemperature": {
+        "required": [
+          "celsius",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_temperature"
+            ],
+            "type": "string"
+          },
+          "celsius": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Sets the temperature of all parts for measurements. It is 25 °C when nobody sets it."
+      },
+      "CircuitEditSetTrimmer": {
+        "required": [
+          "reference",
+          "percent",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_trimmer"
+            ],
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "percent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "How far the wiper is from pin 1, from 0 to 100: at 0 it is at pin 1. Null when it is not known; nothing can be measured then.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says how a trimmer is set for measurements."
+      },
+      "CircuitEditSetValue": {
+        "required": [
+          "reference",
+          "value",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_value"
+            ],
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Sets the value of a part, such as \"4k7\" or \"BD140\"."
+      },
+      "CircuitGap": {
+        "required": [
+          "kind",
+          "subject",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/GapKind"
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "ComponentData": {
         "required": [
           "id",
@@ -1566,6 +2038,10 @@
               "$ref": "#/components/schemas/FootprintData"
             },
             "description": "The preferred one first. Empty for something that is never on a board, such as an ideal source."
+          },
+          "behavior": {
+            "description": "What it does in a circuit, for a simulation. npn and pnp need pins named C, B and E, a diode A and K, and a trimmer W. none: it does nothing, such as a connector. Left out or unknown: a circuit with it cannot be simulated.",
+            "$ref": "#/components/schemas/Behavior"
           }
         },
         "additionalProperties": false,
@@ -1606,6 +2082,60 @@
         },
         "additionalProperties": false,
         "description": "A pin of a symbol."
+      },
+      "CurrentBalance": {
+        "required": [
+          "net",
+          "rest",
+          "allowed"
+        ],
+        "type": "object",
+        "properties": {
+          "net": {
+            "type": "string"
+          },
+          "rest": {
+            "type": "number",
+            "format": "double"
+          },
+          "allowed": {
+            "type": "number",
+            "format": "double"
+          },
+          "isRight": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CurrentSourceReading": {
+        "required": [
+          "reference",
+          "volts",
+          "amps",
+          "watts"
+        ],
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "volts": {
+            "type": "number",
+            "description": "What it needs to drive its current: from the pin it takes it in to the one it drives it out of.",
+            "format": "double"
+          },
+          "amps": {
+            "type": "number",
+            "format": "double"
+          },
+          "watts": {
+            "type": "number",
+            "description": "What it delivers.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
       },
       "DesignEdit": {
         "required": [
@@ -1681,6 +2211,18 @@
           },
           {
             "$ref": "#/components/schemas/DesignEditSetIsolation"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditSetSource"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditSetTrimmer"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditSetTemperature"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditSetModel"
           }
         ],
         "discriminator": {
@@ -1708,7 +2250,11 @@
             "straighten_leads": "#/components/schemas/DesignEditStraightenLeads",
             "set_island": "#/components/schemas/DesignEditSetIsland",
             "move_island": "#/components/schemas/DesignEditMoveIsland",
-            "set_isolation": "#/components/schemas/DesignEditSetIsolation"
+            "set_isolation": "#/components/schemas/DesignEditSetIsolation",
+            "set_source": "#/components/schemas/DesignEditSetSource",
+            "set_trimmer": "#/components/schemas/DesignEditSetTrimmer",
+            "set_temperature": "#/components/schemas/DesignEditSetTemperature",
+            "set_model": "#/components/schemas/DesignEditSetModel"
           }
         }
       },
@@ -2228,6 +2774,41 @@
         "additionalProperties": false,
         "description": "Replaces all net labels of the schematic."
       },
+      "DesignEditSetModel": {
+        "required": [
+          "value",
+          "text",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_model"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "type": "string",
+            "description": "The value of the parts it is for, such as \"BC546\"."
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "One .model of the type NPN, PNP or D, as it is in a SPICE library. Subcircuits cannot be used. Null takes the model away."
+          },
+          "origin": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where the model comes from, such as \"LTspice standard.bjt\". Needed with a text."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says how all transistors or diodes with a value behave, with a SPICE model, or takes that model away."
+      },
       "DesignEditSetNoConnects": {
         "required": [
           "reference",
@@ -2254,6 +2835,83 @@
         },
         "additionalProperties": false,
         "description": "Says which pins of a part are left unconnected on purpose. They get a cross and are no problem any more."
+      },
+      "DesignEditSetSource": {
+        "required": [
+          "net",
+          "volts",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_source"
+            ],
+            "type": "string"
+          },
+          "net": {
+            "type": "string",
+            "description": "The name of a net label, such as \"V+\". An input needs a source too, of 0 V, when only capacitors are connected to it."
+          },
+          "volts": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The voltage. Null takes the source away.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Puts a direct voltage between a net and ground for measurements, in place of what is on it, or takes it away."
+      },
+      "DesignEditSetTemperature": {
+        "required": [
+          "celsius",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_temperature"
+            ],
+            "type": "string"
+          },
+          "celsius": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Sets the temperature of all parts for measurements. It is 25 °C when nobody sets it."
+      },
+      "DesignEditSetTrimmer": {
+        "required": [
+          "reference",
+          "percent",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_trimmer"
+            ],
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "percent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "How far the wiper is from pin 1, from 0 to 100: at 0 it is at pin 1. Null when it is not known; nothing can be measured then.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says how a trimmer is set for measurements."
       },
       "DesignEditSetValue": {
         "required": [
@@ -2390,6 +3048,34 @@
               "type": "string"
             },
             "description": "The pins that the schematic connects otherwise than the board, until the edit update_board."
+          }
+        },
+        "additionalProperties": false
+      },
+      "DiodeReading": {
+        "required": [
+          "reference",
+          "volts",
+          "amps",
+          "watts"
+        ],
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "volts": {
+            "type": "number",
+            "description": "From anode to cathode.",
+            "format": "double"
+          },
+          "amps": {
+            "type": "number",
+            "format": "double"
+          },
+          "watts": {
+            "type": "number",
+            "format": "double"
           }
         },
         "additionalProperties": false
@@ -2686,6 +3372,22 @@
         },
         "additionalProperties": false
       },
+      "DrawnOperatingPoint": {
+        "required": [
+          "measurement",
+          "drawing"
+        ],
+        "type": "object",
+        "properties": {
+          "measurement": {
+            "$ref": "#/components/schemas/OperatingPointView"
+          },
+          "drawing": {
+            "$ref": "#/components/schemas/DrawingView"
+          }
+        },
+        "additionalProperties": false
+      },
       "DuplicateProjectRequest": {
         "required": [
           "name"
@@ -2811,6 +3513,16 @@
           }
         },
         "additionalProperties": false
+      },
+      "GapKind": {
+        "enum": [
+          "schematic",
+          "value",
+          "behavior",
+          "source",
+          "trimmer",
+          "model"
+        ]
       },
       "GraphicData": {
         "required": [
@@ -3003,6 +3715,9 @@
           "good",
           "problem",
           "unused",
+          "voltage",
+          "current",
+          "power",
           null
         ]
       },
@@ -3065,6 +3780,9 @@
           "values",
           "pinNames",
           "netNames",
+          "voltages",
+          "currents",
+          "powers",
           null
         ]
       },
@@ -3088,6 +3806,208 @@
           },
           "name": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MeasurementMethod": {
+        "required": [
+          "simulator",
+          "tolerances",
+          "balance"
+        ],
+        "type": "object",
+        "properties": {
+          "simulator": {
+            "type": "string"
+          },
+          "tolerances": {
+            "$ref": "#/components/schemas/Tolerances"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/CurrentBalance"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MeasurementStatus": {
+        "enum": [
+          "valid",
+          "notMeasured",
+          "invalid"
+        ]
+      },
+      "MeasureRequest": {
+        "required": [
+          "version",
+          "temporary"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "temporary": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CircuitEdit"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ModelKind": {
+        "enum": [
+          "npn",
+          "pnp",
+          "diode"
+        ]
+      },
+      "NetReading": {
+        "required": [
+          "net",
+          "volts"
+        ],
+        "type": "object",
+        "properties": {
+          "net": {
+            "type": "string"
+          },
+          "volts": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "OperatingPointReadings": {
+        "required": [
+          "nets",
+          "sources",
+          "transistors",
+          "diodes",
+          "resistors",
+          "currentSources"
+        ],
+        "type": "object",
+        "properties": {
+          "nets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NetReading"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceReading"
+            }
+          },
+          "transistors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransistorReading"
+            }
+          },
+          "diodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiodeReading"
+            }
+          },
+          "resistors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResistorReading"
+            },
+            "description": "Each half of a trimmer is one, with its pins in the name."
+          },
+          "currentSources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CurrentSourceReading"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "OperatingPointView": {
+        "required": [
+          "status",
+          "version",
+          "temporary",
+          "missing",
+          "problem",
+          "temperature",
+          "trimmers",
+          "readings",
+          "method"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "valid: the readings can be used. notMeasured: something is missing first. invalid: the simulator gave no answer, or a wrong one. Without valid there are no readings.",
+            "$ref": "#/components/schemas/MeasurementStatus"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "temporary": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CircuitEdit"
+            },
+            "description": "What was different from that version for this measurement only."
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CircuitGap"
+            },
+            "description": "What has to be known or done first."
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it is invalid."
+          },
+          "temperature": {
+            "type": "number",
+            "description": "Of all parts, in °C.",
+            "format": "double"
+          },
+          "trimmers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrimmerSetting"
+            }
+          },
+          "readings": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OperatingPointReadings"
+              }
+            ]
+          },
+          "method": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MeasurementMethod"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -3257,6 +4177,34 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResistorReading": {
+        "required": [
+          "name",
+          "volts",
+          "amps",
+          "watts"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "volts": {
+            "type": "number",
+            "description": "From its first pin to its second.",
+            "format": "double"
+          },
+          "amps": {
+            "type": "number",
+            "format": "double"
+          },
+          "watts": {
+            "type": "number",
+            "format": "double"
           }
         },
         "additionalProperties": false
@@ -3444,6 +4392,34 @@
         },
         "additionalProperties": false
       },
+      "SourceReading": {
+        "required": [
+          "net",
+          "volts",
+          "amps",
+          "watts"
+        ],
+        "type": "object",
+        "properties": {
+          "net": {
+            "type": "string"
+          },
+          "volts": {
+            "type": "number",
+            "format": "double"
+          },
+          "amps": {
+            "type": "number",
+            "description": "What it delivers; below 0 it takes current.",
+            "format": "double"
+          },
+          "watts": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
       "SseItemOfProjectChanged": {
         "type": "object",
         "properties": {
@@ -3521,6 +4497,98 @@
           "end"
         ]
       },
+      "Tolerances": {
+        "required": [
+          "relative",
+          "volts",
+          "amps"
+        ],
+        "type": "object",
+        "properties": {
+          "relative": {
+            "type": "number",
+            "format": "double"
+          },
+          "volts": {
+            "type": "number",
+            "format": "double"
+          },
+          "amps": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TransistorReading": {
+        "required": [
+          "reference",
+          "collectorAmps",
+          "baseAmps",
+          "baseEmitterVolts",
+          "collectorEmitterVolts",
+          "watts",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "collectorAmps": {
+            "type": "number",
+            "description": "Into the collector; below 0 for a PNP.",
+            "format": "double"
+          },
+          "baseAmps": {
+            "type": "number",
+            "description": "Into the base.",
+            "format": "double"
+          },
+          "baseEmitterVolts": {
+            "type": "number",
+            "format": "double"
+          },
+          "collectorEmitterVolts": {
+            "type": "number",
+            "format": "double"
+          },
+          "watts": {
+            "type": "number",
+            "format": "double"
+          },
+          "state": {
+            "description": "off: less than 1 µA through the collector. saturated: not off, with less than 0.3 V from collector to emitter. active: else.",
+            "$ref": "#/components/schemas/TransistorState"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TransistorState": {
+        "enum": [
+          "off",
+          "active",
+          "saturated"
+        ]
+      },
+      "TrimmerSetting": {
+        "required": [
+          "reference",
+          "percent"
+        ],
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "percent": {
+            "type": "number",
+            "description": "How far the wiper is from pin 1.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
       "VersionRequest": {
         "required": [
           "version"
@@ -3575,6 +4643,9 @@
     },
     {
       "name": "Designs"
+    },
+    {
+      "name": "Simulation"
     }
   ]
 }

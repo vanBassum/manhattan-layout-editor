@@ -1,5 +1,5 @@
-# The database for development: `docker compose up -d --wait`. The password is for this local
-# container only; appsettings.Development.json has the same one.
+# The database and the simulator for development: `docker compose up -d --wait`. The password is for this local
+# container only; appsettings.Development.json has the same one, and the name of the simulator.
 services:
   db:
     image: postgres:17
@@ -16,6 +16,13 @@ services:
       retries: 15
     volumes:
       - db-data:/var/lib/postgresql/data
+
+  ngspice:
+    build:
+      context: backend
+      dockerfile: ngspice.Dockerfile
+    container_name: manhattan-ngspice
+    init: true
 
 volumes:
   db-data:
