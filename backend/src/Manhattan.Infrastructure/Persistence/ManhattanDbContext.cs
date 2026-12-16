@@ -16,6 +16,12 @@ public sealed class ManhattanDbContext(DbContextOptions<ManhattanDbContext> opti
 
     public DbSet<Session> Sessions => Set<Session>();
 
+    public DbSet<AiClient> AiClients => Set<AiClient>();
+
+    public DbSet<AiPermission> AiPermissions => Set<AiPermission>();
+
+    public DbSet<AiConnection> AiConnections => Set<AiConnection>();
+
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>

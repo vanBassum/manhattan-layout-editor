@@ -17,6 +17,11 @@ public sealed class ProtectionTests(PostgresFixture postgres)
         "GET /api/health",
         "GET /api/auth/login",
         "POST /api/auth/logout",
+        "POST /api/oauth/register",
+        "POST /api/oauth/token",
+        "GET /.well-known/oauth-protected-resource",
+        "GET /.well-known/oauth-protected-resource/api/mcp",
+        "GET /.well-known/oauth-authorization-server",
         "GET /.well-known/{**path}",
         "GET {*path:nonfile}",
     ];
@@ -89,12 +94,16 @@ public sealed class ProtectionTests(PostgresFixture postgres)
         await ProjectClient.CreateAsync(browser);
     }
 
-    [Fact]
-    public async Task Who_is_signed_out_hears_of_no_more_changes()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Who_is_signed_out_hears_of_no_more_changes(bool byItself)
     {
         await using var api = new ApiFactory(postgres);
         var viewer = await api.SignInAsync();
-        var elsewhere = await api.SignInAsync();
+        await using var assistant = await api.ConnectAssistantAsync();
+        Task ChangeAsync() => assistant.CallToolAsync(
+            "create_project", new Dictionary<string, object?> { ["name"] = "Test" }, cancellationToken: Token).AsTask();
         using var events = new StreamReader(await viewer.GetStreamAsync("/api/events", Token));
         async Task<string?> NextAsync()
         {
@@ -103,11 +112,19 @@ public sealed class ProtectionTests(PostgresFixture postgres)
         }
 
         Assert.Equal("""data: {"projectId":null}""", await NextAsync());
-        var project = await ProjectClient.CreateAsync(elsewhere);
-        Assert.Equal($$"""data: {"projectId":"{{project.Id}}"}""", await NextAsync());
+        await ChangeAsync();
+        Assert.StartsWith("""data: {"projectId":"0""", await NextAsync(), StringComparison.Ordinal);
 
-        await viewer.PostAsync("/api/auth/logout", null, Token);
-        await ProjectClient.CreateAsync(elsewhere);
+        if (byItself)
+        {
+            api.Clock.Advance(TimeSpan.FromHours(8.1));
+        }
+        else
+        {
+            await viewer.PostAsync("/api/auth/logout", null, Token);
+        }
+
+        await ChangeAsync();
 
         Assert.Null(await NextAsync());
     }

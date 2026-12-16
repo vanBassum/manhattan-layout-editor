@@ -1,9 +1,16 @@
+using System.Net.Http.Json;
+using System.Text.Json;
 using Manhattan.Api.Tests.Access;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Primitives;
+using ModelContextProtocol.Authentication;
+using ModelContextProtocol.Client;
+using Npgsql;
 
 namespace Manhattan.Api.Tests;
 
@@ -47,6 +54,14 @@ public sealed class ApiFactory(
             .Configure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, options => options.BackchannelHttpHandler = Provider));
     }
 
+    /// <remarks>The pool of each database would otherwise keep its connections, until the server has none left.</remarks>
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        await using var connection = new NpgsqlConnection(ConnectionString);
+        NpgsqlConnection.ClearPool(connection);
+    }
+
     /// <summary>A browser with the viewer open, in which nobody is signed in.</summary>
     public HttpClient OpenBrowser()
     {
@@ -71,6 +86,48 @@ public sealed class ApiFactory(
         var start = await browser.GetAsync($"/api/auth/login?returnUrl={Uri.EscapeDataString(returnUrl)}", token);
         var back = await browser.GetAsync(Provider.SignIn(start.Headers.Location!, person), token);
         return back.Headers.Location!.OriginalString;
+    }
+
+    /// <summary>An AI assistant that got permission of the owner, all by itself.</summary>
+    public async Task<McpClient> ConnectAssistantAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var browser = await SignInAsync();
+        var oauth = new ClientOAuthOptions
+        {
+            RedirectUri = new("http://localhost:33418/callback"),
+            DynamicClientRegistration = new() { ClientName = "Claude" },
+            AuthorizationCallbackHandler = async (context, _) =>
+            {
+                var answer = await AllowAsync(browser, context.AuthorizationUri);
+                return new() { Code = answer["code"], State = answer["state"] };
+            },
+        };
+        return await McpClient.CreateAsync(
+            new HttpClientTransport(
+                new() { Endpoint = new($"{Origin}/api/mcp"), OAuth = oauth },
+                CreateClient(new() { BaseAddress = new(Origin), AllowAutoRedirect = false })),
+            cancellationToken: token);
+    }
+
+    /// <summary>Somebody who is signed in comes at the page where an assistant asks for permission, and gives it.</summary>
+    private static async Task<Dictionary<string, StringValues>> AllowAsync(HttpClient browser, Uri page)
+    {
+        var token = TestContext.Current.CancellationToken;
+        Assert.StartsWith($"{Origin}/connect?", page.AbsoluteUri, StringComparison.Ordinal);
+        var request = QueryHelpers.ParseQuery(page.Query);
+        var allowed = await browser.PostAsJsonAsync(
+            $"/api/ai-clients/{request["client_id"]}/allow",
+            new
+            {
+                redirectUri = request["redirect_uri"].ToString(),
+                codeChallenge = request["code_challenge"].ToString(),
+                state = request["state"].ToString(),
+            },
+            token);
+        var back = new Uri((await allowed.Content.ReadFromJsonAsync<JsonElement>(token)).GetProperty("continueAt").GetString()!);
+        Assert.StartsWith($"{request["redirect_uri"]}?", back.AbsoluteUri, StringComparison.Ordinal);
+        return QueryHelpers.ParseQuery(back.Query);
     }
 }
 

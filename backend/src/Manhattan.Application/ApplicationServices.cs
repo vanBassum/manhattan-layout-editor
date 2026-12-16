@@ -15,5 +15,6 @@ public static class ApplicationServices
             .AddScoped<ProjectEditor>()
             .AddScoped<DesignReader>()
             .AddScoped<Admission>()
-            .AddScoped<Sessions>();
+            .AddScoped<Sessions>()
+            .AddScoped<AiConnections>();
 }

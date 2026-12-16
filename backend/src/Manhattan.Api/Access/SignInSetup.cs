@@ -46,6 +46,7 @@ internal static class SignInSetup
             options.Events.OnRedirectToLogin = context => Answer(context, StatusCodes.Status401Unauthorized);
             options.Events.OnRedirectToAccessDenied = context => Answer(context, StatusCodes.Status403Forbidden);
         });
+        authentication.AddScheme<AuthenticationSchemeOptions, AiTokenHandler>(AiTokenHandler.SchemeName, null);
         if (!section.GetValue<bool>(nameof(SignInSettings.DevLogin)))
         {
             authentication.AddOpenIdConnect(OidcScheme, options =>
@@ -54,7 +55,9 @@ internal static class SignInSetup
 
         // Nothing is open, unless it says so itself.
         services.AddAuthorizationBuilder()
-            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
+            .AddPolicy(AiTokenHandler.Policy, policy => policy
+                .AddAuthenticationSchemes(AiTokenHandler.SchemeName).RequireAuthenticatedUser());
         return services;
     }
 

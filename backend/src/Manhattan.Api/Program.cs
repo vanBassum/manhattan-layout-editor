@@ -49,6 +49,8 @@ app.UseAuthorization();
 
 app.MapHealthChecks("/api/health").AllowAnonymous();
 app.MapSignIn();
+app.MapOAuth();
+app.MapAiConnections();
 app.MapProjects();
 app.MapDesigns();
 app.MapProjectEvents();

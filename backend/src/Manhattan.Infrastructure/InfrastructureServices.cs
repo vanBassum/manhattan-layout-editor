@@ -28,6 +28,7 @@ public static class InfrastructureServices
         services.AddScoped<IProjectRepository, ProjectRepository>();
         services.AddScoped<IAccountRepository, AccountRepository>();
         services.AddScoped<ISessionRepository, SessionRepository>();
+        services.AddScoped<IAiConnectionRepository, AiConnectionRepository>();
         services.AddSingleton<IDrawingRenderer, PngRenderer>();
         return services;
     }

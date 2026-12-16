@@ -15,7 +15,7 @@ public sealed class McpTests(PostgresFixture postgres)
     public async Task Makes_a_design_from_nothing_to_a_board_without_problems()
     {
         await using var api = new ApiFactory(postgres);
-        await using var mcp = await ConnectAsync(api);
+        await using var mcp = await api.ConnectAssistantAsync();
         await CallAsync(mcp, "create_project", new { name = "Divider" });
 
         var drawn = await CallAsync(mcp, "edit_design", new
@@ -67,7 +67,7 @@ public sealed class McpTests(PostgresFixture postgres)
     public async Task Sees_in_a_picture_what_is_wrong()
     {
         await using var api = new ApiFactory(postgres);
-        await using var mcp = await ConnectAsync(api);
+        await using var mcp = await api.ConnectAssistantAsync();
         await CallAsync(mcp, "create_project", new { name = "Test" });
         await EditAsync(mcp, 1, new { type = "add_part", reference = "R1", component = "resistor", x = 5, y = 5 });
         await EditAsync(mcp, 2, new { type = "set_no_connects", reference = "R1", pins = new[] { "1", "2" } });
@@ -85,7 +85,7 @@ public sealed class McpTests(PostgresFixture postgres)
     public async Task Uses_a_component_of_its_own()
     {
         await using var api = new ApiFactory(postgres);
-        await using var mcp = await ConnectAsync(api);
+        await using var mcp = await api.ConnectAssistantAsync();
         await CallAsync(mcp, "create_project", new { name = "Test" });
 
         // Without a drawing it gets a box with the pin names.
@@ -128,7 +128,7 @@ public sealed class McpTests(PostgresFixture postgres)
     public async Task Changes_wires_and_labels_one_by_one()
     {
         await using var api = new ApiFactory(postgres);
-        await using var mcp = await ConnectAsync(api);
+        await using var mcp = await api.ConnectAssistantAsync();
         await CallAsync(mcp, "create_project", new { name = "Test" });
         int[][] corner = [[0, 0], [4, 0], [4, 3]];
         await EditAsync(
@@ -160,7 +160,7 @@ public sealed class McpTests(PostgresFixture postgres)
     public async Task Says_what_is_wrong_with_an_edit(string edit, string explanation)
     {
         await using var api = new ApiFactory(postgres);
-        await using var mcp = await ConnectAsync(api);
+        await using var mcp = await api.ConnectAssistantAsync();
         await CallAsync(mcp, "create_project", new { name = "Test" });
 
         var answer = await TryAsync(
@@ -185,7 +185,7 @@ public sealed class McpTests(PostgresFixture postgres)
 
         Assert.Equal("""data: {"projectId":null}""", await NextAsync());
 
-        await using var mcp = await ConnectAsync(api);
+        await using var mcp = await api.ConnectAssistantAsync();
         var created = await CallAsync(mcp, "create_project", new { name = "Test" });
         var changed = $$"""data: {"projectId":"{{created.GetProperty("id").GetString()}}"}""";
         Assert.Equal(changed, await NextAsync());
@@ -204,7 +204,7 @@ public sealed class McpTests(PostgresFixture postgres)
     public async Task Says_which_projects_there_are()
     {
         await using var api = new ApiFactory(postgres);
-        await using var mcp = await ConnectAsync(api);
+        await using var mcp = await api.ConnectAssistantAsync();
         await CallAsync(mcp, "create_project", new { name = "Amp" });
 
         Assert.Equal(
@@ -222,7 +222,7 @@ public sealed class McpTests(PostgresFixture postgres)
     public async Task Every_tool_and_parameter_is_described_where_it_is_used()
     {
         await using var api = new ApiFactory(postgres);
-        await using var mcp = await ConnectAsync(api);
+        await using var mcp = await api.ConnectAssistantAsync();
 
         var tools = await mcp.ListToolsAsync(cancellationToken: Token);
 
@@ -235,13 +235,6 @@ public sealed class McpTests(PostgresFixture postgres)
                 tool.JsonSchema.GetProperty("properties").EnumerateObject(),
                 parameter => Assert.True(parameter.Value.TryGetProperty("description", out _), $"{tool.Name}.{parameter.Name}"));
         });
-    }
-
-    private static async Task<McpClient> ConnectAsync(ApiFactory api)
-    {
-        var http = await api.SignInAsync();
-        return await McpClient.CreateAsync(
-            new HttpClientTransport(new() { Endpoint = new(http.BaseAddress!, "/api/mcp") }, http), cancellationToken: Token);
     }
 
     private static Task<JsonElement> EditAsync(McpClient mcp, int version, params object[] edits) =>

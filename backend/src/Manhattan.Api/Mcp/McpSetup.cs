@@ -1,6 +1,8 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Manhattan.Api.Access;
+using Manhattan.Api.Security;
 using Manhattan.Application.Projects;
 using Manhattan.Domain;
 using ModelContextProtocol;
@@ -12,6 +14,8 @@ namespace Manhattan.Api.Mcp;
 /// <summary>The MCP server on /api/mcp: how an AI assistant makes and changes designs.</summary>
 internal static class McpSetup
 {
+    public const string Path = "/api/mcp";
+
     /// <summary>Sent to every client that connects. Some leave it out, so the tools say what they need themselves as well.</summary>
     private const string Instructions =
         """
@@ -71,7 +75,8 @@ internal static class McpSetup
     }
 
     public static void MapDesignMcp(this IEndpointRouteBuilder endpoints) =>
-        endpoints.MapMcp("/api/mcp").ExcludeFromDescription();
+        endpoints.MapMcp(Path)
+            .RequireAuthorization(AiTokenHandler.Policy).WithMetadata(new IgnoresCookies()).ExcludeFromDescription();
 
     /// <summary>What the assistant can do something about. Anything else is our fault, and only goes to the log.</summary>
     private static string? Explain(Exception problem) => problem switch
