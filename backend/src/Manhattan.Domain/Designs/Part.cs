@@ -1,0 +1,91 @@
+using System.Collections.Immutable;
+using System.Text.RegularExpressions;
+using Manhattan.Domain.Boards;
+using Manhattan.Domain.Library;
+using Manhattan.Domain.Schematics;
+
+namespace Manhattan.Domain.Designs;
+
+/// <summary>One component of a design, with its place in the schematic and on the board.</summary>
+public sealed partial record Part
+{
+    /// <summary>Its name in the design, such as "R1".</summary>
+    public string Reference { get; }
+
+    public ComponentDefinition Definition { get; private init; }
+
+    public string Value { get; internal init; } = "";
+
+    public SymbolPlacement SymbolPlacement { get; internal init; }
+
+    /// <summary>Null for a part that is not on the board, such as the load or an ideal source.</summary>
+    public BoardPlacement? BoardPlacement { get; internal init; }
+
+    /// <summary>The numbers of the pins that are left unconnected on purpose.</summary>
+    public ImmutableSortedSet<string> NoConnects { get; internal init; } = ImmutableSortedSet.Create<string>(NaturalOrder.Comparer);
+
+    internal Part(string reference, ComponentDefinition definition, SymbolPlacement symbolPlacement)
+    {
+        if (!ReferencePattern().IsMatch(reference))
+        {
+            throw new DomainException(
+                $"\"{reference}\" is no reference: start with letters, such as \"R1\", and use only letters, digits, - and _.");
+        }
+
+        (Reference, Definition, SymbolPlacement) = (reference, definition, symbolPlacement);
+    }
+
+    public IEnumerable<PinId> Pins => Definition.Pins.Select(pin => new PinId(Reference, pin.Number));
+
+    /// <summary>Where a wire connects to each pin in the schematic.</summary>
+    public IEnumerable<(PinId Pin, GridPoint End)> PinEnds =>
+        Definition.Symbol.Pins.Select(pin => (new PinId(Reference, pin.Number), SymbolPlacement.ToSchematic(pin.End)));
+
+    internal Part Rename(string reference) => new(reference, Definition, SymbolPlacement)
+    {
+        Value = Value,
+        BoardPlacement = BoardPlacement,
+        NoConnects = NoConnects,
+    };
+
+    /// <summary>
+    /// The same part as another kind of component. It keeps its package when that kind also comes in it, and else gets
+    /// the preferred one, with its leads unbent.
+    /// </summary>
+    internal Part WithDefinition(ComponentDefinition definition)
+    {
+        var placement = BoardPlacement;
+        if (placement is not null)
+        {
+            var footprint = definition.Footprints.FirstOrDefault(f => f.Name == placement.Footprint.Name);
+            placement = footprint is not null
+                ? placement with
+                {
+                    Footprint = footprint,
+                    BentLeads = placement.BentLeads.RemoveRange(placement.BentLeads.Keys.Where(pin => !definition.HasPin(pin))),
+                }
+                : definition.Footprints.IsEmpty
+                    ? null
+                    : new BoardPlacement(definition.Footprints[0], placement.Position, placement.Rotation);
+        }
+
+        return this with
+        {
+            Definition = definition,
+            BoardPlacement = placement,
+            NoConnects = NoConnects.Except(NoConnects.Where(pin => !definition.HasPin(pin))),
+        };
+    }
+
+    internal void RequirePin(string number)
+    {
+        if (!Definition.HasPin(number))
+        {
+            throw new DomainException(
+                $"{Reference} has no pin {number}. It has {string.Join(", ", Definition.Pins.Select(pin => pin.Number))}.");
+        }
+    }
+
+    [GeneratedRegex("^[A-Za-z]+[A-Za-z0-9_-]*$")]
+    private static partial Regex ReferencePattern();
+}

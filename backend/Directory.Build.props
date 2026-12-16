@@ -8,9 +8,9 @@
     <AnalysisLevel>latest</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <!-- The compiler only reports unused usings (IDE0005) when it also reads the doc comments;
-         CS1591 would ask for one on every public member. -->
+         CS1591 and CS1573 would ask for one on every public member and parameter. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 

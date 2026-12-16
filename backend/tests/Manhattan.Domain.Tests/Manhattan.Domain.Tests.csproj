@@ -4,4 +4,8 @@
     <ProjectReference Include="..\..\src\Manhattan.Domain\Manhattan.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Examples\*.json" LogicalName="%(Filename)" />
+  </ItemGroup>
+
 </Project>
