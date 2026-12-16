@@ -1,0 +1,26 @@
+# One image: the API, which also serves the built viewer.
+#   docker build -t manhattan .
+#   docker run -p 8080:8080 -e ConnectionStrings__App="Host=…" manhattan
+
+FROM node:22-alpine AS frontend
+WORKDIR /frontend
+RUN corepack enable
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY frontend/ ./
+RUN pnpm build
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS backend
+WORKDIR /backend
+COPY backend/ ./
+# The frontend is already generated from the committed OpenAPI document.
+RUN dotnet publish src/Manhattan.Api -c Release -o /app -p:UseAppHost=false -p:OpenApiGenerateDocuments=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+COPY --from=backend /app ./
+COPY --from=frontend /frontend/dist ./wwwroot
+ENV Database__MigrateOnStartup=true
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "Manhattan.Api.dll"]
