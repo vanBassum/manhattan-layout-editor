@@ -3,9 +3,9 @@
 Design Manhattan-style (dead-bug, laser-cut island) circuit boards together with an AI assistant.
 
 A .NET backend holds the projects and all the rules. An AI assistant makes and changes designs through
-its MCP server, and gets them back as data and as pictures. It is being rebuilt from a browser-only
-editor: the viewer in the browser only lists projects so far. The design, the conventions and what comes next
-are in [docs/architectuur.md](docs/architectuur.md) (Dutch).
+its MCP server, and gets them back as data and as pictures. The viewer in the browser shows the schematic and the
+board, and follows along while the assistant works. The design, the conventions and what comes next are in
+[docs/architectuur.md](docs/architectuur.md) (Dutch).
 
 ## Run locally
 
@@ -31,6 +31,18 @@ claude mcp add --transport http manhattan-local http://localhost:5310/api/mcp
 Then ask for a design, for example: "Make a project called Blinker with an astable multivibrator, and show
 me the schematic and the board." Every change is a version that can be undone and brought back.
 
+## In the viewer
+
+Keep the project open at http://localhost:5178 while the assistant works: changes show up by themselves.
+
+| To | Do |
+|---|---|
+| Zoom and move | Wheel and drag, or two fingers |
+| Light up a part, a net or a pin | Click it, in the drawing or in the list; Esc to stop |
+| Change the value of a part | Select it, type, Enter |
+| Undo and redo | Ctrl+Z and Ctrl+Y, also for changes by the assistant |
+| See or restore an older version | History |
+
 There is no login yet, so keep the backend on your own machine.
 
 ## Check a change
@@ -41,6 +53,7 @@ dotnet test --solution Manhattan.slnx
 cd ../frontend
 pnpm lint
 pnpm build
+pnpm test
 ```
 
 The API tests start their own PostgreSQL in Docker.

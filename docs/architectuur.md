@@ -11,11 +11,11 @@ Dit document beschrijft de opzet en wat daarvan al werkt. De oude browser-editor
 | 1 | Nieuwe backend en frontend, projecten in PostgreSQL | Klaar |
 | 2 | Schema, print en hun regels in C# | Klaar |
 | 3 | Versies per project, MCP-server, screenshots | Klaar |
-| 4 | Viewer voor schema en print, met live updates | Volgende |
-| 5 | Inloggen via Authentik | |
+| 4 | Viewer voor schema en print, met live updates | Klaar |
+| 5 | Inloggen via Authentik | Volgende |
 | 6 | Online op de eigen server | |
 
-Een AI-assistent kan nu een volledig ontwerp maken en bekijken. De frontend kan dat nog niet: die toont alleen de lijst met projecten.
+Een AI-assistent kan een volledig ontwerp maken en bekijken. In de viewer kijk je live mee, licht je onderdelen en netten uit, pas je waarden aan en ga je terug in de geschiedenis.
 
 Tot stap 5 is er geen login. Zet de app daarvoor niet op een bereikbaar adres.
 
@@ -148,7 +148,35 @@ Staat op `/api/mcp`. De tools staan in [Mcp](../backend/src/Manhattan.Api/Mcp) e
 
 ## Tekeningen
 
-Hoe een ontwerp eruitziet, staat op één plek: [Drawings](../backend/src/Manhattan.Application/Drawings). Daar wordt een ontwerp een lijst van lijnen, cirkels en teksten, met kleuren als betekenis (`Ink.Copper`, `Ink.Problem`). [`PngRenderer`](../backend/src/Manhattan.Infrastructure/Drawings/PngRenderer.cs) maakt daar met Skia een plaatje van. Het lettertype zit erbij, want het image heeft er geen. De viewer gaat in stap 4 dezelfde lijst tekenen.
+Hoe een ontwerp eruitziet, staat op één plek: [Drawings](../backend/src/Manhattan.Application/Drawings). Daar wordt een ontwerp een lijst van lijnen, cirkels en teksten, met kleuren als betekenis (`Ink.Copper`, `Ink.Problem`). Elk item noemt ook het onderdeel en het net waar het bij hoort.
+
+```mermaid
+flowchart LR
+  design["Design"] --> list["Drawing<br/>lijnen, cirkels, teksten"]
+  list --> png["PngRenderer<br/>screenshot voor de AI"]
+  list --> viewer["DrawingLayer<br/>SVG in de viewer"]
+```
+
+- [`PngRenderer`](../backend/src/Manhattan.Infrastructure/Drawings/PngRenderer.cs) maakt er met Skia een plaatje van, met een raster en coördinaten. Het lettertype zit erbij, want het image heeft er geen.
+- De viewer haalt de lijst op als `DrawingView` (`/schematic/drawing` en `/board/drawing`) en tekent die als SVG. Een nieuwe vorm of plek verander je dus alleen in de backend.
+- De kleur bij elke `Ink` kiest wie tekent: `PngRenderer` heeft de lichte kleuren, [`inks.ts`](../frontend/src/viewer/canvas/inks.ts) ook donkere.
+
+## Live meekijken
+
+```mermaid
+sequenceDiagram
+  participant AI
+  participant Backend
+  participant Viewer
+  Viewer->>Backend: GET /api/events (blijft open)
+  AI->>Backend: edit_design
+  Backend-->>Viewer: project p is veranderd
+  Viewer->>Backend: versies, en het ontwerp van de nieuwe versie
+```
+
+- [`ProjectChanges`](../backend/src/Manhattan.Application/Projects/ProjectChanges.cs) geeft door wélk project veranderd is, niet wat. `ProjectEditor` en `ProjectCatalog` melden dat na het opslaan, dus elke wijziging telt mee, via MCP of REST.
+- De stream begint met een melding zonder project: lees alles opnieuw. Zo mist de viewer niets als de verbinding even weg was.
+- Dit werkt binnen één proces. Er kan dus maar één backend tegelijk draaien.
 
 ## Afspraken
 
@@ -162,11 +190,20 @@ Hoe een ontwerp eruitziet, staat op één plek: [Drawings](../backend/src/Manhat
 
 | Map | Inhoud |
 |---|---|
-| [src/api](../frontend/src/api) | De client. `schema.ts` is gegenereerd, nooit met de hand wijzigen. |
-| [src/projects](../frontend/src/projects) | Alles van één onderwerp bij elkaar: hooks voor de data, componenten voor het scherm |
-| [src/components/ui](../frontend/src/components/ui) | Bouwstenen van shadcn/ui |
+| [src/api](../frontend/src/api) | De client en de live updates. `schema.ts` is gegenereerd, nooit met de hand wijzigen. |
+| [src/projects](../frontend/src/projects) | De lijst met projecten |
+| [src/viewer](../frontend/src/viewer) | Eén project: ophalen, selecteren en wijzigen. `ProjectPage` voegt alles samen. |
+| [src/viewer/canvas](../frontend/src/viewer/canvas) | De tekening, met zoomen, schuiven en aanklikken |
+| [src/viewer/panel](../frontend/src/viewer/panel) | Het paneel: details, problemen en geschiedenis |
+| [src/components](../frontend/src/components) | Bouwstenen, met die van shadcn/ui in `ui` |
 
-Componenten krijgen data via hooks. De hooks krijgen de client via `ApiProvider`. Servergegevens staan alleen in TanStack Query, niet in eigen state.
+- **Gegevens** komen via hooks. De hooks krijgen de client via `ApiProvider`. Servergegevens staan alleen in TanStack Query, niet in eigen state.
+- **Een versie verandert nooit**, dus de viewer haalt elke versie één keer op. Alleen de lijst met versies wordt ververst; die zegt welke de huidige is, en waar undo en redo heen gaan.
+- **De selectie is alleen een naam** (`R1`, `R1.2` of `GND`). Daardoor blijft ze staan bij een nieuwe versie en op de andere kant. Bestaat het niet meer, dan is er niets geselecteerd, tot het terugkomt.
+- **Zoom en positie** horen bij de kant, niet bij het ontwerp. Zolang je niet zelf zoomt of schuift, blijft alles in beeld.
+- **Zoomen verandert alleen de `transform`** van de tekening. De lijst zelf wordt dan niet opnieuw getekend.
+- **Een wijziging** gaat via `useDesignChange` en noemt de versie die op het scherm staat. Een weigering toont de tekst van de backend.
+- **De tests** bedienen de hele pagina zoals een gebruiker, tegen een kleine nagemaakte backend met de gegenereerde types ([`FakeBackend`](../frontend/src/test/FakeBackend.ts)).
 
 ## Van endpoint naar frontend
 
@@ -178,7 +215,5 @@ Componenten krijgen data via hooks. De hooks krijgen de client via `ApiProvider`
 
 Deze keuzes liggen vast, maar zijn nog niet gebouwd:
 
-- **Tekenlijst naar de viewer.** De lijst waar screenshots uit komen, gaat ook naar de viewer, dan met bij elk deel zijn onderdeel en net. De viewer tekent die lokaal.
-- **Live.** De backend meldt een nieuwe versie; de viewer haalt die op.
-- **Viewer.** Zoomen, lagen, selecteren en problemen bekijken. Alleen componentwaarden zijn er te wijzigen, met de bewerking `set_value`.
+- **Lagen in de viewer.** Bijvoorbeeld de behuizingen verbergen, om het koper eronder te zien.
 - **Simulatie.** Komt later terug met ngspice op de backend, volgens [het onderzoek](onderzoek-amplifier-test.md).
