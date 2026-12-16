@@ -275,4 +275,4 @@ flowchart LR
 
 Deze keuzes liggen vast, maar zijn nog niet gebouwd:
 
-- **Simulatie.** Komt later terug met ngspice op de backend, volgens [het onderzoek](onderzoek-amplifier-test.md).
+- **Simulatie.** Komt terug met ngspice op de backend. De opzet staat in [het voorstel](voorstel-simulatie.md), de eisen aan de metingen in [het onderzoek](onderzoek-amplifier-test.md).
