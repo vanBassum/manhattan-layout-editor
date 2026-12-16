@@ -8,6 +8,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The tests check the format in which designs are stored. -->
+    <InternalsVisibleTo Include="Manhattan.Api.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Manhattan.Application\Manhattan.Application.csproj" />
   </ItemGroup>
 

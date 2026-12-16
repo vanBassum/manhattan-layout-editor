@@ -12,7 +12,7 @@ internal static class SymbolTemplates
 {
     public static Symbol Resistor(string a, string b) => new(
         [new(a, new(-2, 0), Direction.Left), new(b, new(2, 0), Direction.Right)],
-        [Line((-2, 0), (-1, 0)), Line((1, 0), (2, 0)), Box(-1, -0.35, 2, 0.7, Fill.Body)],
+        [Line((-2, 0), (-1, 0)), Line((1, 0), (2, 0)), Bar(-1, -0.35, 2, 0.7, Fill.Body)],
         new(-1, -1.65));
 
     /// <summary>A resistor with a wiper.</summary>
@@ -31,8 +31,8 @@ internal static class SymbolTemplates
         [
             Line((-1, 0), (-0.2, 0)),
             Line((0.2, 0), (1, 0)),
-            Box(-0.4, -0.75, 0.2, 1.5, Fill.Solid),
-            Box(0.2, -0.75, 0.2, 1.5, Fill.Solid),
+            Bar(-0.4, -0.75, 0.2, 1.5, Fill.Solid),
+            Bar(0.2, -0.75, 0.2, 1.5, Fill.Solid),
         ],
         new(-1, -2.05));
 
@@ -43,7 +43,7 @@ internal static class SymbolTemplates
         {
             Graphics =
             [
-                .. capacitor.Graphics.SetItem(2, Box(-0.4, -0.75, 0.2, 1.5, Fill.Open)),
+                .. capacitor.Graphics.SetItem(2, Bar(-0.4, -0.75, 0.2, 1.5, Fill.Open)),
                 new SymbolText(new(-0.75, -0.45), "+", TextAnchor.Middle),
             ],
         };
@@ -56,7 +56,7 @@ internal static class SymbolTemplates
             Line((-2, 0), (-0.5, 0)),
             Line((0.5, 0), (2, 0)),
             new SymbolPolygon(Fill.Solid, new(-0.5, -0.5), new(-0.5, 0.5), new(0.5, 0)),
-            Box(0.43, -0.5, 0.14, 1, Fill.Solid),
+            Bar(0.43, -0.5, 0.14, 1, Fill.Solid),
         ],
         new(-1, -1.65));
 
@@ -103,7 +103,7 @@ internal static class SymbolTemplates
             [
                 new SymbolCircle(new(0.25, 0), 1.34, Fill.None),
                 Line((-2, 0), (-0.5, 0)),
-                Box(-0.6, -0.8, 0.2, 1.6, Fill.Solid),
+                Bar(-0.6, -0.8, 0.2, 1.6, Fill.Solid),
                 Line((-0.5, -0.3 * down), (1, -1 * down), (1, -2 * down)),
                 Line((-0.5, 0.3 * down), (1, 1 * down), (1, 2 * down)),
                 pnp ? ArrowHead(new(-0.25, -0.43), new(-1, 0.47)) : ArrowHead(new(0.79, 0.9), new(1, 0.47)),
@@ -116,34 +116,58 @@ internal static class SymbolTemplates
     {
         var rows = (numbers.Count + 1) / 2;
         var top = -(rows - 1) / 2;
-        ImmutableArray<SymbolPin> pins =
-        [
-            .. numbers.Select((number, k) => k < rows
-                ? new SymbolPin(number, new(-3, top + k), Direction.Left)
-                : new SymbolPin(number, new(3, top + k - rows), Direction.Right)),
-        ];
+        return Box(
+            [
+                .. numbers.Select((number, k) => k < rows
+                    ? new SymbolPin(number, new(-3, top + k), Direction.Left)
+                    : new SymbolPin(number, new(3, top + k - rows), Direction.Right)),
+            ],
+            number => number);
+    }
+
+    /// <summary>A box that every pin sticks out of by one step.</summary>
+    public static Symbol Box(ImmutableArray<SymbolPin> pins, Func<string, string> nameOfPin)
+    {
+        const double minSize = 3;
+        var box = Rect.Around(pins.SelectMany(pin =>
+        {
+            Point root = pin.End - pin.Outward.Step();
+            Point along = pin.Outward.Step().X != 0 ? new(0, 1) : new(1, 0);
+            return new[] { root - along, root + along };
+        })) ?? default;
+
+        // With pins on one side only, the box has no depth of its own.
+        var (extraWidth, extraHeight) = (Math.Max(0, minSize - box.Width), Math.Max(0, minSize - box.Height));
+        box = new(
+            pins.Any(pin => pin.Outward == Direction.Right) ? box.X - extraWidth : box.X,
+            pins.Any(pin => pin.Outward == Direction.Down) ? box.Y - extraHeight : box.Y,
+            box.Width + extraWidth,
+            box.Height + extraHeight);
+
         return new(
             pins,
             [
-                Box(-2, top - 1, 4, rows + 1, Fill.Body),
+                new SymbolRect(box, Fill.Body),
                 .. pins.SelectMany(pin =>
                 {
-                    var inward = -pin.Outward.Step().X;
-                    return new SymbolGraphic[]
+                    Point root = pin.End - pin.Outward.Step();
+                    var (position, anchor) = pin.Outward switch
                     {
-                        new SymbolLine(pin.End, new(pin.End.X + inward, pin.End.Y)),
-                        new SymbolText(new(pin.End.X + (inward * 1.2), pin.End.Y + 0.2), pin.Number,
-                            inward > 0 ? TextAnchor.Start : TextAnchor.End),
+                        Direction.Left => (root + new Point(0.2, 0.2), TextAnchor.Start),
+                        Direction.Right => (root + new Point(-0.2, 0.2), TextAnchor.End),
+                        Direction.Up => (root + new Point(0, 0.7), TextAnchor.Middle),
+                        _ => (root + new Point(0, -0.25), TextAnchor.Middle),
                     };
+                    return new SymbolGraphic[] { new SymbolLine(pin.End, root), new SymbolText(position, nameOfPin(pin.Number), anchor) };
                 }),
             ],
-            new(-2, top - 2.25));
+            new(box.X, box.Y - 1.25));
     }
 
     private static SymbolLine Line(params (double X, double Y)[] points) =>
         new([.. points.Select(point => new Point(point.X, point.Y))]);
 
-    private static SymbolRect Box(double x, double y, double width, double height, Fill fill) =>
+    private static SymbolRect Bar(double x, double y, double width, double height, Fill fill) =>
         new(new(x, y, width, height), fill);
 
     private static SymbolPolygon ArrowHead(Point tip, Point direction)

@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using Manhattan.Api;
 using Manhattan.Api.Projects;
 using Manhattan.Application;
@@ -10,10 +9,11 @@ builder.Services
     .AddApplication()
     .AddInfrastructure(builder.Configuration)
     .AddProblemDetails()
-    .AddExceptionHandler<DomainExceptionHandler>()
+    .AddExceptionHandler<ErrorHandler>()
     .AddOpenApi()
-    // A number is always a JSON number, so the generated client says number and not number | string.
-    .ConfigureHttpJsonOptions(options => options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
+    .ConfigureHttpJsonOptions(options => Json.Configure(options.SerializerOptions))
+    // A request that cannot be read gets its explanation from the error handler, also in production.
+    .Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 
 var app = builder.Build();
 
@@ -27,6 +27,7 @@ app.UseStatusCodePages();
 
 app.MapHealthChecks("/api/health");
 app.MapProjects();
+app.MapDesigns();
 
 // The built viewer (wwwroot in the image). Its routes all load index.html, but an unknown API path is an error.
 app.UseStaticFiles();

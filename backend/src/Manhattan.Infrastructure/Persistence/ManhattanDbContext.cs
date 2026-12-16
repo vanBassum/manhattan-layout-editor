@@ -7,6 +7,8 @@ public sealed class ManhattanDbContext(DbContextOptions<ManhattanDbContext> opti
 {
     public DbSet<Project> Projects => Set<Project>();
 
+    public DbSet<ProjectVersion> ProjectVersions => Set<ProjectVersion>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ManhattanDbContext).Assembly);
 }

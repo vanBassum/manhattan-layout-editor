@@ -32,6 +32,32 @@ public sealed partial record Design
     {
     }
 
+    /// <summary>Puts a saved design together again. Refused when its pieces do not belong together.</summary>
+    public static Design Restore(
+        IEnumerable<ComponentDefinition> library, IEnumerable<Part> parts, Wiring wiring, Board board)
+    {
+        var design = Empty with { Wiring = wiring, Board = board };
+        foreach (var definition in library)
+        {
+            design = design with { Library = design.Library.Add(definition.Id, definition) };
+        }
+
+        foreach (var part in parts)
+        {
+            design.RequireNewReference(part.Reference);
+            if (design.Library.GetValueOrDefault(part.Definition.Id) != part.Definition)
+            {
+                throw new DomainException($"The component of {part.Reference} is not in the library of the design.");
+            }
+
+            design = design.With(part);
+        }
+
+        return board.Netlist.Nets.Values.SelectMany(pins => pins).Any(pin => !design.IsOnBoard(pin))
+            ? throw new DomainException("The board connects pins that are not on it.")
+            : design;
+    }
+
     public Connectivity Connect() => new(PartList, Wiring);
 
     public IReadOnlyList<SchematicProblem> CheckSchematic() => [.. SchematicProblem.Find(PartList, Connect())];

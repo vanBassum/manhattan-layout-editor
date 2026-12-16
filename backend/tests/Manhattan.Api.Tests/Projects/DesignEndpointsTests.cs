@@ -1,0 +1,181 @@
+using System.Net;
+using System.Text.Json;
+
+namespace Manhattan.Api.Tests.Projects;
+
+public sealed class DesignEndpointsTests(PostgresFixture postgres)
+{
+    private static object Resistor(string reference, string value = "") =>
+        new { type = "add_part", reference, component = "resistor", value };
+
+    private static object Value(string reference, string value) => new { type = "set_value", reference, value };
+
+    [Fact]
+    public async Task Several_edits_are_one_version_and_one_undo()
+    {
+        await using var api = new ApiFactory(postgres);
+        var project = await ProjectClient.CreateAsync(api.CreateClient());
+
+        var edited = await project.EditAsync(1, Resistor("R1", "10k"), Resistor("R2", "1k"), Value("R2", "2k2"));
+        Assert.Equal(2, edited.GetProperty("version").GetInt32());
+        Assert.Equal("R1=10k R2=2k2", await project.PartsAsync());
+
+        var undone = await project.ChangeAsync("/undo", 2);
+        Assert.Equal(1, undone.GetProperty("version").GetInt32());
+        Assert.Equal("", await project.PartsAsync());
+
+        await project.ChangeAsync("/redo", 1);
+        Assert.Equal("R1=10k R2=2k2", await project.PartsAsync());
+    }
+
+    [Fact]
+    public async Task One_impossible_edit_leaves_everything_as_it_was()
+    {
+        await using var api = new ApiFactory(postgres);
+        var project = await ProjectClient.CreateAsync(api.CreateClient());
+
+        var response = await project.TryEditAsync(1, Resistor("R1"), Value("R7", "1k"), Resistor("R2"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(
+            "Edit 2 of 3 (set_value): There is no part \"R7\". There are R1. Nothing was changed.",
+            await ProjectClient.ProblemAsync(response));
+        Assert.Equal("", await project.PartsAsync());
+        Assert.Equal(1, (await project.GetAsync("/versions")).GetProperty("version").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_change_on_an_old_version_is_refused_and_says_what_happened_since()
+    {
+        await using var api = new ApiFactory(postgres);
+        var project = await ProjectClient.CreateAsync(api.CreateClient(), "Amp");
+        await project.EditAsync(1, Resistor("R1", "10k"));
+        await project.EditAsync(2, Value("R1", "22k"));
+
+        foreach (var late in new[]
+        {
+            await project.TryEditAsync(2, Value("R1", "47k")),
+            await project.PostAsync("/undo", new { version = 2 }),
+            await project.PostAsync("/redo", new { version = 2 }),
+            await project.PostAsync("/versions/1/restore", new { version = 2 }),
+        })
+        {
+            Assert.Equal(HttpStatusCode.Conflict, late.StatusCode);
+            Assert.StartsWith(
+                "\"Amp\" is at version 3, not 2. Changed since: 3 \"Edit of version 2\". Nothing was changed.",
+                await ProjectClient.ProblemAsync(late),
+                StringComparison.Ordinal);
+        }
+
+        Assert.Equal("R1=22k", await project.PartsAsync());
+    }
+
+    [Fact]
+    public async Task Of_changes_at_the_same_moment_only_one_is_made()
+    {
+        await using var api = new ApiFactory(postgres);
+        var project = await ProjectClient.CreateAsync(api.CreateClient());
+
+        var responses = await Task.WhenAll(Enumerable.Range(1, 8).Select(k => project.TryEditAsync(1, Resistor($"R{k}"))));
+
+        Assert.Single(responses, response => response.IsSuccessStatusCode);
+        Assert.Equal(7, responses.Count(response => response.StatusCode == HttpStatusCode.Conflict));
+        Assert.Equal(2, (await project.GetAsync("/versions")).GetProperty("versions").GetArrayLength());
+        Assert.DoesNotContain(" ", await project.PartsAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Every_version_can_be_read_and_brought_back()
+    {
+        await using var api = new ApiFactory(postgres);
+        var project = await ProjectClient.CreateAsync(api.CreateClient());
+        await project.EditAsync(1, Resistor("R1", "10k"));
+        await project.EditAsync(2, Value("R1", "22k"));
+
+        // A change after an undo does not take the place of what was undone.
+        await project.ChangeAsync("/undo", 3);
+        await project.EditAsync(2, Value("R1", "47k"));
+        Assert.Equal("R1=22k", await project.PartsAsync("?version=3"));
+        Assert.Equal("R1=47k", await project.PartsAsync());
+
+        var restored = await project.ChangeAsync("/versions/3/restore", 4);
+        Assert.Equal(5, restored.GetProperty("version").GetInt32());
+        Assert.Equal("R1=22k", await project.PartsAsync());
+        await project.ChangeAsync("/undo", 5);
+        Assert.Equal("R1=47k", await project.PartsAsync());
+
+        var history = (await project.GetAsync("/versions")).GetProperty("versions").EnumerateArray()
+            .Select(version => $"{version.GetProperty("number")}<{version.GetProperty("parent")} {version.GetProperty("summary")}");
+        Assert.Equal(
+            ["5<4 Back to version 3", "4<2 Edit of version 2", "3<2 Edit of version 2", "2<1 Edit of version 1", "1< Empty design"],
+            history);
+    }
+
+    [Fact]
+    public async Task There_is_no_undo_before_the_first_version_and_no_redo_after_the_last()
+    {
+        await using var api = new ApiFactory(postgres);
+        var project = await ProjectClient.CreateAsync(api.CreateClient());
+
+        Assert.Equal(
+            "There is nothing to undo: this is the first version.",
+            await ProjectClient.ProblemAsync(await project.PostAsync("/undo", new { version = 1 })));
+        Assert.Equal(
+            "There is nothing to redo: no change was undone after version 1.",
+            await ProjectClient.ProblemAsync(await project.PostAsync("/redo", new { version = 1 })));
+    }
+
+    [Fact]
+    public async Task Draws_a_circuit_and_lays_it_out()
+    {
+        await using var api = new ApiFactory(postgres);
+        var project = await ProjectClient.CreateAsync(api.CreateClient());
+
+        // A divider: R1 from IN to the middle, R2 from there to ground.
+        var drawn = await project.EditAsync(
+            1,
+            new { type = "add_part", reference = "R1", component = "resistor", x = 10, y = 10, nets = new[] { new { pin = "1", net = "IN" } } },
+            new { type = "add_part", reference = "R2", component = "resistor", x = 20, y = 10, nets = new[] { new { pin = "2", net = "GND" } } },
+            new { type = "add_wires", wires = new[] { new[] { new[] { 12, 10 }, new[] { 18, 10 } } } });
+        Assert.Empty(drawn.GetProperty("schematicProblems").EnumerateArray());
+        Assert.Equal(["R1.1", "R1.2", "R2.1", "R2.2"], Strings(drawn.GetProperty("pinsToUpdate")));
+
+        var laidOut = await project.EditAsync(
+            2,
+            new { type = "update_board" },
+            new { type = "set_island", net = "IN", rects = new[] { new[] { 0, 0, 10, 10 } } },
+            new { type = "set_island", net = "R1.2", rects = new[] { new[] { 10, 0, 10, 10 } } },
+            new { type = "set_island", net = "GND", rects = new[] { new[] { 20, 0, 10, 10 } } },
+            new { type = "move_part", reference = "R1", x = 10, y = 5 },
+            new { type = "move_part", reference = "R2", x = 20, y = 5 },
+            new { type = "bend_lead", reference = "R2", pin = "2", x = 27, y = 8 });
+        Assert.Empty(laidOut.GetProperty("boardProblems").EnumerateArray());
+        Assert.Empty(laidOut.GetProperty("pinsToUpdate").EnumerateArray());
+
+        var board = await project.GetAsync("/board");
+        var lead = board.GetProperty("parts")[1].GetProperty("leads")[1];
+        Assert.Equal("""{"pin":"2","name":null,"net":"GND","from":[23.15,5],"to":[27,8],"status":"connected"}""", lead.GetRawText());
+        var wire = (await project.GetAsync("/schematic")).GetProperty("wires")[0];
+        Assert.Equal("""{"net":"R1.2","points":[[12,10],[18,10]]}""", wire.GetRawText());
+    }
+
+    [Theory]
+    [InlineData("""{ "type": "set_valeu" }""", "set_valeu")]
+    [InlineData("""{ "type": "set_value", "ref": "R1", "value": "1k" }""", "ref")]
+    [InlineData("""{ "type": "set_value", "value": "1k" }""", "reference")]
+    [InlineData("""{ "type": "add_labels", "labels": [{ "name": "GND", "x": 1.5, "y": 0 }] }""", "$.edits[0].labels[0].x")]
+    public async Task Input_that_makes_no_sense_is_explained(string edit, string mentioned)
+    {
+        await using var api = new ApiFactory(postgres);
+        var project = await ProjectClient.CreateAsync(api.CreateClient());
+
+        var response = await project.TryEditAsync(1, JsonDocument.Parse(edit).RootElement);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await ProjectClient.ProblemAsync(response);
+        Assert.Contains(mentioned, problem, StringComparison.Ordinal);
+        Assert.DoesNotContain("Manhattan.", problem, StringComparison.Ordinal);
+    }
+
+    private static IEnumerable<string?> Strings(JsonElement list) => list.EnumerateArray().Select(item => item.GetString());
+}

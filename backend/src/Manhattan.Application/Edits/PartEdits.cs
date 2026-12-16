@@ -1,0 +1,128 @@
+using System.ComponentModel;
+using Manhattan.Application.Components;
+using Manhattan.Domain;
+using Manhattan.Domain.Designs;
+using Manhattan.Domain.Schematics;
+
+namespace Manhattan.Application.Edits;
+
+[Description("Adds a part to the schematic, and to the board in a free spot. The board connects it at the next update_board.")]
+public sealed record AddPart : DesignEdit
+{
+    [Description("A new reference, such as \"R5\".")]
+    public required string Reference { get; init; }
+
+    [Description("The id of a component, from list_components or a define_component before this.")]
+    public required string Component { get; init; }
+
+    [Description("Such as \"10k\" or \"BC547\".")]
+    public string Value { get; init; } = "";
+
+    [Description("The package, by its name in the component. Left out: the first one the component has.")]
+    public string? Footprint { get; init; }
+
+    [Description("Where the origin of the symbol goes, in grid steps. Leave out both x and y for a free spot.")]
+    public int? X { get; init; }
+
+    public int? Y { get; init; }
+
+    [Description("Clockwise: 0, 90, 180 or 270.")]
+    public int Rotation { get; init; }
+
+    [Description("Mirrors the symbol left to right, before it is turned.")]
+    public bool Mirrored { get; init; }
+
+    [Description("Connects pins by name, with a label on the pin. Best for supply and ground; draw wires for the rest.")]
+    public IReadOnlyList<PinNet> Nets { get; init; } = [];
+
+    public override Design Apply(Design design)
+    {
+        if (X is null != Y is null)
+        {
+            throw new DomainException($"{Reference} needs both x and y, or neither for a free spot.");
+        }
+
+        if (Nets.GroupBy(net => net.Pin).FirstOrDefault(pin => pin.Count() > 1) is { } twice)
+        {
+            throw new DomainException($"Pin {twice.Key} of {Reference} is given two nets.");
+        }
+
+        return design.AddPart(new(Reference, Component)
+        {
+            Value = Value,
+            Footprint = Footprint,
+            Position = X is { } x && Y is { } y ? new GridPoint(x, y) : null,
+            Orientation = new(Turns.Parse(Rotation), Mirrored),
+            Nets = Nets.ToDictionary(net => net.Pin, net => net.Net),
+        });
+    }
+}
+
+[Description("Removes parts from the schematic and the board. Wires stay where they are.")]
+public sealed record RemoveParts : DesignEdit
+{
+    public required IReadOnlyList<string> References { get; init; }
+
+    public override Design Apply(Design design) => design.RemoveParts(References);
+}
+
+[Description("Gives a part another reference. Everything else about it stays.")]
+public sealed record RenamePart : DesignEdit
+{
+    public required string Reference { get; init; }
+
+    public required string NewReference { get; init; }
+
+    public override Design Apply(Design design) => design.RenamePart(Reference, NewReference);
+}
+
+[Description("Sets the value of a part, such as \"4k7\" or \"BD140\".")]
+public sealed record SetValue : DesignEdit
+{
+    public required string Reference { get; init; }
+
+    public required string Value { get; init; }
+
+    public override Design Apply(Design design) => design.SetValue(Reference, Value);
+}
+
+[Description("Builds parts in another package. Their leads are straightened; their place on the board stays.")]
+public sealed record SetFootprint : DesignEdit
+{
+    public required IReadOnlyList<string> References { get; init; }
+
+    [Description("The name of a footprint that their component has, or null to take them off the board: they are then only in the schematic.")]
+    public required string? Footprint { get; init; }
+
+    public override Design Apply(Design design) => design.SetFootprint(References, Footprint);
+}
+
+[Description("Makes parts another kind of component, for example a transistor with its pins in another order. Wires do not move, so check the nets afterwards.")]
+public sealed record SetComponent : DesignEdit
+{
+    public required IReadOnlyList<string> References { get; init; }
+
+    [Description("The id of a component, as for add_part.")]
+    public required string Component { get; init; }
+
+    public override Design Apply(Design design) => design.AssignDefinition(References, Component);
+}
+
+[Description("Adds a component to this design, or changes it here and in every part that is one. For what list_components does not have. get_component gives an existing one in this form, to start from.")]
+public sealed record DefineComponent : DesignEdit
+{
+    public required ComponentData Component { get; init; }
+
+    public override Design Apply(Design design) => design.SaveDefinition(Component.ToDefinition());
+}
+
+[Description("Says which pins of a part are left unconnected on purpose. They get a cross and are no problem any more.")]
+public sealed record SetNoConnects : DesignEdit
+{
+    public required string Reference { get; init; }
+
+    [Description("All pin numbers that are meant to be open; none for an empty list.")]
+    public required IReadOnlyList<string> Pins { get; init; }
+
+    public override Design Apply(Design design) => design.SetNoConnects(Reference, Pins);
+}

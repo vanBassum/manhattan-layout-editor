@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.RegularExpressions;
 using Manhattan.Domain.Boards;
+using Manhattan.Domain.Geometry;
 using Manhattan.Domain.Library;
 using Manhattan.Domain.Schematics;
 
@@ -35,11 +36,35 @@ public sealed partial record Part
         (Reference, Definition, SymbolPlacement) = (reference, definition, symbolPlacement);
     }
 
+    /// <summary>A part as it was saved. Refused when it has settings for pins or a package that its component lacks.</summary>
+    public static Part Restore(
+        string reference,
+        ComponentDefinition definition,
+        string value,
+        SymbolPlacement symbolPlacement,
+        BoardPlacement? boardPlacement,
+        IEnumerable<string> noConnects)
+    {
+        var part = new Part(reference, definition, symbolPlacement) { Value = value, BoardPlacement = boardPlacement };
+        part = part with { NoConnects = part.NoConnects.Union(noConnects) };
+        foreach (var pin in part.NoConnects.Concat(boardPlacement?.BentLeads.Keys ?? []))
+        {
+            part.RequirePin(pin);
+        }
+
+        return boardPlacement is null || definition.Footprints.Contains(boardPlacement.Footprint)
+            ? part
+            : throw new DomainException($"{reference} is in a package that its component does not come in.");
+    }
+
     public IEnumerable<PinId> Pins => Definition.Pins.Select(pin => new PinId(Reference, pin.Number));
 
     /// <summary>Where a wire connects to each pin in the schematic.</summary>
     public IEnumerable<(PinId Pin, GridPoint End)> PinEnds =>
         Definition.Symbol.Pins.Select(pin => (new PinId(Reference, pin.Number), SymbolPlacement.ToSchematic(pin.End)));
+
+    /// <summary>What the symbol takes up in the schematic, with its pins and without its text.</summary>
+    public Rect SymbolArea => Definition.Symbol.Area(SymbolPlacement);
 
     internal Part Rename(string reference) => new(reference, Definition, SymbolPlacement)
     {

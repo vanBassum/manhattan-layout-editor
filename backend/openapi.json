@@ -11,7 +11,27 @@
           "Projects"
         ],
         "operationId": "ListProjects",
+        "parameters": [
+          {
+            "name": "deleted",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
         "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "200": {
             "description": "OK",
             "content": {
@@ -36,13 +56,23 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateProjectRequest"
+                "$ref": "#/components/schemas/ProjectNameRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "200": {
             "description": "OK",
             "content": {
@@ -52,13 +82,690 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}": {
+      "patch": {
+        "tags": [
+          "Projects"
+        ],
+        "operationId": "RenameProject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectNameRequest"
+              }
+            }
           },
+          "required": true
+        },
+        "responses": {
           "400": {
             "description": "Bad Request",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Puts the project in the bin.",
+        "operationId": "DeleteProject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/undelete": {
+      "post": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Takes the project out of the bin.",
+        "operationId": "UndeleteProject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/duplicate": {
+      "post": {
+        "tags": [
+          "Projects"
+        ],
+        "operationId": "DuplicateProject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicateProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/schematic": {
+      "get": {
+        "tags": [
+          "Designs"
+        ],
+        "operationId": "GetSchematic",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchematicView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/board": {
+      "get": {
+        "tags": [
+          "Designs"
+        ],
+        "operationId": "GetBoard",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/versions": {
+      "get": {
+        "tags": [
+          "Designs"
+        ],
+        "operationId": "ListVersions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectHistory"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/edits": {
+      "post": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "Makes all edits as one version, or none of them.",
+        "operationId": "EditDesign",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/undo": {
+      "post": {
+        "tags": [
+          "Designs"
+        ],
+        "operationId": "UndoChange",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/redo": {
+      "post": {
+        "tags": [
+          "Designs"
+        ],
+        "operationId": "RedoChange",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/versions/{number}/restore": {
+      "post": {
+        "tags": [
+          "Designs"
+        ],
+        "operationId": "RestoreVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignStatus"
                 }
               }
             }
@@ -69,7 +776,1060 @@
   },
   "components": {
     "schemas": {
-      "CreateProjectRequest": {
+      "BoardIsland": {
+        "required": [
+          "net",
+          "rects",
+          "plane",
+          "pins"
+        ],
+        "type": "object",
+        "properties": {
+          "net": {
+            "type": "string"
+          },
+          "rects": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              }
+            },
+            "description": "Each [x, y, width, height]."
+          },
+          "plane": {
+            "type": "boolean",
+            "description": "Whether this is the board itself, under the other islands."
+          },
+          "pins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What has to be connected to it, such as \"R1.2\"."
+          }
+        },
+        "additionalProperties": false
+      },
+      "BoardLead": {
+        "required": [
+          "pin",
+          "name",
+          "net",
+          "from",
+          "to",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "pin": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "net": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "from": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "Where it leaves the body: [x, y]."
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "Where it ends: [x, y]."
+          },
+          "status": {
+            "description": "connected: on its own island. open: not on its island. shorted: on another island. unused: on no net.",
+            "$ref": "#/components/schemas/LeadStatus"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BoardPart": {
+        "required": [
+          "reference",
+          "component",
+          "value",
+          "footprint",
+          "x",
+          "y",
+          "rotation",
+          "body",
+          "maxLeadLength",
+          "leads"
+        ],
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "component": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "footprint": {
+            "type": "string"
+          },
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          },
+          "rotation": {
+            "type": "number",
+            "format": "double"
+          },
+          "body": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              }
+            },
+            "description": "The corners of the body as it lies on the board, each [x, y]."
+          },
+          "maxLeadLength": {
+            "type": "number",
+            "description": "How far a lead can reach from the body.",
+            "format": "double"
+          },
+          "leads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardLead"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "BoardView": {
+        "required": [
+          "status",
+          "isolation",
+          "parts",
+          "islands",
+          "partsNotOnBoard"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/DesignStatus"
+          },
+          "isolation": {
+            "type": "number",
+            "description": "The width of the cut between islands.",
+            "format": "double"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardPart"
+            }
+          },
+          "islands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardIsland"
+            }
+          },
+          "partsNotOnBoard": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Parts that are only in the schematic."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The board as data, in mm."
+      },
+      "ComponentData": {
+        "required": [
+          "id",
+          "name",
+          "pins",
+          "footprints"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Small letters, digits and dashes, such as \"lm1875\". An id that is in use is changed."
+          },
+          "name": {
+            "type": "string"
+          },
+          "pins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComponentPin"
+            }
+          },
+          "graphics": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/GraphicData"
+            },
+            "description": "How the symbol is drawn, in grid steps around its origin. Left out: a box with the pin names in it."
+          },
+          "textPosition": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "Where the reference and value start, [x, y] in grid steps from the origin. Left out: above the symbol."
+          },
+          "footprints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FootprintData"
+            },
+            "description": "The preferred one first. Empty for something that is never on a board, such as an ideal source."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A kind of component: its pins, its symbol and the packages it comes in."
+      },
+      "ComponentPin": {
+        "required": [
+          "number",
+          "x",
+          "y",
+          "direction"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the pin does, such as \"B\", \"IN+\" or \"K\"."
+          },
+          "x": {
+            "type": "integer",
+            "description": "Where a wire connects, in whole grid steps from the origin of the symbol.",
+            "format": "int32"
+          },
+          "y": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "direction": {
+            "description": "The way the wire leaves the symbol.",
+            "$ref": "#/components/schemas/Direction"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A pin of a symbol."
+      },
+      "DesignEdit": {
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/DesignEditAddPart"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditRemoveParts"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditRenamePart"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditSetValue"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditSetFootprint"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditSetComponent"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditDefineComponent"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditMoveSymbols"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditMoveText"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditSetWires"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditAddWires"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditRemoveWires"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditSetLabels"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditAddLabels"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditRemoveLabels"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditSetNoConnects"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditUpdateBoard"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditMovePart"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditBendLead"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditStraightenLeads"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditSetIsland"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditMoveIsland"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditSetIsolation"
+          }
+        ],
+        "description": "One edit of a design, as an AI or the viewer asks for it.",
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "add_part": "#/components/schemas/DesignEditAddPart",
+            "remove_parts": "#/components/schemas/DesignEditRemoveParts",
+            "rename_part": "#/components/schemas/DesignEditRenamePart",
+            "set_value": "#/components/schemas/DesignEditSetValue",
+            "set_footprint": "#/components/schemas/DesignEditSetFootprint",
+            "set_component": "#/components/schemas/DesignEditSetComponent",
+            "define_component": "#/components/schemas/DesignEditDefineComponent",
+            "move_symbols": "#/components/schemas/DesignEditMoveSymbols",
+            "move_text": "#/components/schemas/DesignEditMoveText",
+            "set_wires": "#/components/schemas/DesignEditSetWires",
+            "add_wires": "#/components/schemas/DesignEditAddWires",
+            "remove_wires": "#/components/schemas/DesignEditRemoveWires",
+            "set_labels": "#/components/schemas/DesignEditSetLabels",
+            "add_labels": "#/components/schemas/DesignEditAddLabels",
+            "remove_labels": "#/components/schemas/DesignEditRemoveLabels",
+            "set_no_connects": "#/components/schemas/DesignEditSetNoConnects",
+            "update_board": "#/components/schemas/DesignEditUpdateBoard",
+            "move_part": "#/components/schemas/DesignEditMovePart",
+            "bend_lead": "#/components/schemas/DesignEditBendLead",
+            "straighten_leads": "#/components/schemas/DesignEditStraightenLeads",
+            "set_island": "#/components/schemas/DesignEditSetIsland",
+            "move_island": "#/components/schemas/DesignEditMoveIsland",
+            "set_isolation": "#/components/schemas/DesignEditSetIsolation"
+          }
+        }
+      },
+      "DesignEditAddLabels": {
+        "required": [
+          "labels"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "add_labels"
+            ],
+            "type": "string"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabelData"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "description": "Puts more net labels in the schematic."
+      },
+      "DesignEditAddPart": {
+        "required": [
+          "reference",
+          "component"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "add_part"
+            ],
+            "type": "string"
+          },
+          "reference": {
+            "type": "string",
+            "description": "A new reference, such as \"R5\"."
+          },
+          "component": {
+            "type": "string",
+            "description": "The id of a component, from list_components or a define_component before this."
+          },
+          "value": {
+            "type": "string",
+            "description": "Such as \"10k\" or \"BC547\"."
+          },
+          "footprint": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The package, by its name in the component. Left out: the first one the component has."
+          },
+          "x": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Where the origin of the symbol goes, in grid steps. Leave out both x and y for a free spot.",
+            "format": "int32"
+          },
+          "y": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "rotation": {
+            "type": "integer",
+            "description": "Clockwise: 0, 90, 180 or 270.",
+            "format": "int32"
+          },
+          "mirrored": {
+            "type": "boolean",
+            "description": "Mirrors the symbol left to right, before it is turned."
+          },
+          "nets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PinNet"
+            },
+            "description": "Connects pins by name, with a label on the pin. Best for supply and ground; draw wires for the rest."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Adds a part to the schematic, and to the board in a free spot. The board connects it at the next update_board."
+      },
+      "DesignEditAddWires": {
+        "required": [
+          "wires"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "add_wires"
+            ],
+            "type": "string"
+          },
+          "wires": {
+            "type": "array",
+            "items": { },
+            "description": "Each wire is a list of points [[x, y], [x, y], ...] in grid steps, with every step horizontal or vertical. A wire connects at its ends and to whatever ends on it; wires that only cross do not connect."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Draws more wires."
+      },
+      "DesignEditBendLead": {
+        "required": [
+          "reference",
+          "pin",
+          "x",
+          "y"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "bend_lead"
+            ],
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "pin": {
+            "type": "string",
+            "description": "The pin number."
+          },
+          "x": {
+            "type": "number",
+            "description": "In mm. Keep it at least half the isolation width inside the island.",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Bends a lead so that it ends at this point of the board. The lead runs straight from the body of the part to there."
+      },
+      "DesignEditDefineComponent": {
+        "required": [
+          "component"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "define_component"
+            ],
+            "type": "string"
+          },
+          "component": {
+            "$ref": "#/components/schemas/ComponentData"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Adds a component to this design, or changes it here and in every part that is one. For what list_components does not have. get_component gives an existing one in this form, to start from."
+      },
+      "DesignEditMoveIsland": {
+        "required": [
+          "net",
+          "dx",
+          "dy"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "move_island"
+            ],
+            "type": "string"
+          },
+          "net": {
+            "type": "string"
+          },
+          "dx": {
+            "type": "number",
+            "description": "In mm.",
+            "format": "double"
+          },
+          "dy": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Moves the whole island of a net."
+      },
+      "DesignEditMovePart": {
+        "required": [
+          "reference"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "move_part"
+            ],
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "x": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The centre of the part, in mm. Left out: as it is.",
+            "format": "double"
+          },
+          "y": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "rotation": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Clockwise in degrees, any angle. Left out: as it is.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Moves or turns a part on the board. Bent leads go along."
+      },
+      "DesignEditMoveSymbols": {
+        "required": [
+          "symbols"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "move_symbols"
+            ],
+            "type": "string"
+          },
+          "symbols": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SymbolPlace"
+            },
+            "description": "The symbols to move, all at once."
+          },
+          "leaveWires": {
+            "type": "boolean",
+            "description": "True leaves the wires where they are, to draw them again with set_wires. Connections then do change."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Moves and turns symbols in the schematic. The wires go along and no connection changes; it is refused when there is no room for that."
+      },
+      "DesignEditMoveText": {
+        "required": [
+          "reference"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "move_text"
+            ],
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "dx": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The top left of the text, in grid steps from the origin of the symbol. Leave out both dx and dy for the usual place.",
+            "format": "double"
+          },
+          "dy": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Moves the reference and value of a part in the schematic, when they are in the way of something."
+      },
+      "DesignEditRemoveLabels": {
+        "required": [
+          "positions"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "remove_labels"
+            ],
+            "type": "string"
+          },
+          "positions": {
+            "type": "array",
+            "items": { },
+            "description": "Each [x, y], in grid steps."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Removes the net labels at these points."
+      },
+      "DesignEditRemoveParts": {
+        "required": [
+          "references"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "remove_parts"
+            ],
+            "type": "string"
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "description": "Removes parts from the schematic and the board. Wires stay where they are."
+      },
+      "DesignEditRemoveWires": {
+        "required": [
+          "wires"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "remove_wires"
+            ],
+            "type": "string"
+          },
+          "wires": {
+            "type": "array",
+            "items": { },
+            "description": "The wires to remove, from end to end, exactly as get_schematic gives them."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Removes wires."
+      },
+      "DesignEditRenamePart": {
+        "required": [
+          "reference",
+          "newReference"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "rename_part"
+            ],
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "newReference": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Gives a part another reference. Everything else about it stays."
+      },
+      "DesignEditSetComponent": {
+        "required": [
+          "references",
+          "component"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_component"
+            ],
+            "type": "string"
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "component": {
+            "type": "string",
+            "description": "The id of a component, as for add_part."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Makes parts another kind of component, for example a transistor with its pins in another order. Wires do not move, so check the nets afterwards."
+      },
+      "DesignEditSetFootprint": {
+        "required": [
+          "references",
+          "footprint"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_footprint"
+            ],
+            "type": "string"
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "footprint": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of a footprint that their component has, or null to take them off the board: they are then only in the schematic."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Builds parts in another package. Their leads are straightened; their place on the board stays."
+      },
+      "DesignEditSetIsland": {
+        "required": [
+          "net",
+          "rects"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_island"
+            ],
+            "type": "string"
+          },
+          "net": {
+            "type": "string"
+          },
+          "rects": {
+            "type": "array",
+            "items": { },
+            "description": "The rectangles [x, y, width, height] in mm, with x and y the top left corner. Together they are the island, so they have to touch or overlap over more than the isolation width."
+          },
+          "plane": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "True when this net is the board itself, with the other islands as pads glued on top. Left out: as it is."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Gives a net this copper instead of what it has. Let islands of different nets share an edge: the cut runs along it. They must not overlap."
+      },
+      "DesignEditSetIsolation": {
+        "required": [
+          "width"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_isolation"
+            ],
+            "type": "string"
+          },
+          "width": {
+            "type": "number",
+            "description": "In mm, such as 0.4. Half of it comes off every edge of an island.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Sets the width of the cut between islands, for the whole board."
+      },
+      "DesignEditSetLabels": {
+        "required": [
+          "labels"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_labels"
+            ],
+            "type": "string"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabelData"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "description": "Replaces all net labels of the schematic."
+      },
+      "DesignEditSetNoConnects": {
+        "required": [
+          "reference",
+          "pins"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_no_connects"
+            ],
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "pins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "All pin numbers that are meant to be open; none for an empty list."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says which pins of a part are left unconnected on purpose. They get a cross and are no problem any more."
+      },
+      "DesignEditSetValue": {
+        "required": [
+          "reference",
+          "value"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_value"
+            ],
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Sets the value of a part, such as \"4k7\" or \"BD140\"."
+      },
+      "DesignEditSetWires": {
+        "required": [
+          "wires"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_wires"
+            ],
+            "type": "string"
+          },
+          "wires": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "description": "Each wire is a list of points [[x, y], [x, y], ...] in grid steps, with every step horizontal or vertical. A wire connects at its ends and to whatever ends on it; wires that only cross do not connect."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Replaces all wires of the schematic."
+      },
+      "DesignEditStraightenLeads": {
+        "required": [
+          "reference"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "straighten_leads"
+            ],
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Puts all leads of a part back to how they leave its package."
+      },
+      "DesignEditUpdateBoard": {
+        "properties": {
+          "type": {
+            "enum": [
+              "update_board"
+            ],
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Takes the connections of the schematic over on the board. Needed after every change of connections, and after add_part. Copper goes along with its pins when a net is renamed or joined; a new net gets an island in a free spot."
+      },
+      "DesignStatus": {
+        "required": [
+          "projectId",
+          "project",
+          "version",
+          "summary",
+          "schematicProblems",
+          "boardProblems",
+          "pinsToUpdate"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The current version. The next change has to name it.",
+            "format": "int32"
+          },
+          "summary": {
+            "type": "string",
+            "description": "What the change that made this version did."
+          },
+          "schematicProblems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What is probably not meant in the schematic."
+          },
+          "boardProblems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What would keep the board from working."
+          },
+          "pinsToUpdate": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The pins that the schematic connects otherwise than the board, until the edit update_board."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Where a project is after a change, and what is still wrong with its design."
+      },
+      "Direction": {
+        "enum": [
+          "right",
+          "down",
+          "left",
+          "up"
+        ]
+      },
+      "DuplicateProjectRequest": {
         "required": [
           "name"
         ],
@@ -77,8 +1837,379 @@
         "properties": {
           "name": {
             "type": "string"
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Left out: the current one.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "EditRequest": {
+        "required": [
+          "version",
+          "summary",
+          "edits"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "description": "The version the edits are based on. They are refused when that is no longer the current one.",
+            "format": "int32"
+          },
+          "summary": {
+            "type": "string",
+            "description": "What the edits do, in one line."
+          },
+          "edits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DesignEdit"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "Fill": {
+        "enum": [
+          "none",
+          "solid",
+          "open",
+          "body"
+        ]
+      },
+      "FootprintData": {
+        "required": [
+          "name",
+          "shape",
+          "body",
+          "pins",
+          "leadLength",
+          "maxLeadLength"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "shape": {
+            "description": "What it looks like. axial: a body with a lead at both ends. can: round and standing. box: a standing block. chip: surface mount. powerTab: a TO-126 or TO-220 standing on its leads. trimmer, to92, dip and row (a header) speak for themselves.",
+            "$ref": "#/components/schemas/PackageShape"
+          },
+          "body": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "[x, y, width, height] of the body, with x and y the top left corner."
+          },
+          "pins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FootprintPinData"
+            },
+            "description": "The same pin numbers as the component has."
+          },
+          "leadLength": {
+            "type": "number",
+            "description": "How far an unbent lead sticks out of the body.",
+            "format": "double"
+          },
+          "maxLeadLength": {
+            "type": "number",
+            "description": "How far a lead can reach.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A package, seen from above, in mm around its own origin. It has no pads: each lead leaves the body at a fixed point and is bent to its island."
+      },
+      "FootprintPinData": {
+        "required": [
+          "number",
+          "x",
+          "y",
+          "direction"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "x": {
+            "type": "number",
+            "description": "Where the lead leaves the body.",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          },
+          "direction": {
+            "description": "The way an unbent lead goes.",
+            "$ref": "#/components/schemas/Direction"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GraphicData": {
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/GraphicDataLineData"
+          },
+          {
+            "$ref": "#/components/schemas/GraphicDataPolygonData"
+          },
+          {
+            "$ref": "#/components/schemas/GraphicDataRectData"
+          },
+          {
+            "$ref": "#/components/schemas/GraphicDataCircleData"
+          },
+          {
+            "$ref": "#/components/schemas/GraphicDataTextData"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "line": "#/components/schemas/GraphicDataLineData",
+            "polygon": "#/components/schemas/GraphicDataPolygonData",
+            "rect": "#/components/schemas/GraphicDataRectData",
+            "circle": "#/components/schemas/GraphicDataCircleData",
+            "text": "#/components/schemas/GraphicDataTextData"
           }
         }
+      },
+      "GraphicDataCircleData": {
+        "required": [
+          "center",
+          "radius"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "circle"
+            ],
+            "type": "string"
+          },
+          "center": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "radius": {
+            "type": "number",
+            "format": "double"
+          },
+          "fill": {
+            "$ref": "#/components/schemas/Fill"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GraphicDataLineData": {
+        "required": [
+          "points"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "line"
+            ],
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              }
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "GraphicDataPolygonData": {
+        "required": [
+          "points"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "polygon"
+            ],
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": { }
+          },
+          "fill": {
+            "description": "none: only the outline. solid: the colour of the lines. open: the background, hiding what is behind. body: the colour of a component.",
+            "$ref": "#/components/schemas/Fill"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GraphicDataRectData": {
+        "required": [
+          "rect"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "rect"
+            ],
+            "type": "string"
+          },
+          "rect": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "[x, y, width, height], with x and y the top left corner."
+          },
+          "fill": {
+            "$ref": "#/components/schemas/Fill"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GraphicDataTextData": {
+        "required": [
+          "position",
+          "text"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "text"
+            ],
+            "type": "string"
+          },
+          "position": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "[x, y] of the start, middle or end of the text, on its baseline."
+          },
+          "text": {
+            "type": "string"
+          },
+          "anchor": {
+            "$ref": "#/components/schemas/TextAnchor"
+          }
+        },
+        "additionalProperties": false
+      },
+      "LabelData": {
+        "required": [
+          "name",
+          "x",
+          "y"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "x": {
+            "type": "integer",
+            "description": "A point on a wire or on the end of a pin, in grid steps.",
+            "format": "int32"
+          },
+          "y": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "style": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "How it is drawn. name: only the text. flag: the text in a flag, for a net that continues elsewhere. ground and power: the usual symbols. terminal: a connection to the outside, such as an input. Left out: what the name suggests.",
+                "$ref": "#/components/schemas/LabelStyle"
+              }
+            ]
+          },
+          "rotation": {
+            "type": "integer",
+            "description": "Clockwise: 0, 90, 180 or 270. At 0 ground points down and power up.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Names the net at a point. Labels with the same name are one net, wherever they are."
+      },
+      "LabelStyle": {
+        "enum": [
+          "name",
+          "flag",
+          "ground",
+          "power",
+          "terminal",
+          null
+        ]
+      },
+      "LeadStatus": {
+        "enum": [
+          "unused",
+          "connected",
+          "open",
+          "shorted"
+        ]
+      },
+      "PackageShape": {
+        "enum": [
+          "axial",
+          "can",
+          "box",
+          "chip",
+          "to92",
+          "powerTab",
+          "trimmer",
+          "dip",
+          "row"
+        ],
+        "description": "What a package looks like from above."
+      },
+      "PinNet": {
+        "required": [
+          "pin",
+          "net"
+        ],
+        "type": "object",
+        "properties": {
+          "pin": {
+            "type": "string",
+            "description": "The pin number."
+          },
+          "net": {
+            "type": "string",
+            "description": "The name of the net. The pin gets a label with this name."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Connects one pin of a new part to a net."
       },
       "ProblemDetails": {
         "type": "object",
@@ -114,13 +2245,58 @@
               "string"
             ]
           }
-        }
+        },
+        "additionalProperties": false
+      },
+      "ProjectHistory": {
+        "required": [
+          "projectId",
+          "project",
+          "version",
+          "versions"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The current version.",
+            "format": "int32"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VersionSummary"
+            },
+            "description": "All versions, the newest first. Those after an undo are still among them."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProjectNameRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "ProjectSummary": {
         "required": [
           "id",
           "name",
-          "createdAt"
+          "createdAt",
+          "version"
         ],
         "type": "object",
         "properties": {
@@ -134,14 +2310,286 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
           }
-        }
+        },
+        "additionalProperties": false
+      },
+      "SchematicPart": {
+        "required": [
+          "reference",
+          "component",
+          "value",
+          "x",
+          "y",
+          "rotation",
+          "mirrored",
+          "area",
+          "footprint",
+          "pins"
+        ],
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "component": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "x": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "y": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rotation": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mirrored": {
+            "type": "boolean"
+          },
+          "area": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "What the symbol takes up with its pins: [x, y, width, height]."
+          },
+          "footprint": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Null when the part is not on the board."
+          },
+          "pins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SchematicPin"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "SchematicPin": {
+        "required": [
+          "number",
+          "name",
+          "x",
+          "y",
+          "net",
+          "noConnect"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "x": {
+            "type": "integer",
+            "description": "Where a wire connects.",
+            "format": "int32"
+          },
+          "y": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "net": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Null when the pin is connected to nothing."
+          },
+          "noConnect": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "True when it is left unconnected on purpose."
+          }
+        },
+        "additionalProperties": false
+      },
+      "SchematicView": {
+        "required": [
+          "status",
+          "parts",
+          "wires",
+          "labels"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/DesignStatus"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SchematicPart"
+            }
+          },
+          "wires": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SchematicWire"
+            }
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabelData"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "description": "The schematic as data, in grid steps."
+      },
+      "SchematicWire": {
+        "required": [
+          "net",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "net": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "SymbolPlace": {
+        "required": [
+          "reference"
+        ],
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "x": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The origin of the symbol, in grid steps. Left out: as it is.",
+            "format": "int32"
+          },
+          "y": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "rotation": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Clockwise: 0, 90, 180 or 270. Left out: as it is.",
+            "format": "int32"
+          },
+          "mirrored": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Mirrored left to right, before it is turned. Left out: as it is."
+          }
+        },
+        "additionalProperties": false
+      },
+      "TextAnchor": {
+        "enum": [
+          "start",
+          "middle",
+          "end"
+        ]
+      },
+      "VersionRequest": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "description": "The version the change is based on. It is refused when that is no longer the current one.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "VersionSummary": {
+        "required": [
+          "number",
+          "parent",
+          "summary",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "parent": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The version it was made from; null for the first.",
+            "format": "int32"
+          },
+          "summary": {
+            "type": "string",
+            "description": "What changed."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
       }
     }
   },
   "tags": [
     {
       "name": "Projects"
+    },
+    {
+      "name": "Designs"
     }
   ]
 }

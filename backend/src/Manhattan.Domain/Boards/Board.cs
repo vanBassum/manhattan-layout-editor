@@ -32,6 +32,15 @@ public sealed record Board
     {
     }
 
+    /// <summary>A board as it was saved. Refused when its islands are not those of its nets.</summary>
+    public static Board Restore(double isolation, Netlist netlist, IEnumerable<Island> islands)
+    {
+        var byNet = islands.ToImmutableSortedDictionary(island => island.Net, island => island, NaturalOrder.Comparer);
+        return byNet.Keys.SequenceEqual(netlist.Nets.Keys)
+            ? (Empty with { Netlist = netlist, Islands = byNet }).SetIsolation(isolation)
+            : throw new DomainException("A board has exactly one island for every net.");
+    }
+
     internal Island Island(string net) => Islands.TryGetValue(net, out var island)
         ? island
         : throw new DomainException($"The board has no net \"{net}\". It has {string.Join(", ", Islands.Keys)}.");

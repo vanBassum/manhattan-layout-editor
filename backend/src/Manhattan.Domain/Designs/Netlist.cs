@@ -29,7 +29,7 @@ public sealed class Netlist
 
     /// <summary>
     /// The pins that are connected to other pins here than in <paramref name="other"/>. A net that only has another name
-    /// is no difference, and neither is a net of one pin: it connects nothing.
+    /// is no difference.
     /// </summary>
     public IReadOnlyList<PinId> PinsConnectedOtherwiseIn(Netlist other) =>
     [
@@ -39,7 +39,7 @@ public sealed class Netlist
     ];
 
     private IEnumerable<PinId> ConnectedTo(PinId pin) =>
-        NetOf(pin) is { } net && Nets[net] is { Length: > 1 } pins ? pins : [];
+        NetOf(pin) is { } net ? Nets[net] : [];
 
     private IEnumerable<(PinId Pin, string Net)> Connections() => _netByPin.Select(entry => (entry.Key, entry.Value));
 }

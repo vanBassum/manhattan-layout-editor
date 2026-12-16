@@ -1,3 +1,4 @@
+using Manhattan.Application.Designs;
 using Manhattan.Application.Projects;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,5 +9,7 @@ public static class ApplicationServices
     public static IServiceCollection AddApplication(this IServiceCollection services) =>
         services
             .AddSingleton(TimeProvider.System)
-            .AddScoped<CreateProject>();
+            .AddScoped<ProjectCatalog>()
+            .AddScoped<ProjectEditor>()
+            .AddScoped<DesignReader>();
 }
