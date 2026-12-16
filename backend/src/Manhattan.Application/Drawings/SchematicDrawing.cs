@@ -125,25 +125,25 @@ internal static class SchematicDrawing
             case LabelStyle.Ground:
                 return
                 [
-                    Line(Ink.NetName, at, Turned(0, 1)),
-                    Line(Ink.NetName, Turned(-0.6, 1), Turned(0.6, 1)),
-                    Line(Ink.NetName, Turned(-0.38, 1.25), Turned(0.38, 1.25)),
-                    Line(Ink.NetName, Turned(-0.16, 1.5), Turned(0.16, 1.5)),
+                    Line(Ink.Symbol, at, Turned(0, 1)),
+                    Line(Ink.Symbol, Turned(-0.6, 1), Turned(0.6, 1)),
+                    Line(Ink.Symbol, Turned(-0.38, 1.25), Turned(0.38, 1.25)),
+                    Line(Ink.Symbol, Turned(-0.16, 1.5), Turned(0.16, 1.5)),
                     Name(label.Name, Turned(0, 1.5), Direction.Down.Turned(label.Rotation)),
                 ];
             case LabelStyle.Power:
                 return
                 [
-                    Line(Ink.NetName, at, Turned(0, -1)),
-                    Line(Ink.NetName, Turned(-0.6, -1), Turned(0.6, -1)),
+                    Line(Ink.Symbol, at, Turned(0, -1)),
+                    Line(Ink.Symbol, Turned(-0.6, -1), Turned(0.6, -1)),
                     Name(label.Name, Turned(0, -1), Direction.Up.Turned(label.Rotation)),
                 ];
             case LabelStyle.Terminal:
                 const double radius = 0.35;
                 return
                 [
-                    new CircleItem(at, radius) { Fill = Ink.Background, Stroke = Ink.NetName, StrokeWidth = LineWidth },
-                    Line(Ink.NetName, at + (new Point(-radius, radius) * 0.7), at + (new Point(radius, -radius) * 0.7)),
+                    new CircleItem(at, radius) { Fill = Ink.Background, Stroke = Ink.Symbol, StrokeWidth = LineWidth },
+                    Line(Ink.Symbol, at + (new Point(-radius, radius) * 0.7), at + (new Point(radius, -radius) * 0.7)),
                     Name(label.Name, at + ((Point)away.Step() * radius), away),
                 ];
             case LabelStyle.Flag:
@@ -185,7 +185,7 @@ internal static class SchematicDrawing
             new PathItem([[.. corners.Select(corner => at + corner)]], Closed: true)
             {
                 Fill = Ink.Background,
-                Stroke = Ink.NetName,
+                Stroke = Ink.Symbol,
                 StrokeWidth = LineWidth,
             },
             new TextItem(at + middle + new Point(0, HalfCapital), name, TextSize, Ink.NetName, TextAnchor.Middle),

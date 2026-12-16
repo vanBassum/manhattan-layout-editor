@@ -113,7 +113,7 @@ internal sealed class PngRenderer : IDrawingRenderer, IDisposable
         Ink.Text => new(0xff1f2328),
         Ink.MutedText => new(0xff4c5a67),
         Ink.Symbol => new(0xff22272d),
-        Ink.SymbolBody => new(0xffc9d4f7),
+        Ink.SymbolBody => new(0xff8a9ee6),
         Ink.Wire => new(0xff000000),
         Ink.NetName => new(0xff1d4fb8),
         Ink.Copper => new(0xffd9945a),
