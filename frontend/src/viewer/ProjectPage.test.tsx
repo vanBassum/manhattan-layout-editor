@@ -150,7 +150,7 @@ test("after a lost connection it catches up with what it missed", async () => {
   ).not.toBeInTheDocument()
 })
 
-test("each side of each project keeps its own place and selection, also after coming back", async () => {
+test("each side keeps its own place and both share the selection, per project and also after coming back", async () => {
   backend.projects.push({ id: "p2", name: "Amplifier" })
   await open()
   const fitted = place()
@@ -160,8 +160,15 @@ test("each side of each project keeps its own place and selection, also after co
 
   await user.click(screen.getByRole("link", { name: "PCB" }))
   await drawn("R1 10k")
-  expect(outlined()).toEqual([])
+  expect(outlined()).toEqual(["R1"])
   expect(place()).toBe(fitted)
+
+  // It goes back along as well, also when it is a net.
+  await user.click(wire())
+  await user.click(screen.getByRole("link", { name: "Schematic" }))
+  await waitFor(() => expect(rings()).toEqual(["R1.2 · OUT", "R2.1 · OUT"]))
+  expect(place()).toBe(before)
+  await user.click(await drawn("R1 10k"))
 
   // The browser closes, and opens with another project.
   cleanup()

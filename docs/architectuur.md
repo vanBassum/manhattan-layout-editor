@@ -254,8 +254,8 @@ flowchart LR
 
 - **Gegevens** komen via hooks. De hooks krijgen de client via `ApiProvider`. Servergegevens staan alleen in TanStack Query, niet in eigen state.
 - **Een versie verandert nooit**, dus de viewer haalt elke versie één keer op. Alleen de lijst met versies wordt ververst; die zegt welke de huidige is, en waar undo en redo heen gaan.
-- **De selectie is alleen een naam** (`R1`, `R1.2` of `GND`). Daardoor blijft ze staan bij een nieuwe versie. Bestaat het niet meer, dan is er niets geselecteerd, tot het terugkomt.
-- **De browser onthoudt** via `useStored` (localStorage) hoe je kijkt: open tabs, thema, breedte van de panelen en lagen. Zoom, positie en selectie per project en per weergave. Het staat niet in de backend, want het zegt niets over het ontwerp.
+- **De selectie is alleen een naam** (`R1`, `R1.2` of `GND`). Daardoor blijft ze staan bij een nieuwe versie, en geldt ze voor schema en print samen. Bestaat het niet meer, dan is er niets geselecteerd, tot het terugkomt.
+- **De browser onthoudt** via `useStored` (localStorage) hoe je kijkt: open tabs, thema, breedte van de panelen en lagen. De selectie per project, zoom en positie ook per weergave. Het staat niet in de backend, want het zegt niets over het ontwerp.
 - **De positie is een punt van de tekening** dat in het midden ligt, met de schaal. Zo klopt ze ook in een venster van een andere grootte. Zolang je niet zelf zoomt of schuift, blijft alles in beeld.
 - **Een nieuwe weergave**, zoals simulatie, is een regel in [`views.ts`](../frontend/src/shell/views.ts) en een route in `App.tsx`. Tabs en balk werken dan vanzelf.
 - **Licht en donker** staan samen in elke kleur (`light-dark()` in `index.css` en `inks.ts`). Alleen `data-theme` op de pagina kiest.

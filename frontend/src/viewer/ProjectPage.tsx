@@ -22,8 +22,9 @@ import { useDesignChange } from "@/viewer/useDesignChange"
 export function ProjectPage({ side }: { side: Side }) {
   const projectId = useParams().projectId!
   const [search, setSearch] = useSearchParams()
+  // Both sides show the same parts and nets, so they share it.
   const [selection, changeSelection] = useStored<Selection | null>(
-    `selection.${projectId}.${side}`,
+    `selection.${projectId}`,
     null
   )
   const select = (next: Selection | null) => changeSelection(() => next)
