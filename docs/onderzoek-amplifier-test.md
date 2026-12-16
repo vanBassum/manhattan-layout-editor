@@ -2,6 +2,8 @@
 
 Dit rapport beoordeelt elke meting van de Amplifier Test en stelt een nieuwe meetarchitectuur voor. Het beschrijft de code op commit `38c751d` (15 december 2026). Er is niets aan de code gewijzigd.
 
+Die code is de oude editor, bewaard onder de tag [`editor-v1`](https://github.com/vanBassum/manhattan-layout-editor/tree/editor-v1). Dit rapport is de specificatie voor de simulatie die later op de backend terugkomt.
+
 ## Conclusie
 
 De rekenkern klopt. Op referentieschakelingen met een bekende uitkomst zijn gain, bandbreedte, impedanties, PSRR, ruis en harmonischen vrijwel exact. De fouten zitten in de meetinstellingen eromheen: die worden stil afgeleid, niet gecontroleerd en niet gerapporteerd.
@@ -69,7 +71,7 @@ Dezelfde run twee keer geeft wel exact dezelfde uitkomst. De simulator is reprod
 
 ### 1. De fasemarge verdwijnt of klopt niet
 
-De [lusmeting](../src/simulation/amplifierTest.ts#L499) injecteert alleen een spanning. Dat klopt alleen als de impedantie na het breekpunt veel hoger is dan ervoor. De [helptekst](../src/ui/SimulationPanel.tsx#L647) raadt de basis van de ingangstransistor aan. Daar geldt die voorwaarde bij hoge frequenties niet.
+De [lusmeting](https://github.com/vanBassum/manhattan-layout-editor/blob/editor-v1/src/simulation/amplifierTest.ts#L499) injecteert alleen een spanning. Dat klopt alleen als de impedantie na het breekpunt veel hoger is dan ervoor. De [helptekst](https://github.com/vanBassum/manhattan-layout-editor/blob/editor-v1/src/ui/SimulationPanel.tsx#L647) raadt de basis van de ingangstransistor aan. Daar geldt die voorwaarde bij hoge frequenties niet.
 
 | Jouw versterker, ±12 V | Kruisfrequentie | Fasemarge | Versterkingsmarge |
 |---|---|---|---|
@@ -86,13 +88,13 @@ In de projecten Audio en Broadband is nu geen breekpunt ingesteld. Dan draaien d
 
 ### 2. Afgebroken simulaties tellen als meting
 
-Als ngspice stopt met "Timestep too small", komt er toch een antwoord terug. [De controle](../src/simulation/spiceEngine.ts#L33) zoekt alleen naar het woord "error". In een proefrun stopte ngspice na 98 µs van de 1 ms, zonder fout en zonder waarschuwing. Het rapport toonde daarna 1100% THD als gewone meetwaarde. Waarschuwingen van ngspice [gaan in deze test altijd verloren](../src/ui/SimulationPanel.tsx#L179).
+Als ngspice stopt met "Timestep too small", komt er toch een antwoord terug. [De controle](https://github.com/vanBassum/manhattan-layout-editor/blob/editor-v1/src/simulation/spiceEngine.ts#L33) zoekt alleen naar het woord "error". In een proefrun stopte ngspice na 98 µs van de 1 ms, zonder fout en zonder waarschuwing. Het rapport toonde daarna 1100% THD als gewone meetwaarde. Waarschuwingen van ngspice [gaan in deze test altijd verloren](https://github.com/vanBassum/manhattan-layout-editor/blob/editor-v1/src/ui/SimulationPanel.tsx#L179).
 
 ### 3. Oscillatie wordt niet herkend
 
 Een ideale versterker met een oscillatie van circa 0,33 V op 300 kHz kreeg dit rapport: THD+N 0,0038%, piek 0,0 dB, geen problemen. Het echte residu is ongeveer 8%.
 
-THD+N wordt [berekend uit H2 tot en met H10 plus de ruis uit de ruisanalyse](../src/simulation/amplifierTest.ts#L548). Alles daartussen valt weg: oscillatie, subharmonischen en brom.
+THD+N wordt [berekend uit H2 tot en met H10 plus de ruis uit de ruisanalyse](https://github.com/vanBassum/manhattan-layout-editor/blob/editor-v1/src/simulation/amplifierTest.ts#L548). Alles daartussen valt weg: oscillatie, subharmonischen en brom.
 
 ### 4. THD bij lage frequentie is een meetartefact
 
@@ -110,7 +112,7 @@ De waarde bij 1 kHz en 20 kHz is stabiel: kleinere stappen en strengere tolerant
 
 ### 5. Het testniveau wordt niet gecontroleerd
 
-De ingang is [het gevraagde niveau gedeeld door de kleinsignaalgain op de testfrequentie](../src/simulation/amplifierTest.ts#L449). Niemand controleert daarna het uitgangsniveau.
+De ingang is [het gevraagde niveau gedeeld door de kleinsignaalgain op de testfrequentie](https://github.com/vanBassum/manhattan-layout-editor/blob/editor-v1/src/simulation/amplifierTest.ts#L449). Niemand controleert daarna het uitgangsniveau.
 
 - Met crossoververvorming: 1 W gevraagd, 3,8 W geleverd.
 - Jouw versterker bij 6 W: 5,5 W geleverd. Het rapport noemt 4,7% THD "bij 6 W".
@@ -119,11 +121,11 @@ De ingang is [het gevraagde niveau gedeeld door de kleinsignaalgain op de testfr
 
 ### 6. Onbekende resultaten verdwijnen
 
-[De rapporttabel](../src/ui/amplifier/reportRows.ts#L30) laat elke niet-eindige waarde weg. De teksten "phase stays above −180°" en "above 10 µF" staan wel in de code, maar komen daardoor nooit in beeld. "Niet meetbaar", "oneindig goed" en "mislukt" zien er nu hetzelfde uit.
+[De rapporttabel](https://github.com/vanBassum/manhattan-layout-editor/blob/editor-v1/src/ui/amplifier/reportRows.ts#L30) laat elke niet-eindige waarde weg. De teksten "phase stays above −180°" en "above 10 µF" staan wel in de code, maar komen daardoor nooit in beeld. "Niet meetbaar", "oneindig goed" en "mislukt" zien er nu hetzelfde uit.
 
 ## Audit per test
 
-Elke test zet de andere golfbronnen stil op 0 V. De ingang is de langzaamste golfbron, met DC op 0 V. Zonder eigen instellingen kiest de app het profiel audio, 1 W, 1 kHz en een belasting die [op naam wordt herkend](../src/simulation/amplifierTest.ts#L82).
+Elke test zet de andere golfbronnen stil op 0 V. De ingang is de langzaamste golfbron, met DC op 0 V. Zonder eigen instellingen kiest de app het profiel audio, 1 W, 1 kHz en een belasting die [op naam wordt herkend](https://github.com/vanBassum/manhattan-layout-editor/blob/editor-v1/src/simulation/amplifierTest.ts#L82).
 
 ### DC-instelpunt
 
@@ -150,7 +152,7 @@ Elke test zet de andere golfbronnen stil op 0 V. De ingang is de langzaamste gol
 ### Small step
 
 - **Meet:** stijg- en daaltijd, overshoot, settling tot 1%.
-- **Instellingen:** amplitude de laagste van 0,5 V en het testniveau. De tijdas komt volledig uit de bandbreedte: [periode 20/f, flank 0,02/f, sample 1/(50f)](../src/simulation/amplifierTest.ts#L628).
+- **Instellingen:** amplitude de laagste van 0,5 V en het testniveau. De tijdas komt volledig uit de bandbreedte: [periode 20/f, flank 0,02/f, sample 1/(50f)](https://github.com/vanBassum/manhattan-layout-editor/blob/editor-v1/src/simulation/amplifierTest.ts#L628).
 - **Fallback:** zonder gevonden bandbreedte geldt 100 kHz. De periode is minstens 10 µs.
 - **Misleidend als:** het uitslingeren langer duurt dan een halve periode. De eindwaarde komt uit het laatste vijfde deel van het venster, en nergens staat dat het signaal nog bewoog.
 
@@ -163,7 +165,7 @@ Elke test zet de andere golfbronnen stil op 0 V. De ingang is de langzaamste gol
 
 - **Meet:** steilste helling van een grote stap. Full-power bandwidth = slew / (2π × clipniveau).
 - **Instellingen:** amplitude 0,8 × clipniveau. Zonder clipniveau geldt 0,56 × de laagste voeding. De tijdas is die van de small step.
-- **Aanname:** [de steilste helling over vier samples](../src/simulation/signalMath.ts#L204) is de slew rate.
+- **Aanname:** [de steilste helling over vier samples](https://github.com/vanBassum/manhattan-layout-editor/blob/editor-v1/src/simulation/signalMath.ts#L204) is de slew rate.
 - **Misleidend als:** de versterker niet slewt. De test geeft dan ook een getal: een lineaire versterker van 100 kHz kreeg 10,5 V/µs en een full-power bandwidth van 133 kHz.
 - **Ook misleidend:** de uitkomst hangt sterk van de sampletijd af. Zelfde versterker, zelfde stap van ±7,13 V:
 
@@ -236,7 +238,7 @@ Zie bevinding 3. De band is altijd 20 Hz tot 20 kHz, ook bij een testfrequentie 
 
 - **Lusversterking:** zie bevinding 1. Met een ideaal breekpunt klopt de berekening: 67,06° bij theorie 67,08°.
 - **Open-loop gain:** lusversterking maal gesloten gain. Dat is te laag zodra de lusversterking klein is.
-- **Marges tegen stroom:** de stroom loopt terwijl de uitgang op 0 V blijft. Met de echte uitgangsspanning erbij is de marge bij 1 A 1 tot 4° lager. Punten die mislukken worden [stil overgeslagen](../src/simulation/amplifierTest.ts#L757).
+- **Marges tegen stroom:** de stroom loopt terwijl de uitgang op 0 V blijft. Met de echte uitgangsspanning erbij is de marge bij 1 A 1 tot 4° lager. Punten die mislukken worden [stil overgeslagen](https://github.com/vanBassum/manhattan-layout-editor/blob/editor-v1/src/simulation/amplifierTest.ts#L757).
 - **Capacitieve belasting:** 11 vaste waarden tot 10 µF, grens 45°. Als de eerste waarde ontbreekt, verdwijnt de rij. Met de hele terugkoppeling gebroken is het antwoord voor jouw versterker 413 nF. Met alleen R4 gebroken meldt de app 597 nF.
 
 ### S-parameters
@@ -248,7 +250,7 @@ Een verzwakker van 6 dB gaf S21 −6,00 dB en S11 −86 dB. De methode klopt. Bi
 - De kolom "Compared" zet waarden naast elkaar zonder te controleren of niveau, frequentie, belasting of tijdas gelijk zijn.
 - Copy YAML bevat de basisinstellingen, maar niet de afgeleide periode, flank, sampletijd of amplitude.
 - Streefwaarden worden beoordeeld op de afgeronde waarde van drie cijfers.
-- Een AI-agent kan de Amplifier Test [niet starten](../src/agent/agentSimulation.ts#L102), alleen instellen.
+- Een AI-agent kan de Amplifier Test [niet starten](https://github.com/vanBassum/manhattan-layout-editor/blob/editor-v1/src/agent/agentSimulation.ts#L102), alleen instellen.
 
 ## Validatie met referentieschakelingen
 
