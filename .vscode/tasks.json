@@ -1,0 +1,39 @@
+{
+  // Terminal > Run Task > "dev": the database, the API (:5310) and the viewer (:5178).
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "dev",
+      "dependsOn": ["api", "ui"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "db",
+      "type": "process",
+      "command": "docker",
+      "args": ["compose", "up", "-d", "--wait"],
+      "problemMatcher": []
+    },
+    {
+      "label": "api",
+      "dependsOn": ["db"],
+      "type": "process",
+      "command": "dotnet",
+      "args": ["watch", "run", "--non-interactive", "--project", "src/Manhattan.Api"],
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "group": "dev" }
+    },
+    {
+      "label": "ui",
+      "type": "shell",
+      "command": "pnpm dev",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "group": "dev" }
+    }
+  ]
+}
