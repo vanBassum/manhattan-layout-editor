@@ -8,6 +8,7 @@ import { useApplyTheme } from "@/settings/useTheme"
 import { AppShell } from "@/shell/AppShell"
 import { StartPage } from "@/shell/StartPage"
 import { ProjectPage } from "@/viewer/ProjectPage"
+import { SimulationPage } from "@/viewer/simulation/SimulationPage"
 
 export function App() {
   useApplyTheme()
@@ -24,6 +25,10 @@ export function App() {
           <Route
             path="/projects/:projectId/board"
             element={<ProjectPage side="board" />}
+          />
+          <Route
+            path="/projects/:projectId/simulation"
+            element={<SimulationPage />}
           />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>

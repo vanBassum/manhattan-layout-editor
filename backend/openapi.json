@@ -1236,65 +1236,6 @@
         }
       }
     },
-    "/api/projects/{id}/bench": {
-      "get": {
-        "tags": [
-          "Simulation"
-        ],
-        "operationId": "GetBench",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "version",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BenchView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/projects/{id}/measurements/operating-point": {
       "post": {
         "tags": [
@@ -3375,12 +3316,16 @@
       "DrawnOperatingPoint": {
         "required": [
           "measurement",
+          "bench",
           "drawing"
         ],
         "type": "object",
         "properties": {
           "measurement": {
             "$ref": "#/components/schemas/OperatingPointView"
+          },
+          "bench": {
+            "$ref": "#/components/schemas/BenchView"
           },
           "drawing": {
             "$ref": "#/components/schemas/DrawingView"

@@ -10,6 +10,8 @@ interface Props {
   side: "left" | "right"
   title: string
   count?: number
+  /** More about what is in it. */
+  badge?: ReactNode
   /** In pixels, until somebody changes it. */
   initialWidth: number
   children: ReactNode
@@ -28,6 +30,7 @@ export function SidePanel({
   side,
   title,
   count,
+  badge,
   initialWidth,
   children,
 }: Props) {
@@ -70,6 +73,7 @@ export function SidePanel({
           {count !== undefined && (
             <span className="text-xs text-muted-foreground">{count}</span>
           )}
+          {badge}
           <IconButton
             label={`Hide ${title}`}
             className="ml-auto text-muted-foreground max-md:hidden"

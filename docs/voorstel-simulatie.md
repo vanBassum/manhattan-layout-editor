@@ -1,8 +1,13 @@
 # Voorstel: simulatie en het DC-werkpunt
 
-De simulator wordt een verzameling losse meetinstrumenten met één gezamenlijke basis. Dit voorstel beschrijft die basis en het eerste instrument: het DC-werkpunt. Er is nog niets gebouwd.
+De simulator wordt een verzameling losse meetinstrumenten met één gezamenlijke basis. Dit voorstel beschrijft die basis en het eerste instrument: het DC-werkpunt.
 
-**Status:** voorstel, 16 december 2026. [Vier keuzes](#te-beslissen) zijn aan jou.
+**Status:** goedgekeurd en gebouwd op 16 december 2026, met [alle vier de keuzes](#besloten) en twee aanvullingen:
+
+- Iets proberen zonder te bewaren kan ook in de viewer.
+- De viewer toont alleen de meting van de schakeling zoals die nu is, nooit een oudere.
+
+Hoe het in elkaar zit, staat in [architectuur.md](architectuur.md#simulatie).
 
 ## Het voorstel in het kort
 
@@ -87,7 +92,9 @@ Het nadeel is dat een trimmer verdraaien een versie maakt. Dat gebeurt pas bij l
 
 ### Iets proberen zonder te bewaren
 
-Een meting mag een lijst tijdelijke bewerkingen meekrijgen: dezelfde als in `edit_design`, maar er komt geen versie bij. Zo kan de AI tien standen van RV1 proberen zonder tien versies te maken. Het resultaat noemt altijd wat er tijdelijk anders was.
+Een meting mag een lijst tijdelijke bewerkingen meekrijgen: vijf soorten uit `edit_design` (waarde, bron, trimmer, temperatuur en model), maar er komt geen versie bij. Zo kan de AI tien standen van RV1 proberen zonder tien versies te maken. Het resultaat noemt altijd wat er tijdelijk anders was.
+
+In de viewer zet je dit aan met **Try**. Boven het schema staat dan wat er niet bewaard is. **Keep** maakt er samen één versie van, **Discard** gooit het weg, en undo haalt alleen het laatste eraf.
 
 ### Als een instrument een bron overneemt
 
@@ -248,9 +255,9 @@ Stap 1 gaat apart live, zodat terugzetten naar de vorige versie altijd mogelijk 
 
 Daarna volgt per instrument eerst een kort voorstel. Ik zou beginnen met de DC-sweep: die gebruikt het werkpunt en levert de eerste grafiek op.
 
-## Te beslissen
+## Besloten
 
-1. **Meetopstelling in het ontwerp?** Voorstel: ja. Het alternatief is apart per project. Dan blijft de geschiedenis korter, maar een versienummer legt een meting niet meer vast.
-2. **Werkpunt automatisch meten?** Voorstel: ja, zodra je het scherm opent of iets wijzigt, want het kost 25 ms. De knop Run komt bij instrumenten die langer duren.
-3. **Readings op de plek van Components?** Voorstel: ja, alleen in Simulation. Het schema houdt dan zijn volle hoogte.
-4. **Standaard 25 °C?** Voorstel: ja. De oude editor rekende het werkpunt op 27 °C, dus de cijfers verschillen een beetje van vroeger.
+1. **Meetopstelling in het ontwerp?** Ja. Het alternatief is apart per project. Dan blijft de geschiedenis korter, maar een versienummer legt een meting niet meer vast.
+2. **Werkpunt automatisch meten?** Ja, zodra je het scherm opent of iets wijzigt, want het kost 25 ms. De knop Run komt bij instrumenten die langer duren.
+3. **Readings op de plek van Components?** Ja, alleen in Simulation. Het schema houdt dan zijn volle hoogte.
+4. **Standaard 25 °C?** Ja. De oude editor rekende het werkpunt op 27 °C, dus de cijfers verschillen een beetje van vroeger.

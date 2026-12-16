@@ -14,8 +14,9 @@ Dit document beschrijft de opzet en wat daarvan al werkt. De oude browser-editor
 | 4 | Viewer voor schema en print, met live updates | Klaar |
 | 5 | Inloggen via Authentik, ook voor AI-assistenten | Klaar |
 | 6 | Online op de eigen server: https://manhattan.vanbassum.com | Klaar |
+| 7 | Simulatie, te beginnen met het DC-werkpunt | Klaar; andere metingen volgen |
 
-Een AI-assistent kan een volledig ontwerp maken en bekijken. In de viewer kijk je live mee, licht je onderdelen en netten uit, pas je waarden aan en ga je terug in de geschiedenis.
+Een AI-assistent kan een volledig ontwerp maken en bekijken. In de viewer kijk je live mee, licht je onderdelen en netten uit, pas je waarden aan, ga je terug in de geschiedenis en meet je hoe de schakeling zich instelt.
 
 Alleen één persoon heeft toegang. Zie [Wie erin mag](#wie-erin-mag).
 
@@ -24,7 +25,7 @@ Alleen één persoon heeft toegang. Zie [Wie erin mag](#wie-erin-mag).
 ```mermaid
 flowchart TD
   api["Manhattan.Api<br/>HTTP, MCP, samenstelling"]
-  infra["Manhattan.Infrastructure<br/>PostgreSQL, PNG"]
+  infra["Manhattan.Infrastructure<br/>PostgreSQL, PNG, ngspice"]
   app["Manhattan.Application<br/>wat je kunt doen"]
   domain["Manhattan.Domain<br/>de regels"]
   api --> infra --> app --> domain
@@ -33,8 +34,8 @@ flowchart TD
 | Laag | Wat erin hoort | Wat er niet in hoort |
 |---|---|---|
 | [Domain](../backend/src/Manhattan.Domain) | Het ontwerp en alle regels erover, in gewone C# | Pakketten, database, HTTP, JSON |
-| [Application](../backend/src/Manhattan.Application) | Bewerkingen, versies, gegevens om te lezen, tekeningen, wie toegang heeft, en de interfaces naar buiten | Regels van het ontwerp, EF Core |
-| [Infrastructure](../backend/src/Manhattan.Infrastructure) | De uitwerking van die interfaces: EF Core, migraties en het tekenen van een PNG | Beslissingen |
+| [Application](../backend/src/Manhattan.Application) | Bewerkingen, versies, gegevens om te lezen, tekeningen, metingen, wie toegang heeft, en de interfaces naar buiten | Regels van het ontwerp, EF Core |
+| [Infrastructure](../backend/src/Manhattan.Infrastructure) | De uitwerking van die interfaces: EF Core, migraties, het tekenen van een PNG en ngspice | Beslissingen |
 | [Api](../backend/src/Manhattan.Api) | Endpoints, MCP-tools, inloggen, beveiliging, foutantwoorden en het koppelen van alles in `Program.cs` | Regels en queries |
 
 ## Het domein
@@ -47,11 +48,13 @@ flowchart LR
   parts["Parts<br/>onderdelen, elk met zijn plek<br/>in het schema en op de print"]
   library["Library<br/>eigen kopie van elke<br/>gebruikte component"]
   wiring["Wiring<br/>draden en labels"]
+  bench["Bench<br/>bronnen, trimmerstanden,<br/>temperatuur, modellen"]
   board["Board<br/>koper per net, snijbreedte,<br/>netlijst van de print"]
   design --> parts
   design --> library
   design --> wiring
   design --> board
+  design --> bench
 ```
 
 | Map | Wat erin zit |
@@ -60,6 +63,7 @@ flowchart LR
 | [Schematics](../backend/src/Manhattan.Domain/Schematics) | Draden en labels, wat er verbonden is (`Connectivity`), draden die meebewegen (`WireFollower`) |
 | [Boards](../backend/src/Manhattan.Domain/Boards) | Eilanden, aansluitdraden en wat er mis is (`BoardAnalysis`) |
 | [Library](../backend/src/Manhattan.Domain/Library) | Componenten met symbool en behuizingen, en de ingebouwde bibliotheek |
+| [Simulation](../backend/src/Manhattan.Domain/Simulation) | De meetopstelling (`Bench`), SPICE-modellen, en het schema als elektrische schakeling (`Circuit`) |
 | [Geometry](../backend/src/Manhattan.Domain/Geometry) | Punten, rechthoeken en gebieden (`Region`) |
 
 **De regels die je moet kennen**
@@ -72,8 +76,9 @@ flowchart LR
 
 Problemen zijn geen fouten maar gegevens: `CheckSchematic` en `AnalyzeBoard` geven een lijst, elk met een leesbare tekst. Een half ontwerp mag dus problemen hebben.
 
-**Klaar voor simulatie, zonder dat die er al is**
+**Wat simulatie mogelijk maakt**
 
+- Een component zegt wat hij elektrisch doet (`Behavior`), zoals weerstand of NPN.
 - Pinnen hebben een naam die zegt wat ze doen, zoals `B`, `C` en `E`.
 - Een onderdeel kan alleen in het schema staan, zoals een ideale stroombron of de belasting.
 - `Connectivity` levert de netlijst zonder de print nodig te hebben.
@@ -127,7 +132,7 @@ flowchart LR
 | Oude versie terugzetten | Nieuwe versie met die inhoud, dus ook weer ongedaan te maken |
 | Project verwijderen | Het gaat in de prullenbak, met alle versies |
 
-In de database is een ontwerp één JSON-document per versie, met een formaatnummer ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
+In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 2 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
 
 ## De MCP-server
 
@@ -136,8 +141,9 @@ Staat op `/api/mcp`. De tools staan in [Mcp](../backend/src/Manhattan.Api/Mcp) e
 | Doel | Tools |
 |---|---|
 | Projecten | `list_projects`, `create_project`, `duplicate_project`, `rename_project`, `delete_project`, `undelete_project` |
-| Lezen | `get_schematic`, `get_board`, `screenshot`, `list_components`, `get_component` |
-| Wijzigen | `edit_design`, met 23 soorten bewerkingen |
+| Lezen | `get_schematic`, `get_board`, `get_bench`, `screenshot`, `list_components`, `get_component` |
+| Wijzigen | `edit_design`, met alle soorten bewerkingen |
+| Meten | `measure_operating_point` |
 | Geschiedenis | `undo`, `redo`, `list_versions`, `restore_version` |
 
 - **Een project** is zijn naam of zijn id. Een naam die twee keer voorkomt, geeft een fout met de id's.
@@ -161,6 +167,26 @@ flowchart LR
 - De viewer haalt de lijst op als `DrawingView` (`/schematic/drawing` en `/board/drawing`) en tekent die als SVG. Een nieuwe vorm of plek verander je dus alleen in de backend.
 - De kleur bij elke `Ink` kiest wie tekent: `PngRenderer` heeft de lichte kleuren, [`inks.ts`](../frontend/src/viewer/canvas/inks.ts) ook donkere.
 - Welke lagen zichtbaar zijn, bepaalt alleen de viewer ([`layers.ts`](../frontend/src/viewer/layers.ts)). Netnamen staan in het schema standaard uit. Een screenshot laat altijd alles zien.
+
+## Simulatie
+
+Elke meting is een los instrument met één gezamenlijke basis: het ontwerp met zijn meetopstelling. Het eerste instrument is het DC-werkpunt. De keuzes en de meetmethode staan in [het voorstel](voorstel-simulatie.md).
+
+```mermaid
+flowchart LR
+  design["Design<br/>+ tijdelijke bewerkingen"] --> circuit["Circuit<br/>elementen, en wat er ontbreekt"]
+  circuit --> engine["NgspiceEngine<br/>netlist erin, getallen eruit"]
+  engine --> balance["CurrentBalance<br/>klopt elk net?"]
+  balance --> view["OperatingPointView<br/>en de tekening ervan"]
+```
+
+- **De meetopstelling hoort bij het ontwerp.** Een versienummer legt een meting dus vast, en undo en kopiëren werken vanzelf.
+- **Er zijn drie uitkomsten.** `valid`; `notMeasured` als er iets ontbreekt; `invalid` als ngspice geen antwoord gaf of de stromen niet kloppen. Alleen `valid` heeft getallen.
+- **Iets proberen** kan zonder versie. Een meting neemt tijdelijke bewerkingen aan: de [`CircuitEdit`](../backend/src/Manhattan.Application/Edits/CircuitEdit.cs)s, een deel van `DesignEdit`. Ze veranderen wat de schakeling doet, niet hoe ze getekend is.
+- **[`NgspiceEngine`](../backend/src/Manhattan.Infrastructure/Simulation/NgspiceEngine.cs) is de enige die ngspice kent.** Per meting draait één proces, met invoer en uitvoer via stdin en stdout: hoogstens 10 seconden, en twee tegelijk.
+- **Tekst van buiten komt nooit in ngspice**, want die kan commando's uitvoeren. `SpiceModel` leest een model als getallen, en [`Netlist`](../backend/src/Manhattan.Infrastructure/Simulation/Netlist.cs) geeft alles een eigen naam.
+- **De gemeten waarden zijn lagen van de tekening** (`voltages`, `currents`, `powers`), zodat de AI in een screenshot hetzelfde ziet.
+- **Een nieuw instrument** is een klasse naast [`OperatingPoint`](../backend/src/Manhattan.Application/Simulation/OperatingPoint.cs), met een endpoint en een MCP-tool. Wat er echt gedeeld wordt, bepaalt het tweede.
 
 ## Live meekijken
 
@@ -247,7 +273,8 @@ flowchart LR
 | [src/projects](../frontend/src/projects) | Het venster met alle projecten: openen, kopiëren en een nieuw project |
 | [src/shell](../frontend/src/shell) | Wat om elke pagina heen staat: tabs, en de balk met projecten, weergaven, instellingen en account |
 | [src/settings](../frontend/src/settings) | De instellingenpagina, en wat deze browser onthoudt |
-| [src/viewer](../frontend/src/viewer) | Eén project: ophalen, selecteren en wijzigen. `ProjectPage` voegt alles samen. |
+| [src/viewer](../frontend/src/viewer) | Eén project: ophalen, selecteren en wijzigen. `useProject` en `ProjectFrame` zijn wat alle weergaven delen; `ProjectPage` is het schema of de print. |
+| [src/viewer/simulation](../frontend/src/viewer/simulation) | De weergave Simulation: metingen links, de meetopstelling rechts, en iets proberen. `SimulationPage` voegt alles samen. |
 | [src/viewer/canvas](../frontend/src/viewer/canvas) | De tekening met raster en linialen, zoomen, schuiven en aanklikken |
 | [src/viewer/panel](../frontend/src/viewer/panel) | De panelen naast de tekening: onderdelen links, eigenschappen, controles en geschiedenis rechts |
 | [src/components](../frontend/src/components) | Bouwstenen, met die van shadcn/ui in `ui` |
@@ -259,7 +286,9 @@ flowchart LR
 - **De instellingen** staan los van een project. Het laatste project blijft daar de actieve tab, met zijn weergaven in de balk.
 - **De browser onthoudt** via `useStored` (localStorage) hoe je kijkt: open tabs, thema, breedte van de panelen en lagen. De selectie per project, zoom en positie ook per weergave. Het staat niet in de backend, want het zegt niets over het ontwerp.
 - **De positie is een punt van de tekening** dat in het midden ligt, met de schaal. Zo klopt ze ook in een venster van een andere grootte. Zolang je niet zelf zoomt of schuift, blijft alles in beeld.
-- **Een nieuwe weergave**, zoals simulatie, is een regel in [`views.ts`](../frontend/src/shell/views.ts) en een route in `App.tsx`. Tabs en balk werken dan vanzelf.
+- **Een meting hoort bij een versie en wat je probeert.** Dat samen is de sleutel van de query, dus een antwoord dat te laat komt, raakt nooit op het scherm. Tot het nieuwe er is, staat er geen getal, ook geen oud.
+- **Wat je probeert** staat in de browser (`useTrial`) en gaat met elke meting mee. **Keep** maakt er één versie van.
+- **Een nieuwe weergave** is een regel in [`views.ts`](../frontend/src/shell/views.ts) en een route in `App.tsx`. Tabs en balk werken dan vanzelf.
 - **Licht en donker** staan samen in elke kleur (`light-dark()` in `index.css` en `inks.ts`). Alleen `data-theme` op de pagina kiest.
 - **Zoomen verandert alleen de `transform`** van de tekening. De lijst zelf wordt dan niet opnieuw getekend.
 - **Een wijziging** gaat via `useDesignChange` en noemt de versie die op het scherm staat. Een weigering toont de tekst van de backend.
@@ -273,6 +302,4 @@ flowchart LR
 
 ## Waar dit naartoe gaat
 
-Deze keuzes liggen vast, maar zijn nog niet gebouwd:
-
-- **Simulatie.** Komt terug met ngspice op de backend. De opzet staat in [het voorstel](voorstel-simulatie.md), de eisen aan de metingen in [het onderzoek](onderzoek-amplifier-test.md).
+- **Meer instrumenten**, zoals een DC-sweep, Bode en oscilloscoop. Voor elk komt eerst een kort voorstel. De eisen aan de metingen staan in [het onderzoek](onderzoek-amplifier-test.md).

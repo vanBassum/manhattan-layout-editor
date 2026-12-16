@@ -203,6 +203,20 @@ test("a new value is sent as an edit of the version on the screen", async () => 
   expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument()
 })
 
+test("after undo the field has the value of before, not what was typed then", async () => {
+  await open()
+  await user.click(await drawn("R1 10k"))
+  const field = screen.getByLabelText("Value of R1")
+  await user.clear(field)
+  await user.type(field, "4k7{Enter}")
+  await drawn("R1 4k7")
+
+  await user.click(screen.getByRole("button", { name: "Undo" }))
+
+  await drawn("R1 10k")
+  expect(screen.getByLabelText("Value of R1")).toHaveValue("10k")
+})
+
 test("a value that somebody else changes meanwhile is not overwritten", async () => {
   await open()
   await user.click(await drawn("R1 10k"))

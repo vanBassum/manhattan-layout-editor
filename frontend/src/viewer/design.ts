@@ -2,6 +2,9 @@ import type { Schemas } from "@/api/client"
 
 export type Side = "schematic" | "board"
 
+/** What can be drawn of a design. A simulation is the schematic with what was measured in it. */
+export type DrawingName = Side | "simulation"
+
 /** One version of a design from one side, in the same form for both. Points are [x, y] in the units of the drawing. */
 export interface Design {
   status: Schemas["DesignStatus"]

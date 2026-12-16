@@ -1,6 +1,6 @@
 import type { Schemas } from "@/api/client"
 import { useStored } from "@/settings/useStored"
-import type { Side } from "@/viewer/design"
+import type { DrawingName } from "@/viewer/design"
 
 /** What can be shown or hidden. The backend says what is on which layer; the grid is drawn here. */
 export type LayerName = NonNullable<Schemas["Layer"]> | "grid"
@@ -14,8 +14,18 @@ export interface LayerView {
 export type LayerViews = Partial<Record<LayerName, LayerView>>
 
 /** The layers of each side, in the order of the menu. */
-export const layersOf: Record<Side, [LayerName, string][]> = {
+export const layersOf: Record<DrawingName, [LayerName, string][]> = {
   schematic: [
+    ["references", "References"],
+    ["values", "Values"],
+    ["pinNames", "Pin names"],
+    ["netNames", "Net names"],
+    ["grid", "Grid"],
+  ],
+  simulation: [
+    ["voltages", "Voltages"],
+    ["currents", "Currents"],
+    ["powers", "Powers"],
     ["references", "References"],
     ["values", "Values"],
     ["pinNames", "Pin names"],
@@ -35,9 +45,13 @@ export const layersOf: Record<Side, [LayerName, string][]> = {
 
 const shown: LayerView = { isVisible: true, opacity: 1 }
 
+const hidden: LayerView = { isVisible: false, opacity: 1 }
+
 // The wires already say what is connected; the copper is easier to read with its name in it.
-export const defaultLayers: Record<Side, LayerViews> = {
-  schematic: { netNames: { isVisible: false, opacity: 1 } },
+export const defaultLayers: Record<DrawingName, LayerViews> = {
+  schematic: { netNames: hidden },
+  // Enough to see how it is set, with room left to read it.
+  simulation: { netNames: hidden, pinNames: hidden, powers: hidden },
   board: {},
 }
 
@@ -51,8 +65,8 @@ export const isSolid = ({ isVisible, opacity }: LayerView) =>
   isVisible && opacity >= faint
 
 /** How the layers of a side look, the same for every project. */
-export function useLayers(side: Side) {
-  const [views, change] = useStored(`layers.${side}`, defaultLayers[side])
+export function useLayers(name: DrawingName) {
+  const [views, change] = useStored(`layers.${name}`, defaultLayers[name])
   const changeLayer = (name: LayerName, update: Partial<LayerView>) =>
     change((current) => ({
       ...current,

@@ -4,7 +4,7 @@ import { useStored } from "@/settings/useStored"
 import { DesignCanvas } from "@/viewer/canvas/DesignCanvas"
 import { useView } from "@/viewer/canvas/useView"
 import type { Place } from "@/viewer/canvas/viewport"
-import type { Design, Side } from "@/viewer/design"
+import type { Design, DrawingName } from "@/viewer/design"
 import { useLayers } from "@/viewer/layers"
 import type { Selected, Selection } from "@/viewer/selection"
 import { Toolbar, type Step } from "@/viewer/Toolbar"
@@ -13,35 +13,37 @@ import { useShortcuts } from "@/viewer/useShortcuts"
 
 interface Props {
   projectId: string
-  side: Side
+  name: DrawingName
   design: Design | undefined
   selected: Selected | null
   onSelect: (selection: Selection | null) => void
   undo: Step
   redo: Step
+  tools?: ReactNode
   /** Messages about the drawing. */
   children: ReactNode
 }
 
-/** The drawing with its toolbar. Each side of each project keeps its own place. */
+/** The drawing with its toolbar. Each drawing of each project keeps its own place. */
 export function DrawingArea({
   projectId,
-  side,
+  name,
   design,
   selected,
   onSelect,
   undo,
   redo,
+  tools,
   children,
 }: Props) {
   const svg = useRef<SVGSVGElement>(null)
   const [place, changePlace] = useStored<Place | null>(
-    `place.${projectId}.${side}`,
+    `place.${projectId}.${name}`,
     null
   )
   const view = useView(svg, design?.drawing.bounds, place, changePlace)
-  const [layers] = useLayers(side)
-  const [linesPerMajor] = useGridLines(side)
+  const [layers] = useLayers(name)
+  const [linesPerMajor] = useGridLines(name)
   useShortcuts({
     undo: undo.take,
     redo: redo.take,
@@ -51,11 +53,11 @@ export function DrawingArea({
 
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 md:order-2">
-      <Toolbar side={side} view={view} undo={undo} redo={redo} />
+      <Toolbar name={name} view={view} undo={undo} redo={redo} tools={tools} />
       <div className="relative min-h-0 flex-1 overflow-hidden rounded-lg border bg-canvas">
         <DesignCanvas
           svg={svg}
-          side={side}
+          name={name}
           design={design}
           view={view}
           layers={layers}

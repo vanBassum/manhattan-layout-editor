@@ -6,13 +6,13 @@ import { PinLayer } from "@/viewer/canvas/PinLayer"
 import { Rulers } from "@/viewer/canvas/Rulers"
 import { useGestures } from "@/viewer/canvas/useGestures"
 import type { View } from "@/viewer/canvas/useView"
-import type { Design, DesignPart, Side } from "@/viewer/design"
+import type { Design, DesignPart, DrawingName } from "@/viewer/design"
 import { isSolid, viewOfLayer, type LayerViews } from "@/viewer/layers"
 import type { Selected, Selection } from "@/viewer/selection"
 
 interface Props {
   svg: RefObject<SVGSVGElement | null>
-  side: Side
+  name: DrawingName
   /** Undefined while it is loading. */
   design: Design | undefined
   view: View | null
@@ -22,10 +22,16 @@ interface Props {
   onSelect: (selection: Selection | null) => void
 }
 
+const labels: Record<DrawingName, string> = {
+  schematic: "Schematic",
+  board: "PCB",
+  simulation: "Simulation",
+}
+
 /** The drawing, to move around in and to pick things from. */
 export function DesignCanvas({
   svg,
-  side,
+  name,
   design,
   view,
   layers,
@@ -47,7 +53,7 @@ export function DesignCanvas({
     <svg
       ref={svg}
       role="group"
-      aria-label={side === "schematic" ? "Schematic" : "PCB"}
+      aria-label={labels[name]}
       className="size-full touch-none font-medium select-none"
       {...gestures}
     >
@@ -56,7 +62,7 @@ export function DesignCanvas({
           view={view.view}
           size={view.size}
           linesPerMajor={linesPerMajor}
-          hasAxes={side === "board"}
+          hasAxes={name === "board"}
           opacity={grid.opacity}
         />
       )}
@@ -80,7 +86,7 @@ export function DesignCanvas({
           />
         </g>
       )}
-      {view && side === "board" && <Rulers view={view.view} size={view.size} />}
+      {view && name === "board" && <Rulers view={view.view} size={view.size} />}
     </svg>
   )
 }

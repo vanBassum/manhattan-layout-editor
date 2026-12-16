@@ -25,7 +25,7 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
         Guid id, int? version, IReadOnlyList<CircuitEdit> temporary, CancellationToken cancellationToken)
     {
         var (design, measurement) = await MeasureDesignAsync(id, version, temporary, cancellationToken);
-        return new(measurement, DrawingView.Of(ReadingsDrawing.Of(design, measurement.Readings)));
+        return new(measurement, BenchView.Of(measurement.Version, design), DrawingView.Of(ReadingsDrawing.Of(design, measurement.Readings)));
     }
 
     /// <summary>The schematic with what was measured in it. Refused when nothing could be measured.</summary>

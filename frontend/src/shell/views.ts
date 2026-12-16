@@ -1,4 +1,4 @@
-import { Grid2x2, type LucideIcon } from "lucide-react"
+import { Activity, Grid2x2, type LucideIcon } from "lucide-react"
 import { useMatch } from "react-router"
 
 import { SchematicIcon } from "@/shell/SchematicIcon"
@@ -11,6 +11,7 @@ export const views: {
 }[] = [
   { path: "schematic", name: "Schematic", icon: SchematicIcon },
   { path: "board", name: "PCB", icon: Grid2x2 },
+  { path: "simulation", name: "Simulation", icon: Activity },
 ]
 
 /** The project on the screen and how it is looked at; null on a page that is not about a project. */

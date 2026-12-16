@@ -29,7 +29,7 @@ internal static class ReadingsDrawing
             .. schematic.Items,
             .. schematic.Items.Where(item => item.Part is { } part && off.Contains(part)).Select(Faded).OfType<DrawingItem>()
                 .On(Layer.Currents),
-            .. PartReadings(readings, off).SelectMany(reading => AtPart(design.Parts[reading.Part], reading, places)),
+            .. PartReadings(readings, off).SelectMany(reading => AtPart(design.Parts[reading.Part], NamesOf(reading.Part, schematic), reading, places)),
             .. AtNets(design, readings, places),
         ]);
     }
@@ -54,13 +54,27 @@ internal static class ReadingsDrawing
             diode.Reference, Measured.Text(diode.Amps, "A"), Measured.Text(diode.Watts, "W"))),
     ];
 
-    private static IEnumerable<DrawingItem> AtPart(Part part, PartReading reading, FreePlaces places)
+    /// <summary>The texts that say which part it is, from top to bottom.</summary>
+    private static List<TextItem> NamesOf(string part, Drawing schematic) =>
+    [
+        .. schematic.Items.OfType<TextItem>().Where(text => text.Part == part && text.Layer is (Layer.References or Layer.Values))
+            .OrderBy(text => text.Position.Y),
+    ];
+
+    /// <summary>With the name of the part if there is room, as next to its symbol it can look like the reading of another one.</summary>
+    private static IEnumerable<DrawingItem> AtPart(Part part, List<TextItem> names, PartReading reading, FreePlaces places)
     {
+        const double line = TextSize * 1.25;
         var area = part.SymbolArea;
         var middle = area.X + (area.Width / 2);
         double[] heights = [0.5, 0.3, 0.7, 0.1, 0.9];
         TextItem Place(string text, Ink ink) => places.Take(
             [
+                .. new[] { 1, 2 }.SelectMany(lines => names.Count == 0 ? [] : new TextItem[]
+                {
+                    new(names[^1].Position + new Point(0, lines * line), text, TextSize, ink, names[^1].Anchor),
+                    new(names[0].Position + new Point(0, -lines * line), text, TextSize, ink, names[0].Anchor),
+                }),
                 .. heights.SelectMany(height => new TextItem[]
                 {
                     new(new(area.Right + 0.3, area.Y + (area.Height * height) + 0.22), text, TextSize, ink),

@@ -3,8 +3,8 @@
 Design Manhattan-style (dead-bug, laser-cut island) circuit boards together with an AI assistant.
 
 A .NET backend holds the projects and all the rules. An AI assistant makes and changes designs through
-its MCP server, and gets them back as data and as pictures. The viewer in the browser shows the schematic and the
-board, and follows along while the assistant works. The design, the conventions and what comes next are in
+its MCP server, and gets them back as data and as pictures. The viewer in the browser shows the schematic, the
+board and what is measured in the circuit, and follows along while the assistant works. The design, the conventions and what comes next are in
 [docs/architectuur.md](docs/architectuur.md) (Dutch).
 
 It runs at https://manhattan.vanbassum.com, for its owner only.
@@ -22,7 +22,7 @@ pnpm --dir frontend install
 pnpm --dir frontend dev
 ```
 
-In development you are signed in by yourself, as `developer@example.com`. To sign in for real, use a provider of
+This starts PostgreSQL and ngspice in Docker. In development you are signed in by yourself, as `developer@example.com`. To sign in for real, use a provider of
 your own, such as [mock-oauth2-server](https://github.com/navikt/mock-oauth2-server):
 
 ```
@@ -64,6 +64,8 @@ Keep the project open at http://localhost:5178 while the assistant works: change
 | Hide or fade a layer, such as the bodies over the copper | View |
 | Change the value of a part | Select it, type, Enter |
 | Undo and redo | Ctrl+Z and Ctrl+Y, also for changes by the assistant |
+| Measure the circuit at rest | Simulation, at the left; it measures by itself after every change |
+| Change something without saving it | Simulation > Try, then Keep or Discard |
 | See or restore an older version | History |
 
 ## Who may come in
@@ -78,6 +80,7 @@ the application only starts with these settings:
 | `Auth__AllowedEmail` | Who may come in |
 | `Auth__Oidc__Authority`, `__ClientId`, `__ClientSecret` | The provider. It sends people back to `/api/auth/callback/oidc`, and to `/login?signedOut` after signing out |
 | `ReverseProxy__KnownNetworks__0` | The network of the reverse proxy, if there is one |
+| `Simulation__Ngspice__0`, `__1`, … | The command that runs ngspice, word by word. Left out: `ngspice`, which is in the image |
 
 ## Check a change
 
@@ -90,7 +93,7 @@ pnpm build
 pnpm test
 ```
 
-The API tests start their own PostgreSQL in Docker.
+The API tests start their own PostgreSQL and ngspice in Docker.
 
 - After a change to an endpoint: build the backend, run `pnpm api:generate` in `frontend`, and commit
   `backend/openapi.json` and `frontend/src/api/schema.ts`.
@@ -112,7 +115,7 @@ The next push to `main` goes live again, so fix or revert the cause first.
 
 ## The old editor
 
-The browser editor with simulation is kept at the tag
+The browser editor, with more kinds of simulation, is kept at the tag
 [`editor-v1`](https://github.com/vanBassum/manhattan-layout-editor/tree/editor-v1) and stays online at
 https://vanbassum.github.io/manhattan-layout-editor/. Its MCP server runs from that tag:
 

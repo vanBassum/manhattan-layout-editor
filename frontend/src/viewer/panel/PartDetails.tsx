@@ -1,3 +1,5 @@
+import type { ReactNode } from "react"
+
 import type { DesignPart, DesignPin } from "@/viewer/design"
 import { Field } from "@/viewer/panel/Field"
 import { KindBadge } from "@/viewer/panel/KindBadge"
@@ -11,9 +13,18 @@ interface Props {
   pin: DesignPin | null
   onSelect: (selection: Selection) => void
   onSetValue: ((reference: string, value: string) => void) | null
+  isValueTried?: boolean
+  children?: ReactNode
 }
 
-export function PartDetails({ part, pin, onSelect, onSetValue }: Props) {
+export function PartDetails({
+  part,
+  pin,
+  onSelect,
+  onSetValue,
+  isValueTried,
+  children,
+}: Props) {
   const { reference, component, footprint, value, placement, pins } = part
   return (
     <>
@@ -31,6 +42,7 @@ export function PartDetails({ part, pin, onSelect, onSetValue }: Props) {
         <ValueField
           label={`Value of ${reference}`}
           value={value}
+          isTried={isValueTried}
           onSave={onSetValue && ((newValue) => onSetValue(reference, newValue))}
         />
       </Field>
@@ -43,6 +55,7 @@ export function PartDetails({ part, pin, onSelect, onSetValue }: Props) {
           <Field name="Rotation">{placement.rotation}°</Field>
         </>
       )}
+      {children}
       <table className="mt-2 w-full table-fixed">
         <thead className="text-left text-[11px] text-muted-foreground">
           <tr>

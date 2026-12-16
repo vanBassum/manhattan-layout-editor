@@ -9,15 +9,15 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import type { Side } from "@/viewer/design"
+import type { DrawingName } from "@/viewer/design"
 import { ToolButton } from "@/viewer/ToolButton"
 import { useGridLines } from "@/viewer/useGridLines"
 
 const choices = [2, 4, 5, 6, 8, 10]
 
-export function GridMenu({ side }: { side: Side }) {
-  const [lines, changeLines] = useGridLines(side)
-  const unit = side === "schematic" ? "steps" : "mm"
+export function GridMenu({ name }: { name: DrawingName }) {
+  const [lines, changeLines] = useGridLines(name)
+  const unit = name === "board" ? "mm" : "steps"
   return (
     <DropdownMenu>
       <DropdownMenuTrigger

@@ -66,10 +66,11 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
         var (api, project) = await StartAsync(Divider);
         await using var _ = api;
 
-        var tried = (await MeasureAsync(project, Source("IN", 6), new { type = "set_value", reference = "R2", value = "3k" }))
-            .GetProperty("measurement");
+        var answer = await MeasureAsync(project, Source("IN", 6), new { type = "set_value", reference = "R2", value = "3k" });
+        var tried = answer.GetProperty("measurement");
 
         Assert.Equal("IN=6 OUT=3", Nets(tried));
+        Assert.Equal("""[{"net":"IN","volts":6}]""", answer.GetProperty("bench").GetProperty("sources").GetRawText());
         Assert.Equal("""{"type":"set_source","net":"IN","volts":6}""", tried.GetProperty("temporary")[0].GetRawText());
         Assert.Equal("IN=12 OUT=3", Nets((await MeasureAsync(project)).GetProperty("measurement")));
         Assert.Equal(2, (await project.GetAsync("/versions")).GetProperty("version").GetInt32());
@@ -104,14 +105,14 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
         await project.EditAsync(
             2, new { type = "set_trimmer", reference = "RV1", percent = 80 }, new { type = "set_temperature", celsius = 40 }, Source("IN", null));
 
-        var bench = await project.GetAsync("/bench");
+        var bench = (await MeasureAsync(project)).GetProperty("bench");
         Assert.Equal("""[{"reference":"RV1","value":"10k","percent":80}]""", bench.GetProperty("trimmers").GetRawText());
         Assert.Equal(40, bench.GetProperty("temperature").GetDouble());
         Assert.Empty(bench.GetProperty("sources").EnumerateArray());
         Assert.Equal("""["IN","OUT"]""", bench.GetProperty("freeNets").GetRawText());
 
         await project.ChangeAsync("/undo", 3);
-        bench = await project.GetAsync("/bench");
+        bench = (await MeasureAsync(project)).GetProperty("bench");
         Assert.Equal("""[{"net":"IN","volts":12}]""", bench.GetProperty("sources").GetRawText());
         Assert.Equal("""[{"reference":"RV1","value":"10k","percent":null}]""", bench.GetProperty("trimmers").GetRawText());
         Assert.Equal(25, bench.GetProperty("temperature").GetDouble());

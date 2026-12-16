@@ -2,7 +2,7 @@ import { Maximize, Redo2, Undo2, ZoomIn, ZoomOut } from "lucide-react"
 import type { ReactNode } from "react"
 
 import type { View } from "@/viewer/canvas/useView"
-import type { Side } from "@/viewer/design"
+import type { DrawingName } from "@/viewer/design"
 import { GridMenu } from "@/viewer/GridMenu"
 import { LayerMenu } from "@/viewer/LayerMenu"
 import { ToolButton } from "@/viewer/ToolButton"
@@ -15,18 +15,20 @@ export interface Step {
 }
 
 interface Props {
-  side: Side
+  name: DrawingName
   view: View | null
   undo: Step
   redo: Step
+  /** What else can be done with this drawing. */
+  tools?: ReactNode
 }
 
-export function Toolbar({ side, view, undo, redo }: Props) {
+export function Toolbar({ name, view, undo, redo, tools }: Props) {
   return (
     <div
       role="toolbar"
       aria-label="View"
-      className="flex shrink-0 items-center rounded-lg border bg-card p-1.5 md:gap-0.5"
+      className="no-scrollbar flex shrink-0 items-center overflow-x-auto rounded-lg border bg-card p-1.5 md:gap-0.5"
     >
       <ToolButton name="Fit" onClick={view?.fit}>
         <Maximize />
@@ -44,10 +46,11 @@ export function Toolbar({ side, view, undo, redo }: Props) {
       <StepButton name="Redo" step={redo}>
         <Redo2 />
       </StepButton>
+      {tools}
       <div className="ml-auto" />
       <Divider />
-      <GridMenu side={side} />
-      <LayerMenu side={side} />
+      <GridMenu name={name} />
+      <LayerMenu name={name} />
     </div>
   )
 }

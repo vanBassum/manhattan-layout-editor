@@ -4,6 +4,13 @@ import type { Schemas } from "@/api/client"
 
 type Values = Record<string, string>
 
+/** What the two resistors are measured with. There is a trimmer too, that does nothing. */
+interface Bench {
+  sources: Record<string, number>
+  percent: number | null
+  temperature: number
+}
+
 interface Project {
   id: string
   name: string
@@ -14,6 +21,7 @@ interface Version {
   parent: number | null
   summary: string
   values: Values
+  bench: Bench
 }
 
 /** IN – R1 – OUT – R2 – GND. Each part is 4 wide, from pin to pin. */
@@ -32,6 +40,10 @@ export class FakeBackend {
   /** The message with which the next change is refused. */
   refusal: string | null = null
   isSignedIn = true
+  /** The version and the temporary edits of every measurement that was asked for. */
+  readonly measurements: Schemas["MeasureRequest"][] = []
+  /** Why the simulator has no answer. */
+  simulatorProblem: string | null = null
   /** How long after signing out the session is gone, in ms. With 0 that is before the answer. */
   signOutDelay = 0
   connections: Schemas["AiConnectionSummary"][] = []
@@ -39,10 +51,17 @@ export class FakeBackend {
   projects = [{ id: "p1", name: "Divider" }]
 
   private readonly versions: Version[] = [
-    { number: 1, parent: null, summary: "Draw it", values: values("10k") },
+    {
+      number: 1,
+      parent: null,
+      summary: "Draw it",
+      values: values("10k"),
+      bench: { sources: { IN: 11 }, percent: 80, temperature: 25 },
+    },
   ]
   private current = 1
   private readonly streams = new Set<FakeEventSource>()
+  private held: (() => void)[] | null = null
 
   constructor() {
     const { streams } = this
@@ -61,7 +80,29 @@ export class FakeBackend {
 
   /** Somebody else changes R1. */
   setR1(value: string) {
-    this.commit(`R1 is ${value}`, { ...this.design.values, R1: value })
+    const values = { ...this.design.values, R1: value }
+    this.commit(`R1 is ${value}`, { ...this.design, values })
+  }
+
+  /** From now on measurements get no answer, until each is let go. */
+  holdMeasurements() {
+    this.held = []
+  }
+
+  /** Takes the oldest measurement that waits, to give it its answer later. */
+  takeHeld() {
+    return this.held!.shift()!
+  }
+
+  /** Gives the oldest measurement that waits its answer. */
+  letGo() {
+    this.takeHeld()()
+  }
+
+  /** Nothing is on IN from now on. */
+  removeSource() {
+    const bench = { ...this.design.bench, sources: {} }
+    this.commit("No source", { ...this.design, bench })
   }
 
   /** The streams end, as when the backend starts again. */
@@ -85,13 +126,14 @@ export class FakeBackend {
     return this.versions.find((version) => version.number === number)!
   }
 
-  private commit(summary: string, newValues: Values) {
+  private commit(summary: string, { values, bench }: Circuit) {
     const number = this.versions.length + 1
     this.versions.push({
       number,
       parent: this.current,
       summary,
-      values: newValues,
+      values,
+      bench,
     })
     this.moveTo(number)
   }
@@ -131,6 +173,9 @@ export class FakeBackend {
     }
     if (path === "duplicate") {
       return Response.json(this.addProject(await request.json()))
+    }
+    if (path === "measurements/operating-point") {
+      return this.measure(await request.json())
     }
     if (request.method === "POST") {
       return this.change(path, await request.json())
@@ -209,21 +254,33 @@ export class FakeBackend {
       return refuse(409, `It is at version ${this.current}.`)
     }
     if ("edits" in body) {
-      const edits = body.edits as Schemas["DesignEditSetValue"][]
-      const changed = edits.map((edit) => [edit.reference, edit.value])
-      this.commit(body.summary, {
-        ...this.design.values,
-        ...Object.fromEntries(changed),
-      })
+      const edits = body.edits as Schemas["CircuitEdit"][]
+      this.commit(body.summary, edits.reduce(edited, this.design))
     } else if (path === "undo") {
       this.moveTo(this.design.parent!)
     } else if (path === "redo") {
       this.moveTo(this.redoTo!)
     } else {
       const number = Number(path.split("/")[1])
-      this.commit(`Back to version ${number}`, this.versionOf(number).values)
+      this.commit(`Back to version ${number}`, this.versionOf(number))
     }
     return Response.json(statusOf(this.design))
+  }
+
+  private async measure(request: Schemas["MeasureRequest"]): Promise<Response> {
+    this.measurements.push(request)
+    if (this.refusal) {
+      const message = this.refusal
+      this.refusal = null
+      return refuse(400, message)
+    }
+    const version = this.versionOf(Number(request.version))
+    const circuit = request.temporary.reduce(edited, version)
+    const answer = measured(request, circuit, this.simulatorProblem)
+    await new Promise<void>((resolve) =>
+      this.held ? this.held.push(resolve) : resolve()
+    )
+    return Response.json(answer)
   }
 
   private get redoTo() {
@@ -267,6 +324,116 @@ class FakeEventSource {
 
   close() {
     this.onmessage = null
+  }
+}
+
+type Circuit = Pick<Version, "values" | "bench">
+
+function edited(circuit: Circuit, edit: Schemas["CircuitEdit"]): Circuit {
+  const { values, bench } = circuit
+  switch (edit.type) {
+    case "set_value":
+      return { values: { ...values, [edit.reference]: edit.value }, bench }
+    case "set_trimmer":
+      return { values, bench: { ...bench, percent: edit.percent } }
+    case "set_temperature":
+      return { values, bench: { ...bench, temperature: edit.celsius } }
+    case "set_source": {
+      const sources = { ...bench.sources }
+      delete sources[edit.net]
+      if (edit.volts !== null) {
+        sources[edit.net] = edit.volts
+      }
+      return { values, bench: { ...bench, sources } }
+    }
+    case "set_model":
+      return circuit
+  }
+}
+
+/** The voltage on OUT, and no numbers without a source on IN. */
+function measured(
+  { version, temporary }: Schemas["MeasureRequest"],
+  { values, bench }: Circuit,
+  problem: string | null
+): Schemas["DrawnOperatingPoint"] {
+  const missing: Schemas["CircuitGap"][] =
+    "IN" in bench.sources
+      ? []
+      : [{ kind: "source", subject: "IN", message: "IN needs a source." }]
+  const isValid = missing.length === 0 && problem === null
+  const ohms = (reference: string) => 1000 * parseFloat(values[reference])
+  const amps = bench.sources.IN / (ohms("R1") + ohms("R2"))
+  const out = amps * ohms("R2")
+  const drawing = drawingOf({ number: Number(version), values })
+  return {
+    measurement: {
+      status: isValid ? "valid" : problem ? "invalid" : "notMeasured",
+      version: Number(version),
+      temporary,
+      missing,
+      problem,
+      temperature: bench.temperature,
+      trimmers: [],
+      readings: isValid
+        ? {
+            nets: [
+              { net: "IN", volts: bench.sources.IN },
+              { net: "OUT", volts: out },
+            ],
+            sources: [
+              {
+                net: "IN",
+                volts: bench.sources.IN,
+                amps,
+                watts: amps * bench.sources.IN,
+              },
+            ],
+            transistors: [],
+            diodes: [],
+            resistors: [],
+            currentSources: [],
+          }
+        : null,
+      method: isValid
+        ? {
+            simulator: "fake-1",
+            tolerances: { relative: 1e-6, volts: 1e-9, amps: 1e-12 },
+            balance: { net: "OUT", rest: 0, allowed: 1e-9 },
+          }
+        : null,
+    },
+    bench: {
+      version: Number(version),
+      sources: Object.entries(bench.sources).map(([net, volts]) => ({
+        net,
+        volts,
+      })),
+      trimmers: [{ reference: "RV1", value: "10k", percent: bench.percent }],
+      temperature: bench.temperature,
+      models: [],
+      missing,
+      freeNets: ["IN", "OUT"].filter((net) => !(net in bench.sources)),
+    },
+    drawing: isValid
+      ? {
+          ...drawing,
+          items: [
+            ...drawing.items,
+            {
+              type: "text",
+              part: null,
+              net: "OUT",
+              layer: "voltages",
+              position: [15, 5.6],
+              text: `${out} V`,
+              size: 0.6,
+              ink: "voltage",
+              anchor: "middle",
+            },
+          ],
+        }
+      : drawing,
   }
 }
 
@@ -348,7 +515,9 @@ const boardOf = (version: Version): Schemas["BoardView"] => ({
   partsNotOnBoard: [],
 })
 
-const drawingOf = (version: Version): Schemas["DrawingView"] => ({
+const drawingOf = (
+  version: Pick<Version, "number" | "values">
+): Schemas["DrawingView"] => ({
   // Every version is a bit larger than the one before.
   bounds: [6, 2, 18 + version.number, 6],
   items: [

@@ -3,10 +3,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useApi } from "@/api/ApiContext"
 import { unwrap, type ApiClient } from "@/api/client"
 import { historyKey } from "@/api/queryClient"
+import { summaryOf, type CircuitEdit } from "@/viewer/edits"
 
 /** A change names the version it is based on. The backend refuses it when that is not the current one any more. */
 export type DesignChange = { version: number } & (
-  | { kind: "setValue"; reference: string; value: string }
+  | { kind: "edit"; edits: CircuitEdit[] }
   | { kind: "undo" }
   | { kind: "redo" }
   | { kind: "restore"; number: number }
@@ -28,17 +29,11 @@ function send(api: ApiClient, id: string, change: DesignChange) {
   const { version } = change
   const path = { id }
   switch (change.kind) {
-    case "setValue": {
-      const { reference, value } = change
+    case "edit": {
+      const { edits } = change
       return api.POST("/api/projects/{id}/edits", {
         params: { path },
-        body: {
-          version,
-          summary: value
-            ? `Set ${reference} to ${value}`
-            : `Clear the value of ${reference}`,
-          edits: [{ type: "set_value", reference, value }],
-        },
+        body: { version, summary: summaryOf(edits), edits },
       })
     }
     case "undo":
