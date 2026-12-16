@@ -315,6 +315,7 @@ flowchart LR
 - **De browser onthoudt** via `useStored` (localStorage) hoe je kijkt: open tabs, thema, breedte van de panelen en lagen. Per project ook de Watch List, voor elke analyse apart. De selectie per project, zoom en positie ook per weergave. Het staat niet in de backend, want het zegt niets over het ontwerp.
 - **De positie is een punt van de tekening** dat in het midden ligt, met de schaal. Zo klopt ze ook in een venster van een andere grootte. Zolang je niet zelf zoomt of schuift, blijft alles in beeld.
 - **Een tekening en een meting horen bij een versie en wat daarop niet bewaard is.** Dat samen is de sleutel van de query, dus een antwoord dat te laat komt, raakt nooit op het scherm. Tot een nieuwe meting er is, staat er geen getal, ook geen oud.
+- **Een weergave die iets over een onderdeel te zeggen heeft**, geeft `aboutPart` mee. De tekening regelt dan zelf het aanwijzen, oplichten en de plaats van het kaartje.
 - **Een nieuwe weergave** is een regel in [`views.ts`](../frontend/src/shell/views.ts) en een route in `App.tsx`. Tabs en balk werken dan vanzelf.
 - **Licht en donker** staan samen in elke kleur (`light-dark()` in `index.css` en `inks.ts`). Alleen `data-theme` op de pagina kiest.
 - **Zoomen verandert alleen de `transform`** van de tekening. De lijst zelf wordt dan niet opnieuw getekend.

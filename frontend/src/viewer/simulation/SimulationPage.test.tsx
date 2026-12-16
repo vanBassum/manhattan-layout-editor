@@ -270,3 +270,39 @@ test("a watched reading leads to its part in the drawing, and the selection only
   await user.keyboard("{Escape}")
   expect(screen.queryByRole("button", { name: "Selection" })).toBeNull()
 })
+
+test("pointing at a part tells about it and lights up what it is connected to, as long as the mouse is there", async () => {
+  await openMeasured()
+  const faded = (text: string) =>
+    within(drawing()).getByText(text).closest("[opacity]") !== null
+  const card = () => screen.queryByRole("dialog", { name: "R1" })
+
+  await user.hover(await drawn("R1 10k"))
+  expect(card()).toBeNull()
+  await waitFor(() => expect(card()).toHaveTextContent("Current1 mA"))
+  expect(faded("R2 1k")).toBe(true)
+  expect(faded("R1 10k")).toBe(false)
+  expect(faded("1 V")).toBe(false)
+
+  // On the card it stays, to pin something.
+  await user.click(within(card()!).getByRole("button", { name: "Pin I(R1)" }))
+  await new Promise((resolve) => setTimeout(resolve, 400))
+  expect(card()).toBeInTheDocument()
+  expect(inPanel("I(R1)")).toBe(1)
+
+  await user.hover(panel())
+  await waitFor(() => expect(card()).toBeNull())
+  expect(faded("R2 1k")).toBe(false)
+})
+
+test("a tap on a part tells about it too, and one beside it stops that", async () => {
+  await openMeasured()
+
+  await user.pointer({ keys: "[TouchA]", target: await drawn("R1 10k") })
+  expect(await screen.findByRole("dialog", { name: "R1" })).toBeInTheDocument()
+
+  await user.pointer({ keys: "[TouchA]", target: drawing() })
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: "R1" })).toBeNull()
+  )
+})

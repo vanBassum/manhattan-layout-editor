@@ -17,6 +17,8 @@ interface Props {
   selected: Selected | null
   /** More for the toolbar. */
   tools?: ReactNode
+  /** What to say about a part that is pointed at. */
+  aboutPart?: (reference: string) => ReactNode
   /** More messages about the drawing. */
   messages?: ReactNode
   left: ReactNode
@@ -31,6 +33,7 @@ export function ProjectFrame({
   designError,
   selected,
   tools,
+  aboutPart,
   messages,
   left,
   right,
@@ -64,6 +67,7 @@ export function ProjectFrame({
         undo={project.undo}
         redo={project.redo}
         tools={tools}
+        aboutPart={aboutPart}
       >
         {history && !isCurrent && version !== undefined && (
           <OldVersionBar

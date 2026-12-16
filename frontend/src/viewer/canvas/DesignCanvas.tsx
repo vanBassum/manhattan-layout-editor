@@ -19,6 +19,8 @@ interface Props {
   layers: LayerViews
   linesPerMajor: number
   selected: Selected | null
+  /** The part that is looked at, with everything it is connected to. */
+  hovered: DesignPart | null
   onSelect: (selection: Selection | null) => void
 }
 
@@ -37,6 +39,7 @@ export function DesignCanvas({
   layers,
   linesPerMajor,
   selected,
+  hovered,
   onSelect,
 }: Props) {
   const gestures = useGestures(
@@ -78,6 +81,7 @@ export function DesignCanvas({
             layers={layers}
             part={selected?.part?.reference ?? null}
             net={selected?.net ?? null}
+            hovered={hovered}
           />
           <PinLayer
             parts={design.parts}

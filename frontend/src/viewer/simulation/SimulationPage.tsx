@@ -74,6 +74,13 @@ export function SimulationPage() {
       designError={designError}
       selected={selected}
       tools={<SimulationTools />}
+      aboutPart={(part) => (
+        <ReadingList
+          things={thingsOf(things, { part, net: null })}
+          isFresh={isFresh}
+          watchList={watchList}
+        />
+      )}
       messages={
         state === "failed" && error && <ErrorBar message={error.message} />
       }
