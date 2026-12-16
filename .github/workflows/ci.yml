@@ -29,6 +29,8 @@ jobs:
       - run: dotnet format Manhattan.slnx --verify-no-changes --no-restore
       - name: The committed OpenAPI document is the one of this build
         run: git diff --exit-code openapi.json
+      # Some runners come with a login for Docker Hub that is refused. Public images need none.
+      - run: docker logout
       # Starts its own PostgreSQL with Testcontainers.
       - run: dotnet test --solution Manhattan.slnx -c Release --no-build
 
@@ -68,6 +70,7 @@ jobs:
       IMAGE: ghcr.io/vanbassum/manhattan-layout-editor
     steps:
       - uses: actions/checkout@v4
+      - run: docker logout
       - run: echo "VERSION=sha-$(git rev-parse --short=12 HEAD)" >> "$GITHUB_ENV"
       - run: >
           docker build -t "$IMAGE:$VERSION" -t "$IMAGE:main"
