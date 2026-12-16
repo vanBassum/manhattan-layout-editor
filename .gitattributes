@@ -1,0 +1,2 @@
+# The same bytes on every machine: generated files are compared in CI.
+* text=auto eol=lf

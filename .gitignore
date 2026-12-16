@@ -1,4 +1,11 @@
-node_modules
-dist
+# .NET
+bin/
+obj/
+TestResults/
+*.user
+
+# Frontend
+node_modules/
+dist/
 *.tsbuildinfo
 *.local
