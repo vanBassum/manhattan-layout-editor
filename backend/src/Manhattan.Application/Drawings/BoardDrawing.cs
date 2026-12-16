@@ -20,11 +20,11 @@ internal static class BoardDrawing
         [
             // The pads lie on top of a plane.
             .. design.Board.Islands.Values.OrderByDescending(island => island.IsPlane)
-                .SelectMany(island => Copper(island, design.Board.Isolation).Showing(net: island.Net)),
-            .. NetNames(design.Board, parts, leads),
-            .. parts.SelectMany(part => Leads(leads[part.Reference]).Showing(part.Reference)),
-            .. parts.SelectMany(part => Body(part.BoardPlacement!).Showing(part.Reference)),
-            .. parts.SelectMany(part => LeadEnds(part, leads[part.Reference]).Showing(part.Reference)),
+                .SelectMany(island => Copper(island, design.Board.Isolation).Showing(net: island.Net)).On(Layer.Copper),
+            .. NetNames(design.Board, parts, leads).On(Layer.NetNames),
+            .. parts.SelectMany(part => Leads(leads[part.Reference]).Showing(part.Reference)).On(Layer.Leads),
+            .. parts.SelectMany(part => Body(part.BoardPlacement!).Showing(part.Reference)).On(Layer.Components),
+            .. parts.SelectMany(part => LeadEnds(part, leads[part.Reference]).Showing(part.Reference)).On(Layer.Leads),
             .. parts.SelectMany(part => Text(part).Showing(part.Reference)),
         ]);
     }
@@ -155,12 +155,14 @@ internal static class BoardDrawing
         var size = Math.Min(1.2, Math.Min(body.Width, body.Height) * 0.7);
         var fits = body.Height >= 2.6 && TextItem.WidthOf(part.Value, 0.9) <= body.Width - 0.2;
         yield return new TextItem(
-            new(middle, center + (part.Value.Length > 0 && fits ? -0.1 : size * 0.36)), part.Reference, size, Ink.BodyText, TextAnchor.Middle);
+            new(middle, center + (part.Value.Length > 0 && fits ? -0.1 : size * 0.36)), part.Reference, size, Ink.BodyText, TextAnchor.Middle)
+        {
+            Layer = Layer.References,
+        };
         if (part.Value.Length > 0)
         {
-            yield return fits
-                ? new TextItem(new(middle, center + 1), part.Value, 0.9, Ink.BodyText, TextAnchor.Middle)
-                : new TextItem(new(middle, body.Bottom + 1), part.Value, 0.9, Ink.Text, TextAnchor.Middle);
+            var (baseline, ink) = fits ? (center + 1, Ink.BodyText) : (body.Bottom + 1, Ink.Text);
+            yield return new TextItem(new(middle, baseline), part.Value, 0.9, ink, TextAnchor.Middle) { Layer = Layer.Values };
         }
     }
 

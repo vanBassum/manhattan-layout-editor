@@ -21,21 +21,24 @@ public sealed record DrawingView(double[] Bounds, IReadOnlyList<DrawnItem> Items
 [JsonDerivedType(typeof(DrawnText), "text")]
 public abstract record DrawnItem(
     [property: Description("The reference of the part it belongs to.")] string? Part,
-    [property: Description("The net it is on.")] string? Net)
+    [property: Description("The net it is on.")] string? Net,
+    [property: Description("The layer that shows or hides it; what has none always shows.")] Layer? Layer)
 {
     internal static DrawnItem Of(DrawingItem item) => item switch
     {
         PathItem path => new DrawnPath(
             path.Part,
             path.Net,
+            path.Layer,
             [.. path.Lines.Select(line => line.Select(Short).ToArray())],
             path.Closed,
             path.Fill,
             path.Stroke,
             path.StrokeWidth),
         CircleItem circle => new DrawnCircle(
-            circle.Part, circle.Net, Short(circle.Center), circle.Radius, circle.Fill, circle.Stroke, circle.StrokeWidth),
-        TextItem text => new DrawnText(text.Part, text.Net, Short(text.Position), text.Text, text.Size, text.Ink, text.Anchor),
+            circle.Part, circle.Net, circle.Layer, Short(circle.Center), circle.Radius, circle.Fill, circle.Stroke, circle.StrokeWidth),
+        TextItem text => new DrawnText(
+            text.Part, text.Net, text.Layer, Short(text.Position), text.Text, text.Size, text.Ink, text.Anchor),
         _ => throw new ArgumentOutOfRangeException(nameof(item)),
     };
 
@@ -45,11 +48,14 @@ public abstract record DrawnItem(
 
 /// <param name="Lines">Each a list of points [x, y]. They are filled together: one inside another is a hole.</param>
 public sealed record DrawnPath(
-    string? Part, string? Net, double[][][] Lines, bool Closed, Ink? Fill, Ink? Stroke, double StrokeWidth) : DrawnItem(Part, Net);
+    string? Part, string? Net, Layer? Layer, double[][][] Lines, bool Closed, Ink? Fill, Ink? Stroke, double StrokeWidth)
+    : DrawnItem(Part, Net, Layer);
 
 public sealed record DrawnCircle(
-    string? Part, string? Net, double[] Center, double Radius, Ink? Fill, Ink? Stroke, double StrokeWidth) : DrawnItem(Part, Net);
+    string? Part, string? Net, Layer? Layer, double[] Center, double Radius, Ink? Fill, Ink? Stroke, double StrokeWidth)
+    : DrawnItem(Part, Net, Layer);
 
 /// <param name="Position">The start, middle or end of the text, on its baseline.</param>
 public sealed record DrawnText(
-    string? Part, string? Net, double[] Position, string Text, double Size, Ink Ink, TextAnchor Anchor) : DrawnItem(Part, Net);
+    string? Part, string? Net, Layer? Layer, double[] Position, string Text, double Size, Ink Ink, TextAnchor Anchor)
+    : DrawnItem(Part, Net, Layer);

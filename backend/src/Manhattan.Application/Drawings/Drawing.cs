@@ -24,6 +24,9 @@ public abstract record DrawingItem
     /// <summary>The net it is on.</summary>
     public string? Net { get; init; }
 
+    /// <summary>The layer that shows or hides it. What has none always shows.</summary>
+    public Layer? Layer { get; init; }
+
     /// <summary>Corners of the space it takes.</summary>
     internal abstract IEnumerable<Point> Extent { get; }
 }
@@ -74,6 +77,21 @@ internal static class DrawingItems
     /// <summary>Says of all items what part or net they show.</summary>
     public static IEnumerable<DrawingItem> Showing(this IEnumerable<DrawingItem> items, string? part = null, string? net = null) =>
         items.Select(item => item with { Part = part ?? item.Part, Net = net ?? item.Net });
+
+    public static IEnumerable<DrawingItem> On(this IEnumerable<DrawingItem> items, Layer layer) =>
+        items.Select(item => item with { Layer = layer });
+}
+
+/// <summary>What can be shown or hidden in a drawing as a whole.</summary>
+public enum Layer
+{
+    Copper,
+    Components,
+    Leads,
+    References,
+    Values,
+    PinNames,
+    NetNames,
 }
 
 /// <summary>What a colour stands for. Which colour that is, is up to what shows the drawing.</summary>

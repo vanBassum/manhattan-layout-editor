@@ -724,6 +724,7 @@ export interface components {
             part: null | string;
             /** @description The net it is on. */
             net: null | string;
+            layer: null | components["schemas"]["Layer"];
         };
         DrawnItemDrawnPath: {
             /** @enum {string} */
@@ -738,6 +739,7 @@ export interface components {
             part: null | string;
             /** @description The net it is on. */
             net: null | string;
+            layer: null | components["schemas"]["Layer"];
         };
         DrawnItemDrawnText: {
             /** @enum {string} */
@@ -752,6 +754,7 @@ export interface components {
             part: null | string;
             /** @description The net it is on. */
             net: null | string;
+            layer: null | components["schemas"]["Layer"];
         };
         DuplicateProjectRequest: {
             name: string;
@@ -855,6 +858,8 @@ export interface components {
         };
         /** @enum {unknown} */
         LabelStyle: "name" | "flag" | "ground" | "power" | "terminal" | null;
+        /** @enum {unknown} */
+        Layer: "copper" | "components" | "leads" | "references" | "values" | "pinNames" | "netNames" | null;
         /** @enum {unknown} */
         LeadStatus: "unused" | "connected" | "open" | "shorted";
         Me: {

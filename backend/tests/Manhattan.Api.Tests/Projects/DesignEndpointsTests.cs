@@ -220,8 +220,19 @@ public sealed class DesignEndpointsTests(PostgresFixture postgres)
         Assert.Contains("copperText IN IN", board);
         Assert.Contains(board, item => item.StartsWith("copper IN [[[", StringComparison.Ordinal));
 
+        // What can be hidden says with what; a wire always shows.
+        Assert.Equal(["netNames", "references", "values"], await LayersAsync("/schematic/drawing"));
+        Assert.Equal(["components", "copper", "leads", "netNames", "references", "values"], await LayersAsync("/board/drawing"));
+
         // An older version has its own drawing.
         Assert.Empty(await ItemsAsync("/schematic/drawing?version=1"));
+
+        async Task<IEnumerable<string>> LayersAsync(string path) =>
+            (await project.GetAsync(path)).GetProperty("items").EnumerateArray()
+                .Select(item => item.GetProperty("layer").GetString())
+                .OfType<string>()
+                .Distinct()
+                .Order(StringComparer.Ordinal);
 
         // Per item its colour, part, net and what is drawn.
         async Task<List<string>> ItemsAsync(string path) =>

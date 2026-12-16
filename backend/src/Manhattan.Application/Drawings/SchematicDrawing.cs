@@ -62,16 +62,19 @@ internal static class SchematicDrawing
             new Point(text.Anchor switch { TextAnchor.Start => 1, TextAnchor.Middle => 0, _ => -1 }, 0));
         var middle = placement.Position + placement.Orientation.Apply(text.Position - new Point(0, HalfCapital));
         var anchor = grows.X switch { > 0 => TextAnchor.Start, < 0 => TextAnchor.End, _ => TextAnchor.Middle };
-        return new(middle + new Point(0, HalfCapital + (grows.Y * HalfCapital)), text.Text, TextSize, Ink.Text, anchor);
+        return new(middle + new Point(0, HalfCapital + (grows.Y * HalfCapital)), text.Text, TextSize, Ink.Text, anchor)
+        {
+            Layer = Layer.PinNames,
+        };
     }
 
     private static IEnumerable<DrawingItem> PartText(Part part)
     {
         var start = TextStart(part);
-        yield return new TextItem(start + new Point(0, 0.46), part.Reference, TextSize, Ink.Text);
+        yield return new TextItem(start + new Point(0, 0.46), part.Reference, TextSize, Ink.Text) { Layer = Layer.References };
         if (part.Value.Length > 0)
         {
-            yield return new TextItem(start + new Point(0, 0.46 + LineHeight), part.Value, TextSize, Ink.MutedText);
+            yield return new TextItem(start + new Point(0, 0.46 + LineHeight), part.Value, TextSize, Ink.MutedText) { Layer = Layer.Values };
         }
     }
 
@@ -146,7 +149,8 @@ internal static class SchematicDrawing
             case LabelStyle.Flag:
                 return Flag(label.Name, at, away);
             default:
-                return [Name(label.Name, at, away)];
+                // A ground, supply, terminal or flag is a symbol of its own; a name alone only explains the wire.
+                return [Name(label.Name, at, away) with { Layer = Layer.NetNames }];
         }
     }
 

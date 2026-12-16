@@ -2459,6 +2459,7 @@
           "strokeWidth",
           "part",
           "net",
+          "layer",
           "type"
         ],
         "properties": {
@@ -2516,6 +2517,17 @@
               "string"
             ],
             "description": "The net it is on."
+          },
+          "layer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The layer that shows or hides it; what has none always shows.",
+                "$ref": "#/components/schemas/Layer"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -2529,6 +2541,7 @@
           "strokeWidth",
           "part",
           "net",
+          "layer",
           "type"
         ],
         "properties": {
@@ -2591,6 +2604,17 @@
               "string"
             ],
             "description": "The net it is on."
+          },
+          "layer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The layer that shows or hides it; what has none always shows.",
+                "$ref": "#/components/schemas/Layer"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -2604,6 +2628,7 @@
           "anchor",
           "part",
           "net",
+          "layer",
           "type"
         ],
         "properties": {
@@ -2646,6 +2671,17 @@
               "string"
             ],
             "description": "The net it is on."
+          },
+          "layer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The layer that shows or hides it; what has none always shows.",
+                "$ref": "#/components/schemas/Layer"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -3017,6 +3053,18 @@
           "ground",
           "power",
           "terminal",
+          null
+        ]
+      },
+      "Layer": {
+        "enum": [
+          "copper",
+          "components",
+          "leads",
+          "references",
+          "values",
+          "pinNames",
+          "netNames",
           null
         ]
       },
