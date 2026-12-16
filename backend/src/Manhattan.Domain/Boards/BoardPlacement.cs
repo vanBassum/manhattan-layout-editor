@@ -32,5 +32,6 @@ public sealed record BoardPlacement(Footprint Footprint, Point Position, double 
     internal Rect Bounds => Rect.Around(
         [.. BodyCorners, .. Footprint.Pins.Select(pin => Lead(pin.Number).End)])!.Value;
 
-    private Point ToBoard(Point point) => Position + point.Rotate(Rotation);
+    /// <summary>Where a point of the footprint is on the board.</summary>
+    public Point ToBoard(Point point) => Position + point.Rotate(Rotation);
 }

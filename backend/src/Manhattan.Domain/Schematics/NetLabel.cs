@@ -27,6 +27,20 @@ public sealed partial record NetLabel
         Rotation = rotation;
     }
 
+    /// <summary>A label on a pin, turned around when it would otherwise be drawn over the symbol of that pin.</summary>
+    /// <param name="outward">The way a wire leaves the pin.</param>
+    public static NetLabel OnPin(GridPoint position, Direction outward, string name)
+    {
+        var label = new NetLabel(position, name);
+        var isOverSymbol = label.Style switch
+        {
+            LabelStyle.Ground => outward == Direction.Up,
+            LabelStyle.Power => outward == Direction.Down,
+            _ => false,
+        };
+        return isOverSymbol ? new(position, name, rotation: Turn.Half) : label;
+    }
+
     /// <summary>Whether this is a usual name for ground.</summary>
     public static bool IsGround(string net) => GroundName().IsMatch(net);
 

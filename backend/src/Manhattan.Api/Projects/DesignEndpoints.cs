@@ -1,6 +1,9 @@
+using System.Globalization;
 using Manhattan.Application.Designs;
+using Manhattan.Application.Drawings;
 using Manhattan.Application.Edits;
 using Manhattan.Application.Projects;
+using Manhattan.Domain;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Manhattan.Api.Projects;
@@ -15,6 +18,10 @@ internal static class DesignEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
         design.MapGet("/schematic", GetSchematicAsync).WithName("GetSchematic");
         design.MapGet("/board", GetBoardAsync).WithName("GetBoard");
+        design.MapGet("/schematic.png", GetSchematicImageAsync).WithName("GetSchematicImage")
+            .Produces(StatusCodes.Status200OK, contentType: "image/png");
+        design.MapGet("/board.png", GetBoardImageAsync).WithName("GetBoardImage")
+            .Produces(StatusCodes.Status200OK, contentType: "image/png");
         design.MapGet("/versions", ListVersionsAsync).WithName("ListVersions");
 
         var changes = design.MapGroup("").ProducesProblem(StatusCodes.Status409Conflict);
@@ -31,6 +38,27 @@ internal static class DesignEndpoints
     private static async Task<Ok<BoardView>> GetBoardAsync(
         Guid id, DesignReader designs, CancellationToken cancellationToken, int? version = null) =>
         TypedResults.Ok(await designs.GetBoardAsync(id, version, cancellationToken));
+
+    /// <param name="region">What to show: x,y,width,height in grid steps.</param>
+    private static Task<FileContentHttpResult> GetSchematicImageAsync(
+        Guid id, DesignReader designs, CancellationToken cancellationToken, string? region = null, int? version = null) =>
+        GetImageAsync(designs, id, DesignSide.Schematic, region, version, cancellationToken);
+
+    /// <param name="region">What to show: x,y,width,height in mm.</param>
+    private static Task<FileContentHttpResult> GetBoardImageAsync(
+        Guid id, DesignReader designs, CancellationToken cancellationToken, string? region = null, int? version = null) =>
+        GetImageAsync(designs, id, DesignSide.Board, region, version, cancellationToken);
+
+    private static async Task<FileContentHttpResult> GetImageAsync(
+        DesignReader designs, Guid id, DesignSide side, string? region, int? version, CancellationToken cancellationToken) =>
+        TypedResults.File(
+            await designs.GetScreenshotAsync(id, side, ParseRegion(region), version, cancellationToken), "image/png");
+
+    private static double[]? ParseRegion(string? region) => region?.Split(',')
+        .Select(number => double.TryParse(number, CultureInfo.InvariantCulture, out var value)
+            ? value
+            : throw new DomainException($"The region is four numbers, such as 0,0,40,30; not \"{region}\"."))
+        .ToArray();
 
     private static async Task<Ok<ProjectHistory>> ListVersionsAsync(
         Guid id, DesignReader designs, CancellationToken cancellationToken) =>

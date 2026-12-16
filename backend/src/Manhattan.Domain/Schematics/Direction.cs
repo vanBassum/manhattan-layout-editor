@@ -19,6 +19,8 @@ public static class Directions
         _ => throw new ArgumentOutOfRangeException(nameof(direction)),
     };
 
+    public static Direction Turned(this Direction direction, Turn turn) => new Orientation(turn).Apply(direction);
+
     internal static Direction AsDirection(this GridPoint step) =>
         step.X != 0 ? (step.X > 0 ? Direction.Right : Direction.Left) : (step.Y > 0 ? Direction.Down : Direction.Up);
 }

@@ -1,4 +1,5 @@
 using Manhattan.Application.Components;
+using Manhattan.Application.Drawings;
 using Manhattan.Application.Projects;
 using Manhattan.Domain.Designs;
 using Manhattan.Domain.Library;
@@ -7,7 +8,7 @@ using Manhattan.Domain.Projects;
 namespace Manhattan.Application.Designs;
 
 /// <summary>Any version of a design, in the forms in which it is looked at.</summary>
-public sealed class DesignReader(IProjectRepository projects)
+public sealed class DesignReader(IProjectRepository projects, IDrawingRenderer renderer)
 {
     /// <param name="version">Left out: the current one.</param>
     public async Task<SchematicView> GetSchematicAsync(Guid id, int? version, CancellationToken cancellationToken)
@@ -21,6 +22,20 @@ public sealed class DesignReader(IProjectRepository projects)
     {
         var (project, loaded) = await LoadAsync(id, version, cancellationToken);
         return BoardView.Of(DesignStatus.Of(project, loaded), loaded.Design);
+    }
+
+    /// <summary>A picture of the schematic or the board, with its coordinates along the edges.</summary>
+    /// <param name="region">What to show, in grid steps or in mm: [x, y, width, height]. Left out: everything.</param>
+    /// <param name="version">Left out: the current one.</param>
+    /// <returns>A PNG.</returns>
+    public async Task<byte[]> GetScreenshotAsync(
+        Guid id, DesignSide side, double[]? region, int? version, CancellationToken cancellationToken)
+    {
+        var design = (await LoadAsync(id, version, cancellationToken)).Version.Design;
+        var (drawing, scale) = Screenshot.Compose(
+            side == DesignSide.Schematic ? SchematicDrawing.Of(design) : BoardDrawing.Of(design),
+            region is null ? null : Numbers.Rect(region));
+        return renderer.RenderPng(drawing, scale);
     }
 
     public async Task<ProjectHistory> GetHistoryAsync(Guid id, CancellationToken cancellationToken)

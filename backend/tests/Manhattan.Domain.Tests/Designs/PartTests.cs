@@ -1,6 +1,7 @@
 using Manhattan.Domain.Boards;
 using Manhattan.Domain.Designs;
 using Manhattan.Domain.Library;
+using Manhattan.Domain.Schematics;
 
 namespace Manhattan.Domain.Tests.Designs;
 
@@ -25,6 +26,25 @@ public sealed class PartTests
     [Fact]
     public void A_design_keeps_its_own_copy_of_the_components_it_uses() =>
         Assert.Equal(["resistor"], Divider.Library.Keys);
+
+    [Fact]
+    public void The_symbol_of_a_net_does_not_point_into_the_part()
+    {
+        // A standing resistor, with pin 1 at the top.
+        var upright = Design.Empty.AddPart(new("R1", "resistor")
+        {
+            Orientation = new(Turn.Quarter),
+            Nets = Nets(("1", "GND"), ("2", "VCC")),
+        });
+        var asUsual = Design.Empty.AddPart(new("R1", "resistor")
+        {
+            Orientation = new(Turn.Quarter),
+            Nets = Nets(("1", "VCC"), ("2", "GND")),
+        });
+
+        Assert.All(upright.Wiring.Labels, label => Assert.Equal(Turn.Half, label.Rotation));
+        Assert.All(asUsual.Wiring.Labels, label => Assert.Equal(Turn.None, label.Rotation));
+    }
 
     [Fact]
     public void Refuses_a_part_it_cannot_make()

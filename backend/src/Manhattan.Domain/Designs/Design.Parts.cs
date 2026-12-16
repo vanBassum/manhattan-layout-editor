@@ -27,9 +27,10 @@ public sealed partial record Design
             part.RequirePin(number);
         }
 
-        var labels = part.PinEnds
-            .Where(pin => newPart.Nets.ContainsKey(pin.Pin.Number))
-            .Select(pin => new NetLabel(pin.End, newPart.Nets[pin.Pin.Number]));
+        var labels = definition.Symbol.Pins
+            .Where(pin => newPart.Nets.ContainsKey(pin.Number))
+            .Select(pin => NetLabel.OnPin(
+                part.SymbolPlacement.ToSchematic(pin.End), part.SymbolPlacement.Orientation.Apply(pin.Outward), newPart.Nets[pin.Number]));
         var footprint = newPart.Footprint is { } name ? definition.Footprint(name) : definition.Footprints.FirstOrDefault();
         return this with
         {

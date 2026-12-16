@@ -1,4 +1,6 @@
+using Manhattan.Application.Drawings;
 using Manhattan.Application.Projects;
+using Manhattan.Infrastructure.Drawings;
 using Manhattan.Infrastructure.Persistence;
 using Manhattan.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +20,7 @@ public static class InfrastructureServices
         services.AddHealthChecks().AddDbContextCheck<ManhattanDbContext>("database");
 
         services.AddScoped<IProjectRepository, ProjectRepository>();
+        services.AddSingleton<IDrawingRenderer, PngRenderer>();
         return services;
     }
 

@@ -161,7 +161,8 @@ internal static class SymbolTemplates
                     return new SymbolGraphic[] { new SymbolLine(pin.End, root), new SymbolText(position, nameOfPin(pin.Number), anchor) };
                 }),
             ],
-            new(box.X, box.Y - 1.25));
+            // Above the box, or past its corner when a pin comes out at the top.
+            new(pins.Any(pin => pin.Outward == Direction.Up) ? box.Right + 0.3 : box.X, box.Y - 1.25));
     }
 
     private static SymbolLine Line(params (double X, double Y)[] points) =>
