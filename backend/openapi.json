@@ -25,6 +25,46 @@
         }
       }
     },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "Access"
+        ],
+        "operationId": "GetMe",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "Access"
+        ],
+        "operationId": "SignOut",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects": {
       "get": {
         "tags": [
@@ -2733,6 +2773,22 @@
           "shorted"
         ]
       },
+      "Me": {
+        "required": [
+          "email",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "PackageShape": {
         "enum": [
           "axial",
@@ -3070,6 +3126,21 @@
         },
         "additionalProperties": false
       },
+      "SignedOut": {
+        "required": [
+          "continueAt"
+        ],
+        "type": "object",
+        "properties": {
+          "continueAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "SseItemOfProjectChanged": {
         "type": "object",
         "properties": {
@@ -3195,6 +3266,9 @@
   "tags": [
     {
       "name": "Projects"
+    },
+    {
+      "name": "Access"
     },
     {
       "name": "Designs"

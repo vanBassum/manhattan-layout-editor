@@ -21,7 +21,7 @@ public sealed class HealthTests(PostgresFixture postgres)
     {
         await using var api = new ApiFactory(postgres);
 
-        var response = await api.CreateClient().GetAsync("/api/nothing-here", Token);
+        var response = await (await api.SignInAsync()).GetAsync("/api/nothing-here", Token);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);

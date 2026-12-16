@@ -14,7 +14,7 @@ public sealed class DesignEndpointsTests(PostgresFixture postgres)
     public async Task Several_edits_are_one_version_and_one_undo()
     {
         await using var api = new ApiFactory(postgres);
-        var project = await ProjectClient.CreateAsync(api.CreateClient());
+        var project = await ProjectClient.CreateAsync(await api.SignInAsync());
 
         var edited = await project.EditAsync(1, Resistor("R1", "10k"), Resistor("R2", "1k"), Value("R2", "2k2"));
         Assert.Equal(2, edited.GetProperty("version").GetInt32());
@@ -32,7 +32,7 @@ public sealed class DesignEndpointsTests(PostgresFixture postgres)
     public async Task The_history_says_where_undo_and_redo_go()
     {
         await using var api = new ApiFactory(postgres);
-        var project = await ProjectClient.CreateAsync(api.CreateClient());
+        var project = await ProjectClient.CreateAsync(await api.SignInAsync());
         async Task<string> StepsAsync()
         {
             var history = await project.GetAsync("/versions");
@@ -55,7 +55,7 @@ public sealed class DesignEndpointsTests(PostgresFixture postgres)
     public async Task One_impossible_edit_leaves_everything_as_it_was()
     {
         await using var api = new ApiFactory(postgres);
-        var project = await ProjectClient.CreateAsync(api.CreateClient());
+        var project = await ProjectClient.CreateAsync(await api.SignInAsync());
 
         var response = await project.TryEditAsync(1, Resistor("R1"), Value("R7", "1k"), Resistor("R2"));
 
@@ -71,7 +71,7 @@ public sealed class DesignEndpointsTests(PostgresFixture postgres)
     public async Task A_change_on_an_old_version_is_refused_and_says_what_happened_since()
     {
         await using var api = new ApiFactory(postgres);
-        var project = await ProjectClient.CreateAsync(api.CreateClient(), "Amp");
+        var project = await ProjectClient.CreateAsync(await api.SignInAsync(), "Amp");
         await project.EditAsync(1, Resistor("R1", "10k"));
         await project.EditAsync(2, Value("R1", "22k"));
 
@@ -97,7 +97,7 @@ public sealed class DesignEndpointsTests(PostgresFixture postgres)
     public async Task Of_changes_at_the_same_moment_only_one_is_made()
     {
         await using var api = new ApiFactory(postgres);
-        var project = await ProjectClient.CreateAsync(api.CreateClient());
+        var project = await ProjectClient.CreateAsync(await api.SignInAsync());
 
         var responses = await Task.WhenAll(Enumerable.Range(1, 8).Select(k => project.TryEditAsync(1, Resistor($"R{k}"))));
 
@@ -111,7 +111,7 @@ public sealed class DesignEndpointsTests(PostgresFixture postgres)
     public async Task An_undo_at_the_same_moment_as_an_edit_does_not_hide_it()
     {
         await using var api = new ApiFactory(postgres);
-        var project = await ProjectClient.CreateAsync(api.CreateClient());
+        var project = await ProjectClient.CreateAsync(await api.SignInAsync());
         await project.EditAsync(1, Resistor("R1"));
 
         var responses = await Task.WhenAll(Enumerable.Range(1, 8).Select(k =>
@@ -124,7 +124,7 @@ public sealed class DesignEndpointsTests(PostgresFixture postgres)
     public async Task Every_version_can_be_read_and_brought_back()
     {
         await using var api = new ApiFactory(postgres);
-        var project = await ProjectClient.CreateAsync(api.CreateClient());
+        var project = await ProjectClient.CreateAsync(await api.SignInAsync());
         await project.EditAsync(1, Resistor("R1", "10k"));
         await project.EditAsync(2, Value("R1", "22k"));
 
@@ -151,7 +151,7 @@ public sealed class DesignEndpointsTests(PostgresFixture postgres)
     public async Task There_is_no_undo_before_the_first_version_and_no_redo_after_the_last()
     {
         await using var api = new ApiFactory(postgres);
-        var project = await ProjectClient.CreateAsync(api.CreateClient());
+        var project = await ProjectClient.CreateAsync(await api.SignInAsync());
 
         Assert.Equal(
             "There is nothing to undo: this is the first version.",
@@ -165,7 +165,7 @@ public sealed class DesignEndpointsTests(PostgresFixture postgres)
     public async Task Draws_a_circuit_and_lays_it_out()
     {
         await using var api = new ApiFactory(postgres);
-        var project = await ProjectClient.CreateAsync(api.CreateClient());
+        var project = await ProjectClient.CreateAsync(await api.SignInAsync());
 
         // A divider: R1 from IN to the middle, R2 from there to ground.
         var drawn = await project.EditAsync(
@@ -199,7 +199,7 @@ public sealed class DesignEndpointsTests(PostgresFixture postgres)
     public async Task A_drawing_says_what_part_and_net_everything_in_it_shows()
     {
         await using var api = new ApiFactory(postgres);
-        var project = await ProjectClient.CreateAsync(api.CreateClient());
+        var project = await ProjectClient.CreateAsync(await api.SignInAsync());
         await project.EditAsync(
             1,
             new { type = "add_part", reference = "R1", component = "resistor", value = "10k", x = 10, y = 10, nets = new[] { new { pin = "1", net = "IN" } } },
@@ -243,7 +243,7 @@ public sealed class DesignEndpointsTests(PostgresFixture postgres)
     public async Task Input_that_makes_no_sense_is_explained(string edit, string mentioned)
     {
         await using var api = new ApiFactory(postgres);
-        var project = await ProjectClient.CreateAsync(api.CreateClient());
+        var project = await ProjectClient.CreateAsync(await api.SignInAsync());
 
         var response = await project.TryEditAsync(1, JsonDocument.Parse(edit).RootElement);
 

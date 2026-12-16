@@ -54,7 +54,7 @@ public sealed class McpTests(PostgresFixture postgres)
 
         // Over HTTP it is the same design.
         var id = built.GetProperty("projectId").GetGuid();
-        var board = await api.CreateClient().GetFromJsonAsync<JsonElement>($"/api/projects/{id}/board", Token);
+        var board = await (await api.SignInAsync()).GetFromJsonAsync<JsonElement>($"/api/projects/{id}/board", Token);
         Assert.Equal(["GND", "IN", "R1.2"], board.GetProperty("islands").EnumerateArray().Select(island => island.GetProperty("net").GetString()));
 
         // One undo takes the whole layout back.
@@ -175,7 +175,7 @@ public sealed class McpTests(PostgresFixture postgres)
     public async Task Who_is_looking_hears_of_every_change()
     {
         await using var api = new ApiFactory(postgres);
-        var viewer = api.CreateClient();
+        var viewer = await api.SignInAsync();
         using var events = new StreamReader(await viewer.GetStreamAsync("/api/events", Token));
         async Task<string?> NextAsync()
         {
@@ -239,7 +239,7 @@ public sealed class McpTests(PostgresFixture postgres)
 
     private static async Task<McpClient> ConnectAsync(ApiFactory api)
     {
-        var http = api.CreateClient();
+        var http = await api.SignInAsync();
         return await McpClient.CreateAsync(
             new HttpClientTransport(new() { Endpoint = new(http.BaseAddress!, "/api/mcp") }, http), cancellationToken: Token);
     }

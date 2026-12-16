@@ -1,3 +1,4 @@
+using Manhattan.Application.Access;
 using Manhattan.Application.Designs;
 using Manhattan.Application.Projects;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,5 +13,7 @@ public static class ApplicationServices
             .AddSingleton<ProjectChanges>()
             .AddScoped<ProjectCatalog>()
             .AddScoped<ProjectEditor>()
-            .AddScoped<DesignReader>();
+            .AddScoped<DesignReader>()
+            .AddScoped<Admission>()
+            .AddScoped<Sessions>();
 }

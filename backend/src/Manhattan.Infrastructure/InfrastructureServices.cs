@@ -1,8 +1,11 @@
+using Manhattan.Application.Access;
 using Manhattan.Application.Drawings;
 using Manhattan.Application.Projects;
+using Manhattan.Infrastructure.Access;
 using Manhattan.Infrastructure.Drawings;
 using Manhattan.Infrastructure.Persistence;
 using Manhattan.Infrastructure.Projects;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,7 +22,12 @@ public static class InfrastructureServices
             ?? throw new InvalidOperationException("The setting ConnectionStrings:App is missing.")));
         services.AddHealthChecks().AddDbContextCheck<ManhattanDbContext>("database");
 
+        // The keys that encrypt the cookies stay when the container is replaced, so everybody stays signed in.
+        services.AddDataProtection().SetApplicationName("manhattan").PersistKeysToDbContext<ManhattanDbContext>();
+
         services.AddScoped<IProjectRepository, ProjectRepository>();
+        services.AddScoped<IAccountRepository, AccountRepository>();
+        services.AddScoped<ISessionRepository, SessionRepository>();
         services.AddSingleton<IDrawingRenderer, PngRenderer>();
         return services;
     }

@@ -1,3 +1,4 @@
+using Manhattan.Api.Access;
 using Manhattan.Application.Projects;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -10,12 +11,15 @@ internal static class ProjectEvents
         endpoints.MapGet("/api/events", Listen).WithName("ListenToProjects").WithTags("Projects");
 
     private static ServerSentEventsResult<ProjectChanged> Listen(
-        HttpContext context, ProjectChanges changes, IHostApplicationLifetime application)
+        HttpContext context, ProjectChanges changes, SessionTicketStore sessions, IHostApplicationLifetime application)
     {
         // An open stream would otherwise keep the backend from stopping.
         var end = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, application.ApplicationStopping);
         context.Response.RegisterForDispose(end);
-        var changed = changes.Listen(end.Token).Select(id => new ProjectChanged(id));
+        var changed = changes.Listen(end.Token)
+            // The stream stays open longer than a session can last. Who is signed out hears nothing any more.
+            .TakeWhile(async (_, _) => await sessions.IsOpenAsync(context.User))
+            .Select(id => new ProjectChanged(id));
         return TypedResults.ServerSentEvents(changed.Prepend(new(null)));
     }
 }

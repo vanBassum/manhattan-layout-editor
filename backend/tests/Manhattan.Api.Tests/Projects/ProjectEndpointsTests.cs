@@ -12,7 +12,7 @@ public sealed class ProjectEndpointsTests(PostgresFixture postgres)
     public async Task Lists_the_created_projects_newest_first()
     {
         await using var api = new ApiFactory(postgres);
-        var client = api.CreateClient();
+        var client = await api.SignInAsync();
 
         await client.PostAsJsonAsync("/api/projects", new { name = " First " }, Token);
         await client.PostAsJsonAsync("/api/projects", new { name = "Second" }, Token);
@@ -26,7 +26,7 @@ public sealed class ProjectEndpointsTests(PostgresFixture postgres)
     {
         await using var api = new ApiFactory(postgres);
 
-        var response = await api.CreateClient().PostAsJsonAsync("/api/projects", new { name = " " }, Token);
+        var response = await (await api.SignInAsync()).PostAsJsonAsync("/api/projects", new { name = " " }, Token);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Token);
@@ -37,7 +37,7 @@ public sealed class ProjectEndpointsTests(PostgresFixture postgres)
     public async Task A_copy_starts_its_own_history()
     {
         await using var api = new ApiFactory(postgres);
-        var client = api.CreateClient();
+        var client = await api.SignInAsync();
         var original = await ProjectClient.CreateAsync(client, "Amp");
         await original.EditAsync(1, new { type = "add_part", reference = "R1", component = "resistor", value = "10k" });
 
@@ -53,7 +53,7 @@ public sealed class ProjectEndpointsTests(PostgresFixture postgres)
     public async Task A_deleted_project_is_in_the_bin_until_it_is_taken_out()
     {
         await using var api = new ApiFactory(postgres);
-        var client = api.CreateClient();
+        var client = await api.SignInAsync();
         var project = await ProjectClient.CreateAsync(client, "Amp");
 
         await client.DeleteAsync($"/api/projects/{project.Id}", Token);

@@ -20,6 +20,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SignOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects": {
         parameters: {
             query?: never;
@@ -738,6 +770,10 @@ export interface components {
         LabelStyle: "name" | "flag" | "ground" | "power" | "terminal" | null;
         /** @enum {unknown} */
         LeadStatus: "unused" | "connected" | "open" | "shorted";
+        Me: {
+            email: string;
+            name: string;
+        };
         /** @enum {unknown} */
         PackageShape: "axial" | "can" | "box" | "chip" | "to92" | "powerTab" | "trimmer" | "dip" | "row";
         /** @description Connects one pin of a new part to a net. */
@@ -825,6 +861,9 @@ export interface components {
             net: null | string;
             points: number[][];
         };
+        SignedOut: {
+            continueAt: null | string;
+        };
         SseItemOfProjectChanged: {
             data?: components["schemas"]["ProjectChanged"];
             eventType?: null | string;
@@ -888,6 +927,46 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["SseItemOfProjectChanged"];
+                };
+            };
+        };
+    };
+    GetMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+        };
+    };
+    SignOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedOut"];
                 };
             };
         };
