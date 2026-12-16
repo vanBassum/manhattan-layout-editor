@@ -4,7 +4,7 @@ import type { WorkerAnswer } from './ngspiceWorker'
 export type { SpiceRun } from './spiceEngine'
 
 /** How long a run, including loading ngspice the first time, may take before it counts as stuck. */
-const RUN_TIMEOUT_MS = 5_000
+const RUN_TIMEOUT_MS = 60_000
 
 let worker: Worker | undefined
 /** The worker's engine holds one netlist at a time, so runs wait for each other. */

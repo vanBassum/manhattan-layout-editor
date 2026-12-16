@@ -4,6 +4,7 @@ import { isGroundNet, naturalCompare } from '../model/netlist'
 import type { ComponentDefinition, NetComponent, Netlist, Simulation, Source } from '../model/types'
 import { runSpice } from '../simulation/ngspice'
 import {
+  defaultTransientSeconds,
   operatingPointNetlist,
   partValue,
   readOperatingPoint,
@@ -167,6 +168,17 @@ export function SimulationSidebar({ session, netlist, definitions, simulation, o
             </ul>
           )}
           {tab === 'transient' && !('problems' in circuit) && !canRun && <p className="warn">Give a source a square or sine wave to run a transient.</p>}
+          {tab === 'transient' && canRun && (
+            <label className="transient-duration">
+              <span className="field-label">Duration</span>
+              <QuantityField
+                value={simulation.transientSeconds ?? defaultTransientSeconds(sources) ?? 1e-3}
+                unit="s"
+                label="Duration"
+                onCommit={(transientSeconds) => onChange({ ...simulation, transientSeconds })}
+              />
+            </label>
+          )}
           <button className="run-button" disabled={running || !canRun} onClick={session.runTab}>
             {running ? 'Running…' : `Run ${tab}`}
           </button>
@@ -199,7 +211,7 @@ export function SimulationSidebar({ session, netlist, definitions, simulation, o
         </div>
       </Section>
       <Trimmers trimmers={trimmersOf(netlist, definitions)} simulation={simulation} onChange={onChange} />
-      <Models netlist={netlist} simulation={simulation} onChange={onChange} />
+      <Models netlist={netlist} definitions={definitions} simulation={simulation} onChange={onChange} />
     </>
   )
 }
@@ -360,9 +372,16 @@ function TrimmerRow({ trimmer, position, onCommit }: { trimmer: NetComponent; po
   )
 }
 
-/** The models of the transistors and diodes, each editable as SPICE text. */
-function Models({ netlist, simulation, onChange }: { netlist: Netlist; simulation: Simulation; onChange: (simulation: Simulation) => void }) {
-  const needed = valuesNeedingModels(netlist)
+interface ModelsProps {
+  netlist: Netlist
+  definitions: Record<string, ComponentDefinition> | undefined
+  simulation: Simulation
+  onChange: (simulation: Simulation) => void
+}
+
+/** The models of the transistors, diodes and other parts that need one (valves, transformers), each editable as SPICE text. */
+function Models({ netlist, definitions, simulation, onChange }: ModelsProps) {
+  const needed = valuesNeedingModels(netlist, definitions)
   const [editing, setEditing] = useState<string | null>(null)
   if (needed.size === 0) return null
   const changeModel = (value: string, text: string) => {
@@ -382,7 +401,7 @@ function Models({ netlist, simulation, onChange }: { netlist: Netlist; simulatio
             {editing === value && (
               <ModelText
                 value={simulation.models[value] ?? ''}
-                placeholder={`.model ${value} NPN(IS=1e-14 BF=200 ...)`}
+                placeholder={`.model ${value} NPN(IS=1e-14 BF=200 ...) or .subckt ${value} <pin names> ... .ends`}
                 onCommit={(text) => changeModel(value, text)}
               />
             )}

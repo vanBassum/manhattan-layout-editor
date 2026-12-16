@@ -419,7 +419,10 @@ forward(
   'set_simulation',
   'Changes the simulation set-up, as one undo step: "sources" replaces the whole list; "models" and "trimmers" ' +
     'are merged by key, where null removes one. A model is SPICE text starting with ".model <value> NPN|PNP|D(...)" ' +
-    'for the part value it serves, e.g. {"BC546": ".model BC546 NPN(IS=... BF=...)"}; ngspice does not know ' +
+    'for the part value it serves, e.g. {"BC546": ".model BC546 NPN(IS=... BF=...)"}, or a subcircuit ' +
+    '".subckt <value> <ports> ... .ends" for any other part (a valve, a transformer): its ports are named after the ' +
+    'part definition\'s pin names, matched case-insensitively. get_simulation\'s needs.models lists every value ' +
+    'that needs one. ngspice does not know ' +
     'LTspice extras such as Vceo, Icrating or mfg, so leave those out. Returns what get_simulation does.',
   {
     sources: z.array(source).optional().describe('replaces all sources'),
@@ -432,7 +435,8 @@ forward(
   'run_simulation',
   'Runs ngspice on the schematic as set up (see get_simulation) and answers with numbers. "operating_point": the ' +
     'DC voltage of every net, what each DC source delivers (amps), and every transistor\'s Vbe, Vce, Ic and Ib ' +
-    '(currents into the terminal, so negative for a PNP). "transient": five periods of the slowest wave source; ' +
+    '(currents into the terminal, so negative for a PNP). "transient": five periods of the slowest wave source, or ' +
+    '"seconds" when given; ' +
     'for each net its max, min, peakToPeak and time-weighted average, plus, when "samples" is given, the waveform at ' +
     'that many evenly spaced times (sampleTimes). Also returns ngspice\'s warnings. Runs in the editor, which ' +
     'loads ngspice on first use (a second or two).',
@@ -440,6 +444,7 @@ forward(
     analysis: z.enum(['operating_point', 'transient']),
     nets: z.array(z.string()).optional().describe('transient only: the nets to report; default all'),
     samples: z.number().int().min(0).max(1000).optional().describe('transient only: waveform samples per net; default none'),
+    seconds: z.number().positive().optional().describe('transient only: how long to run; default five periods of the slowest wave source'),
   },
 )
 

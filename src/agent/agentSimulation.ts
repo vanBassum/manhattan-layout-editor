@@ -38,7 +38,7 @@ export function describeSimulation(project: Project) {
   return {
     simulation,
     needs: {
-      models: [...valuesNeedingModels(netlist)].map(([value, refs]) => ({ value, refs, present: simulation.models[value] !== undefined })),
+      models: [...valuesNeedingModels(netlist, project.definitions)].map(([value, refs]) => ({ value, refs, present: simulation.models[value] !== undefined })),
       trimmers: trimmersOf(netlist, project.definitions).map((t) => ({ ref: t.ref, value: t.value, position: simulation.trimmers?.[t.ref] ?? null })),
     },
     problems,
@@ -85,7 +85,9 @@ export async function runSimulation(project: Project, args: Args) {
   }
 
   if (waveSources(circuit.sources).length === 0) throw new Error('A transient needs a square or sine source')
-  const { vectors, warnings } = await runSpice(transientNetlist(circuit))
+  const seconds = args.seconds === undefined ? undefined : Number(args.seconds)
+  if (seconds !== undefined && !(seconds > 0)) throw new Error('"seconds" must be a duration above 0')
+  const { vectors, warnings } = await runSpice(transientNetlist(circuit, seconds))
   const trace = readTransient(circuit, vectors)
   const wanted = args.nets === undefined ? [...trace.volts.keys()] : (args.nets as unknown[]).map(String)
   const unknown = wanted.filter((net) => !trace.volts.has(net))

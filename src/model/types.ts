@@ -221,6 +221,11 @@ export interface Simulation {
    * user sets one; a trimmer without a position cannot be simulated.
    */
   trimmers?: Record<string, number>
+  /**
+   * How long a transient run lasts, in seconds. Missing: five periods of the slowest wave source, too
+   * short for a circuit whose tuned circuits or oscillators take many periods to settle, such as a radio.
+   */
+  transientSeconds?: number
 }
 
 /** A project is called by its file's name (or its tab's, before it is saved); it holds no name itself. */

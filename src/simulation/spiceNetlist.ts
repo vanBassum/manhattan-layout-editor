@@ -38,6 +38,8 @@ export interface SpiceCircuit {
   transistors: SpiceTransistor[]
   /** Each source with the element ngspice knows it by. */
   sources: (Source & { element: string })[]
+  /** How long a transient lasts when the set-up says so (Simulation.transientSeconds). */
+  transientSeconds?: number
 }
 
 /** The wave sources, slowest first: the slowest sets how long a transient run lasts. */
@@ -110,11 +112,22 @@ export const trimmersOf = (netlist: Netlist, definitions: Record<string, Compone
  */
 const WIPER_CONTACT_OHMS = 1e-3
 
+const isPassive = (component: NetComponent) => PASSIVES[refPrefix(component.ref)] !== undefined && component.pins.length === 2
+
+/**
+ * Transistors and diodes need a model; so does any other part that is no resistor, capacitor, coil
+ * or trimmer, such as a valve or a transformer, which gets one as a subcircuit.
+ */
+const needsModel = (component: NetComponent, definitions: Record<string, ComponentDefinition> | undefined) =>
+  isTransistor(component) ||
+  isDiode(component) ||
+  (!isPassive(component) && wiperOf(component, resolvedDefinition(component, definitions).definition) === undefined)
+
 /** The part values that need a SPICE model, each with the refs of its parts, in netlist order. */
-export function valuesNeedingModels(netlist: Netlist): Map<string, string[]> {
+export function valuesNeedingModels(netlist: Netlist, definitions?: Record<string, ComponentDefinition>): Map<string, string[]> {
   const values = new Map<string, string[]>()
   for (const c of netlist.components) {
-    if (!isTransistor(c) && !isDiode(c)) continue
+    if (!needsModel(c, definitions)) continue
     values.set(c.value, [...(values.get(c.value) ?? []), c.ref])
   }
   return values
@@ -123,6 +136,19 @@ export function valuesNeedingModels(netlist: Netlist): Map<string, string[]> {
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 const definesModel = (text: string, name: string) => new RegExp(`^\\s*\\.model\\s+${escapeRegExp(name)}\\s`, 'im').test(text)
+
+/** The ports of the subcircuit `text` defines for `name`, in order; undefined when it defines none by that name. */
+function subcircuitPorts(text: string, name: string): string[] | undefined {
+  const header = text.match(new RegExp(`^\\s*\\.subckt\\s+${escapeRegExp(name)}((?:[ \\t]+[^\\s]+)*)`, 'im'))
+  if (!header) return undefined
+  const words = header[1].trim().split(/\s+/).filter(Boolean)
+  // Parameters ("params:" or name=value) follow the ports.
+  const end = words.findIndex((w) => /^params:$/i.test(w) || w.includes('='))
+  return end === -1 ? words : words.slice(0, end)
+}
+
+/** Ohms from every node that has no DC path to ground, such as one between two capacitors, so ngspice can solve it. */
+const SHUNT_OHMS = 1e12
 
 /**
  * The ngspice circuit of the schematic's netlist, powered and driven by the simulation's sources. Throws one
@@ -167,8 +193,56 @@ export function spiceCircuit(netlist: Netlist, definitions: Record<string, Compo
   if (sources.length === 0) problems.push('Add a source: nothing powers the circuit')
 
   if (problems.length) throw new Error(problems.join('\n'))
+  for (const node of floatingNodes(netlist, nodes, definitions, sources)) lines.push(`R_shunt_${node} ${node} 0 ${SHUNT_OHMS}`)
   for (const model of usedModels) lines.push(simulation.models[model].trim())
-  return { lines, nodes, transistors, sources }
+  return { lines, nodes, transistors, sources, ...(simulation.transientSeconds ? { transientSeconds: simulation.transientSeconds } : {}) }
+}
+
+/**
+ * The nodes without a DC path to ground: resistors, coils, trimmers, transistors and diodes carry DC
+ * between their pins, capacitors do not, and a subcircuit's ports count as apart. ngspice cannot
+ * solve such a node, so each group of them gets a shunt to ground at one of its nodes.
+ */
+function floatingNodes(
+  netlist: Netlist,
+  nodes: Map<string, string>,
+  definitions: Record<string, ComponentDefinition> | undefined,
+  sources: { net: string }[],
+): string[] {
+  const parent = new Map<string, string>()
+  const root = (node: string): string => {
+    const up = parent.get(node) ?? node
+    if (up === node) return node
+    const top = root(up)
+    parent.set(node, top)
+    return top
+  }
+  const join = (a: string, b: string) => parent.set(root(a), root(b))
+  for (const node of nodes.values()) parent.set(node, node)
+  for (const source of sources) {
+    const node = nodes.get(source.net)
+    if (node !== undefined) join(node, '0')
+  }
+  for (const component of netlist.components) {
+    const pinNodes = component.pins.filter((p) => isRealNet(p.net)).map((p) => nodes.get(p.net)!)
+    const prefix = refPrefix(component.ref)
+    const conducts =
+      (isPassive(component) && PASSIVES[prefix] !== 'C') ||
+      isTransistor(component) ||
+      isDiode(component) ||
+      wiperOf(component, resolvedDefinition(component, definitions).definition) !== undefined
+    if (conducts) pinNodes.slice(1).forEach((node) => join(node, pinNodes[0]))
+  }
+  const grounded = root('0')
+  const shunted = new Set<string>()
+  const floating: string[] = []
+  for (const node of nodes.values()) {
+    const group = root(node)
+    if (group === grounded || shunted.has(group)) continue
+    shunted.add(group)
+    floating.push(node)
+  }
+  return floating
 }
 
 interface PartLine {
@@ -213,15 +287,20 @@ function partLine(
     }
   }
 
-  if (!isTransistor(component) && !isDiode(component)) throw new Error(`${ref}: parts like this cannot be simulated yet`)
   const model = simulation.models[value]
   if (model === undefined) throw new Error(`${ref}: no SPICE model for "${value}"`)
-  if (!definesModel(model, value)) throw new Error(`${ref}: the model for "${value}" does not start with ".model ${value}"`)
   const pinCalled = (name: string) => {
-    const number = definition.pins.find((p) => p.name === name)?.number
+    const number = definition.pins.find((p) => p.name?.toUpperCase() === name.toUpperCase())?.number
     if (number === undefined) throw new Error(`${ref}: its definition "${definition.name}" names no pin ${name}`)
     return nodeOfPin(number)
   }
+  // A subcircuit serves any kind of part, a valve or a transformer: its ports are the definition's pin names.
+  const ports = subcircuitPorts(model, value)
+  if (ports) return { text: `${elementName('X', ref)} ${ports.map(pinCalled).join(' ')} ${value}`, model: value }
+  if (!isTransistor(component) && !isDiode(component)) {
+    throw new Error(`${ref}: the model for "${value}" must be a subcircuit, ".subckt ${value}" with ports named after its pins`)
+  }
+  if (!definesModel(model, value)) throw new Error(`${ref}: the model for "${value}" does not start with ".model ${value}"`)
   if (isDiode(component)) return { text: `${elementName('D', ref)} ${pinCalled('A')} ${pinCalled('K')} ${value}`, model: value }
   const element = elementName('Q', ref)
   const [collector, base, emitter] = [pinCalled('C'), pinCalled('B'), pinCalled('E')]
@@ -242,13 +321,26 @@ export function operatingPointNetlist(circuit: SpiceCircuit): string {
 const TRANSIENT_PERIODS = 5
 const STEPS_PER_PERIOD = 200
 
-/** The netlist that asks ngspice how the circuit responds to its wave sources over a few periods. */
-export function transientNetlist(circuit: SpiceCircuit): string {
+/** Five periods of the slowest wave source: how long a transient lasts unless the set-up says otherwise. */
+export function defaultTransientSeconds(sources: Source[]): number | undefined {
+  const slowest = waveSources(sources)[0]
+  return slowest ? TRANSIENT_PERIODS / slowest.hertz : undefined
+}
+
+/** Time points a transient run gives at most, so a long run of a fast wave stays within memory. */
+const MAX_TRANSIENT_POINTS = 100_000
+
+/**
+ * The netlist that asks ngspice how the circuit responds to its wave sources: for `seconds`, else as
+ * long as the set-up says, else over five periods of the slowest wave.
+ */
+export function transientNetlist(circuit: SpiceCircuit, seconds = circuit.transientSeconds): string {
   const waves = waveSources(circuit.sources)
   if (waves.length === 0) throw new Error('Add a square or sine source to see how the circuit responds over time')
-  const longest = 1 / waves[0].hertz
   const shortest = 1 / waves[waves.length - 1].hertz
-  return [...circuit.lines, `.tran ${shortest / STEPS_PER_PERIOD} ${TRANSIENT_PERIODS * longest}`, '.end'].join('\n')
+  const duration = seconds ?? defaultTransientSeconds(circuit.sources)!
+  const step = Math.max(shortest / STEPS_PER_PERIOD, duration / MAX_TRANSIENT_POINTS)
+  return [...circuit.lines, `.tran ${step} ${duration}`, '.end'].join('\n')
 }
 
 export interface Transient {

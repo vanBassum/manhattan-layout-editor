@@ -53,10 +53,15 @@ export function checkedSimulation(data: unknown): Simulation | undefined {
   if (trimmers !== undefined && !(isJsonObject(trimmers) && Object.values(trimmers).every(isPosition))) {
     throw new Error('simulation "trimmers" must map trimmer refs to a wiper position from 0 to 1')
   }
+  const { transientSeconds } = data
+  if (transientSeconds !== undefined && !(isNumber(transientSeconds) && transientSeconds > 0)) {
+    throw new Error('simulation "transientSeconds" must be a duration above 0')
+  }
   return {
     sources: sources as Source[],
     models: models as Record<string, string>,
     ...(trimmers ? { trimmers: trimmers as Record<string, number> } : {}),
+    ...(transientSeconds !== undefined ? { transientSeconds } : {}),
   }
 }
 
