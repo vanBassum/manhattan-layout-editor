@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- What can be done with the domain, and what that needs from outside (the repository interfaces). -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Manhattan.Domain\Manhattan.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

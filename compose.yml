@@ -1,0 +1,21 @@
+# The database for development: `docker compose up -d --wait`. The password is for this local
+# container only; appsettings.Development.json has the same one.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: manhattan
+      POSTGRES_USER: manhattan
+      POSTGRES_PASSWORD: manhattan
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "manhattan", "-d", "manhattan"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+volumes:
+  db-data:

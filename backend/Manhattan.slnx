@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Manhattan.Api/Manhattan.Api.csproj" />
+    <Project Path="src/Manhattan.Application/Manhattan.Application.csproj" />
+    <Project Path="src/Manhattan.Domain/Manhattan.Domain.csproj" />
+    <Project Path="src/Manhattan.Infrastructure/Manhattan.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Manhattan.Api.Tests/Manhattan.Api.Tests.csproj" />
+    <Project Path="tests/Manhattan.Domain.Tests/Manhattan.Domain.Tests.csproj" />
+  </Folder>
+</Solution>

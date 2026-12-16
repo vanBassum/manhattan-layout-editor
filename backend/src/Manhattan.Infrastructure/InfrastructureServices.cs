@@ -1,0 +1,30 @@
+using Manhattan.Application.Projects;
+using Manhattan.Infrastructure.Persistence;
+using Manhattan.Infrastructure.Projects;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Manhattan.Infrastructure;
+
+public static class InfrastructureServices
+{
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        // Read on first use: building the OpenAPI document starts the app without a database.
+        services.AddDbContext<ManhattanDbContext>(options => options.UseNpgsql(
+            configuration.GetConnectionString("App")
+            ?? throw new InvalidOperationException("The setting ConnectionStrings:App is missing.")));
+        services.AddHealthChecks().AddDbContextCheck<ManhattanDbContext>("database");
+
+        services.AddScoped<IProjectRepository, ProjectRepository>();
+        return services;
+    }
+
+    /// <summary>Brings the database up to the schema of this version.</summary>
+    public static async Task MigrateDatabaseAsync(this IServiceProvider services)
+    {
+        await using var scope = services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<ManhattanDbContext>().Database.MigrateAsync();
+    }
+}

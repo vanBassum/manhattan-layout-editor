@@ -1,0 +1,12 @@
+using Manhattan.Application.Projects;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Manhattan.Application;
+
+public static class ApplicationServices
+{
+    public static IServiceCollection AddApplication(this IServiceCollection services) =>
+        services
+            .AddSingleton(TimeProvider.System)
+            .AddScoped<CreateProject>();
+}

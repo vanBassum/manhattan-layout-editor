@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The rules of the design, in plain C#: no packages and no other project. -->
+
+</Project>
