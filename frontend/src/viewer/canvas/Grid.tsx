@@ -2,8 +2,8 @@ import type { Size } from "@/components/useElementSize"
 import { gridStep, multiplesInView } from "@/viewer/canvas/spacing"
 import type { Viewport } from "@/viewer/canvas/viewport"
 
-const fine = "light-dark(#d5d9de, #262b31)"
-const solid = "light-dark(#d5d9de, #333941)"
+const fine = "light-dark(#e4e7eb, #20242a)"
+const solid = "light-dark(#e4e7eb, #292e35)"
 const axis = "light-dark(#8b96a3, #5d6773)"
 
 interface Props {
