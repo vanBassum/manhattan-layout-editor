@@ -55,9 +55,44 @@ jobs:
       - run: pnpm build
       - run: pnpm test
 
+  # Every push to main that gets this far goes live: the server runs :main and looks for a new one every few minutes.
+  # roll-back.yml puts an earlier one back.
   image:
+    needs: [backend, frontend]
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/vanbassum/manhattan-layout-editor
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t manhattan .
+      - run: echo "VERSION=sha-$(git rev-parse --short=12 HEAD)" >> "$GITHUB_ENV"
+      - run: >
+          docker build -t "$IMAGE:$VERSION" -t "$IMAGE:main"
+          --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}"
+          --label "org.opencontainers.image.revision=${{ github.sha }}" .
+      - name: The image starts, updates the database and serves the viewer
+        run: |
+          docker compose up -d --wait
+          docker run -d --name manhattan --network host \
+            -e ConnectionStrings__App="Host=localhost;Port=5433;Database=manhattan;Username=manhattan;Password=manhattan" \
+            -e Auth__PublicOrigin=https://manhattan.example.com \
+            -e Auth__AllowedEmail=somebody@example.com \
+            -e Auth__Oidc__Authority=https://login.example.com/ \
+            -e Auth__Oidc__ClientId=ci \
+            -e Auth__Oidc__ClientSecret=ci \
+            "$IMAGE:$VERSION"
+          if ! curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8080/api/health \
+            || ! curl -fsS http://localhost:8080/ | grep -q '<div id="root">'; then
+            docker logs manhattan
+            exit 1
+          fi
+      - name: Publish
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:$VERSION"
+          docker push "$IMAGE:main"
+          echo "Published as \`$VERSION\`." >> "$GITHUB_STEP_SUMMARY"

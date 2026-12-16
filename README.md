@@ -93,6 +93,19 @@ The API tests start their own PostgreSQL in Docker.
 - After a change to what is stored, in `backend`: `dotnet tool restore`, then
   `dotnet ef migrations add <Name> -p src/Manhattan.Infrastructure -s src/Manhattan.Api -o Persistence/Migrations`.
 
+## Going live, and back
+
+**Every push to `main` goes live** once all checks pass: CI builds the image, starts it against a database, and
+publishes it to `ghcr.io/vanbassum/manhattan-layout-editor` as `main` and as `sha-…`. The server looks for a new
+`main` every few minutes.
+
+To put an earlier version back:
+
+1. Find its `sha-…` in the summary of an earlier [CI run](https://github.com/vanBassum/manhattan-layout-editor/actions/workflows/ci.yml).
+2. Run [Roll back](https://github.com/vanBassum/manhattan-layout-editor/actions/workflows/roll-back.yml) with it.
+
+The next push to `main` goes live again, so fix or revert the cause first.
+
 ## The old editor
 
 The browser editor with simulation is kept at the tag

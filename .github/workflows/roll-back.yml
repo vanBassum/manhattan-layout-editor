@@ -1,0 +1,27 @@
+name: Roll back
+
+# Puts an earlier version back: it makes :main point at an image that is already there, and the server picks that up
+# within a few minutes. The next push to main replaces it again.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to put back, such as sha-0123456789ab. Each CI run on main shows its own.
+        required: true
+
+permissions:
+  packages: write
+
+jobs:
+  roll-back:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      IMAGE: ghcr.io/vanbassum/manhattan-layout-editor
+      VERSION: ${{ inputs.version }}
+    steps:
+      - run: '[[ "$VERSION" =~ ^sha-[0-9a-f]{12}$ ]]'
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - run: docker buildx imagetools create --tag "$IMAGE:main" "$IMAGE:$VERSION"
+      - run: echo "Live again within a few minutes, \`$VERSION\`." >> "$GITHUB_STEP_SUMMARY"

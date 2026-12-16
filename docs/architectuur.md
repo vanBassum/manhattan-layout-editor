@@ -217,6 +217,18 @@ flowchart LR
 - De app start niet met onvolledige of onveilige instellingen. `Auth:DevLogin`, inloggen zonder wachtwoord, kan alleen in Development.
 - Na het uitloggen toont Authentik zijn eigen pagina. Je bent daar dan nog wel ingelogd, dus opnieuw inloggen gaat zonder wachtwoord.
 
+## Online
+
+```mermaid
+flowchart LR
+  push["Push naar main"] --> checks["Tests en builds"] --> start["Image start<br/>tegen een database"] --> publish["Image :main<br/>en :sha-…"] --> server["Server haalt<br/>:main op"]
+  back["Roll back"] -- "oude sha wordt :main" --> publish
+```
+
+- **Pas als alles slaagt**, komt er een nieuw image. De server kijkt elke paar minuten of `:main` veranderd is. De configuratie van de server staat in een eigen, besloten repository.
+- **Terugzetten** is `:main` naar een eerder image laten wijzen. Zie de [README](../README.md#going-live-and-back).
+- **De database gaat niet mee terug.** Een migratie mag daarom niets weghalen of hernoemen dat de vorige versie nog gebruikt. Opruimen kan een versie later. Hetzelfde geldt voor het formaat van een ontwerp: leer een versie eerst het nieuwe formaat lezen, en laat pas een volgende het schrijven.
+
 ## Afspraken
 
 - **Eén plek per regel.** Een regel over het ontwerp staat alleen in Domain. HTTP en MCP roepen dezelfde klasse in Application aan. De frontend rekent niets na.
