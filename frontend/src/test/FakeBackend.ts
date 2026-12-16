@@ -20,14 +20,16 @@ const parts = [
 ]
 
 /**
- * Enough of the backend for one project with two resistors: versions, values, and the stream of changes. Its answers
- * have the types of the real one.
+ * Enough of the backend for one project with two resistors: versions, values, and the stream of changes. And for one
+ * AI assistant. Its answers have the types of the real one.
  */
 export class FakeBackend {
   /** Every change that was asked for: the last part of its address, and what was sent. */
   readonly changes: { path: string; body: unknown }[] = []
   /** The message with which the next change is refused. */
   refusal: string | null = null
+  isSignedIn = true
+  connections: Schemas["AiConnectionSummary"][] = []
 
   private readonly versions: Version[] = [
     { number: 1, parent: null, summary: "Draw it", values: values("10k") },
@@ -62,6 +64,12 @@ export class FakeBackend {
     open.forEach((stream) => stream.fail())
   }
 
+  /** Somebody signs out elsewhere, or the session ran out. */
+  endSession() {
+    this.isSignedIn = false
+    this.disconnect()
+  }
+
   private get design() {
     return this.versionOf(this.current)
   }
@@ -88,6 +96,19 @@ export class FakeBackend {
 
   private async answer(request: Request): Promise<Response> {
     const url = new URL(request.url)
+    if (!this.isSignedIn) {
+      return refuse(401, "Nobody is signed in.")
+    }
+    if (
+      request.method !== "GET" &&
+      request.headers.get("X-Manhattan-Csrf") !== "1"
+    ) {
+      return refuse(403, "This did not come from the viewer.")
+    }
+    const access = this.answerAccess(request.method, url.pathname)
+    if (access) {
+      return access
+    }
     const path = url.pathname.replace(`/api/projects/${projectId}/`, "")
     if (request.method === "POST") {
       return this.change(path, await request.json())
@@ -107,6 +128,38 @@ export class FakeBackend {
         return Response.json(drawingOf(shown))
       default:
         return refuse(404, `There is nothing at ${path}.`)
+    }
+  }
+
+  private answerAccess(method: string, path: string): Response | null {
+    switch (`${method} ${path}`) {
+      case "GET /api/auth/me":
+        return Response.json({
+          email: "owner@example.com",
+          name: "The Owner",
+        } satisfies Schemas["Me"])
+      case "POST /api/auth/logout":
+        // The stream breaks off when the browser leaves the page.
+        setTimeout(() => this.endSession())
+        return Response.json({
+          continueAt: "https://login.test/end-session",
+        } satisfies Schemas["SignedOut"])
+      case "GET /api/ai-clients/c1":
+        return Response.json({
+          name: "Claude",
+          redirectUris: ["https://claude.test/callback"],
+        } satisfies Schemas["AiClientSummary"])
+      case "POST /api/ai-clients/c1/allow":
+        return Response.json({
+          continueAt: "https://claude.test/callback?code=1",
+        } satisfies Schemas["AiClientAllowed"])
+      case "GET /api/ai-connections":
+        return Response.json(this.connections)
+      case "DELETE /api/ai-connections/a1":
+        this.connections = []
+        return new Response(null, { status: 204 })
+      default:
+        return null
     }
   }
 

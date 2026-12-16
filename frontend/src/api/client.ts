@@ -9,7 +9,11 @@ export type Schemas = components["schemas"]
  * build the backend and run `pnpm api:generate`.
  */
 export function createApiClient() {
-  return createClient<paths>({ baseUrl: window.location.origin })
+  return createClient<paths>({
+    baseUrl: window.location.origin,
+    // Another site cannot send this along, so the backend knows that a change comes from here.
+    headers: { "X-Manhattan-Csrf": "1" },
+  })
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>
@@ -26,6 +30,10 @@ export class ApiError extends Error {
   get isRefusal() {
     return this.status < 500
   }
+
+  get isSignedOut() {
+    return this.status === 401
+  }
 }
 
 /** The data of an answer, or an error with the message of the backend. */
@@ -37,12 +45,12 @@ export async function unwrap<T>(
   }>
 ): Promise<T> {
   const { data, error, response } = await request
-  if (!response.ok || data === undefined) {
+  if (!response.ok || (data === undefined && response.status !== 204)) {
     throw new ApiError(
       error?.detail ??
         `The server answered with an error (${response.status}).`,
       response.status
     )
   }
-  return data
+  return data as T
 }

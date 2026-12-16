@@ -3,7 +3,6 @@ import { useState, type ReactNode } from "react"
 
 import { ApiProvider } from "@/api/ApiContext"
 import { createApiClient } from "@/api/client"
-import { LiveUpdates } from "@/api/LiveUpdates"
 import { createQueryClient } from "@/api/queryClient"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
@@ -15,9 +14,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <ApiProvider client={apiClient}>
       <QueryClientProvider client={queryClient}>
-        <LiveUpdates>
-          <TooltipProvider delay={400}>{children}</TooltipProvider>
-        </LiveUpdates>
+        <TooltipProvider delay={400}>{children}</TooltipProvider>
       </QueryClientProvider>
     </ApiProvider>
   )

@@ -26,6 +26,7 @@ async function open(address = "/projects/p1/schematic") {
       </MemoryRouter>
     </AppProviders>
   )
+  await screen.findByRole("group")
   await drawn("R1 10k")
 }
 

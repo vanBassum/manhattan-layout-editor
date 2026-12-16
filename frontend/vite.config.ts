@@ -8,8 +8,12 @@ export default defineConfig({
   server: {
     port: 5178,
     strictPort: true,
-    // The viewer and the API share one origin, as they do in the image.
-    proxy: { "/api": "http://localhost:5310" },
+    // The viewer and the API share one origin, as they do in the image. An AI assistant finds out how to connect at
+    // the second address.
+    proxy: {
+      "/api": "http://localhost:5310",
+      "/.well-known": "http://localhost:5310",
+    },
   },
   resolve: {
     alias: { "@": resolve(import.meta.dirname, "./src") },

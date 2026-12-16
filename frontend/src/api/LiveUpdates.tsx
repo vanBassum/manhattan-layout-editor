@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { createContext, use, useEffect, useState, type ReactNode } from "react"
 
 import type { Schemas } from "@/api/client"
-import { historiesKey, historyKey, projectsKey } from "@/api/queryClient"
+import { historiesKey, historyKey, meKey, projectsKey } from "@/api/queryClient"
 import type { paths } from "@/api/schema"
 
 const eventsPath = "/api/events" satisfies keyof paths
@@ -33,6 +33,8 @@ export function LiveUpdates({ children }: { children: ReactNode }) {
         setConnected(false)
         // The browser connects again by itself, but not after an answer with an error.
         if (events.readyState === EventSource.CLOSED) {
+          // It does not say which error. This finds out whether it is because the session ended.
+          void queryClient.invalidateQueries({ queryKey: meKey })
           retry = setTimeout(connect, reconnectAfter)
         }
       }
