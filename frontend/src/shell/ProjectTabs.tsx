@@ -16,7 +16,7 @@ import { divideTabs, neighbourOf, useOpenProjects } from "@/shell/openProjects"
 import { useCurrentView, views } from "@/shell/views"
 
 /** As wide as a tab gets, in pixels: with room for all of them, a short name is never cut off. */
-const tabWidth = 170
+const tabWidth = 200
 
 /** A tab for every open project. Closing one leaves the project as it is. */
 export function ProjectTabs() {
@@ -66,7 +66,7 @@ export function ProjectTabs() {
         <div
           key={id}
           className={cn(
-            "flex h-[29px] max-w-[170px] min-w-0 items-center rounded-t-md border border-b-2 bg-muted pr-1 text-[13px] text-muted-foreground",
+            "flex h-[29px] max-w-[200px] min-w-0 items-center rounded-t-md border border-b-2 bg-muted pr-1 text-[13px] text-muted-foreground",
             id === activeId && "border-b-primary bg-card text-foreground"
           )}
         >

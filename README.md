@@ -58,8 +58,10 @@ Keep the project open at http://localhost:5178 while the assistant works: change
 
 | To | Do |
 |---|---|
-| Zoom and move | Wheel and drag, or two fingers |
+| Open more projects | Menu; each gets a tab, which the browser remembers |
+| Zoom and move | Wheel and drag, or two fingers; F shows everything |
 | Light up a part, a net or a pin | Click it, in the drawing or in the list; Esc to stop |
+| Hide or fade a layer, such as the bodies over the copper | View |
 | Change the value of a part | Select it, type, Enter |
 | Undo and redo | Ctrl+Z and Ctrl+Y, also for changes by the assistant |
 | See or restore an older version | History |

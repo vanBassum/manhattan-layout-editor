@@ -148,7 +148,7 @@ Staat op `/api/mcp`. De tools staan in [Mcp](../backend/src/Manhattan.Api/Mcp) e
 
 ## Tekeningen
 
-Hoe een ontwerp eruitziet, staat op één plek: [Drawings](../backend/src/Manhattan.Application/Drawings). Daar wordt een ontwerp een lijst van lijnen, cirkels en teksten, met kleuren als betekenis (`Ink.Copper`, `Ink.Problem`). Elk item noemt ook het onderdeel en het net waar het bij hoort.
+Hoe een ontwerp eruitziet, staat op één plek: [Drawings](../backend/src/Manhattan.Application/Drawings). Daar wordt een ontwerp een lijst van lijnen, cirkels en teksten, met kleuren als betekenis (`Ink.Copper`, `Ink.Problem`). Elk item noemt ook het onderdeel en het net waar het bij hoort, en de laag (`Layer`) waarmee je het kunt verbergen. Wat altijd zichtbaar is, zoals een draad, heeft geen laag.
 
 ```mermaid
 flowchart LR
@@ -160,6 +160,7 @@ flowchart LR
 - [`PngRenderer`](../backend/src/Manhattan.Infrastructure/Drawings/PngRenderer.cs) maakt er met Skia een plaatje van, met een raster en coördinaten. Het lettertype zit erbij, want het image heeft er geen.
 - De viewer haalt de lijst op als `DrawingView` (`/schematic/drawing` en `/board/drawing`) en tekent die als SVG. Een nieuwe vorm of plek verander je dus alleen in de backend.
 - De kleur bij elke `Ink` kiest wie tekent: `PngRenderer` heeft de lichte kleuren, [`inks.ts`](../frontend/src/viewer/canvas/inks.ts) ook donkere.
+- Welke lagen zichtbaar zijn, bepaalt alleen de viewer ([`layers.ts`](../frontend/src/viewer/layers.ts)). Netnamen staan in het schema standaard uit. Een screenshot laat altijd alles zien.
 
 ## Live meekijken
 
@@ -243,16 +244,21 @@ flowchart LR
 |---|---|
 | [src/api](../frontend/src/api) | De client en de live updates. `schema.ts` is gegenereerd, nooit met de hand wijzigen. |
 | [src/access](../frontend/src/access) | Inloggen, uitloggen en AI-assistenten toelaten |
-| [src/projects](../frontend/src/projects) | De lijst met projecten |
+| [src/projects](../frontend/src/projects) | De lijst met projecten, een nieuw project en een kopie |
+| [src/shell](../frontend/src/shell) | Wat om elke pagina heen staat: menu, tabs en de balk met weergaven |
+| [src/settings](../frontend/src/settings) | Wat deze browser onthoudt |
 | [src/viewer](../frontend/src/viewer) | Eén project: ophalen, selecteren en wijzigen. `ProjectPage` voegt alles samen. |
-| [src/viewer/canvas](../frontend/src/viewer/canvas) | De tekening, met zoomen, schuiven en aanklikken |
-| [src/viewer/panel](../frontend/src/viewer/panel) | Het paneel: details, problemen en geschiedenis |
+| [src/viewer/canvas](../frontend/src/viewer/canvas) | De tekening met raster en linialen, zoomen, schuiven en aanklikken |
+| [src/viewer/panel](../frontend/src/viewer/panel) | De panelen naast de tekening: onderdelen links, eigenschappen, controles en geschiedenis rechts |
 | [src/components](../frontend/src/components) | Bouwstenen, met die van shadcn/ui in `ui` |
 
 - **Gegevens** komen via hooks. De hooks krijgen de client via `ApiProvider`. Servergegevens staan alleen in TanStack Query, niet in eigen state.
 - **Een versie verandert nooit**, dus de viewer haalt elke versie één keer op. Alleen de lijst met versies wordt ververst; die zegt welke de huidige is, en waar undo en redo heen gaan.
-- **De selectie is alleen een naam** (`R1`, `R1.2` of `GND`). Daardoor blijft ze staan bij een nieuwe versie en op de andere kant. Bestaat het niet meer, dan is er niets geselecteerd, tot het terugkomt.
-- **Zoom en positie** horen bij de kant, niet bij het ontwerp. Zolang je niet zelf zoomt of schuift, blijft alles in beeld.
+- **De selectie is alleen een naam** (`R1`, `R1.2` of `GND`). Daardoor blijft ze staan bij een nieuwe versie. Bestaat het niet meer, dan is er niets geselecteerd, tot het terugkomt.
+- **De browser onthoudt** via `useStored` (localStorage) hoe je kijkt: open tabs, thema, breedte van de panelen en lagen. Zoom, positie en selectie per project en per weergave. Het staat niet in de backend, want het zegt niets over het ontwerp.
+- **De positie is een punt van de tekening** dat in het midden ligt, met de schaal. Zo klopt ze ook in een venster van een andere grootte. Zolang je niet zelf zoomt of schuift, blijft alles in beeld.
+- **Een nieuwe weergave**, zoals simulatie, is een regel in [`views.ts`](../frontend/src/shell/views.ts) en een route in `App.tsx`. Tabs en balk werken dan vanzelf.
+- **Licht en donker** staan samen in elke kleur (`light-dark()` in `index.css` en `inks.ts`). Alleen `data-theme` op de pagina kiest.
 - **Zoomen verandert alleen de `transform`** van de tekening. De lijst zelf wordt dan niet opnieuw getekend.
 - **Een wijziging** gaat via `useDesignChange` en noemt de versie die op het scherm staat. Een weigering toont de tekst van de backend.
 - **De tests** bedienen de hele pagina zoals een gebruiker, tegen een kleine nagemaakte backend met de gegenereerde types ([`FakeBackend`](../frontend/src/test/FakeBackend.ts)).
@@ -267,5 +273,4 @@ flowchart LR
 
 Deze keuzes liggen vast, maar zijn nog niet gebouwd:
 
-- **Lagen in de viewer.** Bijvoorbeeld de behuizingen verbergen, om het koper eronder te zien.
 - **Simulatie.** Komt later terug met ngspice op de backend, volgens [het onderzoek](onderzoek-amplifier-test.md).
