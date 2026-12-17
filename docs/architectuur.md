@@ -335,4 +335,4 @@ flowchart LR
 
 ## Waar dit naartoe gaat
 
-- **Meer instrumenten**, zoals een DC-sweep, Bode en oscilloscoop. Voor elk komt eerst een kort voorstel. De eisen aan de metingen staan in [het onderzoek](onderzoek-amplifier-test.md).
+- **Meer instrumenten**, zoals Bode en oscilloscoop. Voor elk komt eerst een kort voorstel. Het eerstvolgende is de [Parameter Sweep](voorstel-parameter-sweep.md). De eisen aan de metingen staan in [het onderzoek](onderzoek-amplifier-test.md).
