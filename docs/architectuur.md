@@ -423,3 +423,10 @@ flowchart LR
 - **Grafieken via MCP.** De AI krijgt van een sweep nu alleen getallen. Met een plaatje kan ze de vorm van een curve ook zien, zoals `screenshot` dat voor het schema doet. De grafiek wordt nu in de viewer getekend, dus de backend moet dat dan ook kunnen.
 - **Subcircuits** (`.SUBCKT`). Nodig voor opamps en complexere modellen. `SpiceModel` leest nu alleen een `.model` met getallen. Ook bij een subcircuit mag geen tekst van buiten rechtstreeks naar ngspice. Een onvoltooide poging uit de oude editor staat in de branch `archive/subcircuit-simulation`.
 - **Zelfopwarming**, als los vraagstuk voor later. Alle onderdelen hebben nu dezelfde temperatuur, dus thermisch weglopen is niet te zien.
+
+Vier kleine punten uit de [audit](audit-2026-12.md#c-kleiner), op te pakken als er toch aan die bestanden gewerkt wordt:
+
+- **"Add a source" doorzoekbaar maken** (C2). In [`SourcesSection`](../frontend/src/viewer/simulation/SourcesSection.tsx) is het een `DropdownMenu`, terwijl elke keuzelijst een `SelectMenu` hoort te zijn.
+- **Grenzen maar op één plek** (C4). [`help.tsx`](../frontend/src/viewer/simulation/help.tsx) noemt zelf de 5.000 punten, 50 traces en −55 tot 175 °C, en het kanalenpaneel de 8 kanalen. Verandert de backend er een, dan klopt de uitleg niet meer. Laat `/sweep/setup` ze meegeven. Een goed moment is AC, want die brengt nieuwe grenzen mee.
+- **Een ander e-mailadres** (C8). [`Admission`](../backend/src/Manhattan.Application/Access/Admission.cs) kijkt naar het adres van de eerste keer inloggen. Verandert dat adres in Authentik en in `Auth:AllowedEmail`, dan kom je er niet meer in tot je de rij in `accounts` aanpast. Neem bij hetzelfde account het nieuwe, bevestigde adres over.
+- **Knijpzoomen in grafieken** (C9). [`useWheel`](../frontend/src/chart/useWheel.ts) behandelt knijpen als een gewoon wiel, dus het gaat circa zeven keer trager dan in een tekening. `useGestures` doet het goed.
