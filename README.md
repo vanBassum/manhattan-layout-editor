@@ -130,6 +130,7 @@ A version cannot read a design that a later one stored in a newer format. Go bac
 
 | When designs are stored in format | Oldest version | Image |
 |---|---|---|
+| 8: measuring over the time, and limits for a pulse | `410a68f`, tag `rollback-format-8` | `sha-410a68fb62d8` |
 | 7: small signals, and inductors | `2f8284d`, tag `rollback-format-7` | `sha-2f8284d82793` |
 | 6: a footprint can be missing | `b16fb3c`, tag `rollback-format-6` | `sha-b16fb3ce2632` |
 | 5: limits of parts | `9b243c5` | `sha-9b243c5e81e7` |

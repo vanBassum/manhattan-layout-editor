@@ -2,7 +2,7 @@
 
 Het vierde meetinstrument laat zien hoe spanningen en stromen in de tijd verlopen, met een signaal op de ingang. Dit voorstel beschrijft de meting, wat we hergebruiken, wat erbij moet, en welke keuzes daarbij gemaakt zijn.
 
-**Status:** goedgekeurd op 17 december 2026, met de aanscherpingen [onderaan](#besloten). Alle negen fasen staan op de branch `transient`, nog niet online. Wat anders werd dan hier staat, vind je onder [Afwijkingen](#afwijkingen-bij-het-bouwen).
+**Status:** goedgekeurd op 17 december 2026, met de aanscherpingen [onderaan](#besloten). Alle negen fasen zijn gebouwd en staan online. Wat anders werd dan hier staat, vind je onder [Afwijkingen](#afwijkingen-bij-het-bouwen).
 
 ## Het voorstel in het kort
 
@@ -333,7 +333,7 @@ Na je eerste beoordeling is de weergave een oscilloscoop geworden:
 
 De rechterkolom bevat alleen wat de simulatie bepaalt. Alles boven en onder de grafiek bepaalt alleen hoe je kijkt.
 
-**Online zetten gaat in twee stappen**: eerst een versie die formaat 8 alleen leest, daarna de rest. Anders kan een vorige versie de nieuwe ontwerpen niet lezen.
+**Online zetten gaat in twee stappen**: eerst een versie die formaat 8 alleen leest (`410a68f`), daarna de rest. Anders kan een vorige versie de nieuwe ontwerpen niet lezen.
 
 ## Later
 
