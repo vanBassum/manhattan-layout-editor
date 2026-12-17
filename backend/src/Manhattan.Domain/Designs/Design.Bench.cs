@@ -73,6 +73,9 @@ public sealed partial record Design
         return changed;
     }
 
+    /// <param name="spectrum">Null takes it away.</param>
+    public Design SetSpectrum(SpectrumSetup? spectrum) => this with { Bench = Bench.WithSpectrum(spectrum) };
+
     /// <inheritdoc cref="SetChannels"/>
     public Design SetTransientChannels(IReadOnlyCollection<Channel>? channels) =>
         this with { Bench = Bench.WithTransientChannels(channels) };

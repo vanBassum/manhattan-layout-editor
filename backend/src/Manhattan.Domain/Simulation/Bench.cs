@@ -50,6 +50,9 @@ public sealed record Bench
     /// <summary>What to look at in a graph over the time. Null when nobody chose.</summary>
     public ImmutableArray<Channel>? TransientChannels { get; private init; }
 
+    /// <summary>Which part of a measurement over the time its spectrum is of. Null when nobody set it.</summary>
+    public SpectrumSetup? Spectrum { get; private init; }
+
     private Bench()
     {
     }
@@ -95,6 +98,12 @@ public sealed record Bench
     public Bench WithAc(AcSetup? ac) => this with { Ac = ac };
 
     public Bench WithTransient(TransientSetup? transient) => this with { Transient = transient };
+
+    public Bench WithSpectrum(SpectrumSetup? spectrum)
+    {
+        spectrum?.Check();
+        return this with { Spectrum = spectrum };
+    }
 
     /// <param name="channels">Null when nobody chose.</param>
     public Bench WithChannels(IReadOnlyCollection<Channel>? channels)

@@ -20,7 +20,8 @@ namespace Manhattan.Infrastructure.Projects;
 /// <param name="Bench">Null in format 1, which also does not say what a component does. Format 2 has no sweep in it, and
 /// format 3 has the channels in the sweep.</param>
 /// <param name="Limits">Null before format 5.</param>
-/// <remarks>From format 7 the bench has an analysis of small signals. From format 8 it has one over the time, and a limit can have a pulse.</remarks>
+/// <remarks>From format 7 the bench has an analysis of small signals. From format 8 it has one over the time, and a limit can have a pulse.
+/// Format 9 says which part of that its spectrum is of.</remarks>
 internal sealed record StoredDesign(
     int Format,
     ImmutableArray<ComponentDefinition> Library,
@@ -33,6 +34,9 @@ internal sealed record StoredDesign(
     ImmutableArray<StoredLimitSet>? Limits = null)
 {
     private const int CurrentFormat = 8;
+
+    /// <summary>It can be read, and is not written yet: so there is a version to go back to once it is.</summary>
+    private const int NextFormat = 9;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -55,7 +59,7 @@ internal sealed record StoredDesign(
         try
         {
             var stored = JsonSerializer.Deserialize<StoredDesign>(json, Json)!;
-            return stored.Format is 1 or 2 or 3 or 4 or 5 or 6 or 7 or CurrentFormat
+            return stored.Format is 1 or 2 or 3 or 4 or 5 or 6 or 7 or CurrentFormat or NextFormat
                 ? stored.ToDesign()
                 : throw new NotSupportedException($"This design was stored in format {stored.Format}, which this version cannot read.");
         }
@@ -240,7 +244,8 @@ internal sealed record StoredBench(
     StoredAc? Ac = null,
     ImmutableArray<AcChannel>? AcChannels = null,
     StoredTransient? Transient = null,
-    ImmutableArray<Channel>? TransientChannels = null)
+    ImmutableArray<Channel>? TransientChannels = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SpectrumSetup? Spectrum = null)
 {
     public static StoredBench From(Bench bench) => new(
         bench.Sources,
@@ -261,7 +266,7 @@ internal sealed record StoredBench(
         bench = Trimmers.Aggregate(bench, (bench, trimmer) => bench.WithTrimmer(trimmer.Key, trimmer.Value))
             .WithSweep(Sweep?.ToSweep()).WithChannels(Channels ?? Sweep?.Channels)
             .WithAc(Ac?.ToAc()).WithAcChannels(AcChannels)
-            .WithTransient(Transient?.ToTransient()).WithTransientChannels(TransientChannels);
+            .WithTransient(Transient?.ToTransient()).WithTransientChannels(TransientChannels).WithSpectrum(Spectrum);
         return Models.Aggregate(bench, (bench, model) => bench.WithModel(model.Key, model.Value.ToModel()));
     }
 }

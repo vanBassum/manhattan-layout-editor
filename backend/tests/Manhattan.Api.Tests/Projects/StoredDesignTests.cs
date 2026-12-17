@@ -153,6 +153,11 @@ public sealed class StoredDesignTests
         Assert.Equal(new PulseCondition(0.005, null), design.LimitSets["BC546B"].Limits[1].Pulse);
     }
 
+    [Fact]
+    public async Task The_ninth_format_says_which_part_a_spectrum_is_of() => Assert.Equal(
+        new SpectrumSetup(Periods: 12, EndsAt: 0.018, UpTo: null, SpectrumWindow.Hann),
+        StoredDesign.Read(await ReadFileAsync(9)).Bench.Spectrum);
+
     [Theory]
     [InlineData("isolation", "20")]
     [InlineData("wires", null)]
@@ -186,6 +191,7 @@ public sealed class StoredDesignTests
         Assert.Equal("Gain Magnitude Phase UnwrappedPhase GroupDelay", NamesOf<AcQuantity>());
         Assert.Equal("Rest FirstLevel", NamesOf<StartPoint>());
         Assert.Equal("Trapezoidal Gear", NamesOf<IntegrationMethod>());
+        Assert.Equal("BlackmanHarris Hann Rectangular", NamesOf<SpectrumWindow>());
         Assert.Equal(
             "CollectorEmitterVoltage CollectorBaseVoltage EmitterBaseVoltage CollectorCurrent BaseCurrent ReverseVoltage ForwardCurrent Voltage WiperCurrent Power PeakCollectorCurrent PeakBaseCurrent PeakForwardCurrent",
             NamesOf<LimitKind>());
