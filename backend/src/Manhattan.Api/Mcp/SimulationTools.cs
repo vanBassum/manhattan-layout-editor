@@ -19,7 +19,7 @@ internal sealed class SimulationTools(
     [McpServerTool(Name = "get_bench", ReadOnly = true, OpenWorld = false)]
     [Description("What a design is measured with: the sources, how the trimmers are set, the temperature and the SPICE models, and what is "
         + "still missing before anything can be measured. It belongs to the design: change it with the edits set_source, set_trimmer, "
-        + "set_temperature, set_model, set_sweep, set_channels, set_ac, set_ac_channels, set_transient and set_transient_channels of edit_design. "
+        + "set_temperature, set_model, set_sweep, set_channels, set_ac, set_ac_channels, set_transient, set_transient_channels and set_spectrum of edit_design. "
         + "What the parts can take is in get_limits.")]
     public async Task<BenchView> GetBench(
         [Description(Project)] string project,

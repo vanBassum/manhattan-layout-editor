@@ -126,7 +126,7 @@ export function WindowStrip({ stretch, stop, curve, onChange }: Props) {
       aria-label="Analysis window"
       className="flex shrink-0 items-center gap-4 border-t px-3 py-1.5 text-xs text-muted-foreground tabular-nums"
     >
-      <span className="w-28 shrink-0">
+      <span className="w-32 shrink-0 whitespace-nowrap">
         <span className="flex items-center gap-1 font-semibold text-foreground">
           Analysis window <HelpHint {...analysisWindowHelp} />
         </span>

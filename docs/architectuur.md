@@ -173,7 +173,7 @@ flowchart LR
 | Oude versie terugzetten | Nieuwe versie met die inhoud, dus ook weer ongedaan te maken |
 | Project verwijderen | Het gaat in de prullenbak, met alle versies |
 
-In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 8 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
+In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 9 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
 
 ## De MCP-server
 
@@ -184,7 +184,7 @@ Staat op `/api/mcp`. De tools staan in [Mcp](../backend/src/Manhattan.Api/Mcp) e
 | Projecten | `list_projects`, `create_project`, `duplicate_project`, `rename_project`, `delete_project`, `undelete_project` |
 | Lezen | `get_schematic`, `get_board`, `get_bench`, `get_limits`, `screenshot`, `list_components`, `get_component` |
 | Wijzigen | `edit_design`, met alle soorten bewerkingen |
-| Meten | `measure_operating_point`, `measure_sweep`, `measure_frequency_response`, `measure_transient` |
+| Meten | `measure_operating_point`, `measure_sweep`, `measure_frequency_response`, `measure_transient`, `measure_spectrum` |
 | Geschiedenis | `undo`, `redo`, `list_versions`, `restore_version` |
 
 - **Een project** is zijn naam of zijn id. Een naam die twee keer voorkomt, geeft een fout met de id's.
@@ -318,6 +318,25 @@ flowchart LR
 - **De automatische metingen** (Vpp, frequentie, stijgtijd, overshoot) komen uit de backend, van alle rekenstappen ([`WaveMeasurements`](../backend/src/Manhattan.Application/Simulation/WaveMeasurements.cs)). Ze staan in elk antwoord, ook via MCP, en hangen niet af van wat er in beeld is.
 - **De oscilloscoop is alleen een manier van kijken** ([`scope.ts`](../frontend/src/viewer/simulation/transient/scope.ts)). Tijdbasis, positie, trigger, V/div, offset en koppeling staan in de browser en nooit in het ontwerp. Draaien aan een knop verandert de meting dus niet, en maakt het project niet "niet bewaard".
 
+### Spectrum
+
+Uit welke frequenties een signaal bestaat, en hoe groot de vervorming is. Het waarom staat in [het voorstel](voorstel-spectrum.md). In de viewer is het de derde weergave van Transient, naast Schematic en Graph.
+
+```mermaid
+flowchart LR
+  setup["SpectrumSetup<br/>hele perioden"] --> measurement["SpectrumMeasurement<br/>THD, grens, inslingeren"]
+  steps["alle rekenstappen<br/>en de strengere berekening"] --> measurement
+  measurement --> spectra["Spectra<br/>venster, FFT, harmonischen"]
+  measurement --> result["TransientResult.Spectrum"]
+```
+
+- **Het is dezelfde meting.** Het spectrum komt mee in het antwoord van Transient (`hasSpectrum`), en wordt van alle rekenstappen gemaakt, nooit van de samenvatting. Wisselen van weergave meet dus niets.
+- **[`SpectrumSetup`](../backend/src/Manhattan.Domain/Simulation/SpectrumSetup.cs) kiest altijd hele perioden** van de signalen die op de bronnen staan. Zo lekt er niets van de ene frequentie naar de andere. Kan het niet, dan zegt `SpectrumProblem` welke Stop of Max step wel werkt. Dat wordt nooit ongevraagd veranderd.
+- **De grens is wat de strengere berekening anders vindt.** Wat daaronder ligt, is in de grafiek een grijs gebied, en een harmonische of THD krijgt er `<` voor. Het is geen ruis: die rekent het model niet mee.
+- **`Not settled`**: de THD van de eerste en de tweede helft van het venster verschillen meer dan de rekenfout. Het getal staat er wel, met een waarschuwing.
+- **[Spectra](../backend/src/Manhattan.Application/Spectra) weet niets van schakelingen**, zodat een latere analyzer het kan gebruiken. De FFT is van onszelf, en de tests vergelijken hem met bekende signalen.
+- **Welk deel wordt bekeken hoort bij het ontwerp** (`set_spectrum`). Het staat los van de invoer van de meting: na een wijziging blijven de curves over de tijd gelden, en vult de viewer het spectrum vanzelf aan (`extra` in `useAnalysisState`). Schaal, harmonischen en pieken staan in de browser.
+
 ### Component limits
 
 Elke meting zegt welke onderdelen meer krijgen dan ze aankunnen. Het waarom staat in [het voorstel](voorstel-component-limits.md).
@@ -438,7 +457,7 @@ flowchart LR
 | [src/viewer/simulation/sweep](../frontend/src/viewer/simulation/sweep) | De sweep: instellingen, traces en kanalen. `curves.ts` maakt van een resultaat wat de grafiek toont. `ParameterSweep` is de sweep van AC en Transient. |
 | [src/viewer/simulation/limits](../frontend/src/viewer/simulation/limits) | De limieten: de sectie, het venster en wat er op een kaartje staat. Welke limiet bij welk onderdeel hoort, zegt de backend. |
 | [src/viewer/simulation/ac](../frontend/src/viewer/simulation/ac) | De frequentiekarakteristiek: instellingen, kanalen en curves. |
-| [src/viewer/simulation/transient](../frontend/src/viewer/simulation/transient) | Metingen over de tijd: signalen, tijd, de oscilloscoop (`scope.ts`, `ScopeBar`), de automatische metingen, en het doorlopen van momenten in het schema (`film.ts`, `TimeStrip`). |
+| [src/viewer/simulation/transient](../frontend/src/viewer/simulation/transient) | Metingen over de tijd: signalen, tijd, de oscilloscoop (`scope.ts`, `ScopeBar`), de automatische metingen, en het doorlopen van momenten in het schema (`film.ts`, `TimeStrip`). In `spectrum` staat de weergave Spectrum, met het venster om te verslepen (`window.ts`, `WindowStrip`). |
 | [src/viewer/simulation/channels](../frontend/src/viewer/simulation/channels) | Wat kanalen van elke analyse delen: de kaart, de kleuren, en welke eenheid een as krijgt (`channelChart.ts`). |
 | [src/chart](../frontend/src/chart) | De grafiek voor alle analyses: assen, zoomen, aflezen en cursors. Ze weet niet waar de curves over gaan. |
 | [src/components](../frontend/src/components) | Bouwstenen, met die van shadcn/ui in `ui` |
@@ -483,7 +502,8 @@ flowchart LR
 - **Een curve kan eigen x-waarden hebben** (`ChartCurve.x`), zoals de rekenstappen van een trace. De x-as heeft ze dan allemaal ([`ownX.ts`](../frontend/src/chart/ownX.ts)). Aflezen gebeurt altijd op een punt dat er echt is.
 - **Er zijn hoogstens twee y-assen**, en de verdeling gaat vanzelf. De eerste eenheid staat links, de tweede rechts. Een derde wacht, met een melding op de kaart van het kanaal, tot een as vrijkomt. Dat volgt steeds uit wat er nu te zien is; er wordt niets van bewaard.
 - **dB, graden en seconden blijven lineair**, want op een logaritmische as vallen waarden van 0 en lager weg.
-- **Een plek met een naam** is een `ChartCallout`: een punt op een curve, of een niveau over de hele breedte. De −3 dB-punten gebruiken dat. Bij meer dan zes staat de naam er alleen bij de curve die oplicht.
+- **Een plek met een naam** is een `ChartCallout`: een punt op een curve, of een niveau over de hele breedte. De −3 dB-punten gebruiken dat. Bij meer dan zes staat de naam er alleen bij de curve die oplicht, behalve als de grafiek er om vraagt (`hasCalloutNames`).
+- **Een curve kan punten met een naam hebben** (`ChartCurve.names`), zoals H3. Aanwijzen springt daarheen. `ChartData.floor` maakt grijs wat niet te vertrouwen is.
 - **Er staat geen legenda**, zodat de grafiek alle ruimte krijgt. De tabel bij de muis zegt welke curve welke is; een geëxporteerd plaatje heeft wel een legenda.
 - **Een plaatje is altijd licht en even groot**, zodat je twee metingen naast elkaar kunt leggen.
 - **Alleen [`CurveCanvas`](../frontend/src/chart/CurveCanvas.tsx) kent uPlot.** Wat eroverheen ligt, zoals cursors en de tabel, is gewone React. Een SVG tekenen we zelf, want uPlot kan alleen pixels.

@@ -176,13 +176,15 @@ export function chartOfSpectrum({
           ]
         )
       },
-      namesOf: (trace: number) =>
-        spectrumOf(result, channel.key, trace)
-          ?.peaks.map(({ hertz, harmonic }) => ({
+      namesOf: (trace: number) => {
+        const spectrum = spectrumOf(result, channel.key, trace)
+        return (spectrum ? placesIn(spectrum, traces[trace].stretch) : [])
+          .map(({ hertz, name }) => ({
             index: nearest(traces[trace].hertz, hertz) + (hasDirect ? 1 : 0),
-            text: harmonic ? `H${harmonic}` : "Peak",
+            text: name ?? "Peak",
           }))
-          .sort((a, b) => a.index - b.index),
+          .sort((a, b) => a.index - b.index)
+      },
     })),
     result.traces,
     hiddenTraces,
@@ -192,13 +194,16 @@ export function chartOfSpectrum({
   // Two channels with the same fundamental have one name at one place.
   const callouts: ChartCallout[] = []
   for (const { channel, trace, spectrum } of seen) {
-    for (const { hertz, rms, harmonic } of spectrum.peaks) {
+    for (const { hertz, rms, name } of placesIn(
+      spectrum,
+      traces[trace].stretch
+    )) {
       const y = levelOf(rms, spectrum, level)
       const text =
-        harmonic && harmonic > 1 ? `H${harmonic}` : quantity(hertz, "Hz")
+        name?.startsWith("H") && name !== "H1" ? name : quantity(hertz, "Hz")
       if (
         y !== null &&
-        (harmonic === null ? hasPeaks : hasHarmonics) &&
+        (name ? hasHarmonics : hasPeaks) &&
         !callouts.some((other) => other.x === hertz && other.text === text)
       ) {
         callouts.push({ curve: `${channel.key} ${trace}`, x: hertz, y, text })
@@ -231,7 +236,8 @@ export function chartOfSpectrum({
     scales,
     marks: [],
     callouts,
-    hasCalloutNames: false,
+    // With several traces they would be on top of each other: then only those of the curve that is pointed at.
+    hasCalloutNames: !result.traces,
     floor:
       limits.length > 0 && level !== "rms"
         ? {
@@ -241,6 +247,32 @@ export function chartOfSpectrum({
           }
         : undefined,
   }
+}
+
+/** Where it has something to point at: the fundamental, the harmonics above the limit, other signals, and then other peaks. */
+function placesIn(
+  { reference, harmonics, peaks }: CurveSpectrum,
+  stretch: SpectrumStretch | null
+): { hertz: number; rms: number; name: string | null }[] {
+  const isTone = (hertz: number) =>
+    stretch?.tones.some((tone) => Math.abs(tone / hertz - 1) < 1e-6)
+  return [
+    ...(reference
+      ? [{ ...reference, name: harmonics.length > 0 ? "H1" : "Signal" }]
+      : []),
+    ...harmonics.flatMap(({ number, hertz, rms }) =>
+      rms === null ? [] : [{ hertz, rms, name: `H${number}` }]
+    ),
+    ...peaks
+      .filter(
+        ({ hertz, harmonic }) => harmonic === null && hertz !== reference?.hertz
+      )
+      .map(({ hertz, rms }) => ({
+        hertz,
+        rms,
+        name: isTone(hertz) ? "Signal" : null,
+      })),
+  ]
 }
 
 function nearest(values: number[], value: number) {

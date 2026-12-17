@@ -599,7 +599,7 @@ function Floor({
         }}
       >
         {height > 18 && (
-          <span className="absolute bottom-0.5 left-2 text-[11px] leading-4 text-muted-foreground">
+          <span className="absolute bottom-1 left-2 z-10 rounded bg-card/85 px-1 text-[11px] leading-4 text-muted-foreground">
             {text}
           </span>
         )}

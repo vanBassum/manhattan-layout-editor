@@ -2,7 +2,7 @@
 
 Een derde weergave bij Transient, naast Schematic en Graph. Ze laat zien uit welke frequenties een signaal bestaat, en hoe groot de vervorming is.
 
-**Status:** voorstel van 17 december 2026, dezelfde avond herzien. Er is niets gebouwd. De metingen zijn gedaan op `806af09`; de opzet gaat uit van `main` met de gesplitste simulatiepagina.
+**Status:** goedgekeurd op 17 december 2026 en dezelfde avond gebouwd, in alle drie de delen. Hoe het nu werkt, staat in [architectuur.md](architectuur.md#spectrum); dit document bewaart het waarom. De metingen zijn gedaan op `806af09`.
 
 **Herzien:** het spectrum komt mee met de Transient-meting, zoals de −3 dB-punten al met AC meekomen. Een geheugen op de server en een eigen endpoint vervallen. Er wordt in drie delen gebouwd in plaats van zes.
 
