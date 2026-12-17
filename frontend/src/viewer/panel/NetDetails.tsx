@@ -1,5 +1,3 @@
-import type { ReactNode } from "react"
-
 import type { DesignNet } from "@/viewer/design"
 import { ListButton } from "@/viewer/panel/ListButton"
 import type { Selection } from "@/viewer/selection"
@@ -7,10 +5,9 @@ import type { Selection } from "@/viewer/selection"
 interface Props {
   net: DesignNet
   onSelect: (selection: Selection) => void
-  children?: ReactNode
 }
 
-export function NetDetails({ net, onSelect, children }: Props) {
+export function NetDetails({ net, onSelect }: Props) {
   return (
     <>
       <p className="truncate font-semibold">{net.name}</p>
@@ -19,7 +16,6 @@ export function NetDetails({ net, onSelect, children }: Props) {
           ? "Net with 1 pin"
           : `Net with ${net.pins.length} pins`}
       </p>
-      {children}
       <div className="-mx-1.5 grid grid-cols-3">
         {net.pins.map(({ part, pin }) => (
           <ListButton

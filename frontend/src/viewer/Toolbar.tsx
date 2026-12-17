@@ -19,15 +19,23 @@ interface Props {
   view: View | null
   undo: Step
   redo: Step
+  /** Before the others. */
+  lead?: ReactNode
 }
 
-export function Toolbar({ name, view, undo, redo }: Props) {
+export function Toolbar({ name, view, undo, redo, lead }: Props) {
   return (
     <div
       role="toolbar"
       aria-label="View"
       className="no-scrollbar flex shrink-0 items-center overflow-x-auto rounded-lg border bg-card p-1.5 md:gap-0.5"
     >
+      {lead && (
+        <>
+          {lead}
+          <Divider />
+        </>
+      )}
       <ToolButton name="Fit" onClick={view?.fit}>
         <Maximize />
       </ToolButton>

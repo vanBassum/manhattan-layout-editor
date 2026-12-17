@@ -1,14 +1,14 @@
 import type { Schemas } from "@/api/client"
 import { ListButton } from "@/viewer/panel/ListButton"
-import type { Selection } from "@/viewer/selection"
 
 /** What has to be known or done before there are readings. The sections for sources and trimmers say it themselves. */
 export function Problems({
   measurement: { problem, missing },
-  onSelect,
+  onShow,
 }: {
   measurement: Schemas["OperatingPointView"]
-  onSelect: (selection: Selection) => void
+  /** Shows a part. */
+  onShow: (reference: string) => void
 }) {
   const others = missing.filter(
     ({ kind }) => kind !== "source" && kind !== "trimmer"
@@ -27,9 +27,7 @@ export function Problems({
             <li key={message}>
               <ListButton
                 disabled={part === null}
-                onClick={() =>
-                  part !== null && onSelect({ kind: "part", part })
-                }
+                onClick={() => part !== null && onShow(part)}
               >
                 {message}
               </ListButton>

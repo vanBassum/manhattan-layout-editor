@@ -2,7 +2,7 @@
 
 De Parameter Sweep is nu een eigen instrument naast het DC-werkpunt. Straks is een sweep iets wat je bij elke analyse kunt aanzetten. Dit voorstel beschrijft wat daarvoor moet veranderen en wat we nog niet bouwen.
 
-**Status:** voorstel van 17 december 2026. Er is nog niets gebouwd. Onderaan staan [vijf keuzes](#te-beslissen).
+**Status:** goedgekeurd en gebouwd op 17 december 2026, met [alle vijf de keuzes](#besloten). Hoe het in elkaar zit, staat in [architectuur.md](architectuur.md#analyse-sweep-en-weergave).
 
 ## Het voorstel in het kort
 
@@ -122,9 +122,9 @@ Een punt zonder geldig antwoord, of uit een verouderd resultaat, kun je niet kie
 | Transistor | Ic |
 | Weerstand, diode, stroombron | Stroom |
 | Condensator | Spanning |
-| Draad | Spanning van het net. Ook de stroom, als er een weerstand aan dat draadstuk zit. |
+| Draad | Spanning van het net. Ook de stroom, als die zeker gelijk is aan een meetwaarde. |
 
-Bij jouw eindtrap kent de tabel voor alle 45 draadstukken de spanning, en voor 25 ook de stroom. Voor de andere 20 zou elke draadstroom in de sweep moeten. Dat doe ik nu niet.
+De backend leidt uit de aansluitingen af welke meetwaarde dat is: het draadstuk moet eindigen op precies één pin. Een weerstand die er alleen aan vast zit, telt niet, want dan kan de stroom zich daar verdelen.
 
 Selecteren verandert alleen in Simulation. In Schematic en PCB blijft de sectie Selection, want daar wijzig je het ontwerp.
 
@@ -171,10 +171,16 @@ REST volgt de nieuwe indeling: `/measurements/operating-point/sweep`. Alleen de 
 | 4 | Een punt uit de grafiek in het schema | Ja |
 | 5 | Vaste kaartjes met waarde en mini-grafiekje; Selection weg | Ja |
 
-## Te beslissen
+## Besloten
 
-1. **Een punt opnieuw meten in plaats van uit de tabel halen?** Voorstel: ja. Dezelfde waarden met veel minder code.
-2. **De schakelaar in het project bewaren?** Voorstel: ja, zoals de rest van de meetconfiguratie.
-3. **Kanalen nu losmaken van de sweep?** Voorstel: ja. Er zijn nu nog bijna geen projecten met een sweep, dus later is het duurder.
-4. **Meer dan één kaartje tegelijk vastzetten?** Voorstel: ja, met verslepen.
-5. **De waarde van een onderdeel wijzigen in het vaste kaartje?** Voorstel: ja, omdat Selection verdwijnt.
+1. **Een punt opnieuw meten in plaats van uit de tabel halen?** Ja. Dezelfde waarden met veel minder code.
+2. **De schakelaar in het project bewaren?** Ja, zoals de rest van de meetconfiguratie.
+3. **Kanalen nu losmaken van de sweep?** Ja. Er zijn nu nog bijna geen projecten met een sweep, dus later is het duurder.
+4. **Meer dan één kaartje tegelijk vastzetten?** Ja, met verslepen.
+5. **De waarde van een onderdeel wijzigen in het vaste kaartje?** Ja, omdat Selection verdwijnt.
+
+Daarbij kwamen drie aanscherpingen:
+
+- **Een punt wordt gemeten met exact de configuratie van de sweep**, dus met dezelfde modellen en wijzigingen die nog niet bewaard zijn. Anders wordt het geweigerd.
+- **Een trace is een curve in een grafiek, en geen draad.** Een draadstuk heet in de code nu overal `stretch`.
+- **Mini-grafiekjes** zijn er alleen met een actieve sweep en een geldig resultaat.

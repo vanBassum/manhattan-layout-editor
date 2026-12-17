@@ -1,14 +1,23 @@
-import { Redo2, Undo2 } from "lucide-react"
-import { useCallback, useMemo, useState } from "react"
+import { Redo2, Undo2, X } from "lucide-react"
+import { useCallback, useMemo, useState, type ReactNode } from "react"
 
 import { ChartPanel } from "@/chart/ChartPanel"
+import { IconButton } from "@/components/IconButton"
 import { ToolButton } from "@/components/ToolButton"
+import { Button } from "@/components/ui/button"
 import { useIsDark } from "@/settings/useIsDark"
 import { useStored } from "@/settings/useStored"
 import { ErrorBar } from "@/viewer/ErrorBar"
 import { VersionMessages } from "@/viewer/ProjectLayout"
 import { ChannelsPanel } from "@/viewer/simulation/sweep/ChannelsPanel"
-import { chartOf, rowOf, sizesOf } from "@/viewer/simulation/sweep/curves"
+import {
+  chartOf,
+  describePoint,
+  rowOf,
+  sizesOf,
+  traceOf,
+} from "@/viewer/simulation/sweep/curves"
+import type { PickedPoint } from "@/viewer/simulation/sweep/miniCurves"
 import { useLooks } from "@/viewer/simulation/sweep/looks"
 import type {
   SweepChannel,
@@ -29,6 +38,12 @@ interface Props {
   /** What went wrong. */
   errors: string[]
   onChannels: ((channels: SweepChannel[]) => void) | null
+  /** The point that is looked at, and the curve it was picked on. */
+  picked: (PickedPoint & { curve: string }) | null
+  onPick: (point: (PickedPoint & { curve: string }) | null) => void
+  onShowInSchematic: () => void
+  /** Buttons before the others in the toolbar. */
+  lead: ReactNode
 }
 
 const noHidden: number[] = []
@@ -43,6 +58,10 @@ export function SweepChart({
   isRunning,
   errors,
   onChannels,
+  picked,
+  onPick,
+  onShowInSchematic,
+  lead,
 }: Props) {
   const { id, history, undo, redo } = project
   const isDark = useIsDark()
@@ -102,6 +121,34 @@ export function SweepChart({
           />
         )
       }
+      picked={
+        picked &&
+        result && {
+          point: { curve: picked.curve, index: picked.x },
+          about: (
+            <>
+              <span className="tabular-nums">
+                {describePoint(result, picked)}
+              </span>
+              <Button size="sm" variant="outline" onClick={onShowInSchematic}>
+                Show in schematic
+              </Button>
+              <IconButton
+                label="Let go of this point"
+                size="icon-xs"
+                className="text-muted-foreground"
+                onClick={() => onPick(null)}
+              >
+                <X />
+              </IconButton>
+            </>
+          ),
+        }
+      }
+      onPick={({ curve: id, index }, curve) =>
+        result && onPick({ curve: id, x: index, trace: traceOf(result, curve) })
+      }
+      lead={lead}
       undo={undo.take}
       redo={redo.take}
       tools={

@@ -5,7 +5,13 @@ import { ChartToolbar } from "@/chart/ChartToolbar"
 import { csvOf, download, pngOf, svgOf } from "@/chart/export"
 import { zoomed } from "@/chart/range"
 import { sightOf } from "@/chart/sight"
-import type { ChartData, ChartStyle, ChartView } from "@/chart/types"
+import type {
+  ChartCurve,
+  ChartData,
+  ChartPoint,
+  ChartStyle,
+  ChartView,
+} from "@/chart/types"
 import { useIsDark } from "@/settings/useIsDark"
 import { useStored } from "@/settings/useStored"
 import { useShortcuts } from "@/components/useShortcuts"
@@ -30,6 +36,10 @@ interface Props {
   viewMenu?: ReactNode
   /** The group of curves that is pointed at in there. */
   pointedAt?: string | null
+  picked?: { point: ChartPoint; about: ReactNode } | null
+  onPick?: (point: ChartPoint, curve: ChartCurve) => void
+  /** Buttons before the others in the toolbar. */
+  lead?: ReactNode
   /** More buttons for the toolbar. */
   tools?: ReactNode
   undo?: () => void
@@ -66,6 +76,9 @@ export function ChartPanel({
   children,
   viewMenu,
   pointedAt,
+  picked,
+  onPick,
+  lead,
   tools,
   undo,
   redo,
@@ -155,6 +168,7 @@ export function ChartPanel({
             : null
         }
         viewMenu={viewMenu}
+        lead={lead}
         tools={tools}
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
@@ -179,6 +193,8 @@ export function ChartPanel({
               onStyleChange={changeStyle}
               cursors={view.cursors}
               pointedAt={pointedAt}
+              picked={picked}
+              onPick={onPick}
               isOld={isOld}
             />
           ) : (

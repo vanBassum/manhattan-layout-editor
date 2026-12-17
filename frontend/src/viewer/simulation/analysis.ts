@@ -1,18 +1,7 @@
-import type { ReactNode } from "react"
-
-import type { Project } from "@/viewer/useProject"
-
-/** The instruments, in the order of the menu. */
-export const analyses = {
-  "operating-point": "DC operating point",
-  sweep: "Parameter sweep",
-}
+/** What can be calculated, in the order of the menu. A sweep is none of these: it repeats one. */
+export const analyses = { "operating-point": "DC operating point" }
 
 export type Analysis = keyof typeof analyses
 
-/** What the page of every instrument gets. */
-export interface AnalysisPageProps {
-  project: Project
-  /** To go to another one. */
-  analysisMenu: ReactNode
-}
+/** The ways to look at what an analysis gave. */
+export type ResultView = "schematic" | "graph"

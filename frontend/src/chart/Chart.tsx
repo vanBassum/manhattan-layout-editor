@@ -11,7 +11,9 @@ import {
 import { AxisMenu, xAxis } from "@/chart/AxisMenu"
 import {
   groupOf,
+  type ChartCurve,
   type ChartData,
+  type ChartPoint,
   type ChartScale,
   type ChartStyle,
   type ChartView,
@@ -46,12 +48,19 @@ interface Props {
   cursors: [number, number] | undefined
   /** The group of curves that is pointed at somewhere else. */
   pointedAt?: string | null
+  /** The point that was clicked last, and what can be done with it. */
+  picked?: { point: ChartPoint; about: ReactNode } | null
+  /** Left out: points cannot be picked. */
+  onPick?: (point: ChartPoint, curve: ChartCurve) => void
   /** It is there to look at, but it cannot be read any more. */
   isOld?: boolean
 }
 
 /** How close the mouse has to be to a curve to make it stand out, in pixels. */
 const litWithin = 16
+
+/** A hand is never quite still: closer than this, in pixels, is a click and not a drag. */
+const dragFrom = 4
 
 /** Curves to zoom and move around in, and to read. It does not know what they are about. */
 export function Chart({
@@ -63,6 +72,8 @@ export function Chart({
   onStyleChange,
   cursors: placed,
   pointedAt = null,
+  picked = null,
+  onPick,
   isOld = false,
 }: Props) {
   const { x, scales, curves, marks } = data
@@ -70,7 +81,7 @@ export function Chart({
   const size = useElementSize(element)
   const isDark = useIsDark()
   const [pointer, setPointer] = useState<ScreenPoint | null>(null)
-  const drag = useRef<ScreenPoint | null>(null)
+  const drag = useRef<{ last: ScreenPoint; isMoving: boolean } | null>(null)
 
   /** The axis that is being set, and where the mouse asked for that. */
   const [menu, setMenu] = useState<{ axis: string; at: ScreenPoint } | null>(
@@ -138,12 +149,16 @@ export function Chart({
 
   function onPointerMove(event: PointerEvent) {
     const at = pointOf(event)
-    const from = drag.current
-    if (!from || !plot) {
+    if (!drag.current || !plot) {
       setPointer(at)
       return
     }
-    drag.current = at
+    const { last: from, isMoving } = drag.current
+    if (!isMoving && Math.hypot(at.x - from.x, at.y - from.y) < dragFrom) {
+      return
+    }
+    setPointer(null)
+    drag.current = { last: at, isMoving: true }
     changeX((range) =>
       shifted(range, (from.x - at.x) / plot.width, sight.x.isLog)
     )
@@ -195,11 +210,24 @@ export function Chart({
           : best,
       null
     )
-  const lit =
-    pointedAt ??
-    (nearest && Math.abs(nearest.top - pointer!.y) < litWithin
-      ? groupOf(nearest.curve)
-      : null)
+  const isNear =
+    nearest !== null && Math.abs(nearest.top - pointer!.y) < litWithin
+  const lit = pointedAt ?? (isNear ? groupOf(nearest.curve) : null)
+  const mark = !isOld && picked && placeOf(picked.point)
+  /** Where a point is on the screen. Null when it is not in sight. */
+  function placeOf({ curve: id, index }: ChartPoint) {
+    const curve = curves.find((c) => c.id === id)
+    const value = curve?.values[index]
+    if (!curve || value == null || !plot) {
+      return null
+    }
+    const { range, isLog } = sight.y[curve.scale]
+    const left = leftOf(x.values[index])
+    const height = isLog && value <= 0 ? -1 : positionOf(value, range, isLog)
+    return isInside(left) && height >= 0 && height <= 1
+      ? { curve, left, top: box.top + (1 - height) * plot.height }
+      : null
+  }
   const cursors = isOld ? undefined : placed
   const moveCursor = (which: 0 | 1, value: number) =>
     onViewChange((current) => {
@@ -221,14 +249,17 @@ export function Chart({
         onPointerDown={(event) => {
           if (event.button === 0) {
             event.currentTarget.setPointerCapture(event.pointerId)
-            drag.current = pointOf(event)
-            setPointer(null)
+            drag.current = { last: pointOf(event), isMoving: false }
           }
         }}
         onPointerMove={onPointerMove}
         onPointerUp={(event) => {
+          const isClick = drag.current !== null && !drag.current.isMoving
           drag.current = null
           setPointer(pointOf(event))
+          if (isClick && isNear && nearest && index !== null) {
+            onPick?.({ curve: nearest.curve.id, index }, nearest.curve)
+          }
         }}
         onPointerCancel={() => (drag.current = null)}
         onPointerLeave={() => setPointer(null)}
@@ -306,6 +337,37 @@ export function Chart({
                   borderColor: nearest.curve.color,
                 }}
               />
+            )}
+            {mark && picked && (
+              <>
+                <div
+                  data-picked
+                  className="pointer-events-none absolute size-3.5 -translate-1/2 rounded-full border-2 border-card ring-2 ring-foreground"
+                  style={{
+                    left: mark.left,
+                    top: mark.top,
+                    backgroundColor: mark.curve.color,
+                  }}
+                />
+                <div
+                  className="absolute z-[6] flex items-center gap-2 rounded-lg bg-popover py-1 pr-1 pl-2.5 text-xs whitespace-nowrap shadow-md ring-1 ring-foreground/20"
+                  style={
+                    mark.left < size.width / 2
+                      ? {
+                          left: mark.left + 14,
+                          top: Math.max(4, mark.top - 44),
+                        }
+                      : {
+                          right: size.width - mark.left + 14,
+                          top: Math.max(4, mark.top - 44),
+                        }
+                  }
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onPointerUp={(event) => event.stopPropagation()}
+                >
+                  {picked.about}
+                </div>
+              </>
             )}
             {cursors?.map((value, which) => (
               <Cursor

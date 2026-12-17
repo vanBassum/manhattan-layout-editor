@@ -10,7 +10,7 @@ import {
 const sweep: SweepData = {
   x: { kind: "trimmer", subject: "RV1", from: 30, to: 90, step: 0.5 },
   traces: { kind: "temperature", from: 0, to: 75, step: 25 },
-  channels: [{ reading: "Ic(Q2)", isAbsolute: true }],
+  isEnabled: true,
 }
 
 const none: SwappedAxis[] = []
@@ -20,7 +20,7 @@ test("after a swap there are enough points for a curve, and few enough traces", 
 
   expect(once.sweep.x).toEqual({ ...sweep.traces, step: 2 })
   expect(once.sweep.traces).toEqual({ ...sweep.x, step: 5 })
-  expect(once.sweep.channels).toBe(sweep.channels)
+  expect(once.sweep.isEnabled).toBe(true)
   expect(stepBeforeSwap(once.sweep.x, once.memory)).toBe(25)
   expect(stepBeforeSwap(once.sweep.traces, once.memory)).toBe(0.5)
 })

@@ -1,5 +1,6 @@
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -275,14 +276,43 @@ test("pointing at a part tells about it and lights up what it is connected to, a
   expect(faded("R2 1k")).toBe(false)
 })
 
-test("a tap on a part tells about it too, and one beside it stops that", async () => {
+test("a click puts a probe on a part that stays, with its value to change, until it is closed", async () => {
   await openMeasured()
+  const probe = (name: string) =>
+    screen.queryByRole("region", { name: `Probe on ${name}` })
 
-  await user.pointer({ keys: "[TouchA]", target: await drawn("R1 10k") })
-  expect(await screen.findByRole("dialog", { name: "R1" })).toBeInTheDocument()
+  await user.click(await drawn("R1 10k"))
+  await user.click(drawing().querySelector("[data-wire] path")!)
+  await user.hover(panel())
+  expect(probe("R1")).toHaveTextContent("Current1 mA")
+  expect(probe("OUT")).toHaveTextContent("Voltage1 V")
 
-  await user.pointer({ keys: "[TouchA]", target: drawing() })
-  await waitFor(() =>
-    expect(screen.queryByRole("dialog", { name: "R1" })).toBeNull()
-  )
+  await change("Value of R1", "21k")
+  await waitFor(() => expect(probe("R1")).toHaveTextContent("Current500 µA"))
+  expect(probe("OUT")).toHaveTextContent("Voltage500 mV")
+
+  // Also after coming back.
+  cleanup()
+  await open()
+  await waitFor(() => expect(probe("R1")).toHaveTextContent("Current500 µA"))
+
+  await user.click(button("Close R1"))
+  expect(probe("R1")).toBeNull()
+  await user.click(drawing().querySelector("[data-wire] path")!)
+  expect(probe("OUT")).toBeNull()
+})
+
+test("a probe is put elsewhere by its bar", async () => {
+  await openMeasured()
+  await user.click(await drawn("R1 10k"))
+  const probe = screen.getByRole("region", { name: "Probe on R1" })
+  const before = parseFloat(probe.style.left)
+  const bar = within(probe).getByText("R1").parentElement!
+
+  fireEvent.pointerDown(bar, { clientX: 100, clientY: 100 })
+  fireEvent.pointerMove(bar, { clientX: 140, clientY: 90 })
+  fireEvent.pointerUp(bar)
+  fireEvent.pointerMove(bar, { clientX: 400, clientY: 400 })
+
+  expect(parseFloat(probe.style.left) - before).toBeCloseTo(40)
 })

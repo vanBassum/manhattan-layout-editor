@@ -5,6 +5,7 @@ import type {
   ChartScale,
 } from "@/chart/types"
 import { colorOf, shadeOf } from "@/chart/palette"
+import type { PickedPoint } from "@/viewer/simulation/sweep/miniCurves"
 import type { Look } from "@/viewer/simulation/sweep/looks"
 import {
   titleOf,
@@ -140,3 +141,19 @@ export const sizesOf = (
     )
     return size || null
   })
+
+/** The place of a curve's trace among the values of the second parameter. 0 when there is no such parameter. */
+export const traceOf = ({ traces }: SweepResult, { row }: ChartCurve) =>
+  traces
+    ? traces.values.findIndex((value) => rowOf(value, traces.unit) === row)
+    : 0
+
+/** Where in the sweep a point is, such as "RV1 41 %, 75 °C". */
+export const describePoint = ({ x, traces }: SweepResult, point: PickedPoint) =>
+  [
+    `${x.name} ${x.values[point.x]} ${x.unit}`,
+    traces &&
+      `${traces.name} ${rowOf(traces.values[point.trace], traces.unit)}`,
+  ]
+    .filter(Boolean)
+    .join(", ")

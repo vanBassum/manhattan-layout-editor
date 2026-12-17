@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 
-import type { Design, DrawingName, WireStretch } from "@/viewer/design"
-import { DrawingArea } from "@/viewer/DrawingArea"
+import type { Design, DrawingName } from "@/viewer/design"
+import { DrawingArea, type Probes } from "@/viewer/DrawingArea"
 import { ErrorBar } from "@/viewer/ErrorBar"
 import { ProjectLayout, VersionMessages } from "@/viewer/ProjectLayout"
 import type { Selected } from "@/viewer/selection"
@@ -13,11 +13,10 @@ interface Props {
   design: Design | undefined
   designError: Error | null
   selected: Selected | null
-  /** What to say about a part that is pointed at. */
-  aboutPart?: (reference: string) => ReactNode
-  /** The stretches of wire that can be pointed at, and what to say about one. */
-  wires?: WireStretch[]
-  aboutWire?: (wire: WireStretch) => ReactNode
+  /** Cards about what is pointed at. */
+  probes?: Probes
+  /** Buttons before the others in the toolbar. */
+  lead?: ReactNode
   /** More messages about the drawing. */
   messages?: ReactNode
   left?: ReactNode
@@ -31,9 +30,8 @@ export function ProjectFrame({
   design,
   designError,
   selected,
-  aboutPart,
-  wires,
-  aboutWire,
+  probes,
+  lead,
   messages,
   left,
   right,
@@ -48,9 +46,8 @@ export function ProjectFrame({
         onSelect={project.select}
         undo={project.undo}
         redo={project.redo}
-        aboutPart={aboutPart}
-        wires={wires}
-        aboutWire={aboutWire}
+        probes={probes}
+        lead={lead}
       >
         <VersionMessages project={project} />
         {messages}

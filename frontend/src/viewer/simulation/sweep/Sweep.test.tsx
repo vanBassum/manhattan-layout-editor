@@ -21,11 +21,9 @@ let user: ReturnType<typeof userEvent.setup>
 beforeEach(() => {
   backend = new FakeBackend()
   user = userEvent.setup()
-  localStorage.setItem("manhattan.analysis.p1", '"sweep"')
 })
 
-/** Nobody set a sweep, so it is the suggestion: IN from 0 to 10 V, with OUT as its channel. */
-async function open() {
+async function openPage() {
   render(
     <AppProviders>
       <MemoryRouter initialEntries={["/projects/p1/simulation"]}>
@@ -33,10 +31,18 @@ async function open() {
       </MemoryRouter>
     </AppProviders>
   )
+  await screen.findByRole("switch", { name: "Sweep" })
+}
+
+/** Nobody set a sweep, so it is the suggestion: IN from 0 to 10 V, with OUT as its channel. */
+async function open() {
+  await openPage()
+  await user.click(sweepSwitch())
   await screen.findByText("11 simulations")
 }
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name })
+const sweepSwitch = () => screen.getByRole("switch", { name: "Sweep" })
 const chart = () => screen.getByRole("group", { name: "Parameter sweep" })
 const isValid = () =>
   screen.findByRole("button", { name: "Measurement: Valid" })
@@ -64,7 +70,7 @@ const pointAt = (part: number) =>
 
 test("a sweep is measured when somebody asks for it, and read at its points", async () => {
   await open()
-  expect(backend.measurements).toEqual([])
+  backend.measurements.length = 0
   expect(screen.getByText("Run the sweep to see its curves.")).toBeVisible()
 
   await run()
@@ -114,18 +120,22 @@ test("the sweep and its channels are saved with the project, like any other chan
       path: "edits",
       body: {
         version: 1,
-        summary: "Sweep IN",
+        summary: "Sweep IN, choose the channels",
         edits: [
           {
             type: "set_sweep",
             sweep: {
               x: { kind: "voltage", subject: "IN", from: 0, to: 5, step: 1 },
               traces: null,
-              channels: [
-                { reading: "OUT", isAbsolute: false },
-                { reading: "I(R1)", isAbsolute: false },
-              ],
+              isEnabled: true,
             },
+          },
+          {
+            type: "set_channels",
+            channels: [
+              { reading: "OUT", isAbsolute: false },
+              { reading: "I(R1)", isAbsolute: false },
+            ],
           },
         ],
       },
@@ -136,6 +146,7 @@ test("the sweep and its channels are saved with the project, like any other chan
 test("another channel needs no new measurement, and what it shows can be without its sign", async () => {
   await open()
   await run()
+  backend.measurements.length = 0
 
   await choose(/^Reading of CH1/, "I(R1)")
   pointAt(1)
@@ -144,7 +155,7 @@ test("another channel needs no new measurement, and what it shows can be without
   pointAt(1)
   expect(screen.getByRole("tooltip")).toHaveTextContent("|I(R1)|909.1 µA")
 
-  expect(backend.measurements).toHaveLength(1)
+  expect(backend.measurements).toHaveLength(0)
   expect(screen.queryByText(old)).toBeNull()
 })
 
@@ -231,7 +242,8 @@ test("two cursors tell the difference, and stay where they were put", async () =
   )
 
   cleanup()
-  await open()
+  await openPage()
+  await screen.findByText("11 simulations")
   await run()
   expect(screen.getByRole("slider", { name: "Cursor A" })).toHaveAttribute(
     "aria-valuetext",
@@ -333,4 +345,89 @@ test("an i beside a setting tells what it is", async () => {
   await user.click(button("Help: Step"))
 
   expect(await screen.findByText(/misses a peak/)).toBeInTheDocument()
+})
+
+const drawing = () => screen.findByRole("group", { name: "Simulation" })
+
+test("the sweep is switched on for a graph and off for the schematic, and keeps how it was set", async () => {
+  await openPage()
+  expect(await drawing()).toBeInTheDocument()
+  expect(button("Graph")).toBeDisabled()
+  expect(screen.queryByRole("button", { name: "Run" })).toBeNull()
+  expect(screen.queryByLabelText("X-axis from")).toBeNull()
+
+  await user.click(sweepSwitch())
+  await change("X-axis to", "5")
+  expect(screen.getByText("Run the sweep to see its curves.")).toBeVisible()
+  expect(button("Graph")).toHaveAttribute("aria-pressed", "true")
+
+  await user.click(sweepSwitch())
+  expect(await drawing()).toBeInTheDocument()
+  expect(screen.queryByText("Set by the sweep")).toBeNull()
+
+  await user.click(sweepSwitch())
+  expect(screen.getByRole("textbox", { name: "X-axis to" })).toHaveValue("5")
+  expect(button("Graph")).toHaveAttribute("aria-pressed", "true")
+})
+
+/** On the curve of OUT, halfway: 5 V on IN gives 454.5 mV. From 0 to 954.5 mV is 536 pixels, up from 550. */
+async function pickHalfway() {
+  const height = 550 - (0.4545 / 0.95455) * 536
+  const at = { clientX: 68 + 356, clientY: height }
+  fireEvent.pointerMove(chart(), at)
+  fireEvent.pointerDown(chart(), { ...at, button: 0 })
+  fireEvent.pointerUp(chart(), at)
+  return screen.findByRole("button", { name: "Show in schematic" })
+}
+
+test("a point of the graph shows in the schematic, and changes nothing on the bench", async () => {
+  await open()
+  await run()
+  backend.measurements.length = 0
+
+  await user.click(await pickHalfway())
+
+  expect(await within(await drawing()).findByText(/^0\.4545/)).toBeVisible()
+  expect(screen.getByText("IN 5 V")).toBeVisible()
+  const { at } = backend.measurements[0]
+  expect(at).toEqual({ x: 5, trace: null, inputs: expect.any(String) })
+  expect(screen.getByLabelText("Voltage of IN")).toHaveValue("11")
+  expect(backend.changes).toEqual([])
+
+  // It is still there in the graph.
+  await user.click(button("Graph"))
+  expect(chart().querySelector("[data-picked]")).not.toBeNull()
+  await user.click(button("Schematic"))
+  await user.click(button("Back to what is set on the bench"))
+  expect(await within(await drawing()).findByText("1 V")).toBeVisible()
+})
+
+test("a point of an old result is let go", async () => {
+  await open()
+  await run()
+  await pickHalfway()
+
+  act(() => backend.setR1("4k"))
+
+  await screen.findByText(old)
+  await user.click(button("Schematic"))
+  expect(await screen.findByText(/With what is set on the bench/)).toBeVisible()
+})
+
+test("a probe has a small graph of the sweep, with the point that is looked at, and only when there is a sweep", async () => {
+  await open()
+  await run()
+  await user.click(await pickHalfway())
+
+  await user.click(await within(await drawing()).findByText("R1 10k"))
+  const probe = () => screen.getByRole("region", { name: "Probe on R1" })
+  const graph = within(probe()).getByRole("img", {
+    name: "|I(R1)| against IN",
+  })
+  expect(graph.querySelector("circle")).not.toBeNull()
+  expect(probe()).toHaveTextContent("0 A – 909.1 µA")
+
+  await user.click(sweepSwitch())
+  expect(await within(probe()).findByText("1 mA")).toBeVisible()
+  expect(within(probe()).queryByRole("img")).toBeNull()
 })

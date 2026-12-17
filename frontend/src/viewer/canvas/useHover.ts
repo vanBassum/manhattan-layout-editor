@@ -19,6 +19,8 @@ export function useHover() {
   const [target, setTarget] = useState<Target | null>(null)
   /** Where the mouse is, also when nothing is told about it. */
   const under = useRef<Target | null>(null)
+  /** Of the mouse or the finger, at the last thing it did. */
+  const position = useRef<ScreenPoint>({ x: 0, y: 0 })
 
   useEffect(() => {
     function onKeyDown({ key }: KeyboardEvent) {
@@ -32,6 +34,7 @@ export function useHover() {
 
   return {
     target,
+    position,
     handlers: {
       onPointerOver(event: PointerEvent) {
         if (event.pointerType === "touch" || event.buttons !== 0) {
@@ -51,6 +54,7 @@ export function useHover() {
       },
       /** Something else starts: a click, or a drag. After a click the card stays away until the mouse comes back. */
       onPointerDown(event: PointerEvent) {
+        position.current = positionOf(event)
         setTarget(event.pointerType === "touch" ? targetOf(event) : null)
       },
     },
@@ -60,22 +64,21 @@ export function useHover() {
 const isSame = (a: Target | null, b: Target | null) =>
   a?.part === b?.part && a?.wire === b?.wire
 
-function targetOf({
-  target,
-  currentTarget,
-  clientX,
-  clientY,
-}: PointerEvent): Target | null {
+function positionOf({ currentTarget, clientX, clientY }: PointerEvent) {
+  const { left, top } = currentTarget.getBoundingClientRect()
+  return { x: clientX - left, y: clientY - top }
+}
+
+function targetOf(event: PointerEvent): Target | null {
   const { part, wire } =
-    (target as Element).closest<SVGElement>("[data-part], [data-wire]")
+    (event.target as Element).closest<SVGElement>("[data-part], [data-wire]")
       ?.dataset ?? {}
   if (part === undefined && wire === undefined) {
     return null
   }
-  const { left, top } = currentTarget.getBoundingClientRect()
   return {
     part: part ?? null,
     wire: wire === undefined ? null : Number(wire),
-    at: { x: clientX - left, y: clientY - top },
+    at: positionOf(event),
   }
 }

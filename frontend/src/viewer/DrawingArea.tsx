@@ -2,7 +2,15 @@ import { useMemo, useRef, type ReactNode } from "react"
 
 import { useStored } from "@/settings/useStored"
 import { DesignCanvas } from "@/viewer/canvas/DesignCanvas"
-import { placeBeside, placeNear } from "@/components/cardPlace"
+import { freePlace, placeBeside, placeNear } from "@/components/cardPlace"
+import {
+  isAbout,
+  type CardSubject,
+  type ChangeCards,
+  type OpenCard,
+} from "@/viewer/canvas/cards"
+import { cardWidth } from "@/viewer/canvas/ProbeCard"
+import { ProbeCards } from "@/viewer/canvas/ProbeCards"
 import { HoverCard } from "@/viewer/canvas/HoverCard"
 import { useHover } from "@/viewer/canvas/useHover"
 import { useView } from "@/viewer/canvas/useView"
@@ -22,14 +30,26 @@ interface Props {
   onSelect: (selection: Selection | null) => void
   undo: Step
   redo: Step
-  /** What to say about a part that is pointed at. Left out: pointing does nothing. */
-  aboutPart?: (reference: string) => ReactNode
-  /** The stretches of wire that can be pointed at, and what to say about one. */
-  wires?: WireStretch[]
-  aboutWire?: (wire: WireStretch) => ReactNode
+  /** Cards about what is pointed at. Left out: pointing does nothing, and a click selects. */
+  probes?: Probes
+  /** Buttons before the others in the toolbar. */
+  lead?: ReactNode
   /** Messages about the drawing. */
   children: ReactNode
 }
+
+export interface Probes {
+  /** The stretches of wire that there are. */
+  wires: WireStretch[]
+  /** What to say about something. In a card that stays open it can have something to set. */
+  about: (subject: CardSubject, isOpen: boolean) => ReactNode
+  /** Those that stay open: a click opens one, and another click closes it. */
+  open: OpenCard[]
+  onChange: ChangeCards
+}
+
+/** About as large as a card gets with a graph in it: it is not there yet to measure. */
+const cardHeight = 290
 
 /** The drawing with its toolbar. Each drawing of each project keeps its own place. */
 export function DrawingArea({
@@ -40,9 +60,8 @@ export function DrawingArea({
   onSelect,
   undo,
   redo,
-  aboutPart,
-  wires,
-  aboutWire,
+  probes,
+  lead,
   children,
 }: Props) {
   const svg = useRef<SVGSVGElement>(null)
@@ -54,7 +73,8 @@ export function DrawingArea({
   const [layers] = useLayers(name)
   const [linesPerMajor] = useGridLines(name)
   const hover = useHover()
-  const hovered = aboutPart
+  const wires = probes?.wires
+  const hovered = probes
     ? design?.parts.find(({ reference }) => reference === hover.target?.part)
     : undefined
   const hoveredWire =
@@ -64,22 +84,67 @@ export function DrawingArea({
   const litWires = useMemo(
     () =>
       (wires ?? []).flatMap(({ parts }, index) =>
-        index === litWire || (litPart && parts.includes(litPart))
-          ? [index]
-          : []
+        index === litWire || (litPart && parts.includes(litPart)) ? [index] : []
       ),
     [wires, litPart, litWire]
   )
   useShortcuts({
     undo: undo.take,
     redo: redo.take,
-    escape: () => onSelect(null),
+    escape: () => !probes && onSelect(null),
     fit: view?.fit,
   })
 
+  const isOpen = (subject: CardSubject) =>
+    probes?.open.some((card) => isAbout(card, subject)) ?? false
+
+  /** Opens a card on what was clicked, or closes the one that there is. */
+  function pick(target: Element) {
+    const { part: reference, wire: index } =
+      target.closest<SVGElement>("[data-part], [data-wire]")?.dataset ?? {}
+    const part = design?.parts.find((p) => p.reference === reference)
+    const wire = index === undefined ? undefined : wires?.[Number(index)]
+    if (!probes || !view || (!part?.area && !wire)) {
+      return
+    }
+    const subject: CardSubject = part
+      ? { kind: "part", part: part.reference }
+      : subjectOfWire(Number(index), wire!)
+    if (isOpen(subject)) {
+      probes.onChange((cards) => cards.filter((c) => !isAbout(c, subject)))
+      return
+    }
+    const card = { width: cardWidth, height: cardHeight }
+    const { x, y, scale } = view.view
+    const inDrawing = (left: number, top: number): [number, number] => [
+      (left - x) / scale,
+      (top - y) / scale,
+    ]
+    const mouse = hover.position.current
+    const beside = part
+      ? placeBeside(onScreen(view.view, part.area!), card, view.size)
+      : placeNear(mouse, card, view.size)
+    const place = freePlace(
+      beside,
+      card,
+      view.size,
+      probes.open.map(({ at: [left, top] }) => ({
+        left: x + left * scale,
+        top: y + top * scale,
+      }))
+    )
+    const from: [number, number] = part
+      ? [part.area![0] + part.area![2] / 2, part.area![1] + part.area![3] / 2]
+      : inDrawing(mouse.x, mouse.y)
+    probes.onChange((cards) => [
+      ...cards,
+      { subject, at: inDrawing(place.left, place.top), from },
+    ])
+  }
+
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 md:order-2">
-      <Toolbar name={name} view={view} undo={undo} redo={redo} />
+      <Toolbar name={name} view={view} undo={undo} redo={redo} lead={lead} />
       <div
         {...hover.handlers}
         className="relative min-h-0 flex-1 overflow-hidden rounded-lg border bg-canvas"
@@ -95,27 +160,48 @@ export function DrawingArea({
           hovered={hovered ?? null}
           litWires={litWires}
           onSelect={onSelect}
+          onPick={probes && pick}
         />
-        {hovered?.area && view && (
-          <HoverCard
-            key={hovered.reference}
-            title={hovered.reference}
-            subtitle={hovered.value || hovered.component}
-            place={(card) =>
-              placeBeside(onScreen(view.view, hovered.area!), card, view.size)
-            }
-          >
-            {aboutPart!(hovered.reference)}
-          </HoverCard>
-        )}
-        {hoveredWire && hover.target && view && (
-          <HoverCard
-            key={hover.target.wire}
-            title={hoveredWire.net ?? "Wire"}
-            place={(card) => placeNear(hover.target!.at, card, view.size)}
-          >
-            {aboutWire?.(hoveredWire)}
-          </HoverCard>
+        {probes &&
+          hovered?.area &&
+          view &&
+          !isOpen({ kind: "part", part: hovered.reference }) && (
+            <HoverCard
+              key={hovered.reference}
+              title={hovered.reference}
+              subtitle={hovered.value || hovered.component}
+              place={(card) =>
+                placeBeside(onScreen(view.view, hovered.area!), card, view.size)
+              }
+            >
+              {probes.about({ kind: "part", part: hovered.reference }, false)}
+            </HoverCard>
+          )}
+        {probes &&
+          hoveredWire &&
+          hover.target &&
+          view &&
+          !isOpen(subjectOfWire(hover.target.wire!, hoveredWire)) && (
+            <HoverCard
+              key={hover.target.wire}
+              title={hoveredWire.net ?? "Wire"}
+              place={(card) => placeNear(hover.target!.at, card, view.size)}
+            >
+              {probes.about(
+                subjectOfWire(hover.target.wire!, hoveredWire),
+                false
+              )}
+            </HoverCard>
+          )}
+        {probes && design && view && (
+          <ProbeCards
+            cards={probes.open}
+            onChange={probes.onChange}
+            design={design}
+            wires={probes.wires}
+            view={view}
+            about={probes.about}
+          />
         )}
         {/* On top of the drawing, so that it stays where it is. */}
         <div className="absolute inset-x-0 top-0 bg-card">{children}</div>
@@ -123,3 +209,9 @@ export function DrawingArea({
     </main>
   )
 }
+
+const subjectOfWire = (wire: number, { net }: WireStretch): CardSubject => ({
+  kind: "wire",
+  wire,
+  net,
+})

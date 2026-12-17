@@ -41,6 +41,8 @@ interface Props {
     csv: (decimal: "." | ",") => void
   } | null
   viewMenu?: ReactNode
+  /** Before the others. */
+  lead?: ReactNode
   tools?: ReactNode
 }
 
@@ -54,6 +56,7 @@ export function ChartToolbar({
   onZoom,
   exports,
   viewMenu,
+  lead,
   tools,
 }: Props) {
   const change = (update: Partial<ChartStyle>) =>
@@ -67,6 +70,12 @@ export function ChartToolbar({
       aria-label="Graph"
       className="no-scrollbar flex shrink-0 items-center overflow-x-auto rounded-lg border bg-card p-1.5 md:gap-0.5"
     >
+      {lead && (
+        <>
+          {lead}
+          <Divider />
+        </>
+      )}
       <ToolButton name="Fit" onClick={onFit}>
         <Maximize />
       </ToolButton>

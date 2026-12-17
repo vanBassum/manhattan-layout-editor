@@ -3,7 +3,7 @@ import { stepOf } from "@/chart/layout"
 
 export type SweepData = Schemas["SweepData"]
 export type SweepAxis = Schemas["SweepAxisData"]
-export type SweepChannel = Schemas["SweepChannelData"]
+export type SweepChannel = Schemas["ChannelData"]
 export type SweepOption = Schemas["SweepOption"]
 export type SweepSetup = Schemas["SweepSetup"]
 export type SweepResult = Schemas["SweepResult"]

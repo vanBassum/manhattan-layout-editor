@@ -17,11 +17,14 @@ export function useSweepSetup(
     queryKey: ["sweep-setup", projectId, version, changes],
     queryFn: ({ signal }) =>
       unwrap(
-        api.POST("/api/projects/{id}/measurements/sweep/setup", {
-          params: { path: { id: projectId } },
-          body: { version: version!, changes },
-          signal,
-        })
+        api.POST(
+          "/api/projects/{id}/measurements/operating-point/sweep/setup",
+          {
+            params: { path: { id: projectId } },
+            body: { version: version!, changes },
+            signal,
+          }
+        )
       ),
     enabled: version !== undefined,
     staleTime: Infinity,
@@ -100,7 +103,7 @@ async function* measure(
   signal: AbortSignal
 ): AsyncGenerator<Schemas["SweepProgress"]> {
   const stream = (await unwrap(
-    api.POST("/api/projects/{id}/measurements/sweep", {
+    api.POST("/api/projects/{id}/measurements/operating-point/sweep", {
       params: { path: { id } },
       body,
       signal,

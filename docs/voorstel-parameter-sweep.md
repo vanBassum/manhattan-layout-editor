@@ -2,7 +2,7 @@
 
 Het tweede meetinstrument herhaalt het DC-werkpunt terwijl één of twee parameters veranderen. Dit voorstel beschrijft de meting, de grafiek die latere instrumenten ook gebruiken, en wat we bewust nog niet bouwen.
 
-**Status:** goedgekeurd en gebouwd op 17 december 2026. Onderaan staat wat er [besloten](#besloten) is en [wat anders werd](#wat-anders-werd-bij-het-bouwen). Hoe het in elkaar zit, staat in [architectuur.md](architectuur.md#de-parameter-sweep).
+**Status:** goedgekeurd en gebouwd op 17 december 2026. Onderaan staat wat er [besloten](#besloten) is en [wat anders werd](#wat-anders-werd-bij-het-bouwen). Later die dag werd de sweep een [uitbreiding van elke analyse](voorstel-analyse-en-sweep.md), en kwamen de kanalen los. Hoe het nu in elkaar zit, staat in [architectuur.md](architectuur.md#analyse-sweep-en-weergave).
 
 ## Het voorstel in het kort
 

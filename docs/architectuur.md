@@ -158,7 +158,7 @@ flowchart LR
 | Oude versie terugzetten | Nieuwe versie met die inhoud, dus ook weer ongedaan te maken |
 | Project verwijderen | Het gaat in de prullenbak, met alle versies |
 
-In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 3 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
+In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 4 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
 
 ## De MCP-server
 
@@ -215,25 +215,35 @@ flowchart LR
 - **Het schema is het meetinstrument.** Er is geen lijst met meetwaarden ernaast. Spanning en stroom staan in het schema; de rest komt bij het aanwijzen van een onderdeel of een draad.
 - **Een meetwaarde wordt op het scherm nooit groter dan 13 pixels**, dus bij inzoomen komt er ruimte vrij. [`ReadingsDrawing`](../backend/src/Manhattan.Application/Drawings/ReadingsDrawing.cs) zoekt voor elke waarde de grootste maat waarop ze niets bedekt (`FitsUpTo`). Wie tekent, laat haar weg zolang ze groter zou zijn.
 - **Stroom en spanning staan bij de pijlen op de draden.** Elke pijl heeft zijn stroom, en elk net heeft één spanning. Is daarvoor bij geen pijl plek, dan staat ze bij een andere draad van dat net. Bij ruimtegebrek verdwijnt de stroom aan de tweede kant van een weerstand het eerst, want die is gelijk aan de eerste.
-- **Een draad is verdeeld in traces** ([`MeasuredTrace`](../backend/src/Manhattan.Application/Simulation/MeasuredTrace.cs)): stukken zonder aftakking, met overal dezelfde stroom. Aanwijzen gaat per trace, niet per net.
+- **Een draad is verdeeld in stukken zonder aftakking** ([`MeasuredStretch`](../backend/src/Manhattan.Application/Simulation/MeasuredStretch.cs)), met overal dezelfde stroom. Aanwijzen gaat per stuk, niet per net. Een *trace* is iets anders: een curve in een grafiek.
 - **De pijlen op de draden volgen uit de stromen van de pinnen.** [`WireCurrents`](../backend/src/Manhattan.Domain/Simulation/WireCurrents.cs) telt per draadstuk op wat er doorheen moet. Waar dat niet vastligt, zoals in een lus van draden, komt geen pijl.
 - **Elke meetwaarde heeft een vaste naam**, zoals `Ic(Q2)`, `I(R12)` of `VOUT` ([`MeasuredThing`](../backend/src/Manhattan.Application/Simulation/MeasuredThing.cs)). De details in de viewer gebruiken die vorm, dus ze weten niets van soorten onderdelen.
 - **Elk antwoord wordt op één plek beoordeeld**: [`Measurement`](../backend/src/Manhattan.Application/Simulation/Measurement.cs). Alle instrumenten gebruiken die.
-- **Een nieuw instrument** is een klasse naast [`OperatingPoint`](../backend/src/Manhattan.Application/Simulation/OperatingPoint.cs) en [`ParameterSweep`](../backend/src/Manhattan.Application/Simulation/ParameterSweep.cs), met een endpoint en een MCP-tool. In de viewer is het een regel in [`analysis.ts`](../frontend/src/viewer/simulation/analysis.ts) en een pagina.
+- **Een nieuwe analyse** is een klasse naast [`OperatingPoint`](../backend/src/Manhattan.Application/Simulation/OperatingPoint.cs), met een endpoint en een MCP-tool, en een regel in [`analysis.ts`](../frontend/src/viewer/simulation/analysis.ts).
 
-### De Parameter Sweep
+### Analyse, sweep en weergave
 
-Een sweep is het werkpunt, steeds opnieuw, terwijl één of twee parameters veranderen. Het waarom staat in [het voorstel](voorstel-parameter-sweep.md).
+Dit zijn drie losse dingen. Het waarom staat in [het voorstel](voorstel-analyse-en-sweep.md).
+
+| | Zegt | Waar |
+|---|---|---|
+| Analyse | Wat we berekenen | `OperatingPoint` |
+| Sweep | Wat er verandert terwijl we dat herhalen; kan bij elke analyse, en kan uit | `Sweep`, `SweepRunner` |
+| Weergave | Hoe we het bekijken: Schematic of Graph, en met welke kanalen | De viewer, en `Bench.Channels` |
 
 ```mermaid
 flowchart LR
-  sweep["Sweep<br/>in de meetopstelling"] --> points["een Design<br/>per punt"]
-  points -- "200 tegelijk" --> engine["NgspiceEngine"]
-  engine --> judge["Measurement<br/>per punt"]
-  judge --> table["SweepResult<br/>kolom per meetwaarde"]
+  sweep["Sweep<br/>in de meetopstelling"] --> runner["SweepRunner<br/>een Design per punt"]
+  runner -- "200 tegelijk" --> analysis["IPointAnalysis<br/>nu: OperatingPoint"]
+  analysis --> runner
+  runner --> table["SweepResult<br/>kolom per meetwaarde"]
 ```
 
-- **[`Sweep`](../backend/src/Manhattan.Domain/Simulation/Sweep.cs) hoort bij de meetopstelling** en verandert met `set_sweep`. Undo, Save en conflicten werken dus vanzelf. Hij weet niet wat er per punt gemeten wordt.
+- **[`SweepRunner`](../backend/src/Manhattan.Application/Simulation/SweepRunner.cs) kent de analyse niet.** Hij loopt de punten langs, meldt de voortgang en vult de tabel. [`IPointAnalysis`](../backend/src/Manhattan.Application/Simulation/IPointAnalysis.cs) geeft één waarde per meetwaarde. Een analyse met een eigen as, zoals frequentie, past daar nog niet in.
+- **X-axis en Traces zijn rollen in de grafiek.** Bij het werkpunt komen ze allebei van de sweep. Een analyse met een eigen as levert straks zelf de x-as.
+- **Eén punt van een sweep bekijken** is dat punt opnieuw meten (`SweepPoint`). Het verzoek noemt de `inputs` van het resultaat. Zijn die niet meer gelijk, dan wordt het geweigerd. Een test bewaakt dat alle waarden exact die van de sweep zijn. De meetopstelling verandert er niet van.
+
+- **[`Sweep`](../backend/src/Manhattan.Domain/Simulation/Sweep.cs) hoort bij de meetopstelling** en verandert met `set_sweep`; de kanalen met `set_channels`. Undo, Save en conflicten werken dus vanzelf. Uitzetten bewaart hoe hij stond.
 - **Een punt is het ontwerp met een andere waarde**, gezet met dezelfde methodes als een gewone wijziging. Wat niet mag, wordt vooraf geweigerd. Het ontwerp zelf verandert nooit.
 - **Een punt zonder betrouwbaar antwoord is `null`** in elke kolom, met de reden in `failed`. De grafiek heeft daar een gat.
 - **Het antwoord is een stream**: eerst hoever hij is, en bij de laatste melding het resultaat. Verbreken stopt de meting. Na 60 seconden stopt hij zelf, met wat er dan is.
@@ -326,10 +336,10 @@ flowchart LR
 | [src/settings](../frontend/src/settings) | De instellingenpagina, en wat deze browser onthoudt |
 | [src/drafts](../frontend/src/drafts) | Wat niet bewaard is: de opslag in de browser, undo, Save en kiezen bij een conflict |
 | [src/viewer](../frontend/src/viewer) | Eén project: ophalen, selecteren en wijzigen. `useProject` en `ProjectFrame` zijn wat alle weergaven delen; `ProjectPage` is het schema of de print. |
-| [src/viewer/simulation](../frontend/src/viewer/simulation) | De weergave Simulation, met de meetopstelling rechts. `SimulationPage` kiest het instrument. |
+| [src/viewer/simulation](../frontend/src/viewer/simulation) | De weergave Simulation. `SimulationPage` heeft één rechterkolom voor Schematic en Graph. |
 | [src/viewer/canvas](../frontend/src/viewer/canvas) | De tekening met raster en linialen, zoomen, schuiven en aanklikken |
 | [src/viewer/panel](../frontend/src/viewer/panel) | De panelen naast de tekening: onderdelen links, eigenschappen, controles en geschiedenis rechts |
-| [src/viewer/simulation/sweep](../frontend/src/viewer/simulation/sweep) | De Parameter Sweep: instellingen, traces en kanalen. `curves.ts` maakt van een resultaat wat de grafiek toont. |
+| [src/viewer/simulation/sweep](../frontend/src/viewer/simulation/sweep) | De sweep: instellingen, traces en kanalen. `curves.ts` maakt van een resultaat wat de grafiek toont. |
 | [src/chart](../frontend/src/chart) | De grafiek voor alle analyses: assen, zoomen, aflezen en cursors. Ze weet niet waar de curves over gaan. |
 | [src/components](../frontend/src/components) | Bouwstenen, met die van shadcn/ui in `ui` |
 
@@ -341,7 +351,7 @@ flowchart LR
 - **De browser onthoudt** via `useStored` (localStorage) hoe je kijkt: open tabs, thema, breedte van de panelen en lagen. De selectie per project, zoom en positie ook per weergave. Het staat niet in de backend, want het zegt niets over het ontwerp.
 - **De positie is een punt van de tekening** dat in het midden ligt, met de schaal. Zo klopt ze ook in een venster van een andere grootte. Zolang je niet zelf zoomt of schuift, blijft alles in beeld.
 - **Een tekening en een meting horen bij een versie en wat daarop niet bewaard is.** Dat samen is de sleutel van de query, dus een antwoord dat te laat komt, raakt nooit op het scherm. Tot een nieuwe meting er is, staat er geen getal, ook geen oud.
-- **Een weergave die iets over een onderdeel te zeggen heeft**, geeft `aboutPart` mee. De tekening regelt dan zelf het aanwijzen, oplichten en de plaats van het kaartje.
+- **Een weergave die iets over een onderdeel of draad te zeggen heeft**, geeft `probes` mee. De tekening regelt dan zelf het aanwijzen, oplichten en de plaats van het kaartje. Klikken selecteert dan niet, maar laat het kaartje open staan, als een meetprobe. De browser onthoudt ze.
 - **Elke keuzelijst is een [`SelectMenu`](../frontend/src/components/SelectMenu.tsx)**, zodat je er altijd in kunt zoeken door te typen. Alleen een menu met acties, zoals Export, is een `DropdownMenu`.
 - **Zet iets anders een instelling**, zoals de sweep, dan komt er een [`Overridden`](../frontend/src/components/Overridden.tsx) omheen. Die legt over het veld waardoor het komt. De eigen waarde blijft staan.
 - **Uitleg bij een instelling** is een `Help` in [`help.tsx`](../frontend/src/viewer/simulation/help.tsx): één of twee zinnen, met eventueel een figuur. `Field` en `PanelSection` zetten er een `i` voor neer.

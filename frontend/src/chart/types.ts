@@ -52,6 +52,13 @@ export interface ChartMark {
   text: string
 }
 
+/** A point of a curve. */
+export interface ChartPoint {
+  /** The id of the curve. */
+  curve: string
+  index: number
+}
+
 /** What somebody looks at. What is left out is chosen so that everything is in sight. */
 export interface ChartView {
   x?: Range

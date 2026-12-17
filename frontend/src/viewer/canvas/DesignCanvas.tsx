@@ -24,6 +24,8 @@ interface Props {
   /** The stretches of wire that light up, by their place in the list. */
   litWires: number[]
   onSelect: (selection: Selection | null) => void
+  /** In place of selecting something. */
+  onPick?: (target: Element) => void
 }
 
 /** Larger is not easier to read, and leaves less room for the others. */
@@ -47,11 +49,12 @@ export function DesignCanvas({
   hovered,
   litWires,
   onSelect,
+  onPick,
 }: Props) {
   const gestures = useGestures(
     svg,
     (update) => view?.move(update),
-    (target) => onSelect(selectionAt(target))
+    (target) => (onPick ? onPick(target) : onSelect(selectionAt(target)))
   )
   const grid = viewOfLayer(layers, "grid")
   const bodyText = isSolid(viewOfLayer(layers, "components"))

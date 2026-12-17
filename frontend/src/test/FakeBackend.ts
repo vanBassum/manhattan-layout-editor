@@ -10,6 +10,7 @@ interface Bench {
   percent: number | null
   temperature: number
   sweep: Schemas["SweepData"] | null
+  channels: Schemas["ChannelData"][] | null
 }
 
 interface Project {
@@ -42,7 +43,7 @@ export class FakeBackend {
   refusal: string | null = null
   isSignedIn = true
   /** The version and the unsaved changes of every measurement that was asked for. */
-  readonly measurements: Schemas["DraftRequest"][] = []
+  readonly measurements: Schemas["OperatingPointRequest"][] = []
   /** The points of a sweep that have no answer. */
   failedPoints: number[] = []
   /** Why the simulator has no answer. */
@@ -59,7 +60,13 @@ export class FakeBackend {
       parent: null,
       summary: "Draw it",
       values: values("10k"),
-      bench: { sources: { IN: 11 }, percent: 80, temperature: 25, sweep: null },
+      bench: {
+        sources: { IN: 11 },
+        percent: 80,
+        temperature: 25,
+        sweep: null,
+        channels: null,
+      },
     },
   ]
   private current = 1
@@ -180,10 +187,10 @@ export class FakeBackend {
     if (path === "measurements/operating-point") {
       return this.measure(await request.json())
     }
-    if (path === "measurements/sweep/setup") {
+    if (path === "measurements/operating-point/sweep/setup") {
       return Response.json(sweepSetup(this.withChanges(await request.json())))
     }
-    if (path === "measurements/sweep") {
+    if (path === "measurements/operating-point/sweep") {
       return this.sweep(await request.json())
     }
     if (path.startsWith("draft")) {
@@ -343,9 +350,16 @@ export class FakeBackend {
     return Response.json(statusOf(this.design))
   }
 
-  private async measure(request: Schemas["DraftRequest"]): Promise<Response> {
+  private async measure(
+    request: Schemas["OperatingPointRequest"]
+  ): Promise<Response> {
     this.measurements.push(request)
-    const answer = measured(this.withChanges(request), this.simulatorProblem)
+    const shown = this.withChanges(request)
+    // A point of a sweep is measured with another voltage on IN.
+    const bench = request.at
+      ? { ...shown.bench, sources: { IN: request.at.x } }
+      : shown.bench
+    const answer = measured({ ...shown, bench }, this.simulatorProblem)
     await new Promise<void>((resolve) =>
       this.held ? this.held.push(resolve) : resolve()
     )
@@ -417,6 +431,8 @@ function edited(circuit: Circuit, edit: Schemas["CircuitEdit"]): Circuit {
     }
     case "set_sweep":
       return { values, bench: { ...bench, sweep: edit.sweep } }
+    case "set_channels":
+      return { values, bench: { ...bench, channels: edit.channels } }
     case "set_model":
       return circuit
   }
@@ -439,6 +455,8 @@ function settingOf(
         : "no source"
     case "set_sweep":
       return JSON.stringify(bench.sweep)
+    case "set_channels":
+      return JSON.stringify(bench.channels)
     case "set_model":
       return ""
   }
@@ -508,6 +526,7 @@ function measured(
       missing,
       freeNets: ["IN", "OUT"].filter((net) => !(net in bench.sources)),
       sweep: bench.sweep,
+      channels: bench.channels,
     },
     things: isValid
       ? [
@@ -573,7 +592,7 @@ const reading = (
 const suggested: Schemas["SweepData"] = {
   x: { kind: "voltage", subject: "IN", from: 0, to: 10, step: 1 },
   traces: null,
-  channels: [{ reading: "OUT", isAbsolute: false }],
+  isEnabled: false,
 }
 
 const namesOfKinds = {
@@ -604,6 +623,7 @@ function sweepSetup(version: Version): Schemas["SweepSetup"] {
     sweep,
     problem,
     missing: [],
+    channels: version.bench.channels ?? [{ reading: "OUT", isAbsolute: false }],
     inputs: inputsOf(version, sweep),
     x: problem ? null : valuesOf(sweep.x),
     traces: problem || !sweep.traces ? null : valuesOf(sweep.traces),

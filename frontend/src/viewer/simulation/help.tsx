@@ -55,3 +55,8 @@ export const rangeHelp = {
     facts: [["At most", "5000 points in all"]],
   },
 } satisfies Record<"from" | "to" | "step", Help>
+
+export const sweepHelp: Help = {
+  title: "Sweep",
+  text: "Does the analysis again and again while one or two values change. Without it there is one measurement, of what is set below. Switching it off keeps these settings.",
+}

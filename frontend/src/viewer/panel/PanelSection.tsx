@@ -15,7 +15,8 @@ interface Props {
   /** A button in its heading, also there when it is closed. */
   action?: ReactNode
   isOpenAtFirst?: boolean
-  children: ReactNode
+  /** When there is nothing in it, it cannot be opened. */
+  children?: ReactNode
 }
 
 /** A part of a panel that can be closed. */
@@ -29,16 +30,19 @@ export function PanelSection({
   children,
 }: Props) {
   const [isOpen, changeIsOpen] = useStored(`section.${id}`, isOpenAtFirst)
+  const isEmpty =
+    children === undefined || children === null || children === false
   return (
     <Collapsible.Root
-      open={isOpen}
+      open={isOpen && !isEmpty}
+      disabled={isEmpty}
       onOpenChange={(open) => changeIsOpen(() => open)}
       render={<section aria-label={title} />}
       className="border-b text-[13px]"
     >
       <h3 className="flex items-center">
         <Collapsible.Trigger className="group flex min-h-9 min-w-0 flex-1 items-center gap-1 px-3 text-left font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset">
-          <ChevronDown className="size-3.5 shrink-0 -rotate-90 text-muted-foreground group-data-panel-open:rotate-0" />
+          <ChevronDown className="size-3.5 shrink-0 -rotate-90 text-muted-foreground group-data-panel-open:rotate-0 group-data-disabled:invisible" />
           <span className="flex-1">{title}</span>
           {badge}
         </Collapsible.Trigger>

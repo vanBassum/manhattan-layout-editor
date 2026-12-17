@@ -14,20 +14,23 @@ export type OperatingPoint = Schemas["DrawnOperatingPoint"]
 export function useOperatingPoint(
   projectId: string,
   version: number | undefined,
-  changes: Change[]
+  changes: Change[],
+  /** A point of a sweep to look at, in place of what is on the bench. */
+  at: Schemas["SweepPoint"] | null,
+  isEnabled: boolean
 ) {
   const api = useApi()
   return useQuery({
-    queryKey: ["operating-point", projectId, version, changes],
+    queryKey: ["operating-point", projectId, version, changes, at],
     queryFn: ({ signal }) =>
       unwrap(
         api.POST("/api/projects/{id}/measurements/operating-point", {
           params: { path: { id: projectId } },
-          body: { version: version!, changes },
+          body: { version: version!, changes, at },
           signal,
         })
       ),
-    enabled: version !== undefined,
+    enabled: isEnabled && version !== undefined,
     // The same circuit gives the same answer. Only a simulator that gave none may do better the next time.
     staleTime: ({ state }) =>
       state.data?.measurement.status === "invalid" ? 0 : Infinity,

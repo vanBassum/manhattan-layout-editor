@@ -64,3 +64,48 @@ export function placeBeside(part: ScreenBox, card: Size, space: Size) {
     ),
   }
 }
+
+/**
+ * The wanted place, or else the closest one where the card covers none of the others. Without any it gets the wanted one
+ * all the same: it can be moved.
+ */
+export function freePlace(
+  wanted: { left: number; top: number },
+  card: Size,
+  space: Size,
+  others: { left: number; top: number }[]
+) {
+  const isFree = ({ left, top }: typeof wanted) =>
+    others.every(
+      (other) =>
+        Math.abs(other.left - left) >= card.width + gap / 2 ||
+        Math.abs(other.top - top) >= card.height + gap / 2
+    )
+  // Right beside the others, and at the edges of the drawing.
+  const lefts = [
+    wanted.left,
+    gap,
+    space.width - card.width - gap,
+    ...others.flatMap(({ left }) => [
+      left - card.width - gap,
+      left + card.width + gap,
+    ]),
+  ].filter((left) => left >= gap && left + card.width + gap <= space.width)
+  const tops = [
+    wanted.top,
+    gap,
+    space.height - card.height - gap,
+    ...others.flatMap(({ top }) => [
+      top - card.height - gap,
+      top + card.height + gap,
+    ]),
+  ].filter((top) => top >= gap && top + card.height + gap <= space.height)
+  const distance = ({ left, top }: typeof wanted) =>
+    Math.hypot(left - wanted.left, top - wanted.top)
+  return isFree(wanted)
+    ? wanted
+    : (lefts
+        .flatMap((left) => tops.map((top) => ({ left, top })))
+        .filter(isFree)
+        .sort((a, b) => distance(a) - distance(b))[0] ?? wanted)
+}

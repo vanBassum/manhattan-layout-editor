@@ -1,12 +1,9 @@
-import type { ReactNode } from "react"
-
-import { Choice } from "@/drafts/Choice"
 import type { ProjectDraft } from "@/drafts/useDraft"
 import type { DesignPart, DesignPin } from "@/viewer/design"
 import { Field } from "@/viewer/panel/Field"
 import { KindBadge } from "@/viewer/panel/KindBadge"
 import { ListButton } from "@/viewer/panel/ListButton"
-import { ValueField } from "@/components/ValueField"
+import { PartValue } from "@/viewer/panel/PartValue"
 import type { Selection } from "@/viewer/selection"
 
 interface Props {
@@ -18,26 +15,10 @@ interface Props {
   version: number
   /** Null when nothing can be changed. */
   draft: ProjectDraft | null
-  children?: ReactNode
-  noteOf?: (net: string) => ReactNode
 }
 
-export function PartDetails({
-  part,
-  pin,
-  onSelect,
-  version,
-  draft,
-  children,
-  noteOf,
-}: Props) {
+export function PartDetails({ part, pin, onSelect, version, draft }: Props) {
   const { reference, component, footprint, placement, pins } = part
-  const pending = draft?.pendingOf({
-    type: "set_value",
-    reference,
-    value: part.value,
-  })
-  const edit = pending?.change.edit
   return (
     <>
       <div className="flex items-center gap-2.5 pb-2">
@@ -51,17 +32,7 @@ export function PartDetails({
         </div>
       </div>
       <Field name="Value">
-        <ValueField
-          label={`Value of ${reference}`}
-          value={edit?.type === "set_value" ? edit.value : part.value}
-          isUnsaved={edit !== undefined}
-          onSet={
-            draft &&
-            ((value) =>
-              draft.set(version, { type: "set_value", reference, value }))
-          }
-        />
-        <Choice pending={pending} draft={draft} />
+        <PartValue part={part} version={version} draft={draft} />
       </Field>
       {footprint && <Field name="Footprint">{footprint}</Field>}
       {placement && (
@@ -72,13 +43,11 @@ export function PartDetails({
           <Field name="Rotation">{placement.rotation}°</Field>
         </>
       )}
-      {children}
       <table className="mt-2 w-full table-fixed">
         <thead className="text-left text-[11px] text-muted-foreground">
           <tr>
             <th className="pl-1.5 font-normal">Pin</th>
             <th className="pl-1.5 font-normal">Net</th>
-            {noteOf && <th className="pr-1 text-right font-normal">Voltage</th>}
           </tr>
         </thead>
         <tbody>
@@ -102,11 +71,6 @@ export function PartDetails({
                   <span className="truncate">{p.net ?? "–"}</span>
                 </ListButton>
               </td>
-              {noteOf && (
-                <td className="pr-1 text-right">
-                  {p.net !== null && noteOf(p.net)}
-                </td>
-              )}
             </tr>
           ))}
         </tbody>
