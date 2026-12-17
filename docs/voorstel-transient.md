@@ -313,11 +313,11 @@ Na fase 4 is het instrument bruikbaar. Fase 8 en 9 kunnen wachten als je eerst a
 
 | Voorstel | Gebouwd | Waarom |
 |---|---|---|
-| Automatische stap zonder grens | Hoogstens 50.000 stappen; kleiner kan met de hand | Een korte flank in een lange meting kostte anders ongevraagd minuten |
+| Automatische stap zonder grens | Hoogstens 50.000 stappen; kleiner kan met de hand | Een korte flank in een lange meting vroeg anders ongevraagd veel rekentijd |
 | `/transient/detail` | Een `window` in het verzoek aan `/transient` | Het is dezelfde meting, met dezelfde controles |
 | CSV van de backend | De browser schrijft hem, met alle stappen uit de backend | Alle grafieken delen zo één CSV |
 | Fase 7 en 8 apart | Eén endpoint, `/transient/point` | Eén moment is een film met het gekozen beeld |
-| Elke wisseling telt als numerieke oscillatie | Pas vanaf 0,1% van de uitslag | Kleiner is niet te zien, en gaf overal meldingen |
+| Elke wisseling telt als numerieke oscillatie | Pas vanaf 0,1% van de uitslag | Kleiner is in een grafiek niet te zien |
 | Binnen een piekstroom alleen bij pulsen binnen de voorwaarden | Ook als de stroom onder de continue limiet blijft | Dan is er geen puls om te beoordelen |
 
 **Online zetten gaat in twee stappen**: eerst alleen de commit die formaat 8 leest (`417af42`), daarna de rest. Anders kan een vorige versie de nieuwe ontwerpen niet lezen.
