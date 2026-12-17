@@ -247,7 +247,7 @@ export class FakeBackend {
     if (problem) {
       return refuse(400, problem)
     }
-    const result = acResult(shown, this.failedTraces)
+    const result = acResult(shown, this.failedTraces, request.cutoff ?? null)
     const traces = result.traces?.values.length ?? 1
     return this.stream(result.frequencies.length * traces, result)
   }
@@ -883,7 +883,11 @@ const frequenciesOf = ({ from, to, points }: Schemas["AcData"]) =>
   )
 
 /** A low-pass at 1 kHz, whatever it is a ratio of. The gain falls 1 dB for every degree. */
-function acResult(version: Version, failed: number[]): Schemas["AcResult"] {
+function acResult(
+  version: Version,
+  failed: number[],
+  cutoff: Schemas["CutoffReference"] | null
+): Schemas["AcResult"] {
   const { ac, channels, inputs, traces } = acSetup(version)
   const frequencies = frequenciesOf(ac)
   const ratios = new Map(
@@ -910,6 +914,7 @@ function acResult(version: Version, failed: number[]): Schemas["AcResult"] {
             unwrappedPhase: null,
             groupDelay: null,
             cutoff: null,
+            cutoffProblem: null,
             warnings: [],
           }
         }
@@ -927,14 +932,29 @@ function acResult(version: Version, failed: number[]): Schemas["AcResult"] {
           groupDelay: frequencies.map(
             (hertz) => 1 / (2000 * Math.PI) / (1 + (hertz / 1000) ** 2)
           ),
-          cutoff: null,
+          cutoff: cutoff && cutoffFrom(cutoff.hertz ?? frequencies[0], degrees),
+          cutoffProblem: null,
           warnings: [],
         }
       }),
     })),
     failed: failed.map((trace) => ({ trace, reason: "It does not add up." })),
     notes: [],
+    cutoff,
     method: null,
+  }
+}
+
+/** Of the low-pass, with the gain at a frequency as the reference. */
+function cutoffFrom(hertz: number, less: number): Schemas["Cutoff"] {
+  const power = 1 + (hertz / 1000) ** 2
+  const gain = -10 * Math.log10(power) - less
+  return {
+    gain,
+    hertz,
+    level: gain - 10 * Math.log10(2),
+    points: [1000 * Math.sqrt(2 * power - 1)],
+    notes: [`No −3 dB point below ${hertz} Hz.`],
   }
 }
 

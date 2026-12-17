@@ -3,6 +3,7 @@ import { expect, test } from "vitest"
 import {
   chartOfChannels,
   isWaiting,
+  rowOf,
   unitsWithAxis,
   type MeasuredChannel,
 } from "@/viewer/simulation/channels/channelChart"
@@ -84,4 +85,9 @@ test("an axis has the colour of its channel as long as it is of one", () => {
     chart(channel("a", "V"), channel("b", "V"), channel("c", "V")).scales[0]
       .color
   ).toBeUndefined()
+})
+
+test("a trace is called as people write its value", () => {
+  expect(rowOf(0.0000022, "F")).toBe("2.2 µF")
+  expect(rowOf(75, "°C")).toBe("75 °C")
 })

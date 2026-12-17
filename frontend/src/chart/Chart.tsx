@@ -9,6 +9,7 @@ import {
 } from "react"
 
 import { AxisMenu, xAxis } from "@/chart/AxisMenu"
+import { Callouts } from "@/chart/Callouts"
 import {
   groupOf,
   type ChartCurve,
@@ -350,6 +351,16 @@ export function Chart({
                   }}
                 />
               ))}
+            {data.callouts && (
+              <Callouts
+                callouts={data.callouts}
+                curves={curves}
+                sight={sight}
+                box={box}
+                plot={plot}
+                lit={lit}
+              />
+            )}
             {index !== null && shown && (
               <div
                 className="pointer-events-none absolute w-px bg-muted-foreground/60"

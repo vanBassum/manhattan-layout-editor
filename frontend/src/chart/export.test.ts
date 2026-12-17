@@ -57,3 +57,24 @@ test("a picture is one that any program can read, with what is in sight", () => 
   expect(svg).not.toMatch(/stroke="#112233"[^>]*d="[^"]*L/)
   expect(svg).not.toContain("NaN")
 })
+
+test("what has a name on the screen has it in the picture too", () => {
+  const named: ChartData = {
+    ...data,
+    callouts: [
+      { curve: "1", y: 0.002, text: "0 dB" },
+      { curve: "1", x: 30, y: 0.001, text: "−3 dB" },
+      { curve: "1", x: 400, y: 0.001, text: "Out of sight" },
+      { curve: "2", y: 0.001, text: "Of a curve that is hidden" },
+    ],
+  }
+  const svg = svgOf(named, sightOf(named, {}, style), {
+    title: "",
+    hasGrid: false,
+  })
+
+  expect(svg).toContain(">0 dB<")
+  expect(svg).toContain(">−3 dB<")
+  expect(svg).not.toContain("Out of sight")
+  expect(svg).not.toContain("hidden")
+})

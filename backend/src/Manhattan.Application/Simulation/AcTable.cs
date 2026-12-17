@@ -61,6 +61,7 @@ internal sealed class AcTable(PreparedAc prepared, CutoffReference? cutoff)
         ],
         _failed,
         _notes,
+        cutoff,
         _method);
 
     /// <summary>The result with only what the channels look at, for who reads all numbers.</summary>
@@ -104,7 +105,8 @@ internal sealed class AcTable(PreparedAc prepared, CutoffReference? cutoff)
             Short(response.UnwrappedPhase),
             Short(response.GroupDelay),
             found,
-            [.. new[] { response.LargestTurn?.Warning, problem }.OfType<string>()]);
+            problem,
+            response.LargestTurn?.Warning is { } warning ? [warning] : []);
     }
 
     private static double?[] Short(double?[] values) =>

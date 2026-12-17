@@ -50,6 +50,7 @@ export interface ChartData {
   scales: ChartScale[]
   curves: ChartCurve[]
   marks: ChartMark[]
+  callouts?: ChartCallout[]
 }
 
 /** Something to know about a value of x, or about all of them up to another one. */
@@ -59,6 +60,15 @@ export interface ChartMark {
   text: string
   /** Nothing is wrong with the curves there. */
   isWarning?: boolean
+}
+
+/** A place on a curve that has a name, also between two of its values. Without x it is a level that goes all along. */
+export interface ChartCallout {
+  /** The id of the curve. */
+  curve: string
+  x?: number
+  y: number
+  text: string
 }
 
 /** A point of a curve. */

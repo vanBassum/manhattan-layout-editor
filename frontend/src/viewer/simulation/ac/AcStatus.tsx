@@ -9,7 +9,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { Field } from "@/viewer/panel/Field"
-import type { AcResult } from "@/viewer/simulation/ac/ac"
+import type { AcChannel, AcResult } from "@/viewer/simulation/ac/ac"
 import { notesOf } from "@/viewer/simulation/ac/acCurves"
 
 /** Whether all traces can be trusted, and how that was found out. */
@@ -78,8 +78,15 @@ export function AcStatus({
 const maxNotes = 4
 
 /** What to know before reading the curves. */
-export function AcNotes({ result }: { result: AcResult }) {
-  const notes = notesOf(result)
+export function AcNotes({
+  result,
+  gains,
+}: {
+  result: AcResult
+  /** The channels that show their −3 dB points. */
+  gains: AcChannel[]
+}) {
+  const notes = notesOf(result, gains)
   return notes.length === 0 ? null : (
     <ul
       aria-label="Notes"

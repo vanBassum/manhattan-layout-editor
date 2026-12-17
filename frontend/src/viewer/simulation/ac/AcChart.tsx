@@ -9,6 +9,7 @@ import { VersionMessages } from "@/viewer/ProjectLayout"
 import { keyOf, titleOf, unitOf } from "@/viewer/simulation/ac/ac"
 import { AcChannels } from "@/viewer/simulation/ac/AcChannels"
 import { chartOf, sizesOf } from "@/viewer/simulation/ac/acCurves"
+import { CutoffMenu } from "@/viewer/simulation/ac/CutoffMenu"
 import { AcNotes } from "@/viewer/simulation/ac/AcStatus"
 import type { AcState } from "@/viewer/simulation/ac/useAcState"
 import {
@@ -35,7 +36,7 @@ const bode: Partial<ChartStyle> = { isLogX: true }
 /** The frequency response as a Bode plot, with its channels. How those look is remembered by the browser. */
 export function AcChart({ project, state, errors, lead }: Props) {
   const { id, history, undo, redo } = project
-  const { channels, setup, run, standing, problems } = state
+  const { channels, setup, run, standing, problems, hasCutoffs } = state
   const { result } = run
   const isDark = useIsDark()
   const { looks, changeLook, keepHues } = useLooks(
@@ -61,14 +62,18 @@ export function AcChart({ project, state, errors, lead }: Props) {
   const shownText = JSON.stringify(shown)
   const dataFor = useCallback(
     (isDark: boolean) =>
-      chartOf(
-        result!,
+      chartOf({
+        result: result!,
         channels,
-        JSON.parse(shownText) as ShownChannel[],
+        shown: JSON.parse(shownText) as ShownChannel[],
         hiddenTraces,
-        isDark
-      ),
-    [result, channels, shownText, hiddenTraces]
+        hasCutoffs,
+        isDark,
+      }),
+    [result, channels, shownText, hiddenTraces, hasCutoffs]
+  )
+  const gains = channels.filter(
+    ({ quantity }, k) => quantity === "gain" && !looks[k].isHidden
   )
   const excitation = state.ac?.excitation
 
@@ -91,7 +96,9 @@ export function AcChart({ project, state, errors, lead }: Props) {
           {errors.map((message) => (
             <ErrorBar key={message} message={message} />
           ))}
-          {result && standing === "current" && <AcNotes result={result} />}
+          {result && standing === "current" && (
+            <AcNotes result={result} gains={hasCutoffs ? gains : []} />
+          )}
         </>
       }
       pointedAt={
@@ -100,20 +107,29 @@ export function AcChart({ project, state, errors, lead }: Props) {
           : rowOf(pointedAt, result.traces.unit)
       }
       viewMenu={
-        result?.traces && (
-          <TracesList
-            name={result.traces.name}
-            unit={result.traces.unit}
-            values={result.traces.values}
-            hues={looks.filter((look) => !look.isHidden).map(({ hue }) => hue)}
-            hidden={hiddenTraces}
-            isDark={isDark}
-            onHide={(next) =>
-              changeHidden(() => ({ of: parameter, values: next }))
-            }
-            onPoint={setPointedAt}
+        <>
+          <CutoffMenu
+            choice={state.cutoff}
+            hasGain={gains.length > 0}
+            onChange={state.changeCutoff}
           />
-        )
+          {result?.traces && (
+            <TracesList
+              name={result.traces.name}
+              unit={result.traces.unit}
+              values={result.traces.values}
+              hues={looks
+                .filter((look) => !look.isHidden)
+                .map(({ hue }) => hue)}
+              hidden={hiddenTraces}
+              isDark={isDark}
+              onHide={(next) =>
+                changeHidden(() => ({ of: parameter, values: next }))
+              }
+              onPoint={setPointedAt}
+            />
+          )}
+        </>
       }
       lead={lead}
       undo={undo.take}

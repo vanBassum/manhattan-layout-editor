@@ -283,6 +283,7 @@ flowchart LR
 - **De excitatiebron wordt nooit geraden.** Zonder keuze wordt meten geweigerd.
 - **Elke trace wordt twee keer gemeten**: op de frequenties en vlak ernaast. Uit het faseverschil volgt de groepsvertraging.
 - **Complexe getallen blijven in de backend.** Een resultaat bevat per kanaal alle vijf de grootheden, dus een andere kiezen vraagt geen nieuwe meting.
+- **De −3 dB-punten rekent de backend uit**, met de referentie uit het verzoek. Het resultaat zegt welke dat was, dus de viewer toont nooit punten van een andere. Een andere referentie kiezen meet vanzelf opnieuw.
 - **Een amplitude telt nooit als belasting.** `LimitChecker` krijgt ze niet.
 - **[`TimeBudget`](../backend/src/Manhattan.Application/Simulation/TimeBudget.cs) en [`CircuitInputs`](../backend/src/Manhattan.Application/Simulation/CircuitInputs.cs)** deelt deze meting met de sweep.
 
@@ -440,6 +441,7 @@ flowchart LR
 - **De browser onthoudt** zoom, assen en cursors per project en analyse (`storageKey`).
 - **Er zijn hoogstens twee y-assen**, en de verdeling gaat vanzelf. De eerste eenheid staat links, de tweede rechts. Een derde wacht, met een melding op de kaart van het kanaal, tot een as vrijkomt. Dat volgt steeds uit wat er nu te zien is; er wordt niets van bewaard.
 - **dB, graden en seconden blijven lineair**, want op een logaritmische as vallen waarden van 0 en lager weg.
+- **Een plek met een naam** is een `ChartCallout`: een punt op een curve, of een niveau over de hele breedte. De −3 dB-punten gebruiken dat. Bij meer dan zes staat de naam er alleen bij de curve die oplicht.
 - **Er staat geen legenda**, zodat de grafiek alle ruimte krijgt. De tabel bij de muis zegt welke curve welke is; een geëxporteerd plaatje heeft wel een legenda.
 - **Een plaatje is altijd licht en even groot**, zodat je twee metingen naast elkaar kunt leggen.
 - **Alleen [`CurveCanvas`](../frontend/src/chart/CurveCanvas.tsx) kent uPlot.** Wat eroverheen ligt, zoals cursors en de tabel, is gewone React. Een SVG tekenen we zelf, want uPlot kan alleen pixels.

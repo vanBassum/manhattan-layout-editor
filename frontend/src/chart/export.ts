@@ -1,3 +1,4 @@
+import { areAllNamed, placesOf } from "@/chart/calloutPlaces"
 import { halosOf, haloWidth } from "@/chart/halo"
 import { minorTicksOf, ticksOf } from "@/chart/layout"
 import { positionOf } from "@/chart/range"
@@ -40,7 +41,7 @@ const fainter = "#f1f3f5"
 
 /** What is in sight, as a picture that can be made larger without loss. The data has to be in the colours for light. */
 export function svgOf(
-  { x, scales, curves }: ChartData,
+  { x, scales, curves, callouts = [] }: ChartData,
   sight: Sight,
   { title, hasGrid }: { title: string; hasGrid: boolean }
 ): string {
@@ -157,6 +158,38 @@ export function svgOf(
     ...parts,
     `<g clip-path="url(#plot)">`,
     ...drawn,
+    ...placesOf(callouts, curves, sight).map(
+      ({ callout, curve: { color }, across, up }) => {
+        const top = bottom - up * (bottom - box.top)
+        const name = (
+          left: number,
+          top: number,
+          anchor: "start" | "end" = "start"
+        ) =>
+          areAllNamed(callouts)
+            ? text(callout.text, left, top, {
+                anchor,
+                // So that it can be read over a curve.
+                more: 'font-weight="600" stroke="#ffffff" stroke-width="3" paint-order="stroke"',
+              })
+            : ""
+        if (across === null) {
+          return (
+            line([box.left, top], [right, top], color).replace(
+              "/>",
+              ' stroke-dasharray="4 3"/>'
+            ) + name(box.left + 10, top - box.top > 20 ? top - 6 : top + 15)
+          )
+        }
+        const left = box.left + across * (right - box.left)
+        return (
+          `<circle cx="${round(left)}" cy="${round(top)}" r="4" fill="#ffffff" stroke="${color}" stroke-width="2"/>` +
+          (across < 0.5
+            ? name(left + 10, top + 14)
+            : name(left - 10, top + 14, "end"))
+        )
+      }
+    ),
     "</g></svg>",
   ].join("\n")
 }

@@ -493,6 +493,8 @@ export interface components {
             /** @description In s. */
             groupDelay: null | (null | number)[];
             cutoff: null | components["schemas"]["Cutoff"];
+            /** @description Why there is nothing to compare the gain with. */
+            cutoffProblem: null | string;
             /** @description What can be wrong with the curves, such as too few points. */
             warnings: string[];
         };
@@ -563,6 +565,7 @@ export interface components {
             failed: components["schemas"]["FailedTrace"][];
             /** @description What to know about the operating point of a trace: with transistors that are off, the measurement is right and says little. */
             notes: components["schemas"]["TraceNote"][];
+            cutoff: null | components["schemas"]["CutoffReference"];
             method: null | components["schemas"]["AcMethod"];
         };
         AcSetupView: {

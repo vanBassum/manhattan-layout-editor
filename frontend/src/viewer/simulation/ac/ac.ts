@@ -85,6 +85,16 @@ const responseOf = (result: AcResult, { reading, reference }: AcChannel) =>
       (response.reference ?? null) === (reference ?? null)
   )
 
+/** Where the gain of a channel is 3 dB less in one trace, and why not. Nothing for another quantity. */
+export const cutoffOf = (
+  result: AcResult,
+  channel: AcChannel,
+  trace: number
+) =>
+  channel.quantity === "gain"
+    ? responseOf(result, channel)?.traces[trace]
+    : undefined
+
 /** What a channel looks at in one trace. Null when that was not measured or is not valid. */
 export const valuesOf = (result: AcResult, channel: AcChannel, trace: number) =>
   responseOf(result, channel)?.traces[trace][channel.quantity] ?? null

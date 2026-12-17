@@ -1681,6 +1681,7 @@
           "unwrappedPhase",
           "groupDelay",
           "cutoff",
+          "cutoffProblem",
           "warnings"
         ],
         "type": "object",
@@ -1763,6 +1764,13 @@
                 "$ref": "#/components/schemas/Cutoff"
               }
             ]
+          },
+          "cutoffProblem": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why there is nothing to compare the gain with."
           },
           "warnings": {
             "type": "array",
@@ -1968,6 +1976,7 @@
           "responses",
           "failed",
           "notes",
+          "cutoff",
           "method"
         ],
         "type": "object",
@@ -2021,6 +2030,17 @@
               "$ref": "#/components/schemas/TraceNote"
             },
             "description": "What to know about the operating point of a trace: with transistors that are off, the measurement is right and says little."
+          },
+          "cutoff": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the −3 dB points are measured from, as it was asked for. Null when nobody did.",
+                "$ref": "#/components/schemas/CutoffReference"
+              }
+            ]
           },
           "method": {
             "oneOf": [

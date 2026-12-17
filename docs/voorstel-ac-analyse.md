@@ -2,7 +2,7 @@
 
 Het derde meetinstrument meet hoe een schakeling kleine signalen doorgeeft, per frequentie en rond het DC-werkpunt. Dit voorstel beschrijft de meting, wat we hergebruiken, wat erbij moet, en welke keuzes er gemaakt zijn.
 
-**Status:** goedgekeurd op 17 december 2026, met [alle vijf de keuzes](#besloten). Stap 1 tot en met 5 zijn gebouwd, met de traces van stap 6. De −3 dB-markers en stap 7 volgen nog.
+**Status:** goedgekeurd op 17 december 2026, met [alle vijf de keuzes](#besloten). Stap 1 tot en met 6 zijn gebouwd. Stap 7 volgt nog.
 
 ## Het voorstel in het kort
 

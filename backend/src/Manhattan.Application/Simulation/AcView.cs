@@ -43,6 +43,7 @@ public sealed record AcResult(
     [property: Description("The traces without an answer that can be trusted. They have no curves in any response.")] IReadOnlyList<FailedTrace> Failed,
     [property: Description("What to know about the operating point of a trace: with transistors that are off, the measurement is right and says little.")]
     IReadOnlyList<TraceNote> Notes,
+    [property: Description("What the −3 dB points are measured from, as it was asked for. Null when nobody did.")] CutoffReference? Cutoff,
     [property: Description("With the balance where the currents add up the least well. Null when nothing was measured.")] AcMethod? Method);
 
 /// <param name="Trace">Its number, from 0.</param>
@@ -68,7 +69,8 @@ public sealed record AcCurves(
     IReadOnlyList<double?>? UnwrappedPhase,
     [property: Description("In s.")] IReadOnlyList<double?>? GroupDelay,
     [property: Description("Where the gain is 3 dB less than at the reference that was asked for. Null when none was.")] Cutoff? Cutoff,
+    [property: Description("Why there is nothing to compare the gain with.")] string? CutoffProblem,
     [property: Description("What can be wrong with the curves, such as too few points.")] IReadOnlyList<string> Warnings)
 {
-    internal static AcCurves None { get; } = new(null, null, null, null, null, null, []);
+    internal static AcCurves None { get; } = new(null, null, null, null, null, null, null, []);
 }

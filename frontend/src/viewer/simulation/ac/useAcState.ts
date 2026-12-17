@@ -12,6 +12,13 @@ import {
   type AcData,
   type AcResult,
 } from "@/viewer/simulation/ac/ac"
+import {
+  hasCutoff,
+  noCutoff,
+  referenceOf,
+  type CutoffChoice,
+} from "@/viewer/simulation/ac/cutoff"
+import { useStored } from "@/settings/useStored"
 import { useRun } from "@/viewer/simulation/useRun"
 import type { Project } from "@/viewer/useProject"
 
@@ -23,6 +30,8 @@ export function useAcState(
   isInUse: boolean
 ) {
   const api = useApi()
+  const [cutoff, changeCutoff] = useStored(`ac.cutoff.${id}`, noCutoff)
+  const reference = referenceOf(cutoff)
   const { data, isPlaceholderData, error } = useQuery({
     queryKey: ["ac-setup", id, version, changes],
     queryFn: ({ signal }) =>
@@ -42,7 +51,7 @@ export function useAcState(
     unwrap(
       api.POST("/api/projects/{id}/measurements/ac", {
         params: { path: { id } },
-        body: { version, changes, cutoff: null },
+        body: { version, changes, cutoff: reference },
         signal,
         parseAs: "stream",
       })
@@ -91,8 +100,10 @@ export function useAcState(
       ? () => run.start(version, changes)
       : null
 
+  const isCutoffKnown = run.result !== null && hasCutoff(run.result, reference)
+
   // Something else to look at in the same circuit: somebody asked for this measurement already, so it goes on by itself.
-  const wanted = channels.map(keyOf).join()
+  const wanted = JSON.stringify([channels.map(keyOf), reference])
   const askedFor = useRef<string>(null)
   const isIncomplete =
     isInUse &&
@@ -100,7 +111,7 @@ export function useAcState(
     run.result !== null &&
     standing === "current" &&
     run.progress === null &&
-    !hasAll(run.result, channels)
+    !(hasAll(run.result, channels) && isCutoffKnown)
   const complete = useEffectEvent(() => {
     // Once: when that fails it says why, and Run tries again.
     if (askedFor.current !== wanted) {
@@ -137,6 +148,12 @@ export function useAcState(
         ? (next: AcChannel[]) =>
             draft.set(version, { type: "set_ac_channels", channels: next })
         : null,
+    /** What the −3 dB points are measured from. */
+    cutoff,
+    changeCutoff: (update: Partial<CutoffChoice>) =>
+      changeCutoff((current) => ({ ...current, ...update })),
+    /** Whether the result has the −3 dB points that are asked for now. */
+    hasCutoffs: reference !== null && isCutoffKnown,
     run,
     start,
     standing,

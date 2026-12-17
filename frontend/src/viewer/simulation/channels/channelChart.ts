@@ -1,5 +1,6 @@
 import { colorOf, shadeOf } from "@/chart/palette"
 import type { ChartCurve, ChartScale } from "@/chart/types"
+import { exactQuantity } from "@/components/quantity"
 import type { Look } from "@/viewer/simulation/channels/looks"
 
 /** Something to look at in a result, as a chart and its card show it. */
@@ -63,8 +64,9 @@ export const unitsWithAxis = (channels: ShownChannel[]): string[] =>
 export const isWaiting = ({ look, unit }: ShownChannel, units: string[]) =>
   !look.isHidden && unit !== undefined && !units.includes(unit)
 
-/** How a trace is called in the table. */
-export const rowOf = (value: number, unit: string) => `${value} ${unit}`
+/** How a trace is called. Nobody writes a capacitor without a prefix. All digits count: two traces never have one name. */
+export const rowOf = (value: number, unit: string) =>
+  unit === "F" ? exactQuantity(value, unit) : `${value} ${unit}`
 
 /** A curve for every channel and every trace that is in sight, with the scales they are on. */
 export function chartOfChannels(

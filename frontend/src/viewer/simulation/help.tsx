@@ -87,6 +87,11 @@ export const excitationHelp: Help = {
   text: "The source that gets a small signal on top of its direct voltage. All others have none. A ratio such as the gain does not depend on the amplitude, and nothing clips: the measurement is linear.",
 }
 
+export const cutoffHelp: Help = {
+  title: "−3 dB points",
+  text: "Where the gain is 1/√2 of what it is at the reference: half of the power. The line in the graph is that reference. Another one gives other points, so choose a frequency where the circuit does its work, or the highest gain.",
+}
+
 export const acTracesHelp: Help = {
   title: "Traces",
   text: "A parameter that changes between the curves, such as a capacitor. Everything is measured again for each of its values. Your design keeps the value it has.",

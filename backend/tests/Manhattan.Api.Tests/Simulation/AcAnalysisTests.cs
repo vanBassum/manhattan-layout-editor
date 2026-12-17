@@ -269,13 +269,16 @@ public sealed class AcAnalysisTests(NgspiceFixture ngspice)
     {
         var design = LowPass.SetAc(new(new(10, 1e6, 100), In));
 
-        var curves = (await MeasureAsync(design, new() { Hertz = 10 })).Responses[0].Traces[0];
+        var result = await MeasureAsync(design, new() { Hertz = 10 });
+        var curves = result.Responses[0].Traces[0];
 
         Assert.Equal(LowPassHertz, Assert.Single(curves.Cutoff!.Points), LowPassHertz * 2e-4);
         Assert.Equal(["No −3 dB point below 10 Hz: at 10 Hz the gain is only 0 dB lower."], curves.Cutoff.Notes);
+        Assert.Equal(10, result.Cutoff!.Hertz);
+        Assert.Null(curves.CutoffProblem);
         Assert.Empty(curves.Warnings);
         Assert.Null((await MeasureAsync(design)).Responses[0].Traces[0].Cutoff);
-        Assert.Contains("1 Hz was not measured", (await MeasureAsync(design, new() { Hertz = 1 })).Responses[0].Traces[0].Warnings[0], StringComparison.Ordinal);
+        Assert.Contains("1 Hz was not measured", (await MeasureAsync(design, new() { Hertz = 1 })).Responses[0].Traces[0].CutoffProblem, StringComparison.Ordinal);
     }
 
     [Fact]

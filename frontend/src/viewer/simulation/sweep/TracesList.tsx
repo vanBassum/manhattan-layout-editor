@@ -1,4 +1,5 @@
 import { shadeOf } from "@/chart/palette"
+import { rowOf } from "@/viewer/simulation/channels/channelChart"
 import { Button } from "@/components/ui/button"
 
 interface Props {
@@ -59,9 +60,7 @@ export function TracesList({
                 }}
                 className="size-4 accent-primary"
               />
-              <span className="flex-1 tabular-nums">
-                {value} {unit}
-              </span>
+              <span className="flex-1 tabular-nums">{rowOf(value, unit)}</span>
               <span className="flex gap-0.5">
                 {hues.map((hue, k) => (
                   <span
