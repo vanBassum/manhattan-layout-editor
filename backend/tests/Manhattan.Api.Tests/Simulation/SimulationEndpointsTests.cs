@@ -107,9 +107,9 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
 
         var answer = await MeasureAsync(project);
 
-        var traces = answer.GetProperty("traces").EnumerateArray()
-            .Select(trace => $"{string.Join(',', trace.GetProperty("parts").EnumerateArray())}: {trace.GetProperty("volts")} V, {trace.GetProperty("amps")} A");
-        Assert.Equal(["R1: 12 V, 0.003 A", "R1: 6 V, 0.003 A", "R2: 6 V, 0.0015 A", "R3: 6 V, 0.0015 A"], traces.Order());
+        var stretches = answer.GetProperty("stretches").EnumerateArray()
+            .Select(wire => $"{string.Join(',', wire.GetProperty("parts").EnumerateArray())}: {wire.GetProperty("volts")} V, {wire.GetProperty("amps")} A");
+        Assert.Equal(["R1: 12 V, 0.003 A", "R1: 6 V, 0.003 A", "R2: 6 V, 0.0015 A", "R3: 6 V, 0.0015 A"], stretches.Order());
         IEnumerable<string?> TextsOn(string layer) => answer.GetProperty("drawing").GetProperty("items").EnumerateArray()
             .Where(item => item.GetProperty("type").GetString() == "text" && item.GetProperty("layer").GetString() == layer)
             .Select(item => item.GetProperty("text").GetString()).Order();

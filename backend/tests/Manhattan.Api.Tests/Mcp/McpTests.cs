@@ -246,6 +246,10 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
         Assert.Equal("RV1", sweep.GetProperty("x").GetProperty("name").GetString());
         var column = Assert.Single(sweep.GetProperty("columns").EnumerateArray().ToList());
         Assert.Equal(1.5, column.GetProperty("values")[50].GetDouble());
+        await EditAsync(mcp, 3, new { type = "set_channels", channels = new[] { new { reading = "I(R1)" } } });
+        Assert.Equal("I(R1)", (await CallAsync(mcp, "get_bench", new { project = "Test" })).GetProperty("channels")[0].GetProperty("reading").GetString());
+        sweep = await CallAsync(mcp, "measure_sweep", new { project = "Test" });
+        Assert.Equal("I(R1)", Assert.Single(sweep.GetProperty("columns").EnumerateArray().ToList()).GetProperty("name").GetString());
         Assert.Contains("There is no reading \"X\"", TextOf(await TryAsync(mcp, "measure_sweep", new { project = "Test", readings = new[] { "X" } })), StringComparison.Ordinal);
 
         using var plain = await ScreenshotAsync(mcp, new { project = "Test", view = "schematic" });

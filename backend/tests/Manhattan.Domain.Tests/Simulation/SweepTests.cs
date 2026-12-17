@@ -14,7 +14,7 @@ public sealed class SweepTests
     private static readonly SweepParameter Trimmer = new(SweepKind.Trimmer, "RV1");
     private static readonly SweepParameter Temperature = new(SweepKind.Temperature);
 
-    private static Sweep Of(SweepAxis x, SweepAxis? traces = null, params SweepChannel[] channels) => new(x, traces, [.. channels]);
+    private static Sweep Of(SweepAxis x, SweepAxis? traces = null) => new(x, traces);
 
     [Fact]
     public void The_values_are_exact_and_stop_before_the_end_when_the_steps_do_not_fit()
@@ -53,12 +53,21 @@ public sealed class SweepTests
     [Fact]
     public void Follows_a_part_that_gets_another_name()
     {
-        var sweep = Of(new(Trimmer, 0, 100, 1), null, new("I(RV1.1-2)"), new("RV1.2"), new("Ic(RV10)"), new("V+"));
+        Channel[] channels = [new("I(RV1.1-2)"), new("RV1.2"), new("Ic(RV10)"), new("V+", IsAbsolute: true)];
 
-        var renamed = Design.SetSweep(sweep).RenamePart("RV1", "RV2").Bench.Sweep!;
+        var bench = Design.SetSweep(Of(new(Trimmer, 0, 100, 1))).SetChannels(channels).RenamePart("RV1", "RV2").Bench;
 
-        Assert.Equal("RV2", renamed.X.Parameter.Subject);
-        Assert.Equal(["I(RV2.1-2)", "RV2.2", "Ic(RV10)", "V+"], renamed.Channels.Select(channel => channel.Reading));
+        Assert.Equal("RV2", bench.Sweep!.X.Parameter.Subject);
+        Assert.Equal([new("I(RV2.1-2)"), new("RV2.2"), new("Ic(RV10)"), new("V+", IsAbsolute: true)], bench.Channels!);
+    }
+
+    [Fact]
+    public void Nobody_chose_is_not_the_same_as_nothing_to_see()
+    {
+        Assert.Null(Design.Bench.Channels);
+        Assert.Empty(Design.SetChannels([]).Bench.Channels!);
+        Assert.Throws<DomainException>(() => Design.SetChannels([.. Enumerable.Range(1, 9).Select(k => new Channel($"V(R{k})"))]));
+        Assert.Throws<DomainException>(() => Design.SetChannels([new(" ")]));
     }
 
     [Fact]

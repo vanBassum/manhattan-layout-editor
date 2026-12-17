@@ -9,7 +9,7 @@ public sealed record WireCurrent(GridPoint From, GridPoint To, double Amps);
 
 /// <summary>A stretch of wire without a branch: the same current runs through all of it.</summary>
 /// <param name="Current">On its longest straight piece. Null when the schematic does not tell how the current divides.</param>
-public sealed record WireTrace(IReadOnlyList<Wire> Pieces, WireCurrent? Current);
+public sealed record WireStretch(IReadOnlyList<Wire> Pieces, WireCurrent? Current);
 
 /// <summary>
 /// How the currents of the parts run through the wires of the schematic. What the pins on one side of a piece of wire
@@ -19,7 +19,7 @@ public sealed record WireTrace(IReadOnlyList<Wire> Pieces, WireCurrent? Current)
 public static class WireCurrents
 {
     /// <param name="ampsInto">What flows into each part, by pin.</param>
-    public static IReadOnlyList<WireTrace> Of(Design design, IReadOnlyDictionary<PinId, double> ampsInto)
+    public static IReadOnlyList<WireStretch> Of(Design design, IReadOnlyDictionary<PinId, double> ampsInto)
     {
         var connectivity = design.Connect();
         var takenAt = design.Parts.Values.SelectMany(part => part.PinEnds)
@@ -56,7 +56,7 @@ public static class WireCurrents
 
         return
         [
-            .. connectivity.Pieces.GroupBy(stretches.GroupOf).Select(stretch => new WireTrace(
+            .. connectivity.Pieces.GroupBy(stretches.GroupOf).Select(stretch => new WireStretch(
                 [.. stretch],
                 stretch.Select(piece => currents.GetValueOrDefault(piece)).OfType<WireCurrent>().MaxBy(Length))),
         ];

@@ -11,6 +11,7 @@ public sealed record Bench
 {
     public const double DefaultTemperature = 25;
 
+    private const int MaxChannels = 8;
     private const double MinTemperature = -55;
     private const double MaxTemperature = 175;
 
@@ -33,6 +34,9 @@ public sealed record Bench
 
     /// <summary>How the parameter sweep is set. Null when nobody set it.</summary>
     public Sweep? Sweep { get; private init; }
+
+    /// <summary>What to look at in a graph. Null when nobody chose; without any there is nothing to see.</summary>
+    public ImmutableArray<Channel>? Channels { get; private init; }
 
     private Bench()
     {
@@ -76,12 +80,29 @@ public sealed record Bench
 
     public Bench WithSweep(Sweep? sweep) => this with { Sweep = sweep };
 
+    /// <param name="channels">Null when nobody chose.</param>
+    public Bench WithChannels(IReadOnlyCollection<Channel>? channels)
+    {
+        if (channels?.Count > MaxChannels)
+        {
+            throw new DomainException($"There are at most {MaxChannels} channels.");
+        }
+
+        if (channels?.Any(channel => string.IsNullOrWhiteSpace(channel.Reading)) == true)
+        {
+            throw new DomainException("A channel needs a reading, such as \"Ic(Q2)\".");
+        }
+
+        return this with { Channels = channels is null ? null : [.. channels] };
+    }
+
     internal Bench RenamePart(string reference, string newReference) => this with
     {
         Trimmers = Trimmers.TryGetValue(reference, out var percent)
             ? Trimmers.Remove(reference).Add(newReference, percent)
             : Trimmers,
         Sweep = Sweep?.RenamePart(reference, newReference),
+        Channels = Channels is { } channels ? [.. channels.Select(channel => channel.RenamePart(reference, newReference))] : null,
     };
 
     internal Bench WhereTrimmers(Func<string, bool> keep) => Trimmers.Keys.All(keep)

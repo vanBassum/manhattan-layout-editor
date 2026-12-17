@@ -25,7 +25,7 @@ public abstract record DrawingItem
     public string? Net { get; init; }
 
     /// <summary>The stretch of wire it shows, by its place in the list of what was measured.</summary>
-    public int? Trace { get; init; }
+    public int? Stretch { get; init; }
 
     /// <summary>The layer that shows or hides it. What has none always shows.</summary>
     public Layer? Layer { get; init; }

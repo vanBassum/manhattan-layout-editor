@@ -15,7 +15,7 @@ public sealed class WireCurrentsTests
     private static readonly Dictionary<PinId, double> Amps = new() { [new("R1", "2")] = -3, [new("R2", "2")] = 1, [new("R3", "2")] = 2 };
 
     private static string[] Currents(Design design) =>
-        [.. WireCurrents.Of(design, Amps).Select(trace => trace.Current).OfType<WireCurrent>().OrderBy(current => current.From).Select(current => $"{current.From} > {current.To}: {current.Amps}")];
+        [.. WireCurrents.Of(design, Amps).Select(stretch => stretch.Current).OfType<WireCurrent>().OrderBy(current => current.From).Select(current => $"{current.From} > {current.To}: {current.Amps}")];
 
     private static Design Wired(params (int X, int Y)[][] lines) =>
         Parts.SetWires(lines.SelectMany(line => Wire.Along([.. line.Select(point => new GridPoint(point.X, point.Y))])));
@@ -35,11 +35,11 @@ public sealed class WireCurrentsTests
     }
 
     [Fact]
-    public void A_trace_is_all_wire_up_to_a_branch()
+    public void A_stretch_is_all_wire_up_to_a_branch()
     {
-        var traces = WireCurrents.Of(Wired([(2, 0), (6, 0), (6, 10), (2, 10)], [(2, 10), (2, 20)]), Amps);
+        var stretches = WireCurrents.Of(Wired([(2, 0), (6, 0), (6, 10), (2, 10)], [(2, 10), (2, 20)]), Amps);
 
-        Assert.Equal([1, 3], traces.Select(trace => trace.Pieces.Count).Order());
+        Assert.Equal([1, 3], stretches.Select(stretch => stretch.Pieces.Count).Order());
     }
 
     [Fact]

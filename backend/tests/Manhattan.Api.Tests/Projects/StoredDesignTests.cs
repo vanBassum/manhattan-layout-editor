@@ -14,7 +14,7 @@ public sealed class StoredDesignTests
     [Fact]
     public async Task A_stored_design_is_read_and_written_without_a_difference()
     {
-        var stored = await ReadFileAsync(3);
+        var stored = await ReadFileAsync(4);
 
         var written = StoredDesign.Write(StoredDesign.Read(stored));
 
@@ -28,9 +28,9 @@ public sealed class StoredDesignTests
 
         var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(first.ToJsonString())))!.AsObject();
 
-        first["format"] = 3;
+        first["format"] = 4;
         first["library"]![0]!["behavior"] = "unknown";
-        first["bench"] = JsonNode.Parse("""{ "sources": {}, "trimmers": {}, "temperature": 25, "models": {}, "sweep": null }""");
+        first["bench"] = JsonNode.Parse("""{ "sources": {}, "trimmers": {}, "temperature": 25, "models": {}, "sweep": null, "channels": null }""");
         Assert.True(JsonNode.DeepEquals(first, written), written.ToJsonString());
     }
 
@@ -57,18 +57,18 @@ public sealed class StoredDesignTests
 
         var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(second.ToJsonString())))!.AsObject();
 
-        second["format"] = 3;
+        second["format"] = 4;
         second["bench"]!["sweep"] = null;
+        second["bench"]!["channels"] = null;
         Assert.True(JsonNode.DeepEquals(second, written), written.ToJsonString());
     }
 
     [Fact]
-    public async Task A_design_of_the_next_format_can_be_read()
+    public async Task In_the_third_format_the_channels_are_in_the_sweep_which_is_always_on()
     {
-        var sweep = StoredDesign.Read(await ReadFileAsync(4)).Bench.Sweep!;
+        var third = StoredDesign.Write(StoredDesign.Read(await ReadFileAsync(3)));
 
-        Assert.Equal("RV1", sweep.X.Parameter.Subject);
-        Assert.Equal("Ic(Q2)", Assert.Single(sweep.Channels).Reading);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(await ReadFileAsync(4)), JsonNode.Parse(third)), third);
     }
 
     private static Task<string> ReadFileAsync(int format) => File.ReadAllTextAsync(

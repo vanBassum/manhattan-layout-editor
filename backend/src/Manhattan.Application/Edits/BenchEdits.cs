@@ -84,7 +84,7 @@ public sealed record SetModel : CircuitEdit
             $"{model.Kind} {string.Join(' ', model.Parameters.Select(parameter => $"{parameter.Key}={parameter.Value:R}"))}");
 }
 
-[Description("Says how the parameter sweep of the design is set, for measure_sweep and the viewer. It changes nothing about the circuit.")]
+[Description("Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels.")]
 public sealed record SetSweep : CircuitEdit
 {
     [Description("All of it: what is left out is gone. Null takes the sweep away.")]
@@ -100,5 +100,23 @@ public sealed record SetSweep : CircuitEdit
         ? new("no sweep")
         : new(
             sweep.Traces is null ? $"{sweep.X}" : $"{sweep.X}, and {sweep.Traces}",
-            $"{sweep.X.Parameter} {sweep.Traces?.Parameter} {string.Join(' ', sweep.Channels)}");
+            $"{sweep.X.Parameter} {sweep.Traces?.Parameter} {sweep.IsEnabled}");
+}
+
+[Description("Says what to look at in a graph: at most 8 readings. It changes nothing about the circuit.")]
+public sealed record SetChannels : CircuitEdit
+{
+    [Description("All of them, in order. Null leaves the choice to the viewer.")]
+    public required IReadOnlyList<ChannelData>? Channels { get; init; }
+
+    public override Design Apply(Design design) => design.SetChannels(Chosen);
+
+    internal override Setting Setting => Of(Chosen);
+
+    internal override Setting SettingIn(Design design) => Of(design.Bench.Channels);
+
+    private List<Channel>? Chosen => Channels?.Select(channel => channel.ToChannel()).ToList();
+
+    private static Setting Of(IEnumerable<Channel>? channels) => new(
+        channels is null ? "no choice" : string.Join(", ", channels.Select(channel => channel.IsAbsolute ? $"|{channel.Reading}|" : channel.Reading)));
 }

@@ -9,6 +9,7 @@ namespace Manhattan.Application.Simulation;
 /// <param name="Missing">What has to be known or done before anything can be measured, apart from what the sweep sets.</param>
 /// <param name="Inputs">The same as that of a result when measuring again would give that result.</param>
 /// <param name="X">Null when there is a problem.</param>
+/// <param name="Channels">As the design has them, or a suggestion.</param>
 public sealed record SweepSetup(
     BenchView Bench,
     SweepData Sweep,
@@ -18,7 +19,8 @@ public sealed record SweepSetup(
     SweepAxisValues? X,
     SweepAxisValues? Traces,
     IReadOnlyList<SweepOption> Options,
-    IReadOnlyList<SweepReading> Readings);
+    IReadOnlyList<AvailableReading> Readings,
+    IReadOnlyList<ChannelData> Channels);
 
 /// <summary>A parameter with every value that it gets.</summary>
 public sealed record SweepAxisValues(string Name, string Unit, IReadOnlyList<decimal> Values)

@@ -20,14 +20,14 @@ internal static class ReadingsDrawing
     private static readonly double[] Sizes = [TextSize, 0.52, 0.44, 0.37, 0.31, 0.26, 0.2];
 
     /// <param name="readings">Null when nothing was measured.</param>
-    public static Drawing Of(Design design, OperatingPointReadings? readings, IReadOnlyList<WireTrace> traces)
+    public static Drawing Of(Design design, OperatingPointReadings? readings, IReadOnlyList<WireStretch> stretches)
     {
         if (readings is null)
         {
             return SchematicDrawing.Of(design);
         }
 
-        var schematic = SchematicDrawing.Of(design, traces);
+        var schematic = SchematicDrawing.Of(design, stretches);
 
         var off = readings.Transistors.Where(transistor => transistor.State == TransistorState.Off)
             .Select(transistor => transistor.Reference).ToHashSet();
@@ -43,7 +43,7 @@ internal static class ReadingsDrawing
             .. schematic.Items.Where(item => item.Part is { } part && off.Contains(part)).Select(Faded).OfType<DrawingItem>()
                 .On(Layer.Currents),
             .. places.PutAll(AtParts(Ink.Current, Layer.Currents, off.Select(part => (part, "off")))),
-            .. OnWires(design, readings, traces, places),
+            .. OnWires(design, readings, stretches, places),
             .. places.PutAll(AtParts(Ink.Power, Layer.Powers, Powers(readings))),
         ]);
     }
@@ -95,7 +95,7 @@ internal static class ReadingsDrawing
     /// sides of it, so when room is short the second of those is the first to wait.
     /// </summary>
     private static List<DrawingItem> OnWires(
-        Design design, OperatingPointReadings readings, IReadOnlyList<WireTrace> traces, FreePlaces places)
+        Design design, OperatingPointReadings readings, IReadOnlyList<WireStretch> stretches, FreePlaces places)
     {
         const double smallest = 1e-6;
         const double smallestPart = 1e-3;
@@ -103,12 +103,12 @@ internal static class ReadingsDrawing
         var partsAt = design.Parts.Values.Where(part => part.PinEnds.Count() == 2)
             .SelectMany(part => part.PinEnds.Select(pin => (pin.End, part.Reference))).ToLookup(pin => pin.End, pin => pin.Reference);
         var currents =
-            (from entry in traces.Index()
-             let trace = entry.Item
-             let current = trace.Current
+            (from entry in stretches.Index()
+             let stretch = entry.Item
+             let current = stretch.Current
              where current is not null
              orderby current.Amps descending, Length(current) descending
-             select (entry.Index, Current: current, Parts: trace.Pieces.SelectMany(piece => partsAt[piece.Start].Concat(partsAt[piece.End])).ToHashSet()))
+             select (entry.Index, Current: current, Parts: stretch.Pieces.SelectMany(piece => partsAt[piece.Start].Concat(partsAt[piece.End])).ToHashSet()))
             .ToList();
         var least = Math.Min(smallest, smallestPart * currents.Select(current => current.Current.Amps).FirstOrDefault());
 
@@ -121,12 +121,12 @@ internal static class ReadingsDrawing
         {
             var net = connectivity.NetAt(current.From);
             Reading CurrentAt(PlacedArrow arrow) => new(
-                new(default, Measured.Text(current.Amps, "A", digits: 3), TextSize, Ink.Current) { Net = net, Trace = index, Layer = Layer.Currents },
+                new(default, Measured.Text(current.Amps, "A", digits: 3), TextSize, Ink.Current) { Net = net, Stretch = index, Layer = Layer.Currents },
                 arrow.Sides);
             var arrow = new[] { 0.5, 0.35, 0.65, 0.2, 0.8 }.Select(part => new PlacedArrow(net, current, part)).MinBy(arrow =>
                 (2 * places.CostOf(Arrow(arrow))) + (places.RoomFor(CurrentAt(arrow), TextSize) is null ? 1 : 0))!;
 
-            var shape = Arrow(arrow) with { Net = net, Trace = index, Layer = Layer.Currents };
+            var shape = Arrow(arrow) with { Net = net, Stretch = index, Layer = Layer.Currents };
             places.Take(shape);
             drawn.Add(shape);
             arrows.Add(arrow);

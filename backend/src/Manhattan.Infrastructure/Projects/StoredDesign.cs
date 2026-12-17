@@ -16,7 +16,8 @@ namespace Manhattan.Infrastructure.Projects;
 /// A design as it is in the database, as JSON. Versions are never rewritten, so every format that was ever stored has to
 /// stay readable: raise <see cref="CurrentFormat"/> on a change and read the older ones as well.
 /// </summary>
-/// <param name="Bench">Null in format 1, which also does not say what a component does. Format 2 has no sweep in it.</param>
+/// <param name="Bench">Null in format 1, which also does not say what a component does. Format 2 has no sweep in it, and
+/// format 3 has the channels in the sweep.</param>
 internal sealed record StoredDesign(
     int Format,
     ImmutableArray<ComponentDefinition> Library,
@@ -27,10 +28,7 @@ internal sealed record StoredDesign(
     ImmutableArray<StoredIsland> Islands,
     StoredBench? Bench = null)
 {
-    private const int CurrentFormat = 3;
-
-    /// <summary>The channels are beside the sweep, which can be off. A version after this one writes it.</summary>
-    private const int NextFormat = 4;
+    private const int CurrentFormat = 4;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -51,7 +49,7 @@ internal sealed record StoredDesign(
     public static Design Read(string json)
     {
         var stored = JsonSerializer.Deserialize<StoredDesign>(json, Json)!;
-        return stored.Format is 1 or 2 or CurrentFormat or NextFormat
+        return stored.Format is 1 or 2 or 3 or CurrentFormat
             ? stored.ToDesign()
             : throw new NotSupportedException($"This design was stored in format {stored.Format}, which this version cannot read.");
     }
@@ -186,30 +184,37 @@ internal sealed record StoredBench(
     double Temperature,
     IReadOnlyDictionary<string, StoredModel> Models,
     StoredSweep? Sweep = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<SweepChannel>? Channels = null)
+    ImmutableArray<Channel>? Channels = null)
 {
     public static StoredBench From(Bench bench) => new(
         bench.Sources,
         bench.Trimmers,
         bench.Temperature,
         bench.Models.ToDictionary(model => model.Key, model => StoredModel.From(model.Value)),
-        bench.Sweep is { } sweep ? StoredSweep.From(sweep) : null);
+        bench.Sweep is { } sweep ? StoredSweep.From(sweep) : null,
+        bench.Channels);
 
     public Bench ToBench()
     {
         var bench = Bench.Empty.WithTemperature(Temperature);
         bench = Sources.Aggregate(bench, (bench, source) => bench.WithSource(source.Key, source.Value));
-        bench = Trimmers.Aggregate(bench, (bench, trimmer) => bench.WithTrimmer(trimmer.Key, trimmer.Value)).WithSweep((Sweep is null ? null : Sweep with { Channels = Sweep.Channels.IsDefault ? Channels ?? [] : Sweep.Channels })?.ToSweep());
+        bench = Trimmers.Aggregate(bench, (bench, trimmer) => bench.WithTrimmer(trimmer.Key, trimmer.Value))
+            .WithSweep(Sweep?.ToSweep()).WithChannels(Channels ?? Sweep?.Channels);
         return Models.Aggregate(bench, (bench, model) => bench.WithModel(model.Key, model.Value.ToModel()));
     }
 }
 
-internal sealed record StoredSweep(StoredAxis X, StoredAxis? Traces, ImmutableArray<SweepChannel> Channels = default)
+/// <param name="Channels">Only in format 3.</param>
+internal sealed record StoredSweep(
+    StoredAxis X,
+    StoredAxis? Traces,
+    bool IsEnabled = true,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<Channel>? Channels = null)
 {
     public static StoredSweep From(Sweep sweep) =>
-        new(StoredAxis.Of(sweep.X), sweep.Traces is null ? null : StoredAxis.Of(sweep.Traces), sweep.Channels);
+        new(StoredAxis.Of(sweep.X), sweep.Traces is null ? null : StoredAxis.Of(sweep.Traces), sweep.IsEnabled);
 
-    public Sweep ToSweep() => new(X.ToAxis(), Traces?.ToAxis(), Channels);
+    public Sweep ToSweep() => new(X.ToAxis(), Traces?.ToAxis(), IsEnabled);
 }
 
 internal sealed record StoredAxis(SweepKind Kind, string? Subject, string? Opposite, decimal From, decimal To, decimal Step)

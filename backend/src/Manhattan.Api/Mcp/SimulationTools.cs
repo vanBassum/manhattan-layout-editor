@@ -9,7 +9,7 @@ namespace Manhattan.Api.Mcp;
 
 /// <summary>What a design is measured with, and a tool for every instrument.</summary>
 [McpServerToolType]
-internal sealed class SimulationTools(ProjectCatalog catalog, DesignReader designs, OperatingPoint operatingPoint, ParameterSweep sweep)
+internal sealed class SimulationTools(ProjectCatalog catalog, DesignReader designs, OperatingPoint operatingPoint, SweepRunner sweep)
 {
     private const string Project = ProjectTools.ProjectParameter;
     private const string OldVersion = "The version to look at. Left out: the current one.";
@@ -17,7 +17,7 @@ internal sealed class SimulationTools(ProjectCatalog catalog, DesignReader desig
     [McpServerTool(Name = "get_bench", ReadOnly = true, OpenWorld = false)]
     [Description("What a design is measured with: the sources, how the trimmers are set, the temperature and the SPICE models, and what is "
         + "still missing before anything can be measured. It belongs to the design: change it with the edits set_source, set_trimmer, "
-        + "set_temperature, set_model and set_sweep of edit_design.")]
+        + "set_temperature, set_model, set_sweep and set_channels of edit_design.")]
     public async Task<BenchView> GetBench(
         [Description(Project)] string project,
         CancellationToken cancellationToken,
@@ -48,7 +48,7 @@ internal sealed class SimulationTools(ProjectCatalog catalog, DesignReader desig
         [Description(OldVersion)] int? version = null,
         [Description("Edits as edit_design takes them, for this measurement only: nothing is saved.")]
         IReadOnlyList<CircuitEdit>? temporary = null,
-        [Description("The readings to give, such as \"Ic(Q2)\" or \"VOUT\". Left out: the channels of the sweep. Every one adds a number for each point.")]
+        [Description("The readings to give, such as \"Ic(Q2)\" or \"VOUT\". Left out: the channels of the design. Every one adds a number for each point.")]
         IReadOnlyList<string>? readings = null) =>
         await sweep.MeasureAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], readings, cancellationToken);
 

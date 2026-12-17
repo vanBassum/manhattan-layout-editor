@@ -1,6 +1,4 @@
-using System.Collections.Immutable;
 using System.Globalization;
-using System.Text.RegularExpressions;
 using Manhattan.Domain.Designs;
 
 namespace Manhattan.Domain.Simulation;
@@ -39,20 +37,15 @@ public sealed record SweepAxis(SweepParameter Parameter, decimal From, decimal T
     private string MaxText => $"{Parameter.Name} alone has more";
 }
 
-/// <summary>Something to look at in the result.</summary>
-/// <param name="Reading">The name of a reading, such as "Ic(Q2)".</param>
-/// <param name="IsAbsolute">Without its sign, so that an NPN and a PNP can be compared.</param>
-public sealed record SweepChannel(string Reading, bool IsAbsolute = false);
-
 /// <summary>
 /// A measurement that is done again and again while a parameter changes, and all of that for every value of a second one.
 /// It does not say what is measured each time.
 /// </summary>
-public sealed partial record Sweep(SweepAxis X, SweepAxis? Traces, ImmutableArray<SweepChannel> Channels)
+/// <param name="IsEnabled">Whether it is done. When it is off it only remembers how it was set.</param>
+public sealed record Sweep(SweepAxis X, SweepAxis? Traces, bool IsEnabled = true)
 {
     public const int MaxPoints = 5000;
     private const int MaxTraces = 50;
-    private const int MaxChannels = 8;
 
     public int Count => X.Count * (Traces?.Count ?? 1);
 
@@ -85,16 +78,6 @@ public sealed partial record Sweep(SweepAxis X, SweepAxis? Traces, ImmutableArra
             throw TooMany($"This one has {Count}");
         }
 
-        if (Channels.Length > MaxChannels)
-        {
-            throw new DomainException($"A sweep has at most {MaxChannels} channels.");
-        }
-
-        if (Channels.Any(channel => string.IsNullOrWhiteSpace(channel.Reading)))
-        {
-            throw new DomainException("A channel needs a reading, such as \"Ic(Q2)\".");
-        }
-
         // What is between two values that are allowed, is allowed too.
         foreach (var axis in new[] { X, Traces }.OfType<SweepAxis>())
         {
@@ -103,20 +86,24 @@ public sealed partial record Sweep(SweepAxis X, SweepAxis? Traces, ImmutableArra
         }
     }
 
-    internal Sweep RenamePart(string reference, string newReference) => new(
-        X with { Parameter = X.Parameter.RenamePart(reference, newReference) },
-        Traces is null ? null : Traces with { Parameter = Traces.Parameter.RenamePart(reference, newReference) },
-        [
-            .. Channels.Select(channel => channel with
-            {
-                Reading = PartPattern().Replace(channel.Reading, part => part.Value == reference ? newReference : part.Value),
-            }),
-        ]);
+    /// <summary>The design at one point. Refused when the sweep does not come there.</summary>
+    /// <param name="trace">Null without a second parameter.</param>
+    public Design At(Design design, decimal x, decimal? trace)
+    {
+        if (!X.Values.Contains(x) || (Traces is null ? trace is not null : trace is null || !Traces.Values.Contains(trace.Value)))
+        {
+            throw new DomainException("The sweep has no such point.");
+        }
+
+        return X.Parameter.Set(Traces is null ? design : Traces.Parameter.Set(design, trace!.Value), x);
+    }
+
+    internal Sweep RenamePart(string reference, string newReference) => this with
+    {
+        X = X with { Parameter = X.Parameter.RenamePart(reference, newReference) },
+        Traces = Traces is null ? null : Traces with { Parameter = Traces.Parameter.RenamePart(reference, newReference) },
+    };
 
     internal static DomainException TooMany(string found) =>
         new($"A sweep has at most {MaxPoints} points. {found}. Make the steps larger or the range smaller.");
-
-    /// <summary>The part in the name of a reading: Q2 in "Ic(Q2)", RV1 in "I(RV1.1-2)" and R1 in "R1.2", the name of a net.</summary>
-    [GeneratedRegex(@"(?<=\()[^().]+(?=[.)])|^[^().]+(?=\.)")]
-    private static partial Regex PartPattern();
 }

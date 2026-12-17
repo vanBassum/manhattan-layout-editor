@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Manhattan.Api.Tests.Simulation;
 
 /// <summary>Sweeps of circuits of which the answer is known, with the real simulator.</summary>
-public sealed class ParameterSweepTests(PostgresFixture postgres, NgspiceFixture ngspice)
+public sealed class SweepRunnerTests(PostgresFixture postgres, NgspiceFixture ngspice)
 {
     private static readonly Design Divider =
         Circuits.Of("R1 resistor 3k IN A", "R2 resistor 1k A GND", "RV1 trimmer 10k IN W GND").SetSource("IN", 12).SetTrimmer("RV1", 50);
@@ -21,16 +21,22 @@ public sealed class ParameterSweepTests(PostgresFixture postgres, NgspiceFixture
     private static SweepAxis Over(SweepKind kind, string? subject, decimal from, decimal to, decimal step, string? opposite = null) =>
         new(new(kind, subject, opposite), from, to, step);
 
-    private static Sweep Of(SweepAxis x, SweepAxis? traces, params string[] readings) =>
-        new(x, traces, [.. readings.Select(reading => new SweepChannel(reading))]);
+    private static (Sweep Sweep, Channel[] Channels) Of(SweepAxis x, SweepAxis? traces, params string[] readings) =>
+        (new(x, traces), [.. readings.Select(reading => new Channel(reading))]);
+
+    private static SweepRunner RunnerOf(Design design, ICircuitSimulator simulator, TimeProvider? clock = null)
+    {
+        var projects = new OneDesign(design);
+        return new(projects, new OperatingPoint(projects, simulator), clock ?? TimeProvider.System);
+    }
 
     private async Task<ICircuitSimulator> NgspiceAsync() => new NgspiceEngine(
         new ConfigurationBuilder().AddInMemoryCollection((await ngspice.SettingsAsync()).ToDictionary(setting => setting.Key, setting => (string?)setting.Value)).Build(),
         NullLogger<NgspiceEngine>.Instance);
 
     private async Task<SweepResult> MeasureAsync(
-        Design design, Sweep sweep, ICircuitSimulator? simulator = null, TimeProvider? clock = null) =>
-        await new ParameterSweep(new OneDesign(design.SetSweep(sweep)), simulator ?? await NgspiceAsync(), clock ?? TimeProvider.System)
+        Design design, (Sweep Sweep, Channel[] Channels) sweep, ICircuitSimulator? simulator = null, TimeProvider? clock = null) =>
+        await RunnerOf(design.SetSweep(sweep.Sweep).SetChannels(sweep.Channels), simulator ?? await NgspiceAsync(), clock)
             .MeasureAsync(Guid.Empty, null, [], null, Token);
 
     private static IReadOnlyList<double?> Column(SweepResult result, string name) => result.Columns.Single(column => column.Name == name).Values;
@@ -90,7 +96,7 @@ public sealed class ParameterSweepTests(PostgresFixture postgres, NgspiceFixture
         var result = await MeasureAsync(Circuits.OutputStage, sweep, simulator);
 
         Assert.Equal(66, Column(result, "VOUT").Count);
-        foreach (var (k, design) in sweep.Over(Circuits.OutputStage).Index().Where(point => point.Index % 7 == 0))
+        foreach (var (k, design) in sweep.Sweep.Over(Circuits.OutputStage).Index().Where(point => point.Index % 7 == 0))
         {
             var alone = (await new OperatingPoint(new OneDesign(design), simulator).MeasureAsync(Guid.Empty, null, [], Token)).Readings!;
             Assert.Equal(alone.Nets.Single(net => net.Net == "VOUT").Volts, Column(result, "VOUT")[k]);
@@ -114,6 +120,27 @@ public sealed class ParameterSweepTests(PostgresFixture postgres, NgspiceFixture
         Assert.Contains("do not add up", result.Failed[0].Reason, StringComparison.Ordinal);
         Assert.Equal("It hangs.", result.Failed[1].Reason);
         Assert.Equal([60, 61], Column(result, "W").Index().Where(value => value.Item is null).Select(value => value.Index));
+    }
+
+    [Fact]
+    public async Task Knows_nothing_of_the_analysis_that_it_repeats()
+    {
+        var design = Circuits.Of("R1 resistor 1k A GND").SetSource("A", 1)
+            .SetSweep(Of(Over(SweepKind.Temperature, null, 10, 30, 10), null).Sweep).SetChannels([new("Twice")]);
+
+        var result = await new SweepRunner(new OneDesign(design), new TwiceTheTemperature(), TimeProvider.System)
+            .MeasureAsync(Guid.Empty, null, [], null, Token);
+
+        Assert.Equal([20, 40, 60], Assert.Single(result.Columns).Values);
+    }
+
+    private sealed class TwiceTheTemperature : IPointAnalysis
+    {
+        public IReadOnlyList<AvailableReading> ReadingsOf(Circuit circuit) => [new(ReadingGroup.Nets, "Twice", "Twice", "°C")];
+
+        public Task<IReadOnlyList<PointResult>> MeasureAsync(IReadOnlyList<Circuit> circuits, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<PointResult>>(
+                [.. circuits.Select(circuit => new PointResult(new Dictionary<string, double?> { ["Twice"] = 2 * circuit.Temperature }, null, null))]);
     }
 
     [Fact]
@@ -141,7 +168,7 @@ public sealed class ParameterSweepTests(PostgresFixture postgres, NgspiceFixture
                 leaving.Cancel();
             },
         };
-        var sweep = new ParameterSweep(new OneDesign(Divider.SetSweep(Of(Over(SweepKind.Trimmer, "RV1", 0, 100, 0.1m), null, "W"))), simulator, TimeProvider.System);
+        var sweep = RunnerOf(Divider.SetSweep(Of(Over(SweepKind.Trimmer, "RV1", 0, 100, 0.1m), null).Sweep), simulator);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sweep.MeasureAsync(Guid.Empty, null, [], null, leaving.Token));
 
@@ -158,16 +185,16 @@ public sealed class ParameterSweepTests(PostgresFixture postgres, NgspiceFixture
         var sweep = new
         {
             type = "set_sweep",
-            sweep = new { x = new { kind = "resistance", subject = "R2", from = 100, to = 1000, step = 4 }, channels = new[] { new { reading = "OUT" } } },
+            sweep = new { x = new { kind = "resistance", subject = "R2", from = 100, to = 1000, step = 4 } },
         };
         var request = new { version = (int?)null, changes = new[] { new { edit = sweep, madeOn = 2 } } };
 
-        var setup = await project.SendAsync("/measurements/sweep/setup", request);
+        var setup = await project.SendAsync("/measurements/operating-point/sweep/setup", request);
         Assert.Equal(226, setup.GetProperty("x").GetProperty("values").GetArrayLength());
         Assert.Contains(setup.GetProperty("options").EnumerateArray(), option => option.GetProperty("name").GetString() == "R2");
         Assert.Contains(setup.GetProperty("readings").EnumerateArray(), reading => reading.GetProperty("name").GetString() == "I(R1)");
 
-        var events = await EventsAsync(await project.PostAsync("/measurements/sweep", request));
+        var events = await EventsAsync(await project.PostAsync("/measurements/operating-point/sweep", request));
         Assert.Equal([0, 200, 226], events.Select(progress => progress.GetProperty("done").GetInt32()));
         var result = events[^1].GetProperty("result");
         Assert.Equal(setup.GetProperty("inputs").GetString(), result.GetProperty("inputs").GetString());
@@ -182,13 +209,57 @@ public sealed class ParameterSweepTests(PostgresFixture postgres, NgspiceFixture
     }
 
     [Fact]
+    public async Task One_point_is_measured_again_with_everything_as_it_was_in_the_sweep_and_not_with_what_is_on_the_bench()
+    {
+        await using var api = new ApiFactory(postgres, settings: await ngspice.SettingsAsync());
+        var project = await ProjectClient.CreateAsync(await api.SignInAsync());
+        await project.EditAsync(1, DividerParts);
+        object Change(object edit) => new { edit, madeOn = 2 };
+        var sweep = Change(new
+        {
+            type = "set_sweep",
+            sweep = new
+            {
+                x = new { kind = "resistance", subject = "R2", from = 100, to = 1000, step = 100 },
+                traces = new { kind = "voltage", subject = "IN", from = 5, to = 10, step = 5 },
+            },
+        });
+        // Not saved, and in the sweep all the same.
+        var unsaved = Change(new { type = "set_value", reference = "R1", value = "1k" });
+        var all = new { version = (int?)null, changes = new[] { sweep, unsaved } };
+        var result = (await EventsAsync(await project.PostAsync("/measurements/operating-point/sweep", all)))[^1].GetProperty("result");
+        double At(string reading, int point) => result.GetProperty("columns").EnumerateArray()
+            .Single(column => column.GetProperty("name").GetString() == reading).GetProperty("values")[point].GetDouble();
+        object Point(double x, double? trace, string? inputs = null) =>
+            new { all.version, all.changes, at = new { x, trace, inputs = inputs ?? result.GetProperty("inputs").GetString() } };
+
+        var shown = await project.SendAsync("/measurements/operating-point", Point(300, 10));
+
+        var readings = shown.GetProperty("things").EnumerateArray().SelectMany(thing => thing.GetProperty("readings").EnumerateArray())
+            .ToDictionary(reading => reading.GetProperty("name").GetString()!, reading => reading.GetProperty("value").GetDouble());
+        Assert.All(readings, reading => Assert.Equal(At(reading.Key, 12), reading.Value));
+        Assert.Equal(10 * 300 / 1300.0, readings["OUT"], 1e-5);
+        Assert.Equal("""[{"net":"IN","volts":12}]""", shown.GetProperty("bench").GetProperty("sources").GetRawText());
+
+        async Task<string> RefusedAsync(object request) =>
+            await ProjectClient.ProblemAsync(await project.PostAsync("/measurements/operating-point", request));
+        Assert.Contains("no such point", await RefusedAsync(Point(350, 10)), StringComparison.Ordinal);
+        Assert.Contains("no such point", await RefusedAsync(Point(300, null)), StringComparison.Ordinal);
+        Assert.Contains("changed since", await RefusedAsync(Point(300, 10, "0123")), StringComparison.Ordinal);
+        Assert.Contains(
+            "changed since",
+            await RefusedAsync(new { all.version, changes = new[] { sweep }, at = new { x = 300, trace = 10, inputs = result.GetProperty("inputs").GetString() } }),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Says_why_a_sweep_cannot_be_measured()
     {
         await using var api = new ApiFactory(postgres, settings: await ngspice.SettingsAsync());
         var project = await ProjectClient.CreateAsync(await api.SignInAsync());
         await project.EditAsync(1, [.. DividerParts.Take(2)]);
 
-        var refused = await project.PostAsync("/measurements/sweep", new { version = (int?)null, changes = Array.Empty<object>() });
+        var refused = await project.PostAsync("/measurements/operating-point/sweep", new { version = (int?)null, changes = Array.Empty<object>() });
 
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         Assert.StartsWith("Nothing was measured. No direct current", await ProjectClient.ProblemAsync(refused), StringComparison.Ordinal);
@@ -206,7 +277,7 @@ public sealed class ParameterSweepTests(PostgresFixture postgres, NgspiceFixture
     ];
 
     private static Task<JsonElement> SetupAsync(ProjectClient project) =>
-        project.SendAsync("/measurements/sweep/setup", new { version = (int?)null, changes = Array.Empty<object>() });
+        project.SendAsync("/measurements/operating-point/sweep/setup", new { version = (int?)null, changes = Array.Empty<object>() });
 
     private static async Task<List<JsonElement>> EventsAsync(HttpResponseMessage response)
     {

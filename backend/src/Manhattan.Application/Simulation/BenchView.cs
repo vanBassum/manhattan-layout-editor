@@ -15,7 +15,8 @@ public sealed record BenchView(
     IReadOnlyList<BenchModel> Models,
     [property: Description("What has to be known or done before anything can be measured.")] IReadOnlyList<CircuitGap> Missing,
     [property: Description("The nets that have no source and can get one.")] IReadOnlyList<string> FreeNets,
-    [property: Description("How the parameter sweep is set. Null when nobody set it; then measure_sweep makes a choice.")] SweepData? Sweep)
+    [property: Description("How the parameters change in a sweep. Null when nobody set it; then measure_sweep makes a choice.")] SweepData? Sweep,
+    [property: Description("What to look at in a graph. Null when nobody chose.")] IReadOnlyList<ChannelData>? Channels)
 {
     internal static BenchView Of(int version, Design design)
     {
@@ -46,7 +47,8 @@ public sealed record BenchView(
                     .Where(net => !NetLabel.IsGround(net) && !bench.Sources.ContainsKey(net))
                     .Order(Domain.NaturalOrder.Comparer),
             ],
-            bench.Sweep is { } sweep ? SweepData.Of(sweep) : null);
+            bench.Sweep is { } sweep ? SweepData.Of(sweep) : null,
+            bench.Channels is { } channels ? [.. channels.Select(ChannelData.Of)] : null);
     }
 
     private static IEnumerable<string> UsersOf(string value, Design design) => design.Parts.Values

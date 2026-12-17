@@ -4,39 +4,36 @@ namespace Manhattan.Application.Simulation;
 internal sealed class SweepTable
 {
     private readonly PreparedSweep _prepared;
-    private readonly IReadOnlyList<SweepReading> _readings;
+    private readonly IReadOnlyList<AvailableReading> _readings;
     private readonly Dictionary<string, double?[]> _columns;
     private readonly List<FailedPoint> _failed = [];
     private MeasurementMethod? _worst;
 
     public int Count { get; private set; }
 
-    public SweepTable(PreparedSweep prepared, int total)
+    public SweepTable(PreparedSweep prepared, IReadOnlyList<AvailableReading> readings, int total)
     {
         _prepared = prepared;
-        _readings = SweepReading.Of(prepared.First);
+        _readings = readings;
         _columns = _readings.ToDictionary(reading => reading.Name, _ => new double?[total]);
     }
 
-    public void Add(Measurement measured)
+    public void Add(PointResult point)
     {
-        if (measured.Readings is not { } readings)
+        if (point.Values is not { } values)
         {
-            Skip(1, measured.Problem ?? string.Join(' ', measured.Circuit.Gaps.Select(gap => gap.Message)));
+            Skip(1, point.Problem ?? "Not measured.");
             return;
         }
 
-        foreach (var reading in MeasuredThing.Of(readings).SelectMany(thing => thing.Readings))
+        foreach (var (name, column) in _columns)
         {
-            if (_columns.TryGetValue(reading.Name, out var column))
-            {
-                column[Count] = reading.Value;
-            }
+            column[Count] = values.GetValueOrDefault(name);
         }
 
-        if (_worst is null || PartOfAllowed(measured.Method!) > PartOfAllowed(_worst))
+        if (_worst is null || PartOfAllowed(point.Method!) > PartOfAllowed(_worst))
         {
-            _worst = measured.Method;
+            _worst = point.Method;
         }
 
         Count++;

@@ -47,6 +47,10 @@ public sealed partial record Design
         return this with { Bench = Bench.WithSweep(sweep) };
     }
 
+    /// <summary>Says what to look at in a graph. A reading does not have to be there: parts come and go.</summary>
+    /// <param name="channels">Null when nobody chose.</param>
+    public Design SetChannels(IReadOnlyCollection<Channel>? channels) => this with { Bench = Bench.WithChannels(channels) };
+
     private bool IsTrimmer(string reference) =>
         Parts.TryGetValue(reference, out var part) && part.Definition.Behavior == Behavior.Trimmer;
 }

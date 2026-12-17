@@ -21,13 +21,13 @@ internal static class SchematicDrawing
         Of(design, design.Wiring.Wires.Select(wire => Line(Ink.Wire, wire.Start, wire.End) with { Net = design.Connect().NetOf(wire) }));
 
     /// <summary>With each stretch of wire as one item, to find it by.</summary>
-    public static Drawing Of(Design design, IReadOnlyList<WireTrace> traces) =>
-        Of(design, traces.Select((trace, index) => new PathItem([.. trace.Pieces.Select(piece => ImmutableArray.Create<Point>(piece.Start, piece.End))])
+    public static Drawing Of(Design design, IReadOnlyList<WireStretch> stretches) =>
+        Of(design, stretches.Select((stretch, index) => new PathItem([.. stretch.Pieces.Select(piece => ImmutableArray.Create<Point>(piece.Start, piece.End))])
         {
             Stroke = Ink.Wire,
             StrokeWidth = LineWidth,
-            Net = design.Connect().NetOf(trace.Pieces[0]),
-            Trace = index,
+            Net = design.Connect().NetOf(stretch.Pieces[0]),
+            Stretch = index,
         }));
 
     private static Drawing Of(Design design, IEnumerable<PathItem> wires)

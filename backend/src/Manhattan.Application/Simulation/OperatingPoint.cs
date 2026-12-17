@@ -10,7 +10,7 @@ using Manhattan.Domain.Simulation;
 namespace Manhattan.Application.Simulation;
 
 /// <summary>Measures how a circuit comes to rest: the voltage on every net, and the current and power of every part.</summary>
-public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulator simulator)
+public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulator simulator) : IPointAnalysis
 {
     /// <param name="version">Left out: the current one.</param>
     /// <param name="temporary">What is different for this measurement only. It makes no version.</param>
@@ -24,19 +24,21 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
 
     /// <summary>Measures a version with the changes on it that are not saved yet, and draws what it measured in the schematic.</summary>
     /// <param name="version">Left out: the current one.</param>
+    /// <param name="at">A point of the sweep to measure, in place of what is on the bench. Nothing on the bench changes.</param>
     public async Task<DrawnOperatingPoint> MeasureAndDrawAsync(
-        Guid id, int? version, IReadOnlyList<DraftChange> changes, CancellationToken cancellationToken)
+        Guid id, int? version, IReadOnlyList<DraftChange> changes, SweepPoint? at, CancellationToken cancellationToken)
     {
         var draft = await Draft.LoadAsync(projects, id, version, changes, cancellationToken);
-        var measured = await MeasureAsync(draft.Design, cancellationToken);
-        var traces = TracesOf(draft.Design, measured);
-        var measurement = ViewOf(measured, draft.Version.Number, draft.Design, draft.Edits);
+        var design = at is null ? draft.Design : PreparedSweep.Of(draft.Version.Number, draft.Design).At(at);
+        var measured = await MeasureAsync(design, cancellationToken);
+        var stretches = StretchesOf(design, measured);
+        var measurement = ViewOf(measured, draft.Version.Number, design, draft.Edits);
         return new(
             measurement,
             BenchView.Of(draft.Version.Number, draft.Design),
             measurement.Readings is { } readings ? MeasuredThing.Of(readings) : [],
-            measured.Readings is { } volts ? MeasuredTrace.Of(draft.Design, volts, traces) : [],
-            DrawingView.Of(ReadingsDrawing.Of(draft.Design, measured.Readings, traces)));
+            measured.Readings is { } volts ? MeasuredStretch.Of(design, volts, stretches) : [],
+            DrawingView.Of(ReadingsDrawing.Of(design, measured.Readings, stretches)));
     }
 
     /// <summary>The schematic with what was measured in it. Refused when nothing could be measured.</summary>
@@ -44,10 +46,25 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
     {
         var measured = await MeasureAsync(design, cancellationToken);
         return measured.Readings is { } readings
-            ? ReadingsDrawing.Of(design, readings, TracesOf(design, measured))
+            ? ReadingsDrawing.Of(design, readings, StretchesOf(design, measured))
             : throw new DomainException(
                 $"Nothing was measured. {measured.Problem ?? string.Join(' ', measured.Circuit.Gaps.Select(gap => gap.Message))}");
     }
+
+    IReadOnlyList<AvailableReading> IPointAnalysis.ReadingsOf(Circuit circuit) => AvailableReading.Of(circuit);
+
+    async Task<IReadOnlyList<PointResult>> IPointAnalysis.MeasureAsync(IReadOnlyList<Circuit> circuits, CancellationToken cancellationToken)
+    {
+        var answers = await simulator.SolveAsync(circuits, Tolerances.AtRest, cancellationToken);
+        return [.. circuits.Zip(answers, Measurement.Of).Select(ResultOf)];
+    }
+
+    private static PointResult ResultOf(Measurement measured) => new(
+        measured.Readings is { } readings
+            ? MeasuredThing.Of(readings).SelectMany(thing => thing.Readings).ToDictionary(reading => reading.Name, reading => reading.Value)
+            : null,
+        measured.Method,
+        measured.Problem);
 
     private static OperatingPointView ViewOf(Measurement measured, int version, Design design, IReadOnlyList<CircuitEdit> temporary) =>
         new(
@@ -72,7 +89,7 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
     }
 
     /// <returns>None without a solution.</returns>
-    private static IReadOnlyList<WireTrace> TracesOf(Design design, Measurement measured)
+    private static IReadOnlyList<WireStretch> StretchesOf(Design design, Measurement measured)
     {
         if (measured.Solution is not { } solution)
         {

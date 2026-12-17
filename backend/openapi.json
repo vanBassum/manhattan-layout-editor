@@ -1327,7 +1327,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DraftRequest"
+                "$ref": "#/components/schemas/OperatingPointRequest"
               }
             }
           },
@@ -1367,7 +1367,7 @@
         }
       }
     },
-    "/api/projects/{id}/measurements/sweep/setup": {
+    "/api/projects/{id}/measurements/operating-point/sweep/setup": {
       "post": {
         "tags": [
           "Simulation"
@@ -1429,7 +1429,7 @@
         }
       }
     },
-    "/api/projects/{id}/measurements/sweep": {
+    "/api/projects/{id}/measurements/operating-point/sweep": {
       "post": {
         "tags": [
           "Simulation"
@@ -1582,6 +1582,30 @@
         },
         "additionalProperties": false
       },
+      "AvailableReading": {
+        "required": [
+          "group",
+          "name",
+          "label",
+          "unit"
+        ],
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/ReadingGroup"
+          },
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "Behavior": {
         "enum": [
           "unknown",
@@ -1694,7 +1718,8 @@
           "models",
           "missing",
           "freeNets",
-          "sweep"
+          "sweep",
+          "channels"
         ],
         "type": "object",
         "properties": {
@@ -1746,10 +1771,20 @@
                 "type": "null"
               },
               {
-                "description": "How the parameter sweep is set. Null when nobody set it; then measure_sweep makes a choice.",
+                "description": "How the parameters change in a sweep. Null when nobody set it; then measure_sweep makes a choice.",
                 "$ref": "#/components/schemas/SweepData"
               }
             ]
+          },
+          "channels": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ChannelData"
+            },
+            "description": "What to look at in a graph. Null when nobody chose."
           }
         },
         "additionalProperties": false
@@ -1970,6 +2005,23 @@
           "impossible"
         ]
       },
+      "ChannelData": {
+        "required": [
+          "reading"
+        ],
+        "type": "object",
+        "properties": {
+          "reading": {
+            "type": "string",
+            "description": "The name of a reading: Ic(Q2), Ib(Q2), Vce(Q2), Vbe(Q2), β(Q2), V(R1), I(R1), P(R1), or a net such as VOUT for its voltage."
+          },
+          "isAbsolute": {
+            "type": "boolean",
+            "description": "Without its sign, to compare an NPN with a PNP."
+          }
+        },
+        "additionalProperties": false
+      },
       "CircuitEdit": {
         "required": [
           "type"
@@ -1993,6 +2045,9 @@
           },
           {
             "$ref": "#/components/schemas/CircuitEditSetSweep"
+          },
+          {
+            "$ref": "#/components/schemas/CircuitEditSetChannels"
           }
         ],
         "discriminator": {
@@ -2003,9 +2058,36 @@
             "set_trimmer": "#/components/schemas/CircuitEditSetTrimmer",
             "set_temperature": "#/components/schemas/CircuitEditSetTemperature",
             "set_model": "#/components/schemas/CircuitEditSetModel",
-            "set_sweep": "#/components/schemas/CircuitEditSetSweep"
+            "set_sweep": "#/components/schemas/CircuitEditSetSweep",
+            "set_channels": "#/components/schemas/CircuitEditSetChannels"
           }
         }
+      },
+      "CircuitEditSetChannels": {
+        "required": [
+          "channels",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_channels"
+            ],
+            "type": "string"
+          },
+          "channels": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ChannelData"
+            },
+            "description": "All of them, in order. Null leaves the choice to the viewer."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says what to look at in a graph: at most 8 readings. It changes nothing about the circuit."
       },
       "CircuitEditSetModel": {
         "required": [
@@ -2096,7 +2178,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Says how the parameter sweep of the design is set, for measure_sweep and the viewer. It changes nothing about the circuit."
+        "description": "Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels."
       },
       "CircuitEditSetTemperature": {
         "required": [
@@ -2429,6 +2511,9 @@
           },
           {
             "$ref": "#/components/schemas/DesignEditSetSweep"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditSetChannels"
           }
         ],
         "discriminator": {
@@ -2461,7 +2546,8 @@
             "set_trimmer": "#/components/schemas/DesignEditSetTrimmer",
             "set_temperature": "#/components/schemas/DesignEditSetTemperature",
             "set_model": "#/components/schemas/DesignEditSetModel",
-            "set_sweep": "#/components/schemas/DesignEditSetSweep"
+            "set_sweep": "#/components/schemas/DesignEditSetSweep",
+            "set_channels": "#/components/schemas/DesignEditSetChannels"
           }
         }
       },
@@ -2849,6 +2935,32 @@
         "additionalProperties": false,
         "description": "Gives a part another reference. Everything else about it stays."
       },
+      "DesignEditSetChannels": {
+        "required": [
+          "channels",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_channels"
+            ],
+            "type": "string"
+          },
+          "channels": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ChannelData"
+            },
+            "description": "All of them, in order. Null leaves the choice to the viewer."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says what to look at in a graph: at most 8 readings. It changes nothing about the circuit."
+      },
       "DesignEditSetComponent": {
         "required": [
           "references",
@@ -3097,7 +3209,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Says how the parameter sweep of the design is set, for measure_sweep and the viewer. It changes nothing about the circuit."
+        "description": "Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels."
       },
       "DesignEditSetTemperature": {
         "required": [
@@ -3435,7 +3547,7 @@
           "strokeWidth",
           "part",
           "net",
-          "trace",
+          "stretch",
           "layer",
           "type"
         ],
@@ -3495,12 +3607,12 @@
             ],
             "description": "The net it is on."
           },
-          "trace": {
+          "stretch": {
             "type": [
               "null",
               "integer"
             ],
-            "description": "The stretch of wire it shows, by its place in the list of traces. Only in a measurement.",
+            "description": "The stretch of wire it shows, by its place in the list of stretches. Only in a measurement.",
             "format": "int32"
           },
           "layer": {
@@ -3526,7 +3638,7 @@
           "strokeWidth",
           "part",
           "net",
-          "trace",
+          "stretch",
           "layer",
           "type"
         ],
@@ -3591,12 +3703,12 @@
             ],
             "description": "The net it is on."
           },
-          "trace": {
+          "stretch": {
             "type": [
               "null",
               "integer"
             ],
-            "description": "The stretch of wire it shows, by its place in the list of traces. Only in a measurement.",
+            "description": "The stretch of wire it shows, by its place in the list of stretches. Only in a measurement.",
             "format": "int32"
           },
           "layer": {
@@ -3623,7 +3735,7 @@
           "anchor",
           "part",
           "net",
-          "trace",
+          "stretch",
           "layer",
           "type"
         ],
@@ -3675,12 +3787,12 @@
             ],
             "description": "The net it is on."
           },
-          "trace": {
+          "stretch": {
             "type": [
               "null",
               "integer"
             ],
-            "description": "The stretch of wire it shows, by its place in the list of traces. Only in a measurement.",
+            "description": "The stretch of wire it shows, by its place in the list of stretches. Only in a measurement.",
             "format": "int32"
           },
           "layer": {
@@ -3702,7 +3814,7 @@
           "measurement",
           "bench",
           "things",
-          "traces",
+          "stretches",
           "drawing"
         ],
         "type": "object",
@@ -3719,10 +3831,10 @@
               "$ref": "#/components/schemas/MeasuredThing"
             }
           },
-          "traces": {
+          "stretches": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/MeasuredTrace"
+              "$ref": "#/components/schemas/MeasuredStretch"
             }
           },
           "drawing": {
@@ -4186,44 +4298,7 @@
         },
         "additionalProperties": false
       },
-      "MeasuredThing": {
-        "required": [
-          "group",
-          "name",
-          "part",
-          "net",
-          "readings"
-        ],
-        "type": "object",
-        "properties": {
-          "group": {
-            "$ref": "#/components/schemas/ReadingGroup"
-          },
-          "name": {
-            "type": "string"
-          },
-          "part": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "net": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "readings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/NamedReading"
-            }
-          }
-        },
-        "additionalProperties": false
-      },
-      "MeasuredTrace": {
+      "MeasuredStretch": {
         "required": [
           "net",
           "parts",
@@ -4260,6 +4335,43 @@
             ],
             "description": "Never below 0. Null when the schematic does not tell how the current divides.",
             "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MeasuredThing": {
+        "required": [
+          "group",
+          "name",
+          "part",
+          "net",
+          "readings"
+        ],
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/ReadingGroup"
+          },
+          "name": {
+            "type": "string"
+          },
+          "part": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "net": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "readings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedReading"
+            }
           }
         },
         "additionalProperties": false
@@ -4403,6 +4515,39 @@
             "items": {
               "$ref": "#/components/schemas/CurrentSourceReading"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "OperatingPointRequest": {
+        "required": [
+          "version",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftChange"
+            }
+          },
+          "at": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SweepPoint"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -5051,23 +5196,6 @@
         },
         "additionalProperties": false
       },
-      "SweepChannelData": {
-        "required": [
-          "reading"
-        ],
-        "type": "object",
-        "properties": {
-          "reading": {
-            "type": "string",
-            "description": "The name of a reading: Ic(Q2), Ib(Q2), Vce(Q2), Vbe(Q2), β(Q2), V(R1), I(R1), P(R1), or a net such as VOUT for its voltage."
-          },
-          "isAbsolute": {
-            "type": "boolean",
-            "description": "Without its sign, to compare an NPN with a PNP."
-          }
-        },
-        "additionalProperties": false
-      },
       "SweepColumn": {
         "required": [
           "name",
@@ -5116,16 +5244,13 @@
               }
             ]
           },
-          "channels": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SweepChannelData"
-            },
-            "description": "What to look at: at most 8 readings."
+          "isEnabled": {
+            "type": "boolean",
+            "description": "Whether the viewer shows the sweep. When it is off it only remembers how it was set."
           }
         },
         "additionalProperties": false,
-        "description": "Measures the circuit again and again while a parameter changes. It never changes the design."
+        "description": "Does an analysis again and again while a parameter changes. It never changes the design."
       },
       "SweepKind": {
         "enum": [
@@ -5191,6 +5316,31 @@
         },
         "additionalProperties": false
       },
+      "SweepPoint": {
+        "required": [
+          "x",
+          "trace",
+          "inputs"
+        ],
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "trace": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "inputs": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "SweepProgress": {
         "required": [
           "done",
@@ -5216,30 +5366,6 @@
                 "$ref": "#/components/schemas/SweepResult"
               }
             ]
-          }
-        },
-        "additionalProperties": false
-      },
-      "SweepReading": {
-        "required": [
-          "group",
-          "name",
-          "label",
-          "unit"
-        ],
-        "type": "object",
-        "properties": {
-          "group": {
-            "$ref": "#/components/schemas/ReadingGroup"
-          },
-          "name": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          },
-          "unit": {
-            "type": "string"
           }
         },
         "additionalProperties": false
@@ -5319,7 +5445,8 @@
           "x",
           "traces",
           "options",
-          "readings"
+          "readings",
+          "channels"
         ],
         "type": "object",
         "properties": {
@@ -5373,7 +5500,13 @@
           "readings": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SweepReading"
+              "$ref": "#/components/schemas/AvailableReading"
+            }
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelData"
             }
           }
         },

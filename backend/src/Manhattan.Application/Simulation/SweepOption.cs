@@ -35,19 +35,16 @@ public sealed record SweepOption(
         IEnumerable<Part> WithBehavior(Behavior behavior) => design.Parts.Values.Where(part => part.Definition.Behavior == behavior);
     }
 
-    /// <summary>What a design is swept with as long as nobody said so: the first trimmer, or else the temperature.</summary>
-    internal static Sweep Suggest(Design design, IReadOnlyList<SweepOption> options, IReadOnlyList<SweepReading> readings)
+    /// <summary>The sweep of a design. As long as nobody set one: the first trimmer, or else the temperature.</summary>
+    internal static Sweep SweepOf(Design design)
     {
-        var first = options[0];
-        string[] interesting =
-        [
-            .. readings.Where(reading => reading.Group == ReadingGroup.Transistors && reading.Label == "Ic").Select(reading => reading.Name),
-            .. readings.Where(reading => reading.Group == ReadingGroup.Nets && !design.Bench.Sources.ContainsKey(reading.Name)).Select(reading => reading.Name),
-        ];
-        return new(
-            new(first.Parameter, first.From, first.To, first.Step),
-            null,
-            [.. interesting.Take(2).Select(reading => new SweepChannel(reading, IsAbsolute: reading.StartsWith("Ic(", StringComparison.Ordinal)))]);
+        if (design.Bench.Sweep is { } sweep)
+        {
+            return sweep;
+        }
+
+        var first = Of(design)[0];
+        return new(new(first.Parameter, first.From, first.To, first.Step), null, IsEnabled: false);
     }
 
     private static SweepOption Over(SweepParameter parameter, decimal from, decimal to, decimal step, decimal traceStep) =>
@@ -67,27 +64,5 @@ public sealed record SweepOption(
 
         var value = decimal.Parse(number.ToString("G6", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
         return Over(parameter, value / 2, value * 2, value / 20, value / 2);
-    }
-}
-
-/// <summary>Something that a sweep can have as a channel.</summary>
-public sealed record SweepReading(ReadingGroup Group, string Name, string Label, string Unit)
-{
-    /// <summary>The same as what is measured has, so it is measured of a circuit without any voltage or current.</summary>
-    internal static IReadOnlyList<SweepReading> Of(Circuit circuit)
-    {
-        var nothing = new Solution(
-            "",
-            circuit.Nets.Append(Circuit.Ground).ToDictionary(net => net, _ => 0.0),
-            circuit.Sources.ToDictionary(source => source.Net, _ => 0.0),
-            circuit.Elements.OfType<Diode>().ToDictionary(diode => diode.Name, _ => 0.0),
-            circuit.Elements.OfType<Transistor>().ToDictionary(transistor => transistor.Name, _ => new TransistorAmps(0, 0, 0)));
-        return
-        [
-            .. from thing in MeasuredThing.Of(OperatingPointReadings.Of(circuit, nothing))
-               from reading in thing.Readings
-               where reading.Text is null
-               select new SweepReading(thing.Group, reading.Name, reading.Label, reading.Unit),
-        ];
     }
 }

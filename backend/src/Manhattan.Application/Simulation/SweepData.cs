@@ -3,7 +3,7 @@ using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Simulation;
 
-[Description("Measures the circuit again and again while a parameter changes. It never changes the design.")]
+[Description("Does an analysis again and again while a parameter changes. It never changes the design.")]
 public sealed record SweepData
 {
     [Description("The parameter along the horizontal axis.")]
@@ -12,17 +12,17 @@ public sealed record SweepData
     [Description("A second parameter: everything is measured for each of its values. Null for none.")]
     public SweepAxisData? Traces { get; init; }
 
-    [Description("What to look at: at most 8 readings.")]
-    public IReadOnlyList<SweepChannelData> Channels { get; init; } = [];
+    [Description("Whether the viewer shows the sweep. When it is off it only remembers how it was set.")]
+    public bool IsEnabled { get; init; } = true;
 
     internal Sweep ToSweep() =>
-        new(X.ToAxis(), Traces?.ToAxis(), [.. Channels.Select(channel => new SweepChannel(channel.Reading, channel.IsAbsolute))]);
+        new(X.ToAxis(), Traces?.ToAxis(), IsEnabled);
 
     internal static SweepData Of(Sweep sweep) => new()
     {
         X = SweepAxisData.Of(sweep.X),
         Traces = sweep.Traces is null ? null : SweepAxisData.Of(sweep.Traces),
-        Channels = [.. sweep.Channels.Select(channel => new SweepChannelData { Reading = channel.Reading, IsAbsolute = channel.IsAbsolute })],
+        IsEnabled = sweep.IsEnabled,
     };
 }
 
@@ -55,13 +55,4 @@ public sealed record SweepAxisData
         To = axis.To,
         Step = axis.Step,
     };
-}
-
-public sealed record SweepChannelData
-{
-    [Description("The name of a reading: Ic(Q2), Ib(Q2), Vce(Q2), Vbe(Q2), β(Q2), V(R1), I(R1), P(R1), or a net such as VOUT for its voltage.")]
-    public required string Reading { get; init; }
-
-    [Description("Without its sign, to compare an NPN with a PNP.")]
-    public bool IsAbsolute { get; init; }
 }
