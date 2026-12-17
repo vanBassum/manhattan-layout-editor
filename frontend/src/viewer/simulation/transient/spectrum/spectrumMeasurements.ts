@@ -10,6 +10,8 @@ interface Value {
 interface Kind {
   name: string
   title: string
+  /** What a spectrum is looked at for. */
+  isMain?: boolean
   /** Null: that of the reading. */
   unit: "Hz" | "%" | "dBc" | null
   of: (spectrum: CurveSpectrum) => Value | null
@@ -47,6 +49,7 @@ export const spectrumKinds = {
   thd: {
     name: "THD",
     title: "Total harmonic distortion, H2 to H10",
+    isMain: true,
     unit: "%",
     of: ({ distortion }) =>
       distortion && {

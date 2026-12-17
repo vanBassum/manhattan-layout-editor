@@ -238,12 +238,17 @@ export function chartOfSpectrum({
     callouts,
     // With several traces they would be on top of each other: then only those of the curve that is pointed at.
     hasCalloutNames: !result.traces,
+    areCalloutsSmall: true,
     floor:
       limits.length > 0 && level !== "rms"
         ? {
             scale: first.id,
             value: Math.max(...limits),
-            text: "Below what this calculation can tell. It is not noise.",
+            name: "Numerical floor",
+            help: {
+              title: "Numerical floor",
+              text: "Below this line the spectrum cannot be told apart from the error of the calculation. That is known from calculating everything once more with half the steps. It is no noise: the parts in the model make none.",
+            },
           }
         : undefined,
   }

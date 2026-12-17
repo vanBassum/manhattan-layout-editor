@@ -14,7 +14,7 @@ interface Chosen<TKind extends string> {
 
 interface Props<TKind extends string> {
   /** Everything that can be measured, in the order of the menu. */
-  kinds: Record<TKind, { title: string }>
+  kinds: Record<TKind, { title: string; isMain?: boolean }>
   help: Help
   chosen: Chosen<TKind>[]
   channels: ShownChannel[]
@@ -24,6 +24,8 @@ interface Props<TKind extends string> {
     reading: string
   ) => { name: string; text: string; precise: string; isWarned?: boolean }
   isDark: boolean
+  /** Larger, where they are what a chart is looked at for. */
+  isProminent?: boolean
   onChange: (chosen: Chosen<TKind>[]) => void
 }
 
@@ -35,6 +37,7 @@ export function MeasurementBar<TKind extends string>({
   channels,
   describe,
   isDark,
+  isProminent = false,
   onChange,
 }: Props<TKind>) {
   const isChosen = (reading: string, kind: string) =>
@@ -51,7 +54,10 @@ export function MeasurementBar<TKind extends string>({
   return (
     <section
       aria-label="Measurements"
-      className="flex shrink-0 items-center gap-2 border-t px-3 py-1 text-[13px]"
+      className={cn(
+        "flex shrink-0 items-center gap-2 border-t px-3",
+        isProminent ? "py-1.5 text-sm" : "py-1 text-[13px]"
+      )}
     >
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-0.5">
         {channels.map(({ key, look }, k) => {
@@ -78,6 +84,8 @@ export function MeasurementBar<TKind extends string>({
                       <span
                         className={cn(
                           "font-medium tabular-nums",
+                          isProminent && "font-semibold",
+                          isProminent && kinds[kind].isMain && "text-lg",
                           isWarned && "text-warning"
                         )}
                       >

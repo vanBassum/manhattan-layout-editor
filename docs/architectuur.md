@@ -335,7 +335,7 @@ flowchart LR
 - **De grens is wat de strengere berekening anders vindt.** Wat daaronder ligt, is in de grafiek een grijs gebied, en een harmonische of THD krijgt er `<` voor. Het is geen ruis: die rekent het model niet mee.
 - **`Not settled`**: de THD van de eerste en de tweede helft van het venster verschillen meer dan de rekenfout. Het getal staat er wel, met een waarschuwing.
 - **[Spectra](../backend/src/Manhattan.Application/Spectra) weet niets van schakelingen**, zodat een latere analyzer het kan gebruiken. De FFT is van onszelf, en de tests vergelijken hem met bekende signalen.
-- **Welk deel wordt bekeken hoort bij het ontwerp** (`set_spectrum`). Het staat los van de invoer van de meting: na een wijziging blijven de curves over de tijd gelden, en vult de viewer het spectrum vanzelf aan (`extra` in `useAnalysisState`). Schaal, harmonischen en pieken staan in de browser.
+- **Welk deel wordt bekeken hoort bij het ontwerp** (`set_spectrum`). Het staat los van de invoer van de meting: na een wijziging blijven de curves over de tijd gelden, en vult de viewer het spectrum vanzelf aan (`extra` in `useAnalysisState`). Schaal, harmonischen, pieken en de tabel met H1 tot en met H10 staan in de browser.
 
 ### Component limits
 

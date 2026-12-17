@@ -89,7 +89,7 @@ export function SpectrumSection({
       id="transient.spectrum"
       title="Spectrum"
       help={spectrumHelp.section}
-      badge={isByHand ? "By hand" : undefined}
+      badge={isByHand ? "Manual" : undefined}
     >
       {field(
         "Periods",

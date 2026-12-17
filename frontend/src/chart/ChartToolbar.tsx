@@ -118,20 +118,25 @@ export function ChartToolbar({
         <PopoverContent align="end" className="w-60 gap-1">
           {!data?.raster && (
             <>
-              <Check
-                text="Logarithmic y-axis"
-                isOn={isLogY}
-                isPossible={scales.length > 0}
-                onToggle={() =>
-                  onStyleChange((current) => ({
-                    ...current,
-                    logScales: [
-                      ...current.logScales.filter((id) => !scales.includes(id)),
-                      ...(isLogY ? [] : scales),
-                    ],
-                  }))
-                }
-              />
+              {/* Decibels and degrees are never logarithmic, so then it has no use. */}
+              {scales.length > 0 && (
+                <Check
+                  text="Logarithmic y-axis"
+                  isOn={isLogY}
+                  isPossible
+                  onToggle={() =>
+                    onStyleChange((current) => ({
+                      ...current,
+                      logScales: [
+                        ...current.logScales.filter(
+                          (id) => !scales.includes(id)
+                        ),
+                        ...(isLogY ? [] : scales),
+                      ],
+                    }))
+                  }
+                />
+              )}
               <Check
                 text="Logarithmic x-axis"
                 isOn={style.isLogX}

@@ -10,6 +10,7 @@ import {
 
 import { AxisMenu, xAxis } from "@/chart/AxisMenu"
 import { Callouts } from "@/chart/Callouts"
+import { HelpHint, type Help } from "@/components/HelpHint"
 import {
   groupOf,
   type ChartCurve,
@@ -339,7 +340,8 @@ export function Chart({
             <LimitAreas {...limitProps} />
             {data.floor && (
               <Floor
-                text={data.floor.text}
+                name={data.floor.name}
+                help={data.floor.help}
                 box={box}
                 plot={plot}
                 up={positionOf(
@@ -413,6 +415,7 @@ export function Chart({
               <Callouts
                 callouts={data.callouts}
                 hasNames={data.hasCalloutNames}
+                isSmall={data.areCalloutsSmall}
                 curves={curves}
                 sight={sight}
                 box={box}
@@ -574,12 +577,14 @@ export function Chart({
 
 /** Where nothing is known of the curves, from the bottom up. */
 function Floor({
-  text,
+  name,
+  help,
   box,
   plot,
   up,
 }: {
-  text: string
+  name: string
+  help: Help
   box: PlotBox
   plot: { width: number; height: number }
   /** Of the height, from 0 to 1. */
@@ -599,8 +604,9 @@ function Floor({
         }}
       >
         {height > 18 && (
-          <span className="absolute bottom-1 left-2 z-10 rounded bg-card/85 px-1 text-[11px] leading-4 text-muted-foreground">
-            {text}
+          <span className="pointer-events-auto absolute bottom-1 left-2 z-10 inline-flex items-center gap-0.5 rounded bg-card/85 pl-1 text-[11px] leading-4 text-muted-foreground">
+            {name}
+            <HelpHint {...help} />
           </span>
         )}
       </div>

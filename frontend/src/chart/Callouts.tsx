@@ -1,3 +1,5 @@
+import { cn } from "cn"
+
 import { areAllNamed, placesOf } from "@/chart/calloutPlaces"
 import type { PlotBox } from "@/chart/layout"
 import type { Sight } from "@/chart/sight"
@@ -7,6 +9,7 @@ interface Props {
   callouts: ChartCallout[]
   /** Also when there are many. */
   hasNames?: boolean
+  isSmall?: boolean
   curves: ChartCurve[]
   sight: Sight
   box: PlotBox
@@ -22,6 +25,7 @@ const nameLook =
 export function Callouts({
   callouts,
   hasNames = areAllNamed(callouts),
+  isSmall = false,
   curves,
   sight,
   box,
@@ -67,7 +71,10 @@ export function Callouts({
         <div
           key={key}
           data-callout
-          className="pointer-events-none absolute size-2.5 -translate-1/2 rotate-45 border-2 bg-card"
+          className={cn(
+            "pointer-events-none absolute -translate-1/2 rotate-45 bg-card",
+            isSmall ? "size-[7px] border-[1.5px]" : "size-2.5 border-2"
+          )}
           style={{
             left: box.left + across * plot.width,
             top,

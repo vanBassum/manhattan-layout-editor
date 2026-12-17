@@ -174,15 +174,15 @@ test("another scale only changes how it looks", async () => {
   expect(backend.measurements).toHaveLength(before)
 })
 
-test("both axes can be logarithmic, but decibels are that already", async () => {
+test("both axes can be logarithmic, but decibels are that already, so then it is not offered", async () => {
   await measured()
   await toSpectrum()
   await user.click(button("View"))
   // Less than three decades: then there are lines at 2 and 5 times too.
   await user.click(screen.getByRole("checkbox", { name: "Logarithmic x-axis" }))
   expect(
-    screen.getByRole("checkbox", { name: "Logarithmic y-axis" })
-  ).toBeDisabled()
+    screen.queryByRole("checkbox", { name: "Logarithmic y-axis" })
+  ).toBeNull()
 
   await choose(/^Scale of the spectrum/, "V RMS, or A RMS")
   const logY = screen.getByRole("checkbox", { name: "Logarithmic y-axis" })
@@ -202,4 +202,24 @@ test("a power has no spectrum, and its channel says so", async () => {
   expect(
     await screen.findByText(/Only a voltage or a current has a spectrum/)
   ).toBeVisible()
+})
+
+test("a table has every harmonic side by side, and says which are too small to know", async () => {
+  await measured()
+  await toSpectrum()
+  await user.click(button("Harmonics"))
+
+  const rows = within(screen.getByRole("region", { name: "Harmonics" }))
+    .getAllByRole("row")
+    .map(({ textContent }) => textContent)
+  const below = (text: string) => text.repeat(7)
+  expect(rows).toEqual([
+    "H1H2H3H4H5H6H7H8H9H10THD",
+    "Frequency1 kHz2 kHz3 kHz4 kHz5 kHz6 kHz7 kHz8 kHz9 kHz10 kHz",
+    `RMS1 V1 mV10 mV${below("< 10 µV")}`,
+    `dBc0.0-60.0-40.0${below("< -100.0")}`,
+    `%1000.11${below("< 0.001")}1`,
+  ])
+  await choose(/^Channel of the harmonics/, "CH1 IN")
+  expect(button("Harmonics")).toHaveAttribute("aria-pressed", "true")
 })

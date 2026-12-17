@@ -1,5 +1,5 @@
 import { cn } from "cn"
-import { Ruler } from "lucide-react"
+import { Ruler, Table2 } from "lucide-react"
 import { useCallback, useMemo, useState } from "react"
 
 import { ChartPanel } from "@/chart/ChartPanel"
@@ -28,6 +28,7 @@ import {
   unitAt,
   usualLook,
 } from "@/viewer/simulation/transient/spectrum/spectrum"
+import { HarmonicTable } from "@/viewer/simulation/transient/spectrum/HarmonicTable"
 import { SpectrumChannels } from "@/viewer/simulation/transient/spectrum/SpectrumChannels"
 import {
   describeSpectrum,
@@ -47,6 +48,11 @@ interface Props extends GraphFrame {
   state: TransientState
   /** Under which the browser remembers the colours of the channels, which are those over the time. */
   looksKey: string
+}
+
+const noTable: { isShown: boolean; reading: string | null } = {
+  isShown: false,
+  reading: null,
 }
 
 const notChosen: {
@@ -142,6 +148,7 @@ export function SpectrumChart({
     [result, shownText, look, hiddenTraces]
   )
 
+  const [table, changeTable] = useStored(`spectrum.table.${id}`, noTable)
   const [measured, changeMeasured] = useStored(
     `spectrum.measurements.${id}`,
     notChosen
@@ -256,6 +263,19 @@ export function SpectrumChart({
           >
             <Ruler />
           </ToolButton>
+          <ToolButton
+            name="Harmonics"
+            aria-pressed={table.isShown}
+            className={cn(table.isShown && "bg-accent text-accent-foreground")}
+            onClick={() =>
+              changeTable((current) => ({
+                ...current,
+                isShown: !current.isShown,
+              }))
+            }
+          >
+            <Table2 />
+          </ToolButton>
           <HistoryTools undo={undo} redo={redo} />
         </>
       }
@@ -263,6 +283,7 @@ export function SpectrumChart({
       {!measured.isHidden && hasCurves && (
         <MeasurementBar
           kinds={spectrumKinds}
+          isProminent
           help={spectrumMeasurementsHelp}
           chosen={chosen}
           channels={measurable}
@@ -280,6 +301,31 @@ export function SpectrumChart({
           isDark={isDark}
           onChange={(next) =>
             changeMeasured((current) => ({ ...current, chosen: next }))
+          }
+        />
+      )}
+      {table.isShown && hasCurves && (
+        <HarmonicTable
+          channels={measurable}
+          reading={
+            measurable.some(({ key }) => key === table.reading)
+              ? table.reading!
+              : (output ?? measurable[0]?.key ?? "")
+          }
+          spectrumOf={(reading) =>
+            standing === "current" && result
+              ? spectrumOf(result, reading, trace)
+              : null
+          }
+          unitOf={(reading) => units.get(reading) ?? ""}
+          trace={
+            result?.traces
+              ? rowOf(result.traces.values[trace], result.traces.unit)
+              : null
+          }
+          isDark={isDark}
+          onReading={(reading) =>
+            changeTable((current) => ({ ...current, reading }))
           }
         />
       )}

@@ -82,6 +82,7 @@ export function svgOf(
     raster,
     callouts = [],
     hasCalloutNames,
+    areCalloutsSmall,
     floor,
     limits = [],
   }: ChartData,
@@ -118,7 +119,7 @@ export function svgOf(
     if (top < bottom) {
       parts.push(
         `<rect x="${box.left}" y="${round(top)}" width="${right - box.left}" height="${round(bottom - top)}" fill="${fainter}"/>`,
-        text(floor.text, box.left + 8, bottom - 6, {
+        text(floor.name, box.left + 8, bottom - 6, {
           anchor: "start",
           fill: "#626b75",
         })
@@ -276,7 +277,7 @@ export function svgOf(
         }
         const left = box.left + across * (right - box.left)
         return (
-          `<circle cx="${round(left)}" cy="${round(top)}" r="4" fill="#ffffff" stroke="${color}" stroke-width="2"/>` +
+          `<circle cx="${round(left)}" cy="${round(top)}" r="${areCalloutsSmall ? 3 : 4}" fill="#ffffff" stroke="${color}" stroke-width="${areCalloutsSmall ? 1.5 : 2}"/>` +
           (across < 0.5
             ? name(left + 10, top + 14)
             : name(left - 10, top + 14, "end"))

@@ -1,4 +1,5 @@
 import type { Range } from "@/chart/range"
+import type { Help } from "@/components/HelpHint"
 
 /** The horizontal axis. Every curve has a value for each of its values, which go up, or has values of x of its own. */
 export interface ChartX {
@@ -65,8 +66,10 @@ export interface ChartData {
   callouts?: ChartCallout[]
   /** Whether all of those say their name, however many there are. */
   hasCalloutNames?: boolean
+  /** Many small ones instead of a few that stand out. */
+  areCalloutsSmall?: boolean
   /** Under this nothing is known, so what is drawn there means nothing. */
-  floor?: { scale: string; value: number; text: string }
+  floor?: { scale: string; value: number; name: string; help: Help }
 }
 
 export interface ChartRaster {

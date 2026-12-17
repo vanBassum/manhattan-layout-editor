@@ -75,7 +75,7 @@ Keep the project open at http://localhost:5178 while the assistant works: change
 | See what happens over the time | Simulation > Analysis > Transient, add a signal, then Run |
 | Use that graph as an oscilloscope | Set the time per division, the position and the trigger above it, and the scale, offset and coupling of each channel below it. The simulation stays as it is |
 | Read the frequency, rise time or overshoot | Below that graph; + adds a measurement |
-| See the harmonics and the THD of a signal | In that graph: Spectrum. Below it, drag the part of the measurement that it is of |
+| See the harmonics and the THD of a signal | In that graph: Spectrum. Below it, drag the part of the measurement that it is of. Harmonics shows them all in a table |
 | Go through the moments of that in the schematic | Click the curve > Show in schematic, and drag the strip below it, or use the arrow keys |
 | See where the gain is 3 dB less | In that graph: View > −3 dB points, and choose what they are measured from |
 | See one point of a graph in the schematic | Click the curve > Show in schematic |

@@ -34,6 +34,9 @@ const maxAxes = 2
 /** The lines from the bottom to the top of a scale that somebody sets. */
 const divisions = 8
 
+/** Of a spectrum: from 20 dB a line, as that is a tenth. */
+const levels = { isLinear: true, step: [1, 2, 5, 10, 20, 40] }
+
 const unitScales: Record<string, Partial<ChartScale>> = {
   A: { label: "Current" },
   V: { label: "Voltage" },
@@ -41,9 +44,9 @@ const unitScales: Record<string, Partial<ChartScale>> = {
   Ω: { label: "Impedance" },
   S: { label: "Admittance" },
   dB: { label: "Gain", isLinear: true, least: 1 },
-  dBc: { label: "Level to the fundamental", isLinear: true },
-  dBV: { label: "Level", isLinear: true },
-  "dB re 1 A": { label: "Level", isLinear: true },
+  dBc: { label: "Level to the fundamental", ...levels },
+  dBV: { label: "Level", ...levels },
+  "dB re 1 A": { label: "Level", ...levels },
   "°": {
     label: "Phase",
     isLinear: true,
