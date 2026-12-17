@@ -1,5 +1,6 @@
 using Manhattan.Application.Components;
 using Manhattan.Application.Drawings;
+using Manhattan.Application.Limits;
 using Manhattan.Application.Projects;
 using Manhattan.Application.Simulation;
 using Manhattan.Domain.Designs;
@@ -31,6 +32,14 @@ public sealed class DesignReader(IProjectRepository projects, OperatingPoint ope
     {
         var (_, loaded) = await projects.LoadAsync(id, version, cancellationToken);
         return BenchView.Of(loaded.Number, loaded.Design);
+    }
+
+    /// <summary>What the parts can take, and for which that is not known.</summary>
+    /// <param name="version">Left out: the current one.</param>
+    public async Task<LimitsView> GetLimitsAsync(Guid id, int? version, CancellationToken cancellationToken)
+    {
+        var (_, loaded) = await projects.LoadAsync(id, version, cancellationToken);
+        return LimitsView.Of(loaded.Number, loaded.Design);
     }
 
     /// <summary>A picture of the schematic or the board, with its coordinates along the edges.</summary>

@@ -30,6 +30,8 @@ const colors: Record<Ink, string> = {
   voltage: "light-dark(#15803d, #4ade80)",
   current: "light-dark(#cf5c00, #fb923c)",
   power: "light-dark(#a21caf, #e879f9)",
+  warning: "var(--warning)",
+  warningArea: "var(--warning-soft)",
 }
 
 export const colorOf = (ink: Schemas["Ink"]) => (ink ? colors[ink] : "none")

@@ -17,6 +17,10 @@ export function quantity(value: number, unit: string): string {
     : `0 ${unit}`.trim()
 }
 
+/** A part of a whole, with a decimal where it matters on which side of 100 % it is. */
+export const percentage = (part: number) =>
+  `${Number((part * 100).toFixed(part > 0.9 && part < 1.1 ? 1 : 0))} %`
+
 /** What somebody typed as a number, also with a comma. Null when it is none. */
 export function parseNumber(text: string): number | null {
   const number = Number(text.trim().replace(",", ".").replace("−", "-"))

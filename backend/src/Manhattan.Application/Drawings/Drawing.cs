@@ -104,6 +104,9 @@ public enum Layer
     Voltages,
     Currents,
     Powers,
+
+    /// <summary>Which parts get more than they can take.</summary>
+    Limits,
 }
 
 /// <summary>What a colour stands for. Which colour that is, is up to what shows the drawing.</summary>
@@ -134,4 +137,10 @@ public enum Ink
     Voltage,
     Current,
     Power,
+
+    /// <summary>Something to look at that is no mistake in the drawing.</summary>
+    Warning,
+
+    /// <summary>Behind what that is about.</summary>
+    WarningArea,
 }

@@ -1,3 +1,4 @@
+import { halosOf, haloWidth } from "@/chart/halo"
 import { ticksOf } from "@/chart/layout"
 import { positionOf } from "@/chart/range"
 import type { Axis, Sight } from "@/chart/sight"
@@ -104,7 +105,7 @@ export function svgOf(
   })
   parts.push(line([box.left, bottom], [right, bottom], ink))
 
-  const drawn = curves.map((curve) => {
+  const pathOf = (curve: ChartCurve, thickness: number) => {
     const axis = sight.y[curve.scale]
     const points = curve.values.map((value, k) =>
       value === null || (axis.isLog && value <= 0)
@@ -121,11 +122,15 @@ export function svgOf(
       .map((point) => `M${point}h0`)
       .join("")
     return (
-      `<path d="${path}" stroke="${curve.color}" stroke-width="2" stroke-linejoin="round" fill="none"/>` +
+      `<path d="${path}" stroke="${curve.color}" stroke-width="${thickness}" stroke-linejoin="round" fill="none"/>` +
       (dots &&
-        `<path d="${dots}" stroke="${curve.color}" stroke-width="6" stroke-linecap="round"/>`)
+        `<path d="${dots}" stroke="${curve.color}" stroke-width="${Math.max(thickness, 6)}" stroke-linecap="round"/>`)
     )
-  })
+  }
+  const drawn = [
+    ...halosOf(curves, false).map((halo) => pathOf(halo, haloWidth)),
+    ...curves.map((curve) => pathOf(curve, 2)),
+  ]
 
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" font-family="Inter, Arial, sans-serif" font-size="12">`,

@@ -5,7 +5,7 @@ using Manhattan.Domain.Designs;
 namespace Manhattan.Application.Edits;
 
 /// <summary>
-/// An edit that changes how the circuit behaves and not what is drawn or built. It can be looked at and measured before it is
+/// An edit that changes how the circuit behaves or what is said about that, and not what is drawn or built. It can be looked at and measured before it is
 /// saved, without making a version.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
@@ -16,6 +16,8 @@ namespace Manhattan.Application.Edits;
 [JsonDerivedType(typeof(SetModel), "set_model")]
 [JsonDerivedType(typeof(SetSweep), "set_sweep")]
 [JsonDerivedType(typeof(SetChannels), "set_channels")]
+[JsonDerivedType(typeof(SetLimits), "set_limits")]
+[JsonDerivedType(typeof(UseLimits), "use_limits")]
 public abstract record CircuitEdit : DesignEdit
 {
     /// <inheritdoc cref="DesignEdit.Types"/>

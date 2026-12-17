@@ -29,12 +29,9 @@ internal sealed record StoredDesign(
     double Isolation,
     ImmutableArray<StoredIsland> Islands,
     StoredBench? Bench = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<StoredLimitSet>? Limits = null)
+    ImmutableArray<StoredLimitSet>? Limits = null)
 {
-    private const int CurrentFormat = 4;
-
-    /// <summary>It has limits for the parts. A version after this one writes it.</summary>
-    private const int NextFormat = 5;
+    private const int CurrentFormat = 5;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -54,10 +51,18 @@ internal sealed record StoredDesign(
 
     public static Design Read(string json)
     {
-        var stored = JsonSerializer.Deserialize<StoredDesign>(json, Json)!;
-        return stored.Format is 1 or 2 or 3 or CurrentFormat or NextFormat
-            ? stored.ToDesign()
-            : throw new NotSupportedException($"This design was stored in format {stored.Format}, which this version cannot read.");
+        try
+        {
+            var stored = JsonSerializer.Deserialize<StoredDesign>(json, Json)!;
+            return stored.Format is 1 or 2 or 3 or 4 or CurrentFormat
+                ? stored.ToDesign()
+                : throw new NotSupportedException($"This design was stored in format {stored.Format}, which this version cannot read.");
+        }
+        catch (Exception problem) when (problem is DomainException or JsonException)
+        {
+            // Not the fault of who asks for it, as the same exceptions are for what comes in.
+            throw new InvalidDataException("A stored design cannot be read any more.", problem);
+        }
     }
 
     private static StoredDesign From(Design design) => new(
@@ -71,7 +76,8 @@ internal sealed record StoredDesign(
             .. design.Board.Islands.Values.Select(island => new StoredIsland(
                 island.Net, island.Rects, island.IsPlane, [.. design.Board.Netlist.Nets[island.Net].Select(pin => pin.ToString())])),
         ],
-        StoredBench.From(design.Bench));
+        StoredBench.From(design.Bench),
+        [.. design.LimitSets.Values.Select(StoredLimitSet.From)]);
 
     private Design ToDesign()
     {
@@ -145,7 +151,7 @@ internal sealed record StoredPart(
     Point? TextOffset,
     ImmutableArray<string> NoConnects,
     StoredMounting? Board,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Limits = null)
+    string? Limits = null)
 {
     public static StoredPart From(Part part) => new(
         part.Reference,
@@ -158,7 +164,8 @@ internal sealed record StoredPart(
         [.. part.NoConnects],
         part.BoardPlacement is { } placement
             ? new(placement.Footprint.Name, placement.Position, placement.Rotation, placement.BentLeads)
-            : null);
+            : null,
+        part.ChosenLimits);
 
     public Part ToPart(ComponentDefinition definition) => Part.Restore(
         Reference,

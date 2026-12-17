@@ -1,3 +1,6 @@
+using Manhattan.Application.Limits;
+using Manhattan.Domain.Simulation;
+
 namespace Manhattan.Application.Simulation;
 
 /// <summary>What a sweep measured until now, point by point.</summary>
@@ -7,6 +10,7 @@ internal sealed class SweepTable
     private readonly IReadOnlyList<AvailableReading> _readings;
     private readonly Dictionary<string, double?[]> _columns;
     private readonly List<FailedPoint> _failed = [];
+    private readonly SweepLimitsBuilder _limits;
     private MeasurementMethod? _worst;
 
     public int Count { get; private set; }
@@ -16,9 +20,10 @@ internal sealed class SweepTable
         _prepared = prepared;
         _readings = readings;
         _columns = _readings.ToDictionary(reading => reading.Name, _ => new double?[total]);
+        _limits = new(prepared.Sweep.X.Count, prepared.Limits.Coverage);
     }
 
-    public void Add(PointResult point)
+    public void Add(Circuit circuit, PointResult point)
     {
         if (point.Values is not { } values)
         {
@@ -34,6 +39,11 @@ internal sealed class SweepTable
         if (_worst is null || PartOfAllowed(point.Method!) > PartOfAllowed(_worst))
         {
             _worst = point.Method;
+        }
+
+        if (point.State is { } state)
+        {
+            _limits.Add(Count, _prepared.Limits.Check(circuit, state));
         }
 
         Count++;
@@ -53,7 +63,8 @@ internal sealed class SweepTable
         _prepared.Sweep.Traces is { } traces ? SweepAxisValues.Of(traces) : null,
         [.. _readings.Select(reading => new SweepColumn(reading.Name, reading.Unit, _columns[reading.Name]))],
         _failed,
-        _worst);
+        _worst,
+        _limits.ToResult());
 
     private static double PartOfAllowed(MeasurementMethod method) => method.Balance.Rest / method.Balance.Allowed;
 }

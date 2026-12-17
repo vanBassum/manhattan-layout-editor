@@ -61,6 +61,10 @@ public sealed class Circuit
         {
             _gaps.Add(new(GapKind.Schematic, null, "Nothing is connected to ground. Put a label GND on the net to measure from."));
         }
+        else if (Nets.IsEmpty)
+        {
+            _gaps.Add(new(GapKind.Schematic, null, "Everything is connected to ground, so there is nothing to measure."));
+        }
 
         var sources = ImmutableArray.CreateBuilder<VoltageSource>();
         foreach (var (net, volts) in _bench.Sources)

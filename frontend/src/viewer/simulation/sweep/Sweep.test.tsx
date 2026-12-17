@@ -431,3 +431,67 @@ test("a probe has a small graph of the sweep, with the point that is looked at, 
   expect(await within(probe()).findByText("1 mA")).toBeVisible()
   expect(within(probe()).queryByRole("img")).toBeNull()
 })
+
+test("curves are not read as long as it is not known whether they are of what is set now", async () => {
+  await open()
+  await run()
+  const letGo = backend.holdSetup()
+
+  await change("X-axis to", "5")
+  pointAt(0.47)
+
+  expect(screen.queryByRole("tooltip")).toBeNull()
+  expect(
+    screen.queryByRole("button", { name: "Measurement: Valid" })
+  ).toBeNull()
+  expect(button("Export")).toBeDisabled()
+  expect(screen.queryByText(old)).toBeNull()
+
+  act(letGo)
+  expect(await screen.findByText(old)).toBeVisible()
+})
+
+test("without an answer about the sweep everything stays, and its curves are not read", async () => {
+  await open()
+  await run()
+  backend.setupProblem = "The backend has a problem."
+
+  await change("X-axis to", "5")
+
+  expect(await screen.findByText("The backend has a problem.")).toBeVisible()
+  pointAt(0.47)
+  expect(screen.queryByRole("tooltip")).toBeNull()
+  expect(chart()).toBeVisible()
+  expect(sweepSwitch()).toBeChecked()
+  expect(screen.getByRole("textbox", { name: "X-axis to" })).toHaveValue("5")
+})
+
+test("a project with a sweep opens with its graph, without measuring for the schematic", async () => {
+  await open()
+  await user.click(button("Save"))
+  await waitFor(() => expect(button("Save")).toBeDisabled())
+  cleanup()
+  backend.measurements.length = 0
+
+  await openPage()
+  await screen.findByText("Run the sweep to see its curves.")
+
+  expect(backend.measurements).toEqual([])
+})
+
+test("a hidden trace does not hide that value of another parameter", async () => {
+  await open()
+  await choose(/^Traces parameter/, "Temperature")
+  await screen.findByText("11 points × 4 traces = 44 simulations")
+  await run()
+  await user.click(button("View"))
+  await user.click(await screen.findByRole("checkbox", { name: "0 °C" }))
+  await user.keyboard("{Escape}")
+
+  await user.click(button(/^Swap/))
+  await waitFor(() => expect(screen.getByText(old)).toBeVisible())
+  await run()
+
+  await user.click(button("View"))
+  expect(await screen.findByRole("checkbox", { name: "0 V" })).toBeChecked()
+})

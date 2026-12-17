@@ -18,4 +18,5 @@ public interface IPointAnalysis
 
 /// <param name="Values">By the name of the reading. Null when there is no answer that can be trusted.</param>
 /// <param name="Problem">Why there is none.</param>
-public sealed record PointResult(IReadOnlyDictionary<string, double?>? Values, MeasurementMethod? Method, string? Problem);
+/// <param name="State">The voltages and currents that the parts really have then. Null when the analysis has no such thing; then no limit is checked.</param>
+public sealed record PointResult(IReadOnlyDictionary<string, double?>? Values, MeasurementMethod? Method, string? Problem, Solution? State = null);

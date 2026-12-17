@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Manhattan.Api.Tests.Projects;
 using Manhattan.Application.Simulation;
+using Manhattan.Domain;
 using Manhattan.Domain.Designs;
 using Manhattan.Domain.Simulation;
 using Manhattan.Infrastructure.Simulation;
@@ -122,6 +123,35 @@ public sealed class SweepRunnerTests(PostgresFixture postgres, NgspiceFixture ng
         Assert.Equal([60, 61], Column(result, "W").Index().Where(value => value.Item is null).Select(value => value.Index));
     }
 
+    [Theory]
+    [InlineData("V1 resistor 1k V1 GND", "V1", "\"I(V1)\"")]
+    [InlineData("R1 resistor 1k I(R1) GND", "I(R1)", "\"I(R1)\"")]
+    public async Task Two_readings_with_one_name_are_refused_with_what_to_do(string part, string net, string name)
+    {
+        var design = Circuits.Of(part).SetSource(net, 5).SetSweep(Of(Over(SweepKind.Temperature, null, 0, 50, 10), null).Sweep);
+        var sweep = RunnerOf(design, new Unreachable());
+
+        var refusal = await Assert.ThrowsAsync<DomainException>(() => sweep.PrepareAsync(Guid.Empty, null, [], Token));
+
+        Assert.Contains(name, refusal.Message, StringComparison.Ordinal);
+        Assert.Equal(refusal.Message, (await sweep.GetSetupAsync(Guid.Empty, null, [], Token)).Problem);
+        await Assert.ThrowsAsync<DomainException>(() => sweep.MeasureAsync(Guid.Empty, null, [], null, Token));
+    }
+
+    private sealed class Unreachable : ICircuitSimulator
+    {
+        public Task<IReadOnlyList<Answer>> SolveAsync(IReadOnlyList<Circuit> circuits, Tolerances tolerances, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("This should have been refused before.");
+    }
+
+    [Fact]
+    public async Task A_step_can_have_more_decimals_than_people_write()
+    {
+        var sweep = Of(Over(SweepKind.Resistance, "R2", 1000, 1001, 0.1234567890123456m), null, "A");
+
+        AssertFollows(await MeasureAsync(Divider, sweep), "A", 1e-5, ohms => 12 * ohms / (3000 + ohms));
+    }
+
     [Fact]
     public async Task Knows_nothing_of_the_analysis_that_it_repeats()
     {
@@ -153,6 +183,33 @@ public sealed class SweepRunnerTests(PostgresFixture postgres, NgspiceFixture ng
 
         Assert.Equal(Enumerable.Range(200, 41), result.Failed.Select(point => point.Point));
         Assert.NotNull(Column(result, "W")[199]);
+    }
+
+    [Fact]
+    public async Task A_simulator_that_hangs_does_not_take_longer_than_a_sweep_can()
+    {
+        var sweep = Of(Over(SweepKind.Trimmer, "RV1", 10, 90, 10), null, "W");
+
+        var result = await MeasureAsync(Divider, sweep, new Hanging(), new HurriedClock()).WaitAsync(TimeSpan.FromSeconds(10), Token);
+
+        Assert.Equal(9, result.Failed.Count);
+        Assert.All(result.Failed, point => Assert.Contains("longer than 60 seconds", point.Reason, StringComparison.Ordinal));
+    }
+
+    private sealed class Hanging : ICircuitSimulator
+    {
+        public async Task<IReadOnlyList<Answer>> SolveAsync(IReadOnlyList<Circuit> circuits, Tolerances tolerances, CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return [];
+        }
+    }
+
+    /// <summary>A minute is over in 60 ms.</summary>
+    private sealed class HurriedClock : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            System.CreateTimer(callback, state, dueTime / 1000, period);
     }
 
     [Fact]

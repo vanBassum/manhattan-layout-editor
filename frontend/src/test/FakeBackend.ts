@@ -11,6 +11,9 @@ interface Bench {
   temperature: number
   sweep: Schemas["SweepData"] | null
   channels: Schemas["ChannelData"][] | null
+  limitSets: Record<string, Schemas["LimitSetData"]>
+  /** By part. */
+  chosenLimits: Record<string, string | null>
 }
 
 interface Project {
@@ -48,6 +51,8 @@ export class FakeBackend {
   failedPoints: number[] = []
   /** Why the simulator has no answer. */
   simulatorProblem: string | null = null
+  /** Why nothing is told about the sweep. */
+  setupProblem: string | null = null
   /** How long after signing out the session is gone, in ms. With 0 that is before the answer. */
   signOutDelay = 0
   connections: Schemas["AiConnectionSummary"][] = []
@@ -66,12 +71,15 @@ export class FakeBackend {
         temperature: 25,
         sweep: null,
         channels: null,
+        limitSets: {},
+        chosenLimits: {},
       },
     },
   ]
   private current = 1
   private readonly streams = new Set<FakeEventSource>()
   private held: (() => void)[] | null = null
+  private setupHeld: Promise<void> | null = null
 
   constructor() {
     const { streams } = this
@@ -97,6 +105,13 @@ export class FakeBackend {
   /** From now on measurements get no answer, until each is let go. */
   holdMeasurements() {
     this.held = []
+  }
+
+  /** From now on nothing is told about the sweep, until this is called. */
+  holdSetup() {
+    let letGo = () => {}
+    this.setupHeld = new Promise((resolve) => (letGo = resolve))
+    return letGo
   }
 
   /** Takes the oldest measurement that waits, to give it its answer later. */
@@ -188,6 +203,10 @@ export class FakeBackend {
       return this.measure(await request.json())
     }
     if (path === "measurements/operating-point/sweep/setup") {
+      await this.setupHeld
+      if (this.setupProblem) {
+        return refuse(400, this.setupProblem)
+      }
       return Response.json(sweepSetup(this.withChanges(await request.json())))
     }
     if (path === "measurements/operating-point/sweep") {
@@ -259,6 +278,9 @@ export class FakeBackend {
     const shown = this.versionOf(Number(version))
     return changes.map(({ edit, madeOn }) => {
       const saved = settingOf(shown, edit)
+      if (edit.type === "set_limits" && edit.set?.source === "") {
+        return { state: "impossible", saved: null, problem: "Say where from." }
+      }
       if (edit.type === "set_temperature" && edit.celsius > 200) {
         return { state: "impossible", saved: null, problem: "That is too hot." }
       }
@@ -433,6 +455,21 @@ function edited(circuit: Circuit, edit: Schemas["CircuitEdit"]): Circuit {
       return { values, bench: { ...bench, sweep: edit.sweep } }
     case "set_channels":
       return { values, bench: { ...bench, channels: edit.channels } }
+    case "set_limits": {
+      const limitSets = { ...bench.limitSets }
+      delete limitSets[edit.name]
+      if (edit.set) {
+        limitSets[edit.name] = edit.set
+      }
+      return { values, bench: { ...bench, limitSets } }
+    }
+    case "use_limits": {
+      const chosenLimits = { ...bench.chosenLimits }
+      for (const reference of edit.references) {
+        chosenLimits[reference] = edit.limits
+      }
+      return { values, bench: { ...bench, chosenLimits } }
+    }
     case "set_model":
       return circuit
   }
@@ -457,6 +494,12 @@ function settingOf(
       return JSON.stringify(bench.sweep)
     case "set_channels":
       return JSON.stringify(bench.channels)
+    case "set_limits":
+      return JSON.stringify(bench.limitSets[edit.name] ?? null)
+    case "use_limits":
+      return edit.references
+        .map((reference) => bench.chosenLimits[reference] ?? "by its value")
+        .join()
     case "set_model":
       return ""
   }
@@ -476,8 +519,21 @@ function measured(
   const amps = bench.sources.IN / (ohms("R1") + ohms("R2"))
   const out = amps * ohms("R2")
   const drawing = drawingOf({ number: version, values })
+  const checks = isValid
+    ? ["R1", "R2"].flatMap((name) =>
+        checksOf(bench, name, amps * amps * ohms(name))
+      )
+    : []
   return {
+    checks,
     measurement: {
+      limits: isValid
+        ? {
+            exceeded: checks.filter(({ outcome }) => outcome === "exceeded"),
+            unknown: checks.filter(({ outcome }) => outcome === "unknown"),
+            coverage: coverageOf(bench),
+          }
+        : null,
       status: isValid ? "valid" : problem ? "invalid" : "notMeasured",
       version,
       temporary: [],
@@ -620,6 +676,7 @@ function sweepSetup(version: Version): Schemas["SweepSetup"] {
   const problem = sweep.x.to < sweep.x.from ? "IN has to go up." : null
   return {
     bench,
+    limits: limitsOf(version),
     sweep,
     problem,
     missing: [],
@@ -662,7 +719,7 @@ function sweepSetup(version: Version): Schemas["SweepSetup"] {
 const inputsOf = (
   { values, bench }: Version,
   { x, traces }: Schemas["SweepData"]
-) => JSON.stringify([values, bench.sources, x, traces])
+) => JSON.stringify([values, bench.sources, x, traces, limitsIn(bench)])
 
 /** The temperature adds 1 mV for every degree, so that the traces differ. */
 function sweepResult(
@@ -685,7 +742,37 @@ function sweepResult(
     unit,
     values: points.map((point, k) => (failed.includes(k) ? null : of(point))),
   })
+  const exceeded = points.flatMap(({ amps }, k) =>
+    checksOf(version.bench, "R1", amps * amps * r1)
+      .filter(({ outcome }) => outcome === "exceeded")
+      .map((check) => ({ ...check, k }))
+  )
+  const last = exceeded.at(-1)
   return {
+    // Enough for one trace: the power only goes up.
+    limits: {
+      exceeded: last
+        ? [
+            {
+              part: "R1",
+              kind: last.kind,
+              unit: last.unit,
+              reading: last.reading,
+              ranges: [
+                {
+                  from: exceeded[0].k,
+                  to: last.k,
+                  worst: last.k,
+                  actual: last.actual,
+                  allowed: last.allowed,
+                },
+              ],
+            },
+          ]
+        : [],
+      unknown: [],
+      coverage: coverageOf(version.bench),
+    },
     version: version.number,
     sweep,
     inputs: inputsOf(version, sweep),
@@ -866,4 +953,72 @@ const drawingOf = (
       anchor: "start" as const,
     })),
   ],
+})
+
+const limitsIn = ({ limitSets, chosenLimits }: Bench) => [
+  limitSets,
+  chosenLimits,
+]
+
+/** What both resistors can have. */
+const kindsOfResistor: Schemas["LimitKind"][] = ["power", "voltage"]
+
+const setFor = ({ limitSets, chosenLimits }: Bench, reference: string) =>
+  limitSets[chosenLimits[reference] ?? ""]
+
+/** Only of the power. */
+function checksOf(
+  bench: Bench,
+  part: string,
+  actual: number
+): Schemas["LimitCheck"][] {
+  return (setFor(bench, part)?.limits ?? [])
+    .filter(({ kind }) => kind === "power")
+    .map(({ kind, max: allowed, at }) => {
+      const isExceeded = actual > allowed
+      const isUnknown = !isExceeded && at?.of === "case"
+      return {
+        part,
+        kind,
+        unit: "W",
+        reading: `P(${part})`,
+        actual,
+        allowed,
+        share: actual / allowed,
+        outcome: isExceeded ? "exceeded" : isUnknown ? "unknown" : "within",
+        reason: isUnknown ? "The case is not known." : null,
+      }
+    })
+}
+
+const coverageOf = (bench: Bench): Schemas["LimitCoverage"] => ({
+  partsWithLimits: ["R1", "R2"].filter((part) => setFor(bench, part)).length,
+  parts: 2,
+  warnings: [],
+})
+
+const limitsOf = ({
+  number: version,
+  values,
+  bench,
+}: Version): Schemas["LimitsView"] => ({
+  version,
+  sets: Object.entries(bench.limitSets).map(([name, set]) => ({ name, set })),
+  parts: ["R1", "R2"].map((reference) => {
+    const chosen = bench.chosenLimits[reference] ?? null
+    const set = setFor(bench, reference)
+    return {
+      reference,
+      value: values[reference],
+      package: "1206",
+      set: set ? chosen : null,
+      chosen,
+      assumption: null,
+      warning: chosen && !set ? `There are no limits called ${chosen}.` : null,
+      kinds: kindsOfResistor,
+      notSet: kindsOfResistor.filter(
+        (kind) => !set?.limits.some((limit) => limit.kind === kind)
+      ),
+    }
+  }),
 })

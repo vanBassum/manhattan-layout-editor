@@ -26,6 +26,7 @@ export const layersOf: Record<DrawingName, [LayerName, string][]> = {
     ["voltages", "Voltages"],
     ["currents", "Currents"],
     ["powers", "Powers"],
+    ["limits", "Exceeded limits"],
     ["references", "References"],
     ["values", "Values"],
     ["pinNames", "Pin names"],

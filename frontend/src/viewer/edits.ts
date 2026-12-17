@@ -13,6 +13,10 @@ export function targetOf(edit: CircuitEdit): string {
       return `${edit.type} ${edit.net}`
     case "set_model":
       return `${edit.type} ${edit.value}`
+    case "set_limits":
+      return `${edit.type} ${edit.name}`
+    case "use_limits":
+      return `${edit.type} ${edit.references.join()}`
     case "set_temperature":
     case "set_sweep":
     case "set_channels":
@@ -43,6 +47,13 @@ export function partsOf(edit: CircuitEdit): [setting: string, text: string] {
       return ["The sweep", edit.sweep ? "this one" : "no sweep"]
     case "set_channels":
       return ["The channels", "these"]
+    case "set_limits":
+      return [`Limits ${edit.name}`, edit.set ? "these" : "no limits"]
+    case "use_limits":
+      return [
+        `Limits of ${edit.references.join(", ")}`,
+        edit.limits ?? "by its value",
+      ]
   }
 }
 
@@ -90,5 +101,13 @@ function phraseOf(edit: CircuitEdit): string {
           : `sweep ${edit.sweep.x.subject ?? "the temperature"}`
     case "set_channels":
       return "choose the channels"
+    case "set_limits":
+      return edit.set
+        ? `set the limits ${edit.name}`
+        : `remove the limits ${edit.name}`
+    case "use_limits":
+      return edit.limits === null
+        ? `find the limits of ${edit.references.join(", ")} by value`
+        : `give ${edit.references.join(", ")} the limits ${edit.limits}`
   }
 }

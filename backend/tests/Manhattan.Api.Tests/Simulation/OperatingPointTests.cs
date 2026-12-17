@@ -75,6 +75,19 @@ public sealed class OperatingPointTests(NgspiceFixture ngspice)
         Assert.Equal(2, solution.Volts["A"], Nanovolt);
     }
 
+    /// <summary>An element that is left out on the way to the simulator would give a valid measurement of another circuit.</summary>
+    [Fact]
+    public async Task Every_kind_of_element_gets_to_the_simulator()
+    {
+        var design = Circuits.Of(
+            "R1 resistor 1k V C", "C1 capacitor 1uF C GND", "I1 current-source 1mA GND D", "D1 diode X D GND", "Q1 npn-cbe Y C B GND", "R2 resistor 100k V B")
+            .SetSource("V", 5).WithModel("X", ".model X D(IS=1e-14 N=1)").WithModel("Y", ".model Y NPN(IS=1e-14 BF=100)");
+        var kinds = typeof(CircuitElement).Assembly.GetTypes().Where(type => type.IsSubclassOf(typeof(CircuitElement)));
+
+        Assert.Equal(kinds.ToHashSet(), new Circuit(design).Elements.Select(element => element.GetType()).ToHashSet());
+        await SolveAsync(design);
+    }
+
     [Fact]
     public async Task An_output_stage_rests_where_it_did_in_the_old_editor()
     {

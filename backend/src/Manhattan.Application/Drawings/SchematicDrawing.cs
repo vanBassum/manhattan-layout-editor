@@ -17,22 +17,27 @@ internal static class SchematicDrawing
     /// <summary>From the middle of a capital to its baseline.</summary>
     private const double HalfCapital = 0.22;
 
-    public static Drawing Of(Design design) =>
-        Of(design, design.Wiring.Wires.Select(wire => Line(Ink.Wire, wire.Start, wire.End) with { Net = design.Connect().NetOf(wire) }));
+    public static Drawing Of(Design design)
+    {
+        var connectivity = design.Connect();
+        return Of(design, connectivity, design.Wiring.Wires.Select(wire => Line(Ink.Wire, wire.Start, wire.End) with { Net = connectivity.NetOf(wire) }));
+    }
 
     /// <summary>With each stretch of wire as one item, to find it by.</summary>
-    public static Drawing Of(Design design, IReadOnlyList<WireStretch> stretches) =>
-        Of(design, stretches.Select((stretch, index) => new PathItem([.. stretch.Pieces.Select(piece => ImmutableArray.Create<Point>(piece.Start, piece.End))])
+    public static Drawing Of(Design design, IReadOnlyList<WireStretch> stretches)
+    {
+        var connectivity = design.Connect();
+        return Of(design, connectivity, stretches.Select((stretch, index) => new PathItem([.. stretch.Pieces.Select(piece => ImmutableArray.Create<Point>(piece.Start, piece.End))])
         {
             Stroke = Ink.Wire,
             StrokeWidth = LineWidth,
-            Net = design.Connect().NetOf(stretch.Pieces[0]),
+            Net = connectivity.NetOf(stretch.Pieces[0]),
             Stretch = index,
         }));
+    }
 
-    private static Drawing Of(Design design, IEnumerable<PathItem> wires)
+    private static Drawing Of(Design design, Connectivity connectivity, IEnumerable<PathItem> wires)
     {
-        var connectivity = design.Connect();
         var parts = design.Parts.Values.ToList();
         return Drawing.Of(
         [

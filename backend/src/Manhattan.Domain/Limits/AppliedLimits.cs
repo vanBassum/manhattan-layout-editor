@@ -44,7 +44,7 @@ public sealed record AppliedLimits(LimitSet? Set, bool IsChosen, string? Assumpt
         return fitting.Count switch
         {
             0 => new(null, false, Warning:
-                $"{name} is a {part.Value} in {package}, and the limits for that are of {string.Join(" and ", found.SelectMany(set => set.Packages).Distinct())}. "
+                $"{name} is a {part.Value} in {package}, and its limits are for {string.Join(" and ", found.SelectMany(set => set.Packages).Distinct())}. "
                 + "Correct its footprint, or choose its limits."),
             1 => new(fitting[0], false, Assumption: $"That {name} is made by {fitting[0].Manufacturer} is not known."),
             _ => new(null, false, Warning:

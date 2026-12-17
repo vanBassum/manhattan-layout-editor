@@ -126,6 +126,12 @@ internal sealed partial class NgspiceEngine(IConfiguration configuration, ILogge
             start.ArgumentList.Add(argument);
         }
 
+        // It has no use for the settings of the application, and the secrets are among them.
+        foreach (var setting in start.Environment.Keys.Where(name => name.Contains("__", StringComparison.Ordinal)).ToList())
+        {
+            start.Environment.Remove(setting);
+        }
+
         return start;
     }
 

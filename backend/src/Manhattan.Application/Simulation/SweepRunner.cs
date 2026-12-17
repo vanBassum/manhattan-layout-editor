@@ -1,8 +1,10 @@
 using System.Runtime.CompilerServices;
 using Manhattan.Application.Drafts;
 using Manhattan.Application.Edits;
+using Manhattan.Application.Limits;
 using Manhattan.Application.Projects;
 using Manhattan.Domain;
+using Manhattan.Domain.Designs;
 using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Simulation;
@@ -24,7 +26,7 @@ public sealed class SweepRunner(IProjectRepository projects, IPointAnalysis anal
         var design = draft.Design;
         var sweep = SweepOption.SweepOf(design);
         var readings = analysis.ReadingsOf(new(design));
-        var (problem, start) = ((string?)null, design);
+        var (problem, start) = (NameProblemIn(readings), design);
         try
         {
             sweep.Check(design);
@@ -38,10 +40,11 @@ public sealed class SweepRunner(IProjectRepository projects, IPointAnalysis anal
         var circuit = new Circuit(start);
         return new(
             BenchView.Of(draft.Version.Number, design),
+            LimitsView.Of(draft.Version.Number, design),
             SweepData.Of(sweep),
             problem,
             circuit.Gaps,
-            PreparedSweep.InputsOf(circuit, sweep),
+            PreparedSweep.InputsOf(circuit, sweep, new(design)),
             problem is null ? SweepAxisValues.Of(sweep.X) : null,
             problem is null && sweep.Traces is { } traces ? SweepAxisValues.Of(traces) : null,
             SweepOption.Of(design),
@@ -55,8 +58,20 @@ public sealed class SweepRunner(IProjectRepository projects, IPointAnalysis anal
         Guid id, int? version, IReadOnlyList<DraftChange> changes, CancellationToken cancellationToken)
     {
         var draft = await Draft.LoadAsync(projects, id, version, changes, cancellationToken);
-        return PreparedSweep.Of(draft.Version.Number, draft.Design);
+        return Prepare(draft.Version.Number, draft.Design);
     }
+
+    private PreparedSweep Prepare(int version, Design design)
+    {
+        var prepared = PreparedSweep.Of(version, design);
+        return NameProblemIn(analysis.ReadingsOf(prepared.First)) is { } problem ? throw new DomainException(problem) : prepared;
+    }
+
+    /// <summary>Every reading is a column by its name. A net and a part with the same name can both have a current.</summary>
+    private static string? NameProblemIn(IReadOnlyList<AvailableReading> readings) =>
+        readings.CountBy(reading => reading.Name).FirstOrDefault(name => name.Value > 1).Key is { } twice
+            ? $"There are two readings called \"{twice}\". Give the part or the net another name."
+            : null;
 
     /// <param name="version">Left out: the current one.</param>
     /// <param name="temporary">What is different for this measurement only. It makes no version.</param>
@@ -65,7 +80,7 @@ public sealed class SweepRunner(IProjectRepository projects, IPointAnalysis anal
         Guid id, int? version, IReadOnlyList<CircuitEdit> temporary, IReadOnlyList<string>? readings, CancellationToken cancellationToken)
     {
         var (_, loaded) = await projects.LoadAsync(id, version, cancellationToken);
-        var prepared = PreparedSweep.Of(loaded.Number, temporary.Count > 0 ? DesignEdit.ApplyAll(loaded.Design, temporary) : loaded.Design);
+        var prepared = Prepare(loaded.Number, temporary.Count > 0 ? DesignEdit.ApplyAll(loaded.Design, temporary) : loaded.Design);
         var available = analysis.ReadingsOf(prepared.First);
         var names = readings ?? [.. (prepared.Design.Bench.Channels ?? AvailableReading.Suggest(prepared.Design, available)).Select(channel => channel.Reading)];
         var known = available.Select(reading => reading.Name).ToHashSet();
@@ -87,19 +102,41 @@ public sealed class SweepRunner(IProjectRepository projects, IPointAnalysis anal
         var table = new SweepTable(prepared, analysis.ReadingsOf(prepared.First), total);
         foreach (var group in prepared.Sweep.Over(prepared.Design).Chunk(GroupSize))
         {
-            if (clock.GetElapsedTime(start) > TimeLimit)
+            yield return new(table.Count, total, null);
+            Circuit[] circuits = [.. group.Select(design => new Circuit(design))];
+            if (await MeasureWithinAsync(TimeLimit - clock.GetElapsedTime(start), circuits, cancellationToken) is not { } points)
             {
-                table.Skip(group.Length, $"Not measured: the sweep took longer than {TimeLimit.TotalSeconds} seconds.");
-                continue;
+                table.Skip(total - table.Count, $"Not measured: the sweep took longer than {TimeLimit.TotalSeconds} seconds.");
+                break;
             }
 
-            yield return new(table.Count, total, null);
-            foreach (var point in await analysis.MeasureAsync([.. group.Select(design => new Circuit(design))], cancellationToken))
+            foreach (var (circuit, point) in circuits.Zip(points))
             {
-                table.Add(point);
+                table.Add(circuit, point);
             }
         }
 
         yield return new(total, total, table.ToResult());
+    }
+
+    /// <returns>Null when there is not enough time for all of them.</returns>
+    private async Task<IReadOnlyList<PointResult>?> MeasureWithinAsync(
+        TimeSpan time, IReadOnlyList<Circuit> circuits, CancellationToken cancellationToken)
+    {
+        if (time <= TimeSpan.Zero)
+        {
+            return null;
+        }
+
+        using var limit = new CancellationTokenSource(time, clock);
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
+        try
+        {
+            return await analysis.MeasureAsync(circuits, either.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
     }
 }

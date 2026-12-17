@@ -26,6 +26,13 @@ import {
   MeasurementStatus,
   type MeasurementState,
 } from "@/viewer/simulation/MeasurementStatus"
+import {
+  findingsOfPoint,
+  findingsOfSweep,
+} from "@/viewer/simulation/limits/limits"
+import { LimitNotes } from "@/viewer/simulation/limits/LimitNotes"
+import { LimitsSection } from "@/viewer/simulation/limits/LimitsSection"
+import { PartLimitsField } from "@/viewer/simulation/limits/PartLimitsField"
 import { ModelsSection } from "@/viewer/simulation/ModelsSection"
 import { Problems } from "@/viewer/simulation/Problems"
 import { ReadingList } from "@/viewer/simulation/ReadingList"
@@ -69,9 +76,9 @@ export function SimulationPage() {
 function Bench({ project }: { project: ReturnType<typeof useProject> }) {
   const { id, history, version, changes, draft } = project
   const state = useSweepState(project)
-  const { setup, sweep, isEnabled, isOld, run } = state
+  const { setup, sweep, isEnabled, standing, run } = state
   // An old result says nothing about what is set now. Without a sweep there is none to speak of.
-  const result = isEnabled && !isOld ? run.result : null
+  const result = isEnabled && standing === "current" ? run.result : null
 
   const [chosenView, chooseView] = useStored<ResultView | null>(
     `view.${id}`,
@@ -105,7 +112,8 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
     version,
     changes,
     at,
-    view === "schematic"
+    // Until it is known whether there is a sweep, it is not known either whether this is in sight.
+    view === "schematic" && (setup !== undefined || state.error !== null)
   )
   const { data: measured, isPlaceholderData, isFetching } = operatingPoint
   const isFresh = measured !== undefined && !isPlaceholderData && !isFetching
@@ -122,6 +130,13 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
   const [cards, changeCards] = useStored(`probes.${id}`, noCards)
   const wires = isFresh ? measured.stretches : undefined
   const things = measured?.things ?? []
+  const limits = setup?.limits
+  const findings =
+    view === "graph"
+      ? result && findingsOfSweep(result)
+      : isFresh && measured.measurement.limits
+        ? findingsOfPoint(measured.measurement.limits)
+        : null
 
   function about(subject: CardSubject, isOpen: boolean) {
     const part =
@@ -136,6 +151,11 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
         : wire
           ? curvesOfWire(result, wire, point)
           : []
+    const limited =
+      part && limits?.parts.find((p) => p.reference === part.reference)
+    const checks = isFresh
+      ? measured.checks.filter((check) => check.part === part?.reference)
+      : []
     return (
       <>
         {part && isOpen && part.value !== "" && version !== undefined && (
@@ -146,8 +166,20 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
         {part && (
           <ReadingList
             things={thingsOf(things, { part: part.reference, net: null })}
+            checks={checks}
             isFresh={isFresh}
           />
+        )}
+        {limits && limited && (
+          <LimitNotes
+            part={limited}
+            limits={limits}
+            checks={checks}
+            temperature={measured?.measurement.temperature}
+          />
+        )}
+        {limits && limited && isOpen && (
+          <PartLimitsField part={limited} limits={limits} draft={draft} />
         )}
         {wire && (
           <>
@@ -268,6 +300,15 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
           {bench.bench.trimmers.length > 0 && <TrimmersSection {...bench} />}
           <TemperatureSection {...bench} />
           <ModelsSection {...bench} />
+          <LimitsSection
+            limits={setup.limits}
+            findings={findings}
+            draft={draft}
+            onShow={(reference) => {
+              chooseView(() => "schematic")
+              showPart(reference)
+            }}
+          />
         </>
       )}
       {history && (
@@ -302,7 +343,7 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
             channels={state.channels}
             readings={setup?.readings ?? []}
             result={run.result}
-            isOld={isOld}
+            standing={standing}
             isRunning={run.progress !== null}
             errors={errors}
             onChannels={state.changeChannels}

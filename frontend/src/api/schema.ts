@@ -577,13 +577,21 @@ export interface components {
             /** @description Without its sign, to compare an NPN with a PNP. */
             isAbsolute?: boolean;
         };
-        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetSweep"] | components["schemas"]["CircuitEditSetChannels"];
+        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetSweep"] | components["schemas"]["CircuitEditSetChannels"] | components["schemas"]["CircuitEditSetLimits"] | components["schemas"]["CircuitEditUseLimits"];
         /** @description Says what to look at in a graph: at most 8 readings. It changes nothing about the circuit. */
         CircuitEditSetChannels: {
             /** @enum {string} */
             type: "set_channels";
             /** @description All of them, in order. Null leaves the choice to the viewer. */
             channels: null | components["schemas"]["ChannelData"][];
+        };
+        /** @description Says what a kind of part can take, from its datasheet, or takes that away. It changes nothing about the circuit: measurements only tell which parts get too much. */
+        CircuitEditSetLimits: {
+            /** @enum {string} */
+            type: "set_limits";
+            /** @description What parts call it by, such as "BD139", "BC546 SOT-23" or "Metal film 0.25 W". */
+            name: string;
+            set: null | components["schemas"]["LimitSetData"];
         };
         /** @description Says how all transistors or diodes with a value behave, with a SPICE model, or takes that model away. */
         CircuitEditSetModel: {
@@ -638,6 +646,14 @@ export interface components {
             type: "set_value";
             reference: string;
             value: string;
+        };
+        /** @description Chooses which limits parts have. Needed for resistors and capacitors, and where get_limits has a warning. */
+        CircuitEditUseLimits: {
+            /** @enum {string} */
+            type: "use_limits";
+            references: string[];
+            /** @description The name of limits that set_limits made or will make. Null leaves it to the value and the package of each part. */
+            limits: null | string;
         };
         CircuitGap: {
             kind: components["schemas"]["GapKind"];
@@ -697,7 +713,7 @@ export interface components {
              */
             watts: number;
         };
-        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"];
+        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
         /** @description Puts more net labels in the schematic. */
         DesignEditAddLabels: {
             /** @enum {string} */
@@ -890,6 +906,14 @@ export interface components {
             type: "set_labels";
             labels: components["schemas"]["LabelData"][];
         };
+        /** @description Says what a kind of part can take, from its datasheet, or takes that away. It changes nothing about the circuit: measurements only tell which parts get too much. */
+        DesignEditSetLimits: {
+            /** @enum {string} */
+            type: "set_limits";
+            /** @description What parts call it by, such as "BD139", "BC546 SOT-23" or "Metal film 0.25 W". */
+            name: string;
+            set: null | components["schemas"]["LimitSetData"];
+        };
         /** @description Says how all transistors or diodes with a value behave, with a SPICE model, or takes that model away. */
         DesignEditSetModel: {
             /** @enum {string} */
@@ -969,6 +993,14 @@ export interface components {
         DesignEditUpdateBoard: {
             /** @enum {string} */
             type: "update_board";
+        };
+        /** @description Chooses which limits parts have. Needed for resistors and capacitors, and where get_limits has a warning. */
+        DesignEditUseLimits: {
+            /** @enum {string} */
+            type: "use_limits";
+            references: string[];
+            /** @description The name of limits that set_limits made or will make. Null leaves it to the value and the package of each part. */
+            limits: null | string;
         };
         DesignStatus: {
             /** Format: uuid */
@@ -1089,6 +1121,7 @@ export interface components {
             bench: components["schemas"]["BenchView"];
             things: components["schemas"]["MeasuredThing"][];
             stretches: components["schemas"]["MeasuredStretch"][];
+            checks: components["schemas"]["LimitCheck"][];
             drawing: components["schemas"]["DrawingView"];
         };
         DrawnSchematic: {
@@ -1105,6 +1138,27 @@ export interface components {
             version: number;
             summary: string;
             edits: components["schemas"]["DesignEdit"][];
+        };
+        ExceededRange: {
+            /**
+             * Format: int32
+             * @description The place of the first point in the columns, from 0.
+             */
+            from: number;
+            /**
+             * Format: int32
+             * @description That of the last one.
+             */
+            to: number;
+            /**
+             * Format: int32
+             * @description That of the worst one.
+             */
+            worst: number;
+            /** Format: double */
+            actual: number;
+            /** Format: double */
+            allowed: number;
         };
         FailedPoint: {
             /** Format: int32 */
@@ -1184,7 +1238,7 @@ export interface components {
             anchor?: components["schemas"]["TextAnchor"];
         };
         /** @enum {unknown} */
-        Ink: "background" | "grid" | "ruler" | "rulerText" | "text" | "mutedText" | "symbol" | "symbolBody" | "wire" | "netName" | "copper" | "planeCopper" | "copperText" | "lead" | "lightBody" | "darkBody" | "blueBody" | "metal" | "bodyText" | "good" | "problem" | "unused" | "voltage" | "current" | "power" | null;
+        Ink: "background" | "grid" | "ruler" | "rulerText" | "text" | "mutedText" | "symbol" | "symbolBody" | "wire" | "netName" | "copper" | "planeCopper" | "copperText" | "lead" | "lightBody" | "darkBody" | "blueBody" | "metal" | "bodyText" | "good" | "problem" | "unused" | "voltage" | "current" | "power" | "warning" | "warningArea" | null;
         /** @description Names the net at a point. Labels with the same name are one net, wherever they are. */
         LabelData: {
             name: string;
@@ -1205,9 +1259,97 @@ export interface components {
         /** @enum {unknown} */
         LabelStyle: "name" | "flag" | "ground" | "power" | "terminal" | null;
         /** @enum {unknown} */
-        Layer: "copper" | "components" | "leads" | "references" | "values" | "pinNames" | "netNames" | "voltages" | "currents" | "powers" | null;
+        Layer: "copper" | "components" | "leads" | "references" | "values" | "pinNames" | "netNames" | "voltages" | "currents" | "powers" | "limits" | null;
         /** @enum {unknown} */
         LeadStatus: "unused" | "connected" | "open" | "shorted";
+        LimitCheck: {
+            part: string;
+            kind: components["schemas"]["LimitKind"];
+            unit: string;
+            /** @description The reading that it is about, such as "P(Q5)". Null when there is none. */
+            reading: null | string;
+            /**
+             * Format: double
+             * @description Never below 0. For a trimmer the power is what its whole track would have with the current of its most loaded half.
+             */
+            actual: number;
+            /**
+             * Format: double
+             * @description The most that is allowed at the temperature of the bench, which is taken as that of the air.
+             */
+            allowed: number;
+            /**
+             * Format: double
+             * @description The actual value as a part of what is allowed: above 1 is too much. Null when nothing is allowed.
+             */
+            share: null | number;
+            /** @description unknown: it cannot be said, for the reason. That is not the same as within. */
+            outcome: components["schemas"]["LimitOutcome"];
+            reason: null | string;
+        };
+        LimitCoverage: {
+            /**
+             * Format: int32
+             * @description How many parts have limits. Of the others nothing is checked; get_limits says which.
+             */
+            partsWithLimits: number;
+            /**
+             * Format: int32
+             * @description How many parts can have limits.
+             */
+            parts: number;
+            /** @description What is wrong or in doubt about the limits of parts. */
+            warnings: string[];
+        };
+        LimitData: {
+            /** @description collectorEmitterVoltage: VCEO. collectorBaseVoltage: VCBO. emitterBaseVoltage: VEBO. collectorCurrent, baseCurrent and forwardCurrent: the continuous ones, never a peak or pulse. reverseVoltage: of a diode, or of an electrolytic capacitor the wrong way around. voltage: across a resistor, trimmer or capacitor. wiperCurrent: of a trimmer. power: what it can dissipate. */
+            kind: components["schemas"]["LimitKind"];
+            /**
+             * Format: double
+             * @description In V, A or W. Never below 0, also for a PNP.
+             */
+            max: number;
+            at?: null | components["schemas"]["PowerConditionData"];
+            /** @description What else the datasheet says about it, such as "Base open". */
+            condition?: null | string;
+            /**
+             * Format: int32
+             * @description The page of the datasheet.
+             */
+            page?: null | number;
+        };
+        /** @enum {unknown} */
+        LimitKind: "collectorEmitterVoltage" | "collectorBaseVoltage" | "emitterBaseVoltage" | "collectorCurrent" | "baseCurrent" | "reverseVoltage" | "forwardCurrent" | "voltage" | "wiperCurrent" | "power";
+        /** @enum {unknown} */
+        LimitOutcome: "within" | "exceeded" | "unknown";
+        /** @description What a kind of part can take, as its datasheet says: the absolute maximum ratings. It does not depend on the SPICE model. Take only what the datasheet says, for the maker and the package that are used, and leave out what it does not say. */
+        LimitSetData: {
+            /** @description The value of the parts that it is for by itself, such as "BD139": those in one of its packages get it, unless another set fits as well. Needs a manufacturer and packages. Null when it has to be chosen with use_limits, as for resistors and capacitors: "10k" does not say how much power it can take. */
+            value?: null | string;
+            /** @description Who makes it, as the limits differ per maker. */
+            manufacturer?: null | string;
+            /** @description The footprints that it is for, by the names that get_schematic gives, such as "TO-126". None for any. */
+            packages?: string[];
+            /** @description The datasheet, with its revision, such as "onsemi BD139/D rev. 3". */
+            source: string;
+            /** @description The web address of the datasheet, for somebody to check it. */
+            url?: null | string;
+            limits: components["schemas"]["LimitData"][];
+        };
+        LimitSummary: {
+            /** @description The parts that get too much. It does not stop anything: the simulator goes on as if they can take it. */
+            exceeded: components["schemas"]["LimitCheck"][];
+            /** @description The limits that are known, and of which it still cannot be said. */
+            unknown: components["schemas"]["LimitCheck"][];
+            coverage: components["schemas"]["LimitCoverage"];
+        };
+        LimitsView: {
+            /** Format: int32 */
+            version: number;
+            sets: components["schemas"]["NamedLimitSet"][];
+            /** @description Every part that can have limits. */
+            parts: components["schemas"]["PartLimits"][];
+        };
         Me: {
             email: string;
             name: string;
@@ -1243,6 +1385,10 @@ export interface components {
         MeasurementStatus: "valid" | "notMeasured" | "invalid";
         /** @enum {unknown} */
         ModelKind: "npn" | "pnp" | "diode";
+        NamedLimitSet: {
+            name: string;
+            set: components["schemas"]["LimitSetData"];
+        };
         NamedReading: {
             name: string;
             label: string;
@@ -1291,15 +1437,48 @@ export interface components {
             trimmers: components["schemas"]["TrimmerSetting"][];
             readings: null | components["schemas"]["OperatingPointReadings"];
             method: null | components["schemas"]["MeasurementMethod"];
+            limits: null | components["schemas"]["LimitSummary"];
         };
         /** @enum {unknown} */
         PackageShape: "axial" | "can" | "box" | "chip" | "to92" | "powerTab" | "trimmer" | "dip" | "row";
+        PartLimits: {
+            reference: string;
+            value: string;
+            /** @description Null when it is not on the board. */
+            package: null | string;
+            /** @description The set that counts for it. Null when there is none, or when there is a doubt: then look at the warning. */
+            set: null | string;
+            /** @description The set that was chosen for it, whether that exists or not. Null leaves it to its value and package. */
+            chosen: null | string;
+            /** @description What was taken for granted to find the set. */
+            assumption: null | string;
+            /** @description What is wrong or in doubt, and what can be done about it. */
+            warning: null | string;
+            /** @description The limits that it can have, in the order in which they are shown. */
+            kinds: components["schemas"]["LimitKind"][];
+            /** @description Those of them that are not known, so nothing is checked for them. */
+            notSet: components["schemas"]["LimitKind"][];
+        };
         /** @description Connects one pin of a new part to a net. */
         PinNet: {
             /** @description The pin number. */
             pin: string;
             /** @description The name of the net. The pin gets a label with this name. */
             net: string;
+        };
+        PowerConditionData: {
+            /**
+             * Format: double
+             * @description The power is allowed up to this temperature, in °C.
+             */
+            celsius: number;
+            /** @description ambient: of the air, TA. case: of the case, TC, as on a heatsink. These can differ by a factor of ten. With case it can only be said when it is certainly too much, as the temperature of the case is not known. */
+            of: components["schemas"]["ThermalReference"];
+            /**
+             * Format: double
+             * @description Where nothing is allowed any more, in °C: nearly always the maximum junction temperature. From a derating in W/°C it is celsius + max / derating. Null when the datasheet does not say.
+             */
+            zeroAt?: null | number;
         };
         ProblemDetails: {
             type?: null | string;
@@ -1457,8 +1636,22 @@ export interface components {
             /** @description Whether the viewer shows the sweep. When it is off it only remembers how it was set. */
             isEnabled?: boolean;
         };
+        SweepExceedance: {
+            part: string;
+            kind: components["schemas"]["LimitKind"];
+            unit: string;
+            reading: null | string;
+            ranges: components["schemas"]["ExceededRange"][];
+        };
         /** @enum {unknown} */
         SweepKind: "voltage" | "supply" | "current" | "resistance" | "trimmer" | "temperature";
+        SweepLimits: {
+            /** @description The limits that are exceeded somewhere. */
+            exceeded: components["schemas"]["SweepExceedance"][];
+            /** @description The limits that are known, and of which it still cannot be said at some points. Each with the first reason. */
+            unknown: components["schemas"]["UnknownLimit"][];
+            coverage: components["schemas"]["LimitCoverage"];
+        };
         SweepOption: {
             kind: components["schemas"]["SweepKind"];
             subject: null | string;
@@ -1500,9 +1693,12 @@ export interface components {
             /** @description The points without an answer that can be trusted. They are null in every column. */
             failed: components["schemas"]["FailedPoint"][];
             method: null | components["schemas"]["MeasurementMethod"];
+            /** @description What the parts can take, as their datasheets say, at every point. It has nothing to do with whether a point is valid. */
+            limits: components["schemas"]["SweepLimits"];
         };
         SweepSetup: {
             bench: components["schemas"]["BenchView"];
+            limits: components["schemas"]["LimitsView"];
             sweep: components["schemas"]["SweepData"];
             problem: null | string;
             missing: components["schemas"]["CircuitGap"][];
@@ -1532,6 +1728,8 @@ export interface components {
         };
         /** @enum {unknown} */
         TextAnchor: "start" | "middle" | "end";
+        /** @enum {unknown} */
+        ThermalReference: "ambient" | "case";
         Tolerances: {
             /** Format: double */
             relative: number;
@@ -1575,6 +1773,11 @@ export interface components {
              * @description How far the wiper is from pin 1.
              */
             percent: number;
+        };
+        UnknownLimit: {
+            part: string;
+            kind: components["schemas"]["LimitKind"];
+            reason: string;
         };
         VersionRequest: {
             /** Format: int32 */

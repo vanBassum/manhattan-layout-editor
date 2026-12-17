@@ -2,6 +2,8 @@ using System.Text.Json.Nodes;
 using Manhattan.Domain.Designs;
 using Manhattan.Domain.Library;
 using Manhattan.Domain.Limits;
+using Manhattan.Domain.Schematics;
+using Manhattan.Domain.Simulation;
 using Manhattan.Infrastructure.Projects;
 
 namespace Manhattan.Api.Tests.Projects;
@@ -15,7 +17,7 @@ public sealed class StoredDesignTests
     [Fact]
     public async Task A_stored_design_is_read_and_written_without_a_difference()
     {
-        var stored = await ReadFileAsync(4);
+        var stored = await ReadFileAsync(5);
 
         var written = StoredDesign.Write(StoredDesign.Read(stored));
 
@@ -29,7 +31,8 @@ public sealed class StoredDesignTests
 
         var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(first.ToJsonString())))!.AsObject();
 
-        first["format"] = 4;
+        first["format"] = 5;
+        WithoutLimits(first);
         first["library"]![0]!["behavior"] = "unknown";
         first["bench"] = JsonNode.Parse("""{ "sources": {}, "trimmers": {}, "temperature": 25, "models": {}, "sweep": null, "channels": null }""");
         Assert.True(JsonNode.DeepEquals(first, written), written.ToJsonString());
@@ -58,7 +61,8 @@ public sealed class StoredDesignTests
 
         var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(second.ToJsonString())))!.AsObject();
 
-        second["format"] = 4;
+        second["format"] = 5;
+        WithoutLimits(second);
         second["bench"]!["sweep"] = null;
         second["bench"]!["channels"] = null;
         Assert.True(JsonNode.DeepEquals(second, written), written.ToJsonString());
@@ -69,7 +73,10 @@ public sealed class StoredDesignTests
     {
         var third = StoredDesign.Write(StoredDesign.Read(await ReadFileAsync(3)));
 
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(await ReadFileAsync(4)), JsonNode.Parse(third)), third);
+        var fourth = JsonNode.Parse(await ReadFileAsync(4))!.AsObject();
+        fourth["format"] = 5;
+        WithoutLimits(fourth);
+        Assert.True(JsonNode.DeepEquals(fourth, JsonNode.Parse(third)), third);
     }
 
     [Fact]
@@ -81,6 +88,55 @@ public sealed class StoredDesignTests
         Assert.Equal("Can", design.Parts["X1"].ChosenLimits);
         var power = design.LimitSets["BC546B"].Limits[1];
         Assert.Equal((0.625, new PowerCondition(25, ThermalReference.Ambient, 150)), (power.Max, power.At));
+    }
+
+    [Theory]
+    [InlineData("isolation", "20")]
+    [InlineData("wires", null)]
+    public async Task What_cannot_be_read_any_more_is_not_the_fault_of_who_asks(string field, string? value)
+    {
+        var stored = JsonNode.Parse(await ReadFileAsync(5))!.AsObject();
+        stored.Remove(field);
+        if (value is not null)
+        {
+            stored[field] = JsonNode.Parse(value);
+        }
+
+        Assert.Throws<InvalidDataException>(() => StoredDesign.Read(stored.ToJsonString()));
+    }
+
+    /// <summary>
+    /// These names are in the database of existing projects. Add a new one here, but never change or remove one: a design
+    /// that has it could not be read any more.
+    /// </summary>
+    [Fact]
+    public void The_names_in_stored_designs_stay_as_they_are()
+    {
+        Assert.Equal("Unknown None Resistor Trimmer Capacitor Diode Npn Pnp CurrentSource", NamesOf<Behavior>());
+        Assert.Equal("Axial Can Box Chip To92 PowerTab Trimmer Dip Row", NamesOf<PackageShape>());
+        Assert.Equal("None Solid Open Body", NamesOf<Fill>());
+        Assert.Equal("Start Middle End", NamesOf<TextAnchor>());
+        Assert.Equal("Name Flag Ground Power Terminal", NamesOf<LabelStyle>());
+        Assert.Equal("Npn Pnp Diode", NamesOf<ModelKind>());
+        Assert.Equal("Voltage Supply Current Resistance Trimmer Temperature", NamesOf<SweepKind>());
+        Assert.Equal(
+            "CollectorEmitterVoltage CollectorBaseVoltage EmitterBaseVoltage CollectorCurrent BaseCurrent ReverseVoltage ForwardCurrent Voltage WiperCurrent Power",
+            NamesOf<LimitKind>());
+        Assert.Equal("Ambient Case", NamesOf<ThermalReference>());
+        Assert.Equal([0, 90, 180, 270], Enum.GetValues<Turn>().Select(turn => (int)turn));
+    }
+
+    private static string NamesOf<T>()
+        where T : struct, Enum => string.Join(' ', Enum.GetNames<T>());
+
+    /// <summary>As a design of before there were any is written now.</summary>
+    private static void WithoutLimits(JsonObject design)
+    {
+        design["limits"] = new JsonArray();
+        foreach (var part in design["parts"]!.AsArray())
+        {
+            part!["limits"] = null;
+        }
     }
 
     private static Task<string> ReadFileAsync(int format) => File.ReadAllTextAsync(

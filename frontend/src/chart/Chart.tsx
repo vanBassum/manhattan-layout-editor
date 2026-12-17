@@ -59,6 +59,9 @@ interface Props {
 /** How close the mouse has to be to a curve to make it stand out, in pixels. */
 const litWithin = 16
 
+/** More does not read at a glance. */
+const maxMarksRead = 5
+
 /** A hand is never quite still: closer than this, in pixels, is a click and not a drag. */
 const dragFrom = 4
 
@@ -244,7 +247,8 @@ export function Chart({
         aria-label={label}
         className={cn(
           "relative size-full touch-none overflow-hidden select-none",
-          isOld && "opacity-40"
+          // Not at once, so that it does not flicker when it is only for a moment.
+          isOld && "opacity-40 transition-opacity delay-150"
         )}
         onPointerDown={(event) => {
           if (event.button === 0) {
@@ -305,7 +309,34 @@ export function Chart({
               />
             ))}
             {marks
-              .filter((mark) => isInside(leftOf(x.values[mark.index])))
+              .filter(({ isWarning }) => isWarning)
+              .map(({ index: from, to = from, text }) => {
+                const [left, right] = [from, to].map((at) =>
+                  Math.min(
+                    Math.max(leftOf(x.values[at]), box.left),
+                    box.left + plot.width
+                  )
+                )
+                return (
+                  <div
+                    key={`${from} ${text}`}
+                    title={text}
+                    data-warning
+                    hidden={left === right && !isInside(leftOf(x.values[from]))}
+                    className="absolute h-1 rounded-full bg-warning"
+                    style={{
+                      left: left - 2,
+                      width: right - left + 4,
+                      top: box.top + plot.height - 4,
+                    }}
+                  />
+                )
+              })}
+            {marks
+              .filter(
+                ({ isWarning, index }) =>
+                  !isWarning && isInside(leftOf(x.values[index]))
+              )
               .map(({ index: at, text }) => (
                 <div
                   key={at}
@@ -415,9 +446,18 @@ export function Chart({
                   nearestRow={nearest?.curve.row ?? null}
                 />
                 {marks
-                  .filter((mark) => mark.index === index)
-                  .map(({ text }) => (
-                    <p key={text} className="max-w-64 pt-1 text-destructive">
+                  .filter(
+                    ({ index: from, to = from }) => from <= index && index <= to
+                  )
+                  .slice(0, maxMarksRead)
+                  .map(({ text, isWarning }) => (
+                    <p
+                      key={text}
+                      className={cn(
+                        "max-w-64 pt-1",
+                        isWarning ? "text-warning" : "text-destructive"
+                      )}
+                    >
                       {text}
                     </p>
                   ))}

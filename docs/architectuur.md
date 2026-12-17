@@ -49,12 +49,14 @@ flowchart LR
   library["Library<br/>eigen kopie van elke<br/>gebruikte component"]
   wiring["Wiring<br/>draden en labels"]
   bench["Bench<br/>bronnen, trimmerstanden,<br/>temperatuur, modellen"]
+  limits["LimitSets<br/>wat onderdelen<br/>aankunnen"]
   board["Board<br/>koper per net, snijbreedte,<br/>netlijst van de print"]
   design --> parts
   design --> library
   design --> wiring
   design --> board
   design --> bench
+  design --> limits
 ```
 
 | Map | Wat erin zit |
@@ -64,6 +66,7 @@ flowchart LR
 | [Boards](../backend/src/Manhattan.Domain/Boards) | Eilanden, aansluitdraden en wat er mis is (`BoardAnalysis`) |
 | [Library](../backend/src/Manhattan.Domain/Library) | Componenten met symbool en behuizingen, en de ingebouwde bibliotheek |
 | [Simulation](../backend/src/Manhattan.Domain/Simulation) | De meetopstelling (`Bench`), SPICE-modellen, en het schema als elektrische schakeling (`Circuit`) |
+| [Limits](../backend/src/Manhattan.Domain/Limits) | Wat een onderdeel aankan volgens zijn datasheet (`LimitSet`), en welke set voor welk onderdeel geldt |
 | [Geometry](../backend/src/Manhattan.Domain/Geometry) | Punten, rechthoeken en gebieden (`Region`) |
 
 **De regels die je moet kennen**
@@ -158,7 +161,7 @@ flowchart LR
 | Oude versie terugzetten | Nieuwe versie met die inhoud, dus ook weer ongedaan te maken |
 | Project verwijderen | Het gaat in de prullenbak, met alle versies |
 
-In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 4 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
+In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 5 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
 
 ## De MCP-server
 
@@ -167,9 +170,9 @@ Staat op `/api/mcp`. De tools staan in [Mcp](../backend/src/Manhattan.Api/Mcp) e
 | Doel | Tools |
 |---|---|
 | Projecten | `list_projects`, `create_project`, `duplicate_project`, `rename_project`, `delete_project`, `undelete_project` |
-| Lezen | `get_schematic`, `get_board`, `get_bench`, `screenshot`, `list_components`, `get_component` |
+| Lezen | `get_schematic`, `get_board`, `get_bench`, `get_limits`, `screenshot`, `list_components`, `get_component` |
 | Wijzigen | `edit_design`, met alle soorten bewerkingen |
-| Meten | `measure_operating_point` |
+| Meten | `measure_operating_point`, `measure_sweep` |
 | Geschiedenis | `undo`, `redo`, `list_versions`, `restore_version` |
 
 - **Een project** is zijn naam of zijn id. Een naam die twee keer voorkomt, geeft een fout met de id's.
@@ -246,8 +249,30 @@ flowchart LR
 - **[`Sweep`](../backend/src/Manhattan.Domain/Simulation/Sweep.cs) hoort bij de meetopstelling** en verandert met `set_sweep`; de kanalen met `set_channels`. Undo, Save en conflicten werken dus vanzelf. Uitzetten bewaart hoe hij stond.
 - **Een punt is het ontwerp met een andere waarde**, gezet met dezelfde methodes als een gewone wijziging. Wat niet mag, wordt vooraf geweigerd. Het ontwerp zelf verandert nooit.
 - **Een punt zonder betrouwbaar antwoord is `null`** in elke kolom, met de reden in `failed`. De grafiek heeft daar een gat.
-- **Het antwoord is een stream**: eerst hoever hij is, en bij de laatste melding het resultaat. Verbreken stopt de meting. Na 60 seconden stopt hij zelf, met wat er dan is.
-- **`inputs` is een code van alles waar het resultaat van afhangt.** Verschilt die van de huidige opstelling, dan is het resultaat oud: vervaagd en niet af te lezen.
+- **Het antwoord is een stream**: eerst hoever hij is, en bij de laatste melding het resultaat. Verbreken stopt de meting. Na 60 seconden stopt hij zelf, ook als ngspice hangt, met de groepen die af zijn.
+- **`inputs` is een code van alles waar het resultaat van afhangt.** Verschilt die van de huidige opstelling, dan is het resultaat oud: vervaagd en niet af te lezen. Zolang de backend nog niet gezegd heeft of het klopt, is het ook niet af te lezen.
+- **Elke meetwaarde heeft één naam per resultaat.** Heten een net met een bron en een onderdeel hetzelfde, dan zijn er twee stromen `I(V1)`, en wordt de sweep vooraf geweigerd.
+- **Een nieuw soort element** moet in `Netlist` en `PinCurrents` staan. Ontbreekt het daar, dan is dat een fout, want stil weglaten zou een geldige meting van een andere schakeling geven.
+
+### Component limits
+
+Elke meting zegt welke onderdelen meer krijgen dan ze aankunnen. Het waarom staat in [het voorstel](voorstel-component-limits.md).
+
+```mermaid
+flowchart LR
+  solution["Solution<br/>gecontroleerd werkpunt"] --> checker["LimitChecker"]
+  design["Design<br/>sets en keuzes"] --> checker
+  checker --> outcome["within, exceeded<br/>of unknown"]
+```
+
+- **Drie dingen blijven gescheiden**: of de berekening klopt (`MeasurementStatus`), of het onderdeel het aankan (limieten), en of het model te vertrouwen is (nog niet gebouwd). Een overschrijding verandert de status van een meting nooit.
+- **[`LimitChecker`](../backend/src/Manhattan.Application/Limits/LimitChecker.cs) is de enige die controleert.** Een nieuwe analyse geeft hem echte spanningen en stromen, als `Solution`. Een amplitude uit een AC-analyse is dat niet. Voor een sweep zet de analyse de `Solution` in `PointResult.State`.
+- **`unknown` is nooit hetzelfde als goed.** Bijvoorbeeld een vermogen dat voor de temperatuur van de behuizing geldt. De viewer toont daarom nergens een groen vinkje.
+- **[`AppliedLimits`](../backend/src/Manhattan.Domain/Limits/AppliedLimits.cs) kiest de set**: de gekozen, of de enige die bij waarde en behuizing past. Bij twijfel geldt er geen, met een waarschuwing.
+- **Een set kent geen onderdelen.** Het onderdeel noemt de set. Zo kan een set ongewijzigd naar een gedeelde bibliotheek.
+- **De temperatuur van de meetopstelling telt als luchttemperatuur.** Een vermogen loopt daarmee recht af tot `ZeroAt`.
+- **De backend leest geen datasheets.** Dat doet de AI, en die geeft bron en pagina mee.
+- **Een nieuwe soort limiet** is een waarde in `LimitKind`, met zijn eenheid en onderdelen, en een regel in `LimitChecker`.
 
 ## Live meekijken
 
@@ -281,7 +306,7 @@ flowchart LR
 - **Alles is dicht, tenzij het open moet.** Een nieuw endpoint vraagt vanzelf om een sessie. Open zijn alleen het inloggen zelf, de OAuth-endpoints, de bestanden van de viewer en `/api/health`. Een test loopt alle endpoints na.
 - **Een account is uitgever plus `sub`**, nooit het e-mailadres. Het adres hoort bij het eerste account dat ermee inlogt. Een ander account met hetzelfde adres wordt geweigerd.
 - **[`Admission`](../backend/src/Manhattan.Application/Access/Admission.cs) kijkt bij elk verzoek opnieuw.** Een ander adres in de instellingen sluit het oude account dus meteen buiten, met zijn tokens.
-- **Geheimen** staan alleen als hash in de database. De browser krijgt nooit een token van Authentik te zien.
+- **Geheimen van Manhattan** staan alleen als hash in de database. Het ID-token van Authentik staat er wel leesbaar in: de browser neemt het mee bij het uitloggen, zodat Authentik weet wie het is. In Manhattan geeft het nergens toegang toe.
 
 | | Browser | AI-assistent |
 |---|---|---|
@@ -340,6 +365,7 @@ flowchart LR
 | [src/viewer/canvas](../frontend/src/viewer/canvas) | De tekening met raster en linialen, zoomen, schuiven en aanklikken |
 | [src/viewer/panel](../frontend/src/viewer/panel) | De panelen naast de tekening: onderdelen links, eigenschappen, controles en geschiedenis rechts |
 | [src/viewer/simulation/sweep](../frontend/src/viewer/simulation/sweep) | De sweep: instellingen, traces en kanalen. `curves.ts` maakt van een resultaat wat de grafiek toont. |
+| [src/viewer/simulation/limits](../frontend/src/viewer/simulation/limits) | De limieten: de sectie, het venster en wat er op een kaartje staat. Welke limiet bij welk onderdeel hoort, zegt de backend. |
 | [src/chart](../frontend/src/chart) | De grafiek voor alle analyses: assen, zoomen, aflezen en cursors. Ze weet niet waar de curves over gaan. |
 | [src/components](../frontend/src/components) | Bouwstenen, met die van shadcn/ui in `ui` |
 
@@ -351,7 +377,7 @@ flowchart LR
 - **De browser onthoudt** via `useStored` (localStorage) hoe je kijkt: open tabs, thema, breedte van de panelen en lagen. De selectie per project, zoom en positie ook per weergave. Het staat niet in de backend, want het zegt niets over het ontwerp.
 - **De positie is een punt van de tekening** dat in het midden ligt, met de schaal. Zo klopt ze ook in een venster van een andere grootte. Zolang je niet zelf zoomt of schuift, blijft alles in beeld.
 - **Een tekening en een meting horen bij een versie en wat daarop niet bewaard is.** Dat samen is de sleutel van de query, dus een antwoord dat te laat komt, raakt nooit op het scherm. Tot een nieuwe meting er is, staat er geen getal, ook geen oud.
-- **Een weergave die iets over een onderdeel of draad te zeggen heeft**, geeft `probes` mee. De tekening regelt dan zelf het aanwijzen, oplichten en de plaats van het kaartje. Klikken selecteert dan niet, maar laat het kaartje open staan, als een meetprobe. De browser onthoudt ze.
+- **Een weergave die iets over een onderdeel of draad te zeggen heeft**, geeft `probes` mee. De tekening regelt dan zelf het aanwijzen, oplichten en de plaats van het kaartje. Klikken selecteert dan niet, maar laat het kaartje open staan, als een meetprobe. De browser onthoudt ze. Een kaartje bij een draad onthoudt een punt op die draad, want de volgorde van de stukken is bij elke meting anders.
 - **Elke keuzelijst is een [`SelectMenu`](../frontend/src/components/SelectMenu.tsx)**, zodat je er altijd in kunt zoeken door te typen. Alleen een menu met acties, zoals Export, is een `DropdownMenu`.
 - **Zet iets anders een instelling**, zoals de sweep, dan komt er een [`Overridden`](../frontend/src/components/Overridden.tsx) omheen. Die legt over het veld waardoor het komt. De eigen waarde blijft staan.
 - **Uitleg bij een instelling** is een `Help` in [`help.tsx`](../frontend/src/viewer/simulation/help.tsx): één of twee zinnen, met eventueel een figuur. `Field` en `PanelSection` zetten er een `i` voor neer.
@@ -397,3 +423,10 @@ flowchart LR
 - **Grafieken via MCP.** De AI krijgt van een sweep nu alleen getallen. Met een plaatje kan ze de vorm van een curve ook zien, zoals `screenshot` dat voor het schema doet. De grafiek wordt nu in de viewer getekend, dus de backend moet dat dan ook kunnen.
 - **Subcircuits** (`.SUBCKT`). Nodig voor opamps en complexere modellen. `SpiceModel` leest nu alleen een `.model` met getallen. Ook bij een subcircuit mag geen tekst van buiten rechtstreeks naar ngspice. Een onvoltooide poging uit de oude editor staat in de branch `archive/subcircuit-simulation`.
 - **Zelfopwarming**, als los vraagstuk voor later. Alle onderdelen hebben nu dezelfde temperatuur, dus thermisch weglopen is niet te zien.
+
+Vier kleine punten uit de [audit](audit-2026-12.md#c-kleiner), op te pakken als er toch aan die bestanden gewerkt wordt:
+
+- **"Add a source" doorzoekbaar maken** (C2). In [`SourcesSection`](../frontend/src/viewer/simulation/SourcesSection.tsx) is het een `DropdownMenu`, terwijl elke keuzelijst een `SelectMenu` hoort te zijn.
+- **Grenzen maar op één plek** (C4). [`help.tsx`](../frontend/src/viewer/simulation/help.tsx) noemt zelf de 5.000 punten, 50 traces en −55 tot 175 °C, en het kanalenpaneel de 8 kanalen. Verandert de backend er een, dan klopt de uitleg niet meer. Laat `/sweep/setup` ze meegeven. Een goed moment is AC, want die brengt nieuwe grenzen mee.
+- **Een ander e-mailadres** (C8). [`Admission`](../backend/src/Manhattan.Application/Access/Admission.cs) kijkt naar het adres van de eerste keer inloggen. Verandert dat adres in Authentik en in `Auth:AllowedEmail`, dan kom je er niet meer in tot je de rij in `accounts` aanpast. Neem bij hetzelfde account het nieuwe, bevestigde adres over.
+- **Knijpzoomen in grafieken** (C9). [`useWheel`](../frontend/src/chart/useWheel.ts) behandelt knijpen als een gewoon wiel, dus het gaat circa zeven keer trager dan in een tekening. `useGestures` doet het goed.
