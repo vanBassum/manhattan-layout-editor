@@ -29,13 +29,25 @@ jobs:
         with:
           global-json-file: backend/global.json
       - run: dotnet build Manhattan.slnx -c Release
-      - run: dotnet format Manhattan.slnx --verify-no-changes --no-restore
       - name: The committed OpenAPI document is the one of this build
         run: git diff --exit-code openapi.json
       # Some runners come with a login for Docker Hub that is refused. Public images need none.
       - run: docker logout
       # Starts its own PostgreSQL with Testcontainers.
       - run: dotnet test --solution Manhattan.slnx -c Release --no-build
+
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: backend/global.json
+      - run: dotnet format Manhattan.slnx --verify-no-changes
 
   frontend:
     runs-on: ubuntu-latest
@@ -63,7 +75,7 @@ jobs:
   # Every push to main that gets this far goes live: the server runs :main and looks for a new one every few minutes.
   # roll-back.yml puts an earlier one back.
   image:
-    needs: [backend, frontend]
+    needs: [backend, format, frontend]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

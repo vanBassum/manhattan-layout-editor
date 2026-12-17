@@ -238,6 +238,36 @@ Er gaat nog steeds niets live zonder dat alle tests slagen. Het aantal tests bli
 | Tests via de hele pagina en met de echte ngspice | Vinden echte fouten |
 | `IPointAnalysis` | Klein en goed voor het werkpunt. Niet oprekken voor andere analyses. |
 
+## 11. Wat er daarna is gedaan
+
+**Stap 1, de fouten: hersteld**, op branch `fix-measurement-faults`. Waarom de bestaande tests ze misten:
+
+| Fout | Waarom niet gezien |
+|---|---|
+| F1 | De test "elke aangeboden parameter" zette de instelling, maar mat niet. [OfferedParametersTests.cs](../backend/tests/Manhattan.Api.Tests/Simulation/OfferedParametersTests.cs) meet ze nu allemaal, in DC, AC en Transient. |
+| F2 | "Uit" was alleen getest zolang het onderdeel nog bestond. |
+| F3 | Alleen de eerste automatische meting was getest, niet de reeks toevoegen, weghalen, Run, weer toevoegen. De status keek nooit of elk kanaal gemeten was. |
+
+- Een meting waarin een kanaal ontbreekt heet nu "Incomplete".
+- De code van F3 stond er twee keer. Nu is het één hook, [useCompletion.ts](../frontend/src/viewer/simulation/useCompletion.ts).
+- Extra: ook AC biedt nu een sweep over een spoel aan. De foutmelding van DC verwees daar al naar.
+
+**Stap 2, sneller controleren**, op branch `faster-checks`. Lokaal gemeten, met dezelfde tests:
+
+| Controle | Eerst | Nu |
+|---|---|---|
+| Alles | circa 97 s, opgeteld | 58 s |
+| API-tests | 26 tot 29 s | 18 tot 24 s |
+| Frontendtests | 30 tot 37 s | 20 tot 22 s |
+| `WaveMeasurementsTests` | 5,9 s | 2,0 s, met bouwen |
+| Map `transient` in de frontend | 29 s | 13 s |
+
+- De grens van 20 s is niet bij elke run gehaald.
+- **Niet gedaan:** het image tegelijk met de checks bouwen. Publiceren verandert dan mee, en dat is alleen op `main` echt te testen.
+- **Niet gedaan:** het vaste browserscript.
+
+**Stap 3, het scherm splitsen: nog niet begonnen.**
+
 ## Hoe dit is onderzocht
 
 - **Tijden:** uit de sessiebestanden, git en GitHub Actions, en zelf gemeten in een aparte worktree.

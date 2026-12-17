@@ -7,9 +7,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "eslint . && prettier --check .",
+    "lint": "eslint . && prettier --config .prettierrc --check . ../scripts",
     "test": "vitest run",
-    "format": "prettier --write .",
+    "format": "prettier --config .prettierrc --write . ../scripts",
     "api:generate": "openapi-typescript ../backend/openapi.json -o src/api/schema.ts"
   },
   "dependencies": {

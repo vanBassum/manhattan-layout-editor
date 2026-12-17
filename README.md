@@ -100,15 +100,11 @@ the application only starts with these settings:
 ## Check a change
 
 ```
-cd backend
-dotnet test --solution Manhattan.slnx
-cd ../frontend
-pnpm lint
-pnpm build
-pnpm test
+node scripts/check.mjs transient   # while working: types, and the tests with that in the name of their file
+node scripts/check.mjs             # before a commit: everything that CI checks, except the image
 ```
 
-The API tests start their own PostgreSQL and ngspice in Docker.
+It only shows what went wrong. The API tests start their own PostgreSQL and ngspice in Docker.
 
 - After a change to an endpoint: build the backend, run `pnpm api:generate` in `frontend`, and commit
   `backend/openapi.json` and `frontend/src/api/schema.ts`.
