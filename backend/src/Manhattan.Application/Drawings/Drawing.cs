@@ -24,6 +24,9 @@ public abstract record DrawingItem
     /// <summary>The net it is on.</summary>
     public string? Net { get; init; }
 
+    /// <summary>The stretch of wire it shows, by its place in the list of what was measured.</summary>
+    public int? Trace { get; init; }
+
     /// <summary>The layer that shows or hides it. What has none always shows.</summary>
     public Layer? Layer { get; init; }
 
@@ -58,6 +61,12 @@ public sealed record CircleItem(Point Center, double Radius) : DrawingItem
 /// <param name="Position">The start, middle or end of the text, on its baseline.</param>
 public sealed record TextItem(Point Position, string Text, double Size, Ink Ink, TextAnchor Anchor = TextAnchor.Start) : DrawingItem
 {
+    /// <summary>
+    /// For a text that stays equally large on the screen when somebody looks closer, so that it takes ever less of the
+    /// drawing: the largest size at which it covers nothing. Where it would be larger, it is left out.
+    /// </summary>
+    public double? FitsUpTo { get; init; }
+
     /// <summary>The width depends on the font; this is about right, and enough to keep room for it.</summary>
     public static double WidthOf(string text, double size) => text.Length * size * 0.62;
 

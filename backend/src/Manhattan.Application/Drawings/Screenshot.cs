@@ -29,6 +29,7 @@ internal static class Screenshot
     private const double MaxScale = 44;
     private const double RulerPixels = 34;
     private const double RulerTextPixels = 14;
+    private const double MaxReadingPixels = 16;
 
     /// <param name="region">What to show; left out: everything.</param>
     public static (Drawing Drawing, double Scale) Compose(Drawing drawing, Rect? region)
@@ -59,7 +60,7 @@ internal static class Screenshot
                 [
                     .. Marks(shown.X, shown.Right, step / 2.0).Select(x => GridLine(new(x, shown.Y), new(x, shown.Bottom), line)),
                     .. Marks(shown.Y, shown.Bottom, step / 2.0).Select(y => GridLine(new(shown.X, y), new(shown.Right, y), line)),
-                    .. drawing.Items,
+                    .. drawing.Items.Select(item => AtScale(item, scale)).OfType<DrawingItem>(),
                     Band(bounds with { Height = ruler }),
                     Band(bounds with { Width = ruler }),
                     .. Marks(shown.X, shown.Right, step).Select(x => new TextItem(
@@ -68,6 +69,18 @@ internal static class Screenshot
                         new(shown.X - (ruler * 0.15), y + (textSize * 0.36)), Number(y), textSize, Ink.RulerText, TextAnchor.End)),
                 ]),
             scale);
+    }
+
+    /// <summary>Null when there is no room for it at this scale.</summary>
+    private static DrawingItem? AtScale(DrawingItem item, double scale)
+    {
+        if (item is not TextItem { FitsUpTo: { } fitsUpTo } text)
+        {
+            return item;
+        }
+
+        var size = Math.Min(text.Size, MaxReadingPixels / scale);
+        return size <= fitsUpTo ? text with { Size = size } : null;
     }
 
     /// <summary>The first of 1, 2, 5, 10, 20, 50, ... that is large enough.</summary>

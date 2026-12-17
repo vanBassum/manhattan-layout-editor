@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { Link } from "react-router"
 
 import { ApiError } from "@/api/client"
-import type { Design, DrawingName } from "@/viewer/design"
+import type { Design, DrawingName, Trace } from "@/viewer/design"
 import { DrawingArea } from "@/viewer/DrawingArea"
 import { ErrorBar } from "@/viewer/ErrorBar"
 import { OldVersionBar } from "@/viewer/OldVersionBar"
@@ -15,13 +15,14 @@ interface Props {
   design: Design | undefined
   designError: Error | null
   selected: Selected | null
-  /** More for the toolbar. */
-  tools?: ReactNode
   /** What to say about a part that is pointed at. */
   aboutPart?: (reference: string) => ReactNode
+  /** The stretches of wire that can be pointed at, and what to say about one. */
+  traces?: Trace[]
+  aboutTrace?: (trace: Trace) => ReactNode
   /** More messages about the drawing. */
   messages?: ReactNode
-  left: ReactNode
+  left?: ReactNode
   right: ReactNode
 }
 
@@ -32,8 +33,9 @@ export function ProjectFrame({
   design,
   designError,
   selected,
-  tools,
   aboutPart,
+  traces,
+  aboutTrace,
   messages,
   left,
   right,
@@ -66,8 +68,9 @@ export function ProjectFrame({
         onSelect={project.select}
         undo={project.undo}
         redo={project.redo}
-        tools={tools}
         aboutPart={aboutPart}
+        traces={traces}
+        aboutTrace={aboutTrace}
       >
         {history && !isCurrent && version !== undefined && (
           <OldVersionBar

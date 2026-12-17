@@ -75,13 +75,45 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
         async Task<double> LengthDownAsync(double volts)
         {
             var arrow = (await MeasureAsync(project, Source("IN", volts))).GetProperty("drawing").GetProperty("items").EnumerateArray()
-                .Single(item => item.GetProperty("layer").GetString() == "currents" && item.GetProperty("net").GetString() == "R1.2");
+                .Single(item => item.GetProperty("type").GetString() == "path" && item.GetProperty("layer").GetString() == "currents"
+                    && item.GetProperty("net").GetString() == "R1.2");
             var corners = arrow.GetProperty("lines")[0];
             return corners[1][1].GetDouble() - corners[0][1].GetDouble();
         }
 
         Assert.True(await LengthDownAsync(12.5) > 0);
         Assert.True(await LengthDownAsync(-5) < 0);
+    }
+
+    [Fact]
+    public async Task A_wire_tells_its_own_current_and_one_number_is_enough_for_what_runs_through_a_resistor()
+    {
+        // From IN down through R1, and then through R2 and R3 beside each other to ground.
+        object At(string reference, string value, int x, int y) =>
+            new { type = "add_part", reference, component = "resistor", value, x, y, rotation = 90 };
+        int[][] Line(params int[][] points) => points;
+        var (api, project) = await StartAsync(
+            At("R1", "2k", 0, 10),
+            At("R2", "4k", 0, 20),
+            At("R3", "4k", 10, 20),
+            new { type = "set_wires", wires = new[] { Line([0, 2], [0, 8]), Line([0, 12], [0, 18]), Line([0, 14], [10, 14], [10, 18]) } },
+            new
+            {
+                type = "set_labels",
+                labels = new object[] { new { name = "IN", x = 0, y = 2 }, new { name = "GND", x = 0, y = 22 }, new { name = "GND", x = 10, y = 22 } },
+            },
+            Source("IN", 12));
+        await using var _ = api;
+
+        var answer = await MeasureAsync(project);
+
+        var traces = answer.GetProperty("traces").EnumerateArray()
+            .Select(trace => $"{string.Join(',', trace.GetProperty("parts").EnumerateArray())}: {trace.GetProperty("volts")} V, {trace.GetProperty("amps")} A");
+        Assert.Equal(["R1: 12 V, 0.003 A", "R1: 6 V, 0.003 A", "R2: 6 V, 0.0015 A", "R3: 6 V, 0.0015 A"], traces.Order());
+        var currents = answer.GetProperty("drawing").GetProperty("items").EnumerateArray()
+            .Where(item => item.GetProperty("type").GetString() == "text" && item.GetProperty("layer").GetString() == "currents")
+            .Select(item => item.GetProperty("text").GetString());
+        Assert.Equal(["1.5 mA", "1.5 mA", "3 mA"], currents.Order());
     }
 
     [Fact]

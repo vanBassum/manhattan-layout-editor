@@ -481,27 +481,42 @@ function measured(
           ),
         ]
       : [],
+    traces: isValid
+      ? [{ net: "OUT", parts: ["R1", "R2"], volts: out, amps }]
+      : [],
     drawing: isValid
       ? {
           ...drawing,
           items: [
-            ...drawing.items,
-            {
-              type: "text",
-              part: null,
-              net: "OUT",
-              layer: "voltages",
-              position: [15, 5.6],
-              text: `${out} V`,
-              size: 0.6,
-              ink: "voltage",
-              anchor: "middle",
-            },
+            ...drawing.items.map((item) =>
+              item.type === "path" ? { ...item, trace: 0 } : item
+            ),
+            reading("currents", [13, 5.6], "fits closer", 0.2),
+            reading("voltages", [15, 5.6], `${out} V`, 0.6),
           ],
         }
       : drawing,
   }
 }
+
+const reading = (
+  layer: "voltages" | "currents",
+  position: number[],
+  text: string,
+  fitsUpTo: number
+): Schemas["DrawingView"]["items"][number] => ({
+  type: "text",
+  part: null,
+  net: "OUT",
+  trace: 0,
+  layer,
+  position,
+  text,
+  size: 0.6,
+  fitsUpTo,
+  ink: "voltage",
+  anchor: "middle",
+})
 
 function thingOf(
   group: Schemas["ReadingGroup"],
@@ -612,6 +627,7 @@ const drawingOf = (
       type: "path",
       part: null,
       net: "OUT",
+      trace: null,
       layer: null,
       lines: [
         [
@@ -628,10 +644,12 @@ const drawingOf = (
       type: "text",
       part: null,
       net: "OUT",
+      trace: null,
       layer: "netNames",
       position: [15, 4.5],
       text: "OUT",
       size: 0.6,
+      fitsUpTo: null,
       ink: "netName",
       anchor: "middle",
     },
@@ -639,6 +657,7 @@ const drawingOf = (
       type: "circle" as const,
       part: reference,
       net: null,
+      trace: null,
       layer: "components" as const,
       center: [x, 5],
       radius: 1,
@@ -650,10 +669,12 @@ const drawingOf = (
       type: "text" as const,
       part: reference,
       net: null,
+      trace: null,
       layer: "references" as const,
       position: [x, 4],
       text: `${reference} ${version.values[reference]}`,
       size: 0.6,
+      fitsUpTo: null,
       ink: "text" as const,
       anchor: "start" as const,
     })),

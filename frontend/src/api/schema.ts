@@ -960,6 +960,11 @@ export interface components {
             part: null | string;
             /** @description The net it is on. */
             net: null | string;
+            /**
+             * Format: int32
+             * @description The stretch of wire it shows, by its place in the list of traces. Only in a measurement.
+             */
+            trace: null | number;
             layer: null | components["schemas"]["Layer"];
         };
         DrawnItemDrawnPath: {
@@ -975,6 +980,11 @@ export interface components {
             part: null | string;
             /** @description The net it is on. */
             net: null | string;
+            /**
+             * Format: int32
+             * @description The stretch of wire it shows, by its place in the list of traces. Only in a measurement.
+             */
+            trace: null | number;
             layer: null | components["schemas"]["Layer"];
         };
         DrawnItemDrawnText: {
@@ -984,18 +994,26 @@ export interface components {
             text: string;
             /** Format: double */
             size: number;
+            /** Format: double */
+            fitsUpTo: null | number;
             ink: components["schemas"]["Ink"];
             anchor: components["schemas"]["TextAnchor"];
             /** @description The reference of the part it belongs to. */
             part: null | string;
             /** @description The net it is on. */
             net: null | string;
+            /**
+             * Format: int32
+             * @description The stretch of wire it shows, by its place in the list of traces. Only in a measurement.
+             */
+            trace: null | number;
             layer: null | components["schemas"]["Layer"];
         };
         DrawnOperatingPoint: {
             measurement: components["schemas"]["OperatingPointView"];
             bench: components["schemas"]["BenchView"];
             things: components["schemas"]["MeasuredThing"][];
+            traces: components["schemas"]["MeasuredTrace"][];
             drawing: components["schemas"]["DrawingView"];
         };
         DrawnSchematic: {
@@ -1120,6 +1138,19 @@ export interface components {
             part: null | string;
             net: null | string;
             readings: components["schemas"]["NamedReading"][];
+        };
+        MeasuredTrace: {
+            /** @description Null for a wire that connects nothing. */
+            net: null | string;
+            /** @description The references of the parts with a pin on it. */
+            parts: string[];
+            /** Format: double */
+            volts: null | number;
+            /**
+             * Format: double
+             * @description Never below 0. Null when the schematic does not tell how the current divides.
+             */
+            amps: null | number;
         };
         MeasurementMethod: {
             simulator: string;

@@ -27,8 +27,8 @@ const colors: Record<Ink, string> = {
   good: "light-dark(#2b8a3e, #37a34d)",
   problem: "light-dark(#e02020, #ff5c5c)",
   unused: "light-dark(#8b96a3, #7b8794)",
-  voltage: "light-dark(#0f766e, #2dd4bf)",
-  current: "light-dark(#b45309, #fbbf24)",
+  voltage: "light-dark(#15803d, #4ade80)",
+  current: "light-dark(#cf5c00, #fb923c)",
   power: "light-dark(#a21caf, #e879f9)",
 }
 

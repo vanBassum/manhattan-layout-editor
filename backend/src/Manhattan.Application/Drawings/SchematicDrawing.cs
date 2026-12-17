@@ -3,6 +3,7 @@ using Manhattan.Domain.Designs;
 using Manhattan.Domain.Geometry;
 using Manhattan.Domain.Library;
 using Manhattan.Domain.Schematics;
+using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Drawings;
 
@@ -16,13 +17,26 @@ internal static class SchematicDrawing
     /// <summary>From the middle of a capital to its baseline.</summary>
     private const double HalfCapital = 0.22;
 
-    public static Drawing Of(Design design)
+    public static Drawing Of(Design design) =>
+        Of(design, design.Wiring.Wires.Select(wire => Line(Ink.Wire, wire.Start, wire.End) with { Net = design.Connect().NetOf(wire) }));
+
+    /// <summary>With each stretch of wire as one item, to find it by.</summary>
+    public static Drawing Of(Design design, IReadOnlyList<WireTrace> traces) =>
+        Of(design, traces.Select((trace, index) => new PathItem([.. trace.Pieces.Select(piece => ImmutableArray.Create<Point>(piece.Start, piece.End))])
+        {
+            Stroke = Ink.Wire,
+            StrokeWidth = LineWidth,
+            Net = design.Connect().NetOf(trace.Pieces[0]),
+            Trace = index,
+        }));
+
+    private static Drawing Of(Design design, IEnumerable<PathItem> wires)
     {
         var connectivity = design.Connect();
         var parts = design.Parts.Values.ToList();
         return Drawing.Of(
         [
-            .. design.Wiring.Wires.Select(wire => Line(Ink.Wire, wire.Start, wire.End) with { Net = connectivity.NetOf(wire) }),
+            .. wires,
             .. parts.SelectMany(part => Symbol(part).Showing(part.Reference)),
             .. connectivity.Junctions.Select(point => new CircleItem(point, 0.17) { Fill = Ink.Wire, Net = connectivity.NetAt(point) }),
             .. design.Wiring.Labels.SelectMany(label => Label(label, AwayFrom(label.Position, design))

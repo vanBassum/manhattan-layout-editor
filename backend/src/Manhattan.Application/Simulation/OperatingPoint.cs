@@ -36,7 +36,8 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
             measurement,
             BenchView.Of(draft.Version.Number, draft.Design),
             measurement.Readings is { } readings ? MeasuredThing.Of(readings) : [],
-            DrawingView.Of(ReadingsDrawing.Of(draft.Design, measured.Readings, measured.Wires)));
+            measured.Readings is { } volts ? MeasuredTrace.Of(draft.Design, volts, measured.Traces) : [],
+            DrawingView.Of(ReadingsDrawing.Of(draft.Design, measured.Readings, measured.Traces)));
     }
 
     /// <summary>The schematic with what was measured in it. Refused when nothing could be measured.</summary>
@@ -44,7 +45,7 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
     {
         var measured = await MeasureAsync(design, cancellationToken);
         return measured.Readings is { } readings
-            ? ReadingsDrawing.Of(design, readings, measured.Wires)
+            ? ReadingsDrawing.Of(design, readings, measured.Traces)
             : throw new DomainException(
                 $"Nothing was measured. {measured.Problem ?? string.Join(' ', measured.Circuit.Gaps.Select(gap => gap.Message))}");
     }
@@ -57,7 +58,7 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
         string? Problem = null)
     {
         /// <summary>Empty without readings.</summary>
-        public IReadOnlyList<WireCurrent> Wires { get; init; } = [];
+        public IReadOnlyList<WireTrace> Traces { get; init; } = [];
     }
 
     private static OperatingPointView ViewOf(Measurement measured, int version, Design design, IReadOnlyList<CircuitEdit> temporary) =>
@@ -94,7 +95,7 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
 
             var ampsInto = PinCurrents.Of(circuit, solution).GroupBy(current => current.At.Pin, current => current.Amps)
                 .ToDictionary(pin => pin.Key, pin => pin.Sum());
-            return new(circuit, OperatingPointReadings.Of(circuit, solution), method) { Wires = WireCurrents.Of(design, ampsInto) };
+            return new(circuit, OperatingPointReadings.Of(circuit, solution), method) { Traces = WireCurrents.Of(design, ampsInto) };
         }
         catch (NoSolutionException problem)
         {

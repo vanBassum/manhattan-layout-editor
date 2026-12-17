@@ -19,11 +19,9 @@ interface Props {
   view: View | null
   undo: Step
   redo: Step
-  /** What else can be done with this drawing. */
-  tools?: ReactNode
 }
 
-export function Toolbar({ name, view, undo, redo, tools }: Props) {
+export function Toolbar({ name, view, undo, redo }: Props) {
   return (
     <div
       role="toolbar"
@@ -46,7 +44,6 @@ export function Toolbar({ name, view, undo, redo, tools }: Props) {
       <StepButton name="Redo" step={redo}>
         <Redo2 />
       </StepButton>
-      {tools}
       <div className="ml-auto" />
       <Divider />
       <GridMenu name={name} />

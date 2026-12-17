@@ -7,6 +7,10 @@ namespace Manhattan.Domain.Simulation;
 /// <param name="Amps">Never below 0: the ends say which way it goes.</param>
 public sealed record WireCurrent(GridPoint From, GridPoint To, double Amps);
 
+/// <summary>A stretch of wire without a branch: the same current runs through all of it.</summary>
+/// <param name="Current">On its longest straight piece. Null when the schematic does not tell how the current divides.</param>
+public sealed record WireTrace(IReadOnlyList<Wire> Pieces, WireCurrent? Current);
+
 /// <summary>
 /// How the currents of the parts run through the wires of the schematic. What the pins on one side of a piece of wire
 /// take, comes through that piece. Where a current can go two ways, how it divides depends on the copper and not on the
@@ -15,8 +19,7 @@ public sealed record WireCurrent(GridPoint From, GridPoint To, double Amps);
 public static class WireCurrents
 {
     /// <param name="ampsInto">What flows into each part, by pin.</param>
-    /// <returns>One for every stretch of wire without a branch, on its longest straight piece.</returns>
-    public static IReadOnlyList<WireCurrent> Of(Design design, IReadOnlyDictionary<PinId, double> ampsInto)
+    public static IReadOnlyList<WireTrace> Of(Design design, IReadOnlyDictionary<PinId, double> ampsInto)
     {
         var connectivity = design.Connect();
         var takenAt = design.Parts.Values.SelectMany(part => part.PinEnds)
@@ -53,8 +56,9 @@ public static class WireCurrents
 
         return
         [
-            .. currents.GroupBy(current => stretches.GroupOf(current.Key), current => current.Value)
-                .Select(stretch => stretch.MaxBy(current => Length(current))!),
+            .. connectivity.Pieces.GroupBy(stretches.GroupOf).Select(stretch => new WireTrace(
+                [.. stretch],
+                stretch.Select(piece => currents.GetValueOrDefault(piece)).OfType<WireCurrent>().MaxBy(Length))),
         ];
 
         double TakenBy(HashSet<GridPoint> points) => points.Sum(point => takenAt[point].Sum());

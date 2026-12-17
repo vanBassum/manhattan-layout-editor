@@ -212,8 +212,12 @@ flowchart LR
 - **[`NgspiceEngine`](../backend/src/Manhattan.Infrastructure/Simulation/NgspiceEngine.cs) is de enige die ngspice kent.** Per meting draait één proces, met invoer en uitvoer via stdin en stdout: hoogstens 10 seconden, en twee tegelijk.
 - **Tekst van buiten komt nooit in ngspice**, want die kan commando's uitvoeren. `SpiceModel` leest een model als getallen, en [`Netlist`](../backend/src/Manhattan.Infrastructure/Simulation/Netlist.cs) geeft alles een eigen naam.
 - **De gemeten waarden zijn lagen van de tekening** (`voltages`, `currents`, `powers`), zodat de AI in een screenshot hetzelfde ziet.
+- **Het schema is het meetinstrument.** Er is geen lijst met meetwaarden ernaast. Spanning en stroom staan in het schema; de rest komt bij het aanwijzen van een onderdeel of een draad.
+- **Een meetwaarde wordt op het scherm nooit groter dan 13 pixels**, dus bij inzoomen komt er ruimte vrij. [`ReadingsDrawing`](../backend/src/Manhattan.Application/Drawings/ReadingsDrawing.cs) zoekt voor elke waarde de grootste maat waarop ze niets bedekt (`FitsUpTo`). Wie tekent, laat haar weg zolang ze groter zou zijn.
+- **De stroom door een weerstand staat er één keer**, aan één kant ervan. De pijlen staan aan beide kanten.
+- **Een draad is verdeeld in traces** ([`MeasuredTrace`](../backend/src/Manhattan.Application/Simulation/MeasuredTrace.cs)): stukken zonder aftakking, met overal dezelfde stroom. Aanwijzen gaat per trace, niet per net.
 - **De pijlen op de draden volgen uit de stromen van de pinnen.** [`WireCurrents`](../backend/src/Manhattan.Domain/Simulation/WireCurrents.cs) telt per draadstuk op wat er doorheen moet. Waar dat niet vastligt, zoals in een lus van draden, komt geen pijl.
-- **Elke meetwaarde heeft een vaste naam**, zoals `Ic(Q2)`, `I(R12)` of `VOUT` ([`MeasuredThing`](../backend/src/Manhattan.Application/Simulation/MeasuredThing.cs)). De lijst, de details en de Watch List in de viewer gebruiken die vorm, dus ze weten niets van soorten onderdelen.
+- **Elke meetwaarde heeft een vaste naam**, zoals `Ic(Q2)`, `I(R12)` of `VOUT` ([`MeasuredThing`](../backend/src/Manhattan.Application/Simulation/MeasuredThing.cs)). De details in de viewer gebruiken die vorm, dus ze weten niets van soorten onderdelen.
 - **Een nieuw instrument** is een klasse naast [`OperatingPoint`](../backend/src/Manhattan.Application/Simulation/OperatingPoint.cs), met een endpoint en een MCP-tool. Wat er echt gedeeld wordt, bepaalt het tweede.
 
 ## Live meekijken
@@ -313,7 +317,7 @@ flowchart LR
 - **De selectie is alleen een naam** (`R1`, `R1.2` of `GND`). Daardoor blijft ze staan bij een nieuwe versie, en geldt ze voor schema en print samen. Bestaat het niet meer, dan is er niets geselecteerd, tot het terugkomt.
 - **De start** (`/`) gaat verder in het project dat je het laatst bekeek. Is er geen tab open, dan staat er een lege editor met het projectenvenster.
 - **De instellingen** staan los van een project. Het laatste project blijft daar de actieve tab, met zijn weergaven in de balk.
-- **De browser onthoudt** via `useStored` (localStorage) hoe je kijkt: open tabs, thema, breedte van de panelen en lagen. Per project ook de Watch List, voor elke analyse apart. De selectie per project, zoom en positie ook per weergave. Het staat niet in de backend, want het zegt niets over het ontwerp.
+- **De browser onthoudt** via `useStored` (localStorage) hoe je kijkt: open tabs, thema, breedte van de panelen en lagen. De selectie per project, zoom en positie ook per weergave. Het staat niet in de backend, want het zegt niets over het ontwerp.
 - **De positie is een punt van de tekening** dat in het midden ligt, met de schaal. Zo klopt ze ook in een venster van een andere grootte. Zolang je niet zelf zoomt of schuift, blijft alles in beeld.
 - **Een tekening en een meting horen bij een versie en wat daarop niet bewaard is.** Dat samen is de sleutel van de query, dus een antwoord dat te laat komt, raakt nooit op het scherm. Tot een nieuwe meting er is, staat er geen getal, ook geen oud.
 - **Een weergave die iets over een onderdeel te zeggen heeft**, geeft `aboutPart` mee. De tekening regelt dan zelf het aanwijzen, oplichten en de plaats van het kaartje.

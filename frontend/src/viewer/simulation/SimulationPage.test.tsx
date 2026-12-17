@@ -1,6 +1,5 @@
 import {
   act,
-  cleanup,
   fireEvent,
   render,
   screen,
@@ -43,11 +42,9 @@ async function openMeasured() {
 const drawing = () => screen.getByRole("group", { name: "Simulation" })
 const drawn = (text: string) => within(drawing()).findByText(text)
 const isDrawn = (text: string) => within(drawing()).queryByText(text) !== null
-const panel = () => screen.getByRole("complementary", { name: "Readings" })
-const inPanel = (text: string) => within(panel()).queryAllByText(text).length
+const panel = () => screen.getByRole("complementary", { name: "Simulation" })
 const status = () =>
   screen.getByRole("button", { name: /^Measurement/ }).textContent
-const section = (name: string) => within(panel()).getByRole("button", { name })
 const button = (name: string) => screen.getByRole("button", { name })
 
 async function change(label: string, value: string) {
@@ -56,18 +53,54 @@ async function change(label: string, value: string) {
   await user.type(field, `${value}{Enter}`)
 }
 
-test("it measures by itself, and shows the readings in the drawing and beside it", async () => {
+test("it measures by itself, and the readings are in the drawing as far as somebody wants", async () => {
   await openMeasured()
-
   expect(status()).toBe("Valid")
-  expect(inPanel("11 mW")).toBe(1)
-  expect(inPanel("1 V")).toBe(0)
-  await user.click(section("Nets"))
-  expect(inPanel("1 V")).toBe(1)
 
-  await user.click(button("Voltage"))
+  await user.click(button("View"))
+  expect(await screen.findByRole("button", { name: "Powers" })).toHaveAttribute(
+    "aria-pressed",
+    "false"
+  )
+  await user.click(button("Voltages"))
   expect(isDrawn("1 V")).toBe(false)
-  expect(inPanel("1 V")).toBe(1)
+})
+
+test("a reading stays readable and no larger, and what has no room comes when somebody looks closer", async () => {
+  await openMeasured()
+  const sizeOnScreen = async (text: string) =>
+    Number((await drawn(text)).getAttribute("font-size")) * scale()
+  const scale = () =>
+    Number(
+      screen
+        .getByTestId("view")
+        .getAttribute("transform")!
+        .match(/scale\((.*)\)/)![1]
+    )
+  expect(await sizeOnScreen("1 V")).toBeCloseTo(13)
+  expect(isDrawn("fits closer")).toBe(false)
+
+  await user.click(button("Zoom in"))
+  await user.click(button("Zoom in"))
+
+  expect(await sizeOnScreen("1 V")).toBeCloseTo(13)
+  expect(await sizeOnScreen("fits closer")).toBeCloseTo(13)
+})
+
+test("pointing at a wire tells about that stretch of it, and lights up nothing else", async () => {
+  await openMeasured()
+  const wire = () => drawing().querySelector("[data-trace] path")!
+  const card = () => screen.queryByRole("dialog", { name: "OUT" })
+  expect(wire()).not.toHaveAttribute("stroke", "var(--selection)")
+
+  await user.hover(wire())
+
+  await waitFor(() => expect(card()).toHaveTextContent("Voltage1 VCurrent1 mA"))
+  expect(wire()).toHaveAttribute("stroke", "var(--selection)")
+  expect(within(drawing()).getByText("R1 10k").closest("[opacity]")).toBeNull()
+
+  await user.hover(panel())
+  await waitFor(() => expect(card()).toBeNull())
 })
 
 test("a setting is measured at once and not saved, until Save", async () => {
@@ -115,7 +148,6 @@ test("what is no number is not sent", async () => {
 
 test("no old number is shown while a newer one is on its way", async () => {
   await openMeasured()
-  await user.click(section("Nets"))
   backend.holdMeasurements()
 
   act(() => backend.setR1("4k"))
@@ -123,7 +155,6 @@ test("no old number is shown while a newer one is on its way", async () => {
 
   expect(status()).toBe("Measuring")
   expect(isDrawn("1 V")).toBe(false)
-  expect(inPanel("1 V")).toBe(0)
 
   await waitFor(() => expect(backend.measurements).toHaveLength(2))
   act(() => backend.letGo())
@@ -156,7 +187,6 @@ test("what is missing is said instead of a number, with a way to solve it", asyn
   await waitFor(() => expect(status()).toBe("Not measured"))
   expect(within(panel()).getByText("IN needs a source.")).toBeInTheDocument()
   expect(isDrawn("1 V")).toBe(false)
-  expect(inPanel("1 V")).toBe(0)
 
   await user.click(button("Put 0 V on IN"))
   await drawn("0 V")
@@ -228,49 +258,6 @@ test("an old version is measured as it was, and cannot be changed", async () => 
   await drawn("0.5 V")
 })
 
-test("pinned readings stay on top, up to date, also after coming back", async () => {
-  await openMeasured()
-  const watched = () =>
-    within(screen.getByRole("region", { name: "Watch List" }))
-      .queryAllByRole("listitem")
-      .map((item) => item.textContent)
-
-  // From the details of what is selected, and from the list.
-  await user.click(await drawn("R1 10k"))
-  await user.click(button("Pin I(R1)"))
-  await user.click(button("Pin a reading of IN"))
-  await user.click(
-    await screen.findByRole("menuitemcheckbox", { name: "P(IN)" })
-  )
-  await user.keyboard("{Escape}")
-  expect(watched()).toEqual(["I(R1)1 mA", "P(IN)11 mW"])
-
-  await change("Voltage of IN", "22")
-  await waitFor(() => expect(watched()).toEqual(["I(R1)2 mA", "P(IN)44 mW"]))
-  act(() => backend.removeSource())
-  await user.click(await screen.findByRole("button", { name: "Use no source" }))
-  await waitFor(() => expect(watched()).toEqual(["I(R1)–", "P(IN)–"]))
-
-  cleanup()
-  await open()
-  await waitFor(() => expect(watched()).toEqual(["I(R1)–", "P(IN)–"]))
-  await user.click(within(panel()).getByRole("button", { name: "Pin I(R1)" }))
-  expect(watched()).toEqual(["P(IN)–"])
-})
-
-test("a watched reading leads to its part in the drawing, and the selection only shows when there is one", async () => {
-  localStorage.setItem("manhattan.watch.p1.operating-point", '["I(R2)"]')
-  await openMeasured()
-  expect(screen.queryByRole("button", { name: "Selection" })).toBeNull()
-
-  await user.click(within(panel()).getByRole("button", { name: /^I\(R2\)/ }))
-
-  expect(button("Selection")).toBeInTheDocument()
-  expect(screen.getByLabelText("Value of R2")).toBeInTheDocument()
-  await user.keyboard("{Escape}")
-  expect(screen.queryByRole("button", { name: "Selection" })).toBeNull()
-})
-
 test("pointing at a part tells about it and lights up what it is connected to, as long as the mouse is there", async () => {
   await openMeasured()
   const faded = (text: string) =>
@@ -284,11 +271,10 @@ test("pointing at a part tells about it and lights up what it is connected to, a
   expect(faded("R1 10k")).toBe(false)
   expect(faded("1 V")).toBe(false)
 
-  // On the card it stays, to pin something.
-  await user.click(within(card()!).getByRole("button", { name: "Pin I(R1)" }))
+  // On the card it stays, to read it or copy from it.
+  await user.hover(card()!)
   await new Promise((resolve) => setTimeout(resolve, 400))
   expect(card()).toBeInTheDocument()
-  expect(inPanel("I(R1)")).toBe(1)
 
   await user.hover(panel())
   await waitFor(() => expect(card()).toBeNull())

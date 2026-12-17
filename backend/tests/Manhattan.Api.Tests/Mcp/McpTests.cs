@@ -248,7 +248,7 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
 
         static double VoltsAtWiper(JsonElement measurement) => measurement.GetProperty("readings").GetProperty("nets").EnumerateArray()
             .Single(net => net.GetProperty("net").GetString() == "W").GetProperty("volts").GetDouble();
-        static bool HasVoltages(SKBitmap image) => image.Pixels.Any(pixel => pixel is { Red: < 30, Green: > 100 and < 130, Blue: > 90 and < 125 });
+        static bool HasVoltages(SKBitmap image) => image.Pixels.Any(pixel => pixel is { Red: < 30, Green: > 115 and < 140, Blue: > 50 and < 75 });
     }
 
     [Fact]

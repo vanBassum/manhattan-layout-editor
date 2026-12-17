@@ -2,10 +2,11 @@
 
 De simulator wordt een verzameling losse meetinstrumenten met één gezamenlijke basis. Dit voorstel beschrijft die basis en het eerste instrument: het DC-werkpunt.
 
-**Status:** goedgekeurd en gebouwd op 16 december 2026, met [alle vier de keuzes](#besloten) en twee aanvullingen:
+**Status:** goedgekeurd en gebouwd op 16 december 2026, met [alle vier de keuzes](#besloten) en deze aanvullingen:
 
 - Iets proberen zonder te bewaren kan ook in de viewer.
 - De viewer toont alleen de meting van de schakeling zoals die nu is, nooit een oudere.
+- Op 17 december 2026 is het paneel Readings vervallen, net als de knoppen V, I en P. De waarden staan in het schema, en View zet ze aan en uit.
 
 Hoe het in elkaar zit, staat in [architectuur.md](architectuur.md#simulatie).
 

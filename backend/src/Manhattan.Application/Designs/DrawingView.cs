@@ -22,6 +22,7 @@ public sealed record DrawingView(double[] Bounds, IReadOnlyList<DrawnItem> Items
 public abstract record DrawnItem(
     [property: Description("The reference of the part it belongs to.")] string? Part,
     [property: Description("The net it is on.")] string? Net,
+    [property: Description("The stretch of wire it shows, by its place in the list of traces. Only in a measurement.")] int? Trace,
     [property: Description("The layer that shows or hides it; what has none always shows.")] Layer? Layer)
 {
     internal static DrawnItem Of(DrawingItem item) => item switch
@@ -29,6 +30,7 @@ public abstract record DrawnItem(
         PathItem path => new DrawnPath(
             path.Part,
             path.Net,
+            path.Trace,
             path.Layer,
             [.. path.Lines.Select(line => line.Select(Short).ToArray())],
             path.Closed,
@@ -36,9 +38,9 @@ public abstract record DrawnItem(
             path.Stroke,
             path.StrokeWidth),
         CircleItem circle => new DrawnCircle(
-            circle.Part, circle.Net, circle.Layer, Short(circle.Center), circle.Radius, circle.Fill, circle.Stroke, circle.StrokeWidth),
+            circle.Part, circle.Net, circle.Trace, circle.Layer, Short(circle.Center), circle.Radius, circle.Fill, circle.Stroke, circle.StrokeWidth),
         TextItem text => new DrawnText(
-            text.Part, text.Net, text.Layer, Short(text.Position), text.Text, text.Size, text.Ink, text.Anchor),
+            text.Part, text.Net, text.Trace, text.Layer, Short(text.Position), text.Text, text.Size, text.FitsUpTo, text.Ink, text.Anchor),
         _ => throw new ArgumentOutOfRangeException(nameof(item)),
     };
 
@@ -48,14 +50,15 @@ public abstract record DrawnItem(
 
 /// <param name="Lines">Each a list of points [x, y]. They are filled together: one inside another is a hole.</param>
 public sealed record DrawnPath(
-    string? Part, string? Net, Layer? Layer, double[][][] Lines, bool Closed, Ink? Fill, Ink? Stroke, double StrokeWidth)
-    : DrawnItem(Part, Net, Layer);
+    string? Part, string? Net, int? Trace, Layer? Layer, double[][][] Lines, bool Closed, Ink? Fill, Ink? Stroke, double StrokeWidth)
+    : DrawnItem(Part, Net, Trace, Layer);
 
 public sealed record DrawnCircle(
-    string? Part, string? Net, Layer? Layer, double[] Center, double Radius, Ink? Fill, Ink? Stroke, double StrokeWidth)
-    : DrawnItem(Part, Net, Layer);
+    string? Part, string? Net, int? Trace, Layer? Layer, double[] Center, double Radius, Ink? Fill, Ink? Stroke, double StrokeWidth)
+    : DrawnItem(Part, Net, Trace, Layer);
 
+/// <param name="FitsUpTo">Null: it always has its size. Else it can be drawn smaller, and is left out where it would be larger than this.</param>
 /// <param name="Position">The start, middle or end of the text, on its baseline.</param>
 public sealed record DrawnText(
-    string? Part, string? Net, Layer? Layer, double[] Position, string Text, double Size, Ink Ink, TextAnchor Anchor)
-    : DrawnItem(Part, Net, Layer);
+    string? Part, string? Net, int? Trace, Layer? Layer, double[] Position, string Text, double Size, double? FitsUpTo, Ink Ink, TextAnchor Anchor)
+    : DrawnItem(Part, Net, Trace, Layer);

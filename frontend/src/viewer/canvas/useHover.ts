@@ -1,31 +1,42 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react"
 
+import type { ScreenPoint } from "@/viewer/canvas/viewport"
+
 /** How long the mouse has to stay on a part, in ms: on its way to something else it opens nothing. */
 const openAfter = 300
 
 /** How long it can be beside it, to get from the part to its card. */
 const closeAfter = 250
 
+interface Target {
+  /** One of these is not null. */
+  part: string | null
+  /** The index of a stretch of wire. */
+  trace: number | null
+  /** Where the mouse came on it, from the corner of the drawing. */
+  at: ScreenPoint
+}
+
 /**
- * The part that is looked at more closely: the one under the mouse, or the one that a finger tapped. It stays as long as
+ * The part or stretch of wire that is looked at more closely: the one under the mouse, or the one that a finger tapped. It stays as long as
  * the mouse is on its card. Gives the handlers for the element around the drawing and the card.
  */
 export function useHover() {
-  const [part, setPart] = useState<string | null>(null)
+  const [target, setTarget] = useState<Target | null>(null)
   /** Where the mouse is. */
-  const under = useRef<string | null>(null)
+  const under = useRef<Target | null>(null)
   const timer = useRef<number>(undefined)
 
-  function change(next: string | null, after: number) {
+  function change(next: Target | null, after: number) {
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setPart(next), after)
+    timer.current = window.setTimeout(() => setTarget(next), after)
   }
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
   useEffect(() => {
     function onKeyDown({ key }: KeyboardEvent) {
       if (key === "Escape") {
-        setPart(null)
+        setTarget(null)
       }
     }
     window.addEventListener("keydown", onKeyDown)
@@ -33,16 +44,21 @@ export function useHover() {
   }, [])
 
   return {
-    part,
+    target,
     handlers: {
-      onPointerOver({ target, pointerType, buttons }: PointerEvent) {
+      onPointerOver(event: PointerEvent) {
+        const { pointerType, buttons } = event
         if (pointerType === "touch" || buttons !== 0) {
           return
         }
-        const next = isOnCard(target) ? part : partAt(target)
-        if (next !== under.current || next === part) {
+        const next = isOnCard(event) ? target : targetOf(event)
+        if (!isSame(next, under.current) || isSame(next, target)) {
           under.current = next
-          change(next, next === null ? closeAfter : openAfter)
+          // What is open stays where it is.
+          change(
+            isSame(next, target) ? target : next,
+            next === null ? closeAfter : openAfter
+          )
         }
       },
       onPointerLeave({ pointerType }: PointerEvent) {
@@ -52,17 +68,37 @@ export function useHover() {
         }
       },
       /** Something else starts: a click, or a drag. After a click the card stays away until the mouse comes back. */
-      onPointerDown({ target, pointerType }: PointerEvent) {
-        if (!isOnCard(target)) {
-          change(pointerType === "touch" ? partAt(target) : null, 0)
+      onPointerDown(event: PointerEvent) {
+        if (!isOnCard(event)) {
+          change(event.pointerType === "touch" ? targetOf(event) : null, 0)
         }
       },
     },
   }
 }
 
-const isOnCard = (target: EventTarget) =>
+const isSame = (a: Target | null, b: Target | null) =>
+  a?.part === b?.part && a?.trace === b?.trace
+
+const isOnCard = ({ target }: PointerEvent) =>
   (target as Element).closest("[data-card]") !== null
 
-const partAt = (target: EventTarget) =>
-  (target as Element).closest<SVGElement>("[data-part]")?.dataset.part ?? null
+function targetOf({
+  target,
+  currentTarget,
+  clientX,
+  clientY,
+}: PointerEvent): Target | null {
+  const { part, trace } =
+    (target as Element).closest<SVGElement>("[data-part], [data-trace]")
+      ?.dataset ?? {}
+  if (part === undefined && trace === undefined) {
+    return null
+  }
+  const { left, top } = currentTarget.getBoundingClientRect()
+  return {
+    part: part ?? null,
+    trace: trace === undefined ? null : Number(trace),
+    at: { x: clientX - left, y: clientY - top },
+  }
+}

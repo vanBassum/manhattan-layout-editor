@@ -28,9 +28,14 @@ public enum MeasurementStatus
 
 /// <param name="Bench">What it was measured with, the temporary changes included.</param>
 /// <param name="Things">The readings once more, each with a name. Empty when there are none.</param>
+/// <param name="Traces">Every stretch of wire without a branch. Empty when there are no readings.</param>
 /// <param name="Drawing">The schematic, with what was measured in it.</param>
 public sealed record DrawnOperatingPoint(
-    OperatingPointView Measurement, BenchView Bench, IReadOnlyList<MeasuredThing> Things, DrawingView Drawing);
+    OperatingPointView Measurement,
+    BenchView Bench,
+    IReadOnlyList<MeasuredThing> Things,
+    IReadOnlyList<MeasuredTrace> Traces,
+    DrawingView Drawing);
 
 public sealed record TrimmerSetting(
     string Reference, [property: Description("How far the wiper is from pin 1.")] double Percent);

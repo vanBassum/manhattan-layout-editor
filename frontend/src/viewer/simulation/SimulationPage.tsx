@@ -3,6 +3,7 @@ import { useMemo } from "react"
 import type { Design } from "@/viewer/design"
 import { ErrorBar } from "@/viewer/ErrorBar"
 import { HistorySection } from "@/viewer/panel/HistorySection"
+import { Field } from "@/viewer/panel/Field"
 import { SelectionSection } from "@/viewer/panel/SelectionSection"
 import { SidePanel } from "@/viewer/panel/SidePanel"
 import { ProjectFrame } from "@/viewer/ProjectFrame"
@@ -13,11 +14,11 @@ import {
   type MeasurementState,
 } from "@/viewer/simulation/MeasurementStatus"
 import { ModelsSection } from "@/viewer/simulation/ModelsSection"
+import { Problems } from "@/viewer/simulation/Problems"
 import { Reading } from "@/viewer/simulation/Reading"
 import { ReadingList } from "@/viewer/simulation/ReadingList"
+import { quantity } from "@/viewer/simulation/quantity"
 import { textOf, thingsOf } from "@/viewer/simulation/readings"
-import { ReadingsPanel } from "@/viewer/simulation/ReadingsPanel"
-import { SimulationTools } from "@/viewer/simulation/SimulationTools"
 import { SourcesSection } from "@/viewer/simulation/SourcesSection"
 import { TemperatureSection } from "@/viewer/simulation/TemperatureSection"
 import { TrimmersSection } from "@/viewer/simulation/TrimmersSection"
@@ -25,7 +26,6 @@ import {
   useOperatingPoint,
   type OperatingPoint,
 } from "@/viewer/simulation/useOperatingPoint"
-import { useWatchList } from "@/viewer/simulation/useWatchList"
 import { useDesign } from "@/viewer/useDesign"
 import { useProject } from "@/viewer/useProject"
 
@@ -64,7 +64,6 @@ export function SimulationPage() {
   )
   const selected = design ? findSelected(design, project.selection) : null
   const things = measured?.things ?? []
-  const watchList = useWatchList(project.id, "operating-point")
 
   return (
     <ProjectFrame
@@ -73,36 +72,43 @@ export function SimulationPage() {
       design={design}
       designError={designError}
       selected={selected}
-      tools={<SimulationTools />}
       aboutPart={(part) => (
         <ReadingList
           things={thingsOf(things, { part, net: null })}
           isFresh={isFresh}
-          watchList={watchList}
         />
+      )}
+      traces={isFresh ? measured.traces : undefined}
+      aboutTrace={({ volts, amps }) => (
+        <>
+          <Field name="Voltage">
+            {volts === null ? "–" : quantity(volts, "V")}
+          </Field>
+          <Field name="Current">
+            {amps === null ? "Depends on how it is wired" : quantity(amps, "A")}
+          </Field>
+        </>
       )}
       messages={
         state === "failed" && error && <ErrorBar message={error.message} />
       }
-      left={
-        <ReadingsPanel
-          status={
+      right={
+        <SidePanel
+          side="right"
+          title="Simulation"
+          badge={
             <MeasurementStatus
               state={state}
               measurement={isFresh ? measured.measurement : undefined}
               onMeasureAgain={() => void operatingPoint.refetch()}
             />
           }
-          measured={measured}
-          isFresh={isFresh}
-          watchList={watchList}
-          selected={selected}
-          onSelect={select}
-        />
-      }
-      right={
-        <SidePanel side="right" title="Simulation" initialWidth={320}>
+          initialWidth={320}
+        >
           <AnalysisMenu />
+          {isFresh && measured.measurement.status !== "valid" && (
+            <Problems measurement={measured.measurement} onSelect={select} />
+          )}
           {design && (
             <SelectionSection
               design={design}
@@ -127,7 +133,6 @@ export function SimulationPage() {
                     net: selected.net,
                   })}
                   isFresh={isFresh}
-                  watchList={watchList}
                 />
               )}
             </SelectionSection>

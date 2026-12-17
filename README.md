@@ -67,8 +67,8 @@ Keep the project open at http://localhost:5178 while the assistant works: change
 | Drop all changes | The arrow beside Save > Discard changes |
 | Undo and redo what is not saved | Ctrl+Z and Ctrl+Y |
 | Measure the circuit at rest | Simulation, at the left; it measures by itself after every change |
-| See what a part does | Point at it in Simulation, or tap it |
-| Keep a reading in sight | The pin beside it; it goes to the Watch List |
+| See what a part or a piece of wire does | Point at it in Simulation, or tap it |
+| Choose which readings are in the schematic | View: voltages, currents and powers. Zoom in for those that had no room |
 | See or restore an older version, also one of the assistant | History |
 
 ## Who may come in

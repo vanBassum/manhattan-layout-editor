@@ -3237,6 +3237,7 @@
           "strokeWidth",
           "part",
           "net",
+          "trace",
           "layer",
           "type"
         ],
@@ -3296,6 +3297,14 @@
             ],
             "description": "The net it is on."
           },
+          "trace": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The stretch of wire it shows, by its place in the list of traces. Only in a measurement.",
+            "format": "int32"
+          },
           "layer": {
             "oneOf": [
               {
@@ -3319,6 +3328,7 @@
           "strokeWidth",
           "part",
           "net",
+          "trace",
           "layer",
           "type"
         ],
@@ -3383,6 +3393,14 @@
             ],
             "description": "The net it is on."
           },
+          "trace": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The stretch of wire it shows, by its place in the list of traces. Only in a measurement.",
+            "format": "int32"
+          },
           "layer": {
             "oneOf": [
               {
@@ -3402,10 +3420,12 @@
           "position",
           "text",
           "size",
+          "fitsUpTo",
           "ink",
           "anchor",
           "part",
           "net",
+          "trace",
           "layer",
           "type"
         ],
@@ -3430,6 +3450,13 @@
             "type": "number",
             "format": "double"
           },
+          "fitsUpTo": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
           "ink": {
             "$ref": "#/components/schemas/Ink"
           },
@@ -3450,6 +3477,14 @@
             ],
             "description": "The net it is on."
           },
+          "trace": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The stretch of wire it shows, by its place in the list of traces. Only in a measurement.",
+            "format": "int32"
+          },
           "layer": {
             "oneOf": [
               {
@@ -3469,6 +3504,7 @@
           "measurement",
           "bench",
           "things",
+          "traces",
           "drawing"
         ],
         "type": "object",
@@ -3483,6 +3519,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MeasuredThing"
+            }
+          },
+          "traces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeasuredTrace"
             }
           },
           "drawing": {
@@ -3962,6 +4004,47 @@
             "items": {
               "$ref": "#/components/schemas/NamedReading"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "MeasuredTrace": {
+        "required": [
+          "net",
+          "parts",
+          "volts",
+          "amps"
+        ],
+        "type": "object",
+        "properties": {
+          "net": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Null for a wire that connects nothing."
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The references of the parts with a pin on it."
+          },
+          "volts": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "amps": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Never below 0. Null when the schematic does not tell how the current divides.",
+            "format": "double"
           }
         },
         "additionalProperties": false
