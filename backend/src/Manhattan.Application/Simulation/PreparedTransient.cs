@@ -59,6 +59,11 @@ public sealed record PreparedTransient
                 : "The circuit or the settings changed since this was measured. Run the measurement again.");
     }
 
+    /// <summary>The design of the trace that a moment is of. Refused when that is of another measurement.</summary>
+    internal Design At(TransientPoint point) => point.Inputs == Inputs
+        ? Setup.At(Design, point.Trace)
+        : throw new DomainException("The circuit or the settings changed since this moment was measured. Run the measurement again.");
+
     internal static string InputsOf(Circuit first, TransientSetup setup) => CircuitInputs.CodeOf(
         first,
         [

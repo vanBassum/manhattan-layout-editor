@@ -103,6 +103,26 @@ public sealed class TransientAnalysis(IProjectRepository projects, ICircuitSimul
         return (await MeasureAsync(prepared, PointsToRead, cancellationToken).LastAsync(cancellationToken)).Result!;
     }
 
+    /// <summary>
+    /// Everything in the circuit at one moment of a result and at others around it, and the schematic to see that in. All of
+    /// the trace is measured again, as what happens now depends on everything before. So it is exactly the same moment.
+    /// </summary>
+    /// <inheritdoc cref="GetSetupAsync"/>
+    public async Task<TransientFilm> FilmAsync(
+        Guid id, int? version, IReadOnlyList<DraftChange> changes, TransientPoint at, CancellationToken cancellationToken)
+    {
+        var prepared = await PrepareAsync(id, version, changes, null, cancellationToken);
+        var design = prepared.At(at);
+        var (driven, request) = (DrivenCircuit.Of(design), prepared.ToRequest());
+        var answers = await new TimeBudget(clock, TimeLimit).DoWithinAsync(left => simulator.SolveTransientAsync([driven], request, left), cancellationToken);
+        var measured = answers is null
+            ? throw new DomainException($"Not measured: it took longer than {TimeLimit.TotalSeconds} seconds.")
+            : TransientMeasurement.Of(driven, request, answers[0]);
+        return measured.Solution is null
+            ? throw new DomainException(measured.Problem ?? "Not measured.")
+            : TransientFilm.Of(prepared.Version, at, prepared.Time, design, measured, prepared.Readings);
+    }
+
     /// <returns>How far it is after every group of traces, and the result with the last one.</returns>
     public IAsyncEnumerable<TransientProgress> MeasureAsync(PreparedTransient prepared, CancellationToken cancellationToken) => MeasureAsync(
         prepared,

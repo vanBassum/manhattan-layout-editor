@@ -28,6 +28,8 @@ internal static class SimulationEndpoints
             .WithSummary("Everything to set the measurement over the time with, and what would be measured.");
         simulation.MapPost("/measurements/transient", MeasureTransientAsync).WithName("MeasureTransient")
             .WithSummary("Measures what the design does over the time. Says how far it is, and gives the result with the last event. Leaving stops it.");
+        simulation.MapPost("/measurements/transient/point", FilmTransientAsync).WithName("MeasureTransientPoint")
+            .WithSummary("Everything in the circuit at one moment of a result and at others around it, and the schematic to see that in.");
     }
 
     private static async Task<Ok<DrawnOperatingPoint>> MeasureOperatingPointAsync(
@@ -73,7 +75,14 @@ internal static class SimulationEndpoints
         var prepared = await transient.PrepareAsync(id, request.Version, request.Changes, request.Window, cancellationToken);
         return TypedResults.ServerSentEvents(transient.MeasureAsync(prepared, cancellationToken));
     }
+
+    private static async Task<Ok<TransientFilm>> FilmTransientAsync(
+        Guid id, TransientPointRequest request, TransientAnalysis transient, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await transient.FilmAsync(id, request.Version, request.Changes, request.At, cancellationToken));
 }
+
+/// <param name="At">A moment of a result.</param>
+internal sealed record TransientPointRequest(int? Version, IReadOnlyList<DraftChange> Changes, TransientPoint At);
 
 /// <param name="Window">A part of a result to see every step of. Null for all of it.</param>
 internal sealed record TransientRunRequest(int? Version, IReadOnlyList<DraftChange> Changes, TransientWindow? Window = null);

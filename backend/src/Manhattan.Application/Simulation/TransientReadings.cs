@@ -29,6 +29,27 @@ internal sealed class TransientReadings(DrivenCircuit driven, TransientSolution 
             : [name, .. PinCurrents.TerminalsOf(circuit.Elements.First(element => element.Name == name)).Select(terminal => terminal.Net)];
     }
 
+    /// <summary>What flows into each part at each of its pins, at every step.</summary>
+    /// <returns>The wiper of a trimmer is in there twice, once for each half.</returns>
+    public static IEnumerable<(Terminal At, Func<int, double> Amps)> CurrentsInto(Circuit circuit, TransientSolution solution, TransientReadings readings)
+    {
+        foreach (var element in circuit.Elements)
+        {
+            if (element is Transistor transistor)
+            {
+                var amps = solution.TransistorAmps[transistor.Name];
+                yield return (transistor.Collector, At(amps.Collector));
+                yield return (transistor.Base, At(amps.Base));
+                yield return (transistor.Emitter, At(amps.Emitter));
+                continue;
+            }
+
+            var ((from, to), through) = (PinCurrents.EndsOf(element), readings.Through(element));
+            yield return (from, through);
+            yield return (to, k => -through(k));
+        }
+    }
+
     /// <summary>A reading at every step. Null where it has no value, such as the current gain of a transistor without current.</summary>
     public double?[] CurveOf(AvailableReading reading)
     {

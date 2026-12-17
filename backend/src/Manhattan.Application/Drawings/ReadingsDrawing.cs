@@ -18,6 +18,14 @@ internal static class ReadingsDrawing
     /// <summary>The sizes to look for room at, the largest first.</summary>
     private static readonly double[] Sizes = [TextSize, 0.52, 0.44, 0.37, 0.31, 0.26, 0.2];
 
+    /// <summary>What is too small to draw next to the largest current.</summary>
+    public static double LeastAmpsOf(double largest)
+    {
+        const double smallest = 1e-6;
+        const double smallestPart = 1e-3;
+        return Math.Min(smallest, smallestPart * largest);
+    }
+
     /// <param name="readings">Null when nothing was measured.</param>
     /// <param name="exceeded">The parts that get more than they can take.</param>
     public static Drawing Of(
@@ -43,7 +51,7 @@ internal static class ReadingsDrawing
             .. exceeded.SelectMany(part => SchematicDrawing.Outline(design.Parts[part], Ink.Warning).Showing(part).On(Layer.Limits)),
             .. signs,
             .. OnWires(design, readings, stretches, places),
-            .. places.PutAll(AtParts(Ink.Power, Layer.Powers, readings.Powers.Select(power => (power.Part, Measured.Text(power.Watts, "W"))))),
+            .. places.PutAll(AtParts(Ink.Power, Layer.Powers, readings.Powers)),
         ]);
     }
 
@@ -95,8 +103,6 @@ internal static class ReadingsDrawing
     private static List<DrawingItem> OnWires(
         Design design, DrawnReadings readings, IReadOnlyList<WireStretch> stretches, FreePlaces places)
     {
-        const double smallest = 1e-6;
-        const double smallestPart = 1e-3;
         var connectivity = design.Connect();
         var partsAt = design.Parts.Values.Where(part => part.PinEnds.Count() == 2)
             .SelectMany(part => part.PinEnds.Select(pin => (pin.End, part.Reference))).ToLookup(pin => pin.End, pin => pin.Reference);
@@ -108,7 +114,7 @@ internal static class ReadingsDrawing
              orderby current.Amps descending, Length(current) descending
              select (entry.Index, Current: current, Parts: stretch.Pieces.SelectMany(piece => partsAt[piece.Start].Concat(partsAt[piece.End])).ToHashSet()))
             .ToList();
-        var least = Math.Min(smallest, smallestPart * currents.Select(current => current.Current.Amps).FirstOrDefault());
+        var least = LeastAmpsOf(currents.Select(current => current.Current.Amps).FirstOrDefault());
 
         var drawn = new List<DrawingItem>();
         var arrows = new List<PlacedArrow>();
@@ -119,7 +125,7 @@ internal static class ReadingsDrawing
         {
             var net = connectivity.NetAt(current.From);
             Reading CurrentAt(PlacedArrow arrow) => new(
-                new(default, Measured.Text(current.Amps, "A"), TextSize, Ink.Current) { Net = net, Stretch = index, Layer = Layer.Currents },
+                new(default, readings.CurrentTexts?[index] ?? Measured.Text(current.Amps, "A"), TextSize, Ink.Current) { Net = net, Stretch = index, Layer = Layer.Currents },
                 arrow.Sides);
             var arrow = new[] { 0.5, 0.35, 0.65, 0.2, 0.8 }.Select(part => new PlacedArrow(net, current, part)).MinBy(arrow =>
                 (2 * places.CostOf(Arrow(arrow))) + (places.RoomFor(CurrentAt(arrow), TextSize) is null ? 1 : 0))!;
@@ -175,7 +181,7 @@ internal static class ReadingsDrawing
             .. from reading in readings.Nets
                where wires.Contains(reading.Net) || labels.Contains(reading.Net)
                select new Reading(
-                   new(default, Measured.Text(reading.Volts, "V"), TextSize, Ink.Voltage) { Net = reading.Net, Layer = Layer.Voltages },
+                   new(default, reading.Volts, TextSize, Ink.Voltage) { Net = reading.Net, Layer = Layer.Voltages },
                    size =>
                    [
                        .. arrowsOn[reading.Net].SelectMany(arrow => arrow.Sides(size).Reverse()),

@@ -62,28 +62,10 @@ public sealed record TransientBalance(string Net, double Seconds, double Rest, d
             .Select(capacitor => (capacitor.Farads, solution.Volts[capacitor.From.Net], solution.Volts[capacitor.To.Net])),
     ];
 
-    private static IEnumerable<(string Net, Func<int, double> Amps)> CurrentsOf(Circuit circuit, TransientSolution solution, TransientReadings readings)
-    {
-        foreach (var source in circuit.Sources)
+    private static IEnumerable<(string Net, Func<int, double> Amps)> CurrentsOf(Circuit circuit, TransientSolution solution, TransientReadings readings) =>
+        circuit.Sources.Select(source =>
         {
             var delivered = solution.SourceAmps[source.Net];
-            yield return (source.Net, k => -delivered[k]);
-        }
-
-        foreach (var element in circuit.Elements)
-        {
-            if (element is Transistor transistor)
-            {
-                var amps = solution.TransistorAmps[transistor.Name];
-                yield return (transistor.Collector.Net, k => amps.Collector[k]);
-                yield return (transistor.Base.Net, k => amps.Base[k]);
-                yield return (transistor.Emitter.Net, k => amps.Emitter[k]);
-                continue;
-            }
-
-            var ((from, to), through) = (PinCurrents.EndsOf(element), readings.Through(element));
-            yield return (from.Net, through);
-            yield return (to.Net, k => -through(k));
-        }
-    }
+            return (source.Net, (Func<int, double>)(k => -delivered[k]));
+        }).Concat(TransientReadings.CurrentsInto(circuit, solution, readings).Select(current => (current.At.Net, current.Amps)));
 }

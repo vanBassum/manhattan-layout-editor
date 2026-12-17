@@ -20,6 +20,13 @@ public sealed record WireCurrent(GridPoint From, GridPoint To, Complex Phasor)
 /// <param name="Current">On its longest straight piece. Null when the schematic does not tell how the current divides.</param>
 public sealed record WireStretch(IReadOnlyList<Wire> Pieces, IReadOnlyList<PinId> Series, WireCurrent? Current);
 
+/// <summary>Where the current of a stretch of wire goes to, whatever the currents are.</summary>
+/// <param name="Flow">On its longest straight piece. Null when the schematic does not tell how the current divides.</param>
+public sealed record WireRoute(IReadOnlyList<Wire> Pieces, IReadOnlyList<PinId> Series, WireFlow? Flow);
+
+/// <param name="Pins">What runs from one end to the other is what these take together. Below 0 it runs back.</param>
+public sealed record WireFlow(GridPoint From, GridPoint To, IReadOnlyList<PinId> Pins);
+
 /// <summary>
 /// How the currents of the parts run through the wires of the schematic. What the pins on one side of a piece of wire
 /// take, comes through that piece. Where a current can go two ways, how it divides depends on the copper and not on the
@@ -30,15 +37,25 @@ public static class WireCurrents
     /// <param name="ampsInto">What flows into each part, by pin.</param>
     public static IReadOnlyList<WireStretch> Of(Design design, IReadOnlyDictionary<PinId, Complex> ampsInto)
     {
+        return [.. RoutesIn(design).Select(route => new WireStretch(route.Pieces, route.Series, route.Flow is { } flow ? CurrentOf(flow) : null))];
+
+        WireCurrent CurrentOf(WireFlow flow)
+        {
+            var taken = flow.Pins.Aggregate(Complex.Zero, (sum, pin) => sum + ampsInto.GetValueOrDefault(pin));
+            return taken.Real >= 0 ? new(flow.From, flow.To, taken) : new(flow.To, flow.From, -taken);
+        }
+    }
+
+    /// <summary>In the order of the stretches of <see cref="Of"/>.</summary>
+    public static IReadOnlyList<WireRoute> RoutesIn(Design design)
+    {
         var connectivity = design.Connect();
-        var takenAt = design.Parts.Values.SelectMany(part => part.PinEnds)
-            .ToLookup(pin => pin.End, pin => ampsInto.GetValueOrDefault(pin.Pin));
         var pinsAt = design.Parts.Values.SelectMany(part => part.PinEnds).ToLookup(pin => pin.End, pin => pin.Pin);
         var openAt = OpenLabels(design, connectivity);
         var piecesAt = connectivity.Pieces.SelectMany(piece => new[] { (At: piece.Start, piece), (At: piece.End, piece) })
             .ToLookup(end => end.At, end => end.piece);
 
-        var currents = new Dictionary<Wire, WireCurrent>();
+        var flows = new Dictionary<Wire, WireFlow>();
         foreach (var piece in connectivity.Pieces)
         {
             var start = Side(piece, piece.Start);
@@ -50,15 +67,16 @@ public static class WireCurrents
                 continue;
             }
 
-            var toEnd = end.Overlaps(openAt) ? -TakenBy(start) : TakenBy(end);
-            currents[piece] = toEnd.Real >= 0 ? new(piece.Start, piece.End, toEnd) : new(piece.End, piece.Start, -toEnd);
+            flows[piece] = end.Overlaps(openAt)
+                ? new(piece.End, piece.Start, PinsOn(start))
+                : new(piece.Start, piece.End, PinsOn(end));
         }
 
         // Around a corner it is the same current.
         var stretches = new UnionFind<Wire>();
         foreach (var pieces in piecesAt)
         {
-            if (pieces.Count() == 2 && !takenAt.Contains(pieces.Key) && !openAt.Contains(pieces.Key))
+            if (pieces.Count() == 2 && !pinsAt.Contains(pieces.Key) && !openAt.Contains(pieces.Key))
             {
                 stretches.Join(pieces.First(), pieces.Last());
             }
@@ -66,15 +84,15 @@ public static class WireCurrents
 
         return
         [
-            .. connectivity.Pieces.GroupBy(stretches.GroupOf).Select(stretch => new WireStretch(
+            .. connectivity.Pieces.GroupBy(stretches.GroupOf).Select(stretch => new WireRoute(
                 [.. stretch],
                 [.. stretch.SelectMany(piece => new[] { piece.Start, piece.End }).Where(IsEndAtOnePin).Select(end => pinsAt[end].Single())],
-                stretch.Select(piece => currents.GetValueOrDefault(piece)).OfType<WireCurrent>().MaxBy(Length))),
+                stretch.Select(piece => flows.GetValueOrDefault(piece)).OfType<WireFlow>().MaxBy(Length))),
         ];
 
         bool IsEndAtOnePin(GridPoint point) => piecesAt[point].Count() == 1 && pinsAt[point].Count() == 1 && !openAt.Contains(point);
 
-        Complex TakenBy(HashSet<GridPoint> points) => points.SelectMany(point => takenAt[point]).Aggregate(Complex.Zero, (sum, amps) => sum + amps);
+        PinId[] PinsOn(HashSet<GridPoint> points) => [.. points.SelectMany(point => pinsAt[point])];
 
         // Everything that is connected to the point without this piece.
         HashSet<GridPoint> Side(Wire without, GridPoint point)
@@ -107,6 +125,6 @@ public static class WireCurrents
             .SelectMany(net => net.Select(label => label.Position)),
     ];
 
-    private static int Length(WireCurrent current) =>
-        Math.Abs(current.To.X - current.From.X) + Math.Abs(current.To.Y - current.From.Y);
+    private static int Length(WireFlow flow) =>
+        Math.Abs(flow.To.X - flow.From.X) + Math.Abs(flow.To.Y - flow.From.Y);
 }

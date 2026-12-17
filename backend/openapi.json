@@ -1800,6 +1800,68 @@
           }
         }
       }
+    },
+    "/api/projects/{id}/measurements/transient/point": {
+      "post": {
+        "tags": [
+          "Simulation"
+        ],
+        "summary": "Everything in the circuit at one moment of a result and at others around it, and the schematic to see that in.",
+        "operationId": "MeasureTransientPoint",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransientPointRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransientFilm"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5541,6 +5603,96 @@
           "body"
         ]
       },
+      "FilmedReading": {
+        "required": [
+          "name",
+          "unit",
+          "values",
+          "min",
+          "max",
+          "mean",
+          "shape"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": [
+                "null",
+                "number"
+              ],
+              "format": "double"
+            }
+          },
+          "min": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "max": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "mean": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "With its sign: of a current that goes back and forth it is 0.",
+            "format": "double"
+          },
+          "shape": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FilmedShape"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "FilmedShape": {
+        "required": [
+          "seconds",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": [
+                "null",
+                "number"
+              ],
+              "format": "double"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "FootprintData": {
         "required": [
           "name",
@@ -8136,6 +8288,87 @@
         },
         "additionalProperties": false
       },
+      "TransientFilm": {
+        "required": [
+          "version",
+          "at",
+          "from",
+          "to",
+          "seconds",
+          "frame",
+          "things",
+          "stretches",
+          "readings",
+          "currents",
+          "leastAmps",
+          "drawing"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "at": {
+            "$ref": "#/components/schemas/TransientPoint"
+          },
+          "from": {
+            "type": "number",
+            "format": "double"
+          },
+          "to": {
+            "type": "number",
+            "format": "double"
+          },
+          "seconds": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "frame": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "things": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeasuredThing"
+            }
+          },
+          "stretches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeasuredStretch"
+            }
+          },
+          "readings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FilmedReading"
+            }
+          },
+          "currents": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              }
+            }
+          },
+          "leastAmps": {
+            "type": "number",
+            "format": "double"
+          },
+          "drawing": {
+            "$ref": "#/components/schemas/DrawingView"
+          }
+        },
+        "additionalProperties": false
+      },
       "TransientMethod": {
         "required": [
           "simulator",
@@ -8152,6 +8385,68 @@
           },
           "balance": {
             "$ref": "#/components/schemas/TransientBalance"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TransientPoint": {
+        "required": [
+          "seconds",
+          "trace",
+          "from",
+          "to",
+          "inputs"
+        ],
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "trace": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "from": {
+            "type": "number",
+            "format": "double"
+          },
+          "to": {
+            "type": "number",
+            "format": "double"
+          },
+          "inputs": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TransientPointRequest": {
+        "required": [
+          "version",
+          "changes",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftChange"
+            }
+          },
+          "at": {
+            "$ref": "#/components/schemas/TransientPoint"
           }
         },
         "additionalProperties": false

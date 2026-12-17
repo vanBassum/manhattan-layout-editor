@@ -1,6 +1,9 @@
+using Manhattan.Application.Designs;
+using Manhattan.Application.Drawings;
 using Manhattan.Application.Simulation;
 using Manhattan.Domain;
 using Manhattan.Domain.Designs;
+using Manhattan.Domain.Schematics;
 using Manhattan.Domain.Simulation;
 using Manhattan.Infrastructure.Simulation;
 using Microsoft.Extensions.Configuration;
@@ -227,6 +230,53 @@ public sealed class TransientAnalysisTests(NgspiceFixture ngspice)
         Assert.Equal("With smaller steps it did not come to the end.", alone.NotVerified);
         Assert.Null(alone.Curves[1].Accuracy);
         Assert.NotNull(alone.Curves[1].Max);
+    }
+
+    [Fact]
+    public async Task A_moment_can_be_seen_in_the_whole_circuit_with_the_steps_around_it()
+    {
+        // The second pins are above each other, with a wire between them.
+        var design = Design.Empty
+            .AddPart(new("R1", "resistor") { Value = "1k", Position = new(0, 0), Nets = new Dictionary<string, string> { ["1"] = "IN", ["2"] = "OUT" } })
+            .AddPart(new("C1", "capacitor") { Value = "1nF", Position = new(1, 10), Nets = new Dictionary<string, string> { ["1"] = "GND", ["2"] = "OUT" } })
+            .SetWires(Wire.Along([new(2, 0), new(2, 10)]))
+            .SetSource("IN", 0)
+            .SetTransient(With(On("IN", Pulse)) with { Stop = 45e-6, MaxStep = 10e-9 });
+        var analysis = await AnalysisOfAsync(design);
+        var result = await MeasureAsync(design);
+        var trace = result.Curves[0];
+        var moment = trace.Seconds.Index().First(at => at.Item > 5.4e-6);
+
+        var film = await analysis.FilmAsync(Guid.Empty, null, [], new(moment.Item, null, 5e-6, 25e-6, result.Inputs), Token);
+
+        Assert.Equal(moment.Item, film.Seconds[film.Frame]);
+        Assert.InRange(film.Seconds.Count, 100, 501);
+        Assert.All(film.Seconds, at => Assert.Contains(at, trace.Seconds));
+        Assert.Equal(5e-6, film.From, 1e-8);
+        Assert.Equal(25e-6, film.To, 1e-8);
+
+        var output = film.Readings.Single(reading => reading.Name == "OUT");
+        Assert.Equal(trace.Curves[1].Values[moment.Index], output.Values[film.Frame]);
+        Assert.Equal(output.Values[film.Frame], film.Things.Single(thing => thing.Name == "OUT").Readings[0].Value);
+        Assert.Contains(output.Max, output.Values);
+        Assert.Contains(output.Max, output.Shape!.Values);
+
+        // Over a whole period it is as long high as it is low.
+        Assert.Equal(0, film.Readings.Single(reading => reading.Name == "IN").Mean!.Value, 1e-6);
+
+        // It flows to the capacitor and back, and the arrow points the way that is above 0.
+        var current = Assert.Single(film.Currents)!;
+        var through = film.Readings.Single(reading => reading.Name == "I(R1)").Values;
+        Assert.True(current.Max() > 5e-3 && current.Min() < -5e-3);
+        Assert.All(current.Zip(through), pair => Assert.Equal(Math.Abs(pair.Second!.Value), Math.Abs(pair.First), 1e-9));
+        var arrow = film.Drawing.Items.OfType<DrawnPath>().Single(item => item.Layer == Layer.Currents).Lines[0];
+        Assert.Equal(Math.Sign(current[film.Frame]), Math.Sign(arrow[1][1] - arrow[0][1]));
+        Assert.Equal(Math.Abs(current[film.Frame]), film.Stretches[0].Amps);
+
+        foreach (var other in new[] { new TransientPoint(5.4321e-6, null, 0, 1, "other"), new(1, null, 0, 1, result.Inputs), new(1e-6, 3, 0, 1, result.Inputs) })
+        {
+            await Assert.ThrowsAsync<DomainException>(() => analysis.FilmAsync(Guid.Empty, null, [], other, Token));
+        }
     }
 
     /// <summary>A simulator that cannot do it with smaller steps.</summary>

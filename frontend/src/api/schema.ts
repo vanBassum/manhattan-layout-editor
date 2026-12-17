@@ -512,6 +512,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/measurements/transient/point": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Everything in the circuit at one moment of a result and at others around it, and the schematic to see that in. */
+        post: operations["MeasureTransientPoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1517,6 +1534,25 @@ export interface components {
         };
         /** @enum {unknown} */
         Fill: "none" | "solid" | "open" | "body";
+        FilmedReading: {
+            name: string;
+            unit: string;
+            values: (null | number)[];
+            /** Format: double */
+            min: null | number;
+            /** Format: double */
+            max: null | number;
+            /**
+             * Format: double
+             * @description With its sign: of a current that goes back and forth it is 0.
+             */
+            mean: null | number;
+            shape: null | components["schemas"]["FilmedShape"];
+        };
+        FilmedShape: {
+            seconds: number[];
+            values: (null | number)[];
+        };
         /** @description A package, seen from above, in mm around its own origin. It has no pads: each lead leaves the body at a fixed point and is bent to its island. */
         FootprintData: {
             name: string;
@@ -2231,10 +2267,46 @@ export interface components {
             /** Format: double */
             seconds: number;
         };
+        TransientFilm: {
+            /** Format: int32 */
+            version: number;
+            at: components["schemas"]["TransientPoint"];
+            /** Format: double */
+            from: number;
+            /** Format: double */
+            to: number;
+            seconds: number[];
+            /** Format: int32 */
+            frame: number;
+            things: components["schemas"]["MeasuredThing"][];
+            stretches: components["schemas"]["MeasuredStretch"][];
+            readings: components["schemas"]["FilmedReading"][];
+            currents: number[][];
+            /** Format: double */
+            leastAmps: number;
+            drawing: components["schemas"]["DrawingView"];
+        };
         TransientMethod: {
             simulator: string;
             tolerances: components["schemas"]["Tolerances"];
             balance: components["schemas"]["TransientBalance"];
+        };
+        TransientPoint: {
+            /** Format: double */
+            seconds: number;
+            /** Format: double */
+            trace: null | number;
+            /** Format: double */
+            from: number;
+            /** Format: double */
+            to: number;
+            inputs: string;
+        };
+        TransientPointRequest: {
+            /** Format: int32 */
+            version: null | number;
+            changes: components["schemas"]["DraftChange"][];
+            at: components["schemas"]["TransientPoint"];
         };
         TransientProgress: {
             /** Format: int32 */
@@ -3786,6 +3858,50 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["SseItemOfTransientProgress"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MeasureTransientPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransientPointRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransientFilm"];
                 };
             };
             /** @description Bad Request */
