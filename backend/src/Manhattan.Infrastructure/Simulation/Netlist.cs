@@ -7,20 +7,26 @@ using Manhattan.Domain.Simulation;
 namespace Manhattan.Infrastructure.Simulation;
 
 /// <summary>
-/// A circuit in the words of ngspice, and the answer in ours. ngspice runs commands that are in its input, so nothing that
+/// Circuits in the words of ngspice, and the answers in ours. The first one is written out, and of the others what is
+/// different from the one before. ngspice runs commands that are in its input, so nothing that
 /// somebody typed is in there: nets and parts have names of our own, and the rest is numbers.
 /// </summary>
 internal sealed partial class Netlist
 {
+    /// <summary>A net that is in no circuit. Its voltage in an answer is the number of the circuit that it is for.</summary>
+    private const string Mark = "mark";
+
+    private readonly IReadOnlyList<Circuit> _circuits;
     private readonly Circuit _circuit;
     private readonly Dictionary<string, string> _nodes;
 
     public string Text { get; }
 
-    public Netlist(Circuit circuit, Tolerances tolerances)
+    public Netlist(IReadOnlyList<Circuit> circuits, Tolerances tolerances)
     {
-        _circuit = circuit;
-        _nodes = circuit.Nets.Index().ToDictionary(net => net.Item, net => $"n{net.Index + 1}");
+        _circuits = circuits;
+        _circuit = circuits[0];
+        _nodes = _circuit.Nets.Index().ToDictionary(net => net.Item, net => $"n{net.Index + 1}");
         _nodes[Circuit.Ground] = "0";
         Text = Write(tolerances);
     }
@@ -48,6 +54,7 @@ internal sealed partial class Netlist
             Line($"v{k} {_nodes[source.Net]} 0 DC {source.Volts:R}");
         }
 
+        Line($"v{Mark} {Mark} 0 DC 0");
         var saved = new List<string> { "all" };
         foreach (var (k, element) in _circuit.Elements.Index())
         {
@@ -77,18 +84,88 @@ internal sealed partial class Netlist
         Line($".save {string.Join(' ', saved)}");
 
         // Written as a file, the answer has all its digits.
-        text.Append(".control\nset filetype=ascii\nop\nwrite /dev/stdout\nquit\n.endc\n.end\n");
+        Line($".control\nset filetype=ascii\nset appendwrite");
+        foreach (var (k, circuit) in _circuits.Index())
+        {
+            if (k > 0)
+            {
+                WriteChanges(_circuits[k - 1], circuit, Line);
+            }
+
+            // Without the answer before it, so that this can never be written twice when there is no new one.
+            Line($"alter v{Mark} = {k}\nop\nwrite /dev/stdout\ndestroy all");
+        }
+
+        Line($"quit\n.endc\n.end");
         return text.ToString();
     }
 
-    /// <returns>Null when there is no complete answer in it, whatever else it says.</returns>
-    public Solution? ReadSolution(string output)
+    private static void WriteChanges(Circuit before, Circuit after, Action<FormattableString> line)
     {
-        if (ReadValues(output) is not { } values)
+        if (before.Elements.Count != after.Elements.Count || before.Sources.Length != after.Sources.Length)
         {
-            return null;
+            throw NotAlike();
         }
 
+        if (before.Temperature != after.Temperature)
+        {
+            line($"option temp={after.Temperature:R}");
+        }
+
+        foreach (var (k, (old, source)) in before.Sources.Zip(after.Sources).Index())
+        {
+            if (old with { Volts = source.Volts } != source)
+            {
+                throw NotAlike();
+            }
+
+            if (old != source)
+            {
+                line($"alter v{k} = {source.Volts:R}");
+            }
+        }
+
+        foreach (var (k, (old, element)) in before.Elements.Zip(after.Elements).Index())
+        {
+            switch (old, element)
+            {
+                case var _ when old == element:
+                    break;
+                case (Resistor a, Resistor b) when a with { Ohms = b.Ohms } == b:
+                    line($"alter r{k} = {b.Ohms:R}");
+                    break;
+                case (CurrentSource a, CurrentSource b) when a with { Amps = b.Amps } == b:
+                    line($"alter i{k} = {b.Amps:R}");
+                    break;
+                default:
+                    throw NotAlike();
+            }
+        }
+    }
+
+    private static ArgumentException NotAlike() => new("Circuits that are solved together differ only in temperature and values.");
+
+    /// <returns>For each circuit, or null where there is no complete answer, whatever else the output says.</returns>
+    public Solution?[] ReadSolutions(string output)
+    {
+        var simulator = VersionPattern().Match(output) is { Success: true } version ? version.Value : "ngspice";
+        var solutions = new Solution?[_circuits.Count];
+        foreach (Match answer in AnswerPattern().Matches(output))
+        {
+            if (ReadValues(answer) is { } values
+                && (values.TryGetValue($"v({Mark})", out var mark) || values.TryGetValue(Mark, out mark))
+                && mark >= 0 && mark < solutions.Length)
+            {
+                solutions[(int)Math.Round(mark)] = ReadSolution(values, simulator);
+            }
+        }
+
+        return solutions;
+    }
+
+    /// <returns>Null when something is missing in it.</returns>
+    private Solution? ReadSolution(Dictionary<string, double> values, string simulator)
+    {
         var isComplete = true;
         double Value(params string[] names)
         {
@@ -106,7 +183,7 @@ internal sealed partial class Netlist
 
         var elements = _circuit.Elements.Index().ToList();
         var solution = new Solution(
-            VersionPattern().Match(output) is { Success: true } version ? version.Value : "ngspice",
+            simulator,
             _nodes.ToDictionary(node => node.Key, node => node.Value == "0" ? 0 : Value($"v({node.Value})", node.Value)),
 
             // ngspice counts the current into a source.
@@ -125,17 +202,11 @@ internal sealed partial class Netlist
     /// <summary>
     /// The names are listed as "0 v(n1) voltage", and then come their values in the same order, after the number of the point.
     /// </summary>
-    private static Dictionary<string, double>? ReadValues(string output)
+    private static Dictionary<string, double>? ReadValues(Match answer)
     {
-        var parts = AnswerPattern().Match(output);
-        if (!parts.Success)
-        {
-            return null;
-        }
-
-        var names = parts.Groups["names"].Value.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        var names = answer.Groups["names"].Value.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(line => line.Split('\t', ' ')[1]).ToList();
-        var numbers = parts.Groups["values"].Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+        var numbers = answer.Groups["values"].Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
             .Skip(1).Take(names.Count)
             .Select(text => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : double.NaN)
             .ToList();
@@ -144,7 +215,7 @@ internal sealed partial class Netlist
             : null;
     }
 
-    [GeneratedRegex(@"^Plotname: Operating Point\r?\n.*?^Variables:\r?\n(?<names>.*?)^Values:\r?\n(?<values>.*)", RegexOptions.Multiline | RegexOptions.Singleline)]
+    [GeneratedRegex(@"^Plotname: Operating Point\r?\n.*?^Variables:\r?\n(?<names>.*?)^Values:\r?\n(?<values>.*?)(?=Title: |\z)", RegexOptions.Multiline | RegexOptions.Singleline)]
     private static partial Regex AnswerPattern();
 
     [GeneratedRegex(@"ngspice-[\w.]+")]

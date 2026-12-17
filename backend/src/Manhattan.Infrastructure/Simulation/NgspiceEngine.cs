@@ -8,8 +8,8 @@ using Microsoft.Extensions.Logging;
 namespace Manhattan.Infrastructure.Simulation;
 
 /// <summary>
-/// Solves circuits with ngspice. This is the only place that knows about it. Each circuit gets a process of its own, so
-/// one that hangs or crashes takes nothing along.
+/// Solves circuits with ngspice. This is the only place that knows about it. Circuits that come together share a
+/// process. When one of them makes that hang or crash, the others are solved without it.
 /// </summary>
 internal sealed partial class NgspiceEngine(IConfiguration configuration, ILogger<NgspiceEngine> logger) : ICircuitSimulator
 {
@@ -21,14 +21,43 @@ internal sealed partial class NgspiceEngine(IConfiguration configuration, ILogge
     private readonly List<string> _command =
         [.. configuration.GetSection("Simulation:Ngspice").GetChildren().Select(word => word.Value).OfType<string>().DefaultIfEmpty("ngspice")];
 
-    public async Task<Solution> SolveAsync(Circuit circuit, Tolerances tolerances, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Answer>> SolveAsync(
+        IReadOnlyList<Circuit> circuits, Tolerances tolerances, CancellationToken cancellationToken)
     {
-        var netlist = new Netlist(circuit, tolerances);
+        var netlist = new Netlist(circuits, tolerances);
+        var output = await RunInPlaceAsync(netlist.Text, cancellationToken);
+        var solutions = output is null ? new Solution?[circuits.Count] : netlist.ReadSolutions(output);
+        if (circuits.Count == 1)
+        {
+            return [solutions[0] is { } solution ? new(solution) : NotSolved(output)];
+        }
+
+        var answers = new List<Answer>();
+        foreach (var (circuit, solution) in circuits.Zip(solutions))
+        {
+            answers.Add(solution is null ? (await SolveAsync([circuit], tolerances, cancellationToken))[0] : new(solution));
+        }
+
+        return answers;
+    }
+
+    private Answer NotSolved(string? output)
+    {
+        if (output is null)
+        {
+            return new(null, $"The simulator found no operating point within {TimeLimit.TotalSeconds} seconds.");
+        }
+
+        LogNotSolved(output);
+        return new(null, "The simulator found no operating point for this circuit.");
+    }
+
+    private async Task<string?> RunInPlaceAsync(string netlist, CancellationToken cancellationToken)
+    {
         await _places.WaitAsync(cancellationToken);
         try
         {
-            var output = await RunAsync(netlist.Text, cancellationToken);
-            return netlist.ReadSolution(output) ?? throw NotSolved(output);
+            return await RunAsync(netlist, cancellationToken);
         }
         finally
         {
@@ -36,13 +65,8 @@ internal sealed partial class NgspiceEngine(IConfiguration configuration, ILogge
         }
     }
 
-    private NoSolutionException NotSolved(string output)
-    {
-        LogNotSolved(output);
-        return new("The simulator found no operating point for this circuit.");
-    }
-
-    private async Task<string> RunAsync(string netlist, CancellationToken cancellationToken)
+    /// <returns>Null when it took too long.</returns>
+    private async Task<string?> RunAsync(string netlist, CancellationToken cancellationToken)
     {
         using var process = new Process { StartInfo = Command() };
         process.Start();
@@ -60,7 +84,7 @@ internal sealed partial class NgspiceEngine(IConfiguration configuration, ILogge
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new NoSolutionException($"The simulator found no operating point within {TimeLimit.TotalSeconds} seconds.");
+            return null;
         }
         finally
         {

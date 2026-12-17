@@ -14,15 +14,20 @@ public sealed class OperatingPointTests(NgspiceFixture ngspice)
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private async Task<Solution> SolveAsync(Design design, string program = "ngspice")
+    private async Task<Solution> SolveAsync(Design design)
     {
         var circuit = new Circuit(design);
         Assert.Empty(circuit.Gaps);
-        var settings = (await ngspice.SettingsAsync(program)).ToDictionary(setting => setting.Key, setting => (string?)setting.Value);
-        var engine = new NgspiceEngine(new ConfigurationBuilder().AddInMemoryCollection(settings).Build(), NullLogger<NgspiceEngine>.Instance);
-        var solution = await engine.SolveAsync(circuit, OperatingPoint.Tolerances, Token);
+        var solution = Assert.Single(await AnswerAsync([circuit])).Solution!;
         Assert.True(CurrentBalance.WorstOf(circuit, solution).IsRight);
         return solution;
+    }
+
+    private async Task<IReadOnlyList<Answer>> AnswerAsync(IReadOnlyList<Circuit> circuits, string program = "ngspice")
+    {
+        var settings = (await ngspice.SettingsAsync(program)).ToDictionary(setting => setting.Key, setting => (string?)setting.Value);
+        var engine = new NgspiceEngine(new ConfigurationBuilder().AddInMemoryCollection(settings).Build(), NullLogger<NgspiceEngine>.Instance);
+        return await engine.SolveAsync(circuits, Tolerances.AtRest, Token);
     }
 
     [Fact]
@@ -95,9 +100,43 @@ public sealed class OperatingPointTests(NgspiceFixture ngspice)
     }
 
     [Fact]
-    public async Task No_answer_is_not_taken_for_an_answer() =>
-        await Assert.ThrowsAsync<NoSolutionException>(
-            () => SolveAsync(Circuits.Of("R1 resistor 1k A GND").SetSource("A", 1), program: "true"));
+    public async Task No_answer_is_not_taken_for_an_answer()
+    {
+        var circuit = new Circuit(Circuits.Of("R1 resistor 1k A GND").SetSource("A", 1));
+
+        var answers = await AnswerAsync([circuit, circuit], program: "true");
+
+        Assert.Equal(2, answers.Count);
+        Assert.All(answers, answer => Assert.Equal((null, "The simulator found no operating point for this circuit."), (answer.Solution, answer.Problem)));
+    }
+
+    [Fact]
+    public async Task Circuits_that_are_solved_together_have_the_answers_they_have_alone()
+    {
+        var design = Circuits.OutputStage;
+        var circuits = new[]
+        {
+            design, design.SetTrimmer("RV1", 30).SetTemperature(75), design.SetValue("R6", "1k"), design.SetSource("V+", 9).SetSource("V-", -9), design,
+        }.Select(changed => new Circuit(changed)).ToList();
+
+        var together = await AnswerAsync(circuits);
+
+        foreach (var (circuit, answer) in circuits.Zip(together))
+        {
+            var alone = Assert.Single(await AnswerAsync([circuit])).Solution!;
+            Assert.Equal(alone.Volts, answer.Solution!.Volts);
+            Assert.Equal(alone.TransistorAmps, answer.Solution.TransistorAmps);
+            Assert.Equal(alone.SourceAmps, answer.Solution.SourceAmps);
+        }
+    }
+
+    [Fact]
+    public async Task Circuits_that_are_connected_otherwise_are_not_solved_together()
+    {
+        var circuits = new[] { "R1 resistor 1k A GND", "R1 resistor 1k GND A" }.Select(part => new Circuit(Circuits.Of(part).SetSource("A", 1)));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => AnswerAsync([.. circuits]));
+    }
 
     [Fact]
     public void An_answer_in_which_the_currents_do_not_add_up_is_wrong()

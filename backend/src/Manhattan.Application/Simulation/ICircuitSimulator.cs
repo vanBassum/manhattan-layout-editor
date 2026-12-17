@@ -5,14 +5,25 @@ namespace Manhattan.Application.Simulation;
 /// <summary>Solves circuits. What it answers still has to be checked: a simulator can be wrong without saying so.</summary>
 public interface ICircuitSimulator
 {
-    /// <summary>The state in which a circuit comes to rest.</summary>
-    /// <param name="circuit">A circuit without gaps.</param>
-    /// <exception cref="NoSolutionException">There is none, or it was not found.</exception>
-    Task<Solution> SolveAsync(Circuit circuit, Tolerances tolerances, CancellationToken cancellationToken);
+    /// <summary>The state in which each circuit comes to rest. What one has for an answer does not depend on the others.</summary>
+    /// <param name="circuits">
+    /// Circuits without gaps. They are the same but for the temperature and the values of resistors and sources, which
+    /// makes many of them together a lot faster than one by one.
+    /// </param>
+    /// <returns>An answer for each, in their order.</returns>
+    Task<IReadOnlyList<Answer>> SolveAsync(IReadOnlyList<Circuit> circuits, Tolerances tolerances, CancellationToken cancellationToken);
 }
 
+/// <param name="Solution">Null when there is none, or it was not found.</param>
+/// <param name="Problem">Why, for the user.</param>
+public sealed record Answer(Solution? Solution, string? Problem = null);
+
 /// <summary>How close a simulator has to come.</summary>
-public sealed record Tolerances(double Relative, double Volts, double Amps);
+public sealed record Tolerances(double Relative, double Volts, double Amps)
+{
+    /// <summary>For every measurement of a circuit at rest, so that they can be compared.</summary>
+    public static Tolerances AtRest { get; } = new(Relative: 1e-6, Volts: 1e-9, Amps: 1e-12);
+}
 
 /// <param name="Simulator">What solved it, with its version.</param>
 /// <param name="Volts">By net, ground included.</param>
@@ -27,6 +38,3 @@ public sealed record Solution(
 
 /// <summary>The currents into a transistor.</summary>
 public sealed record TransistorAmps(double Collector, double Base, double Emitter);
-
-/// <summary>The message says why, for the user.</summary>
-public sealed class NoSolutionException(string message) : Exception(message);
