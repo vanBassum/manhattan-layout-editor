@@ -102,20 +102,41 @@ public sealed class SweepRunner(IProjectRepository projects, IPointAnalysis anal
         var table = new SweepTable(prepared, analysis.ReadingsOf(prepared.First), total);
         foreach (var group in prepared.Sweep.Over(prepared.Design).Chunk(GroupSize))
         {
-            if (clock.GetElapsedTime(start) > TimeLimit)
-            {
-                table.Skip(group.Length, $"Not measured: the sweep took longer than {TimeLimit.TotalSeconds} seconds.");
-                continue;
-            }
-
             yield return new(table.Count, total, null);
             Circuit[] circuits = [.. group.Select(design => new Circuit(design))];
-            foreach (var (circuit, point) in circuits.Zip(await analysis.MeasureAsync(circuits, cancellationToken)))
+            if (await MeasureWithinAsync(TimeLimit - clock.GetElapsedTime(start), circuits, cancellationToken) is not { } points)
+            {
+                table.Skip(total - table.Count, $"Not measured: the sweep took longer than {TimeLimit.TotalSeconds} seconds.");
+                break;
+            }
+
+            foreach (var (circuit, point) in circuits.Zip(points))
             {
                 table.Add(circuit, point);
             }
         }
 
         yield return new(total, total, table.ToResult());
+    }
+
+    /// <returns>Null when there is not enough time for all of them.</returns>
+    private async Task<IReadOnlyList<PointResult>?> MeasureWithinAsync(
+        TimeSpan time, IReadOnlyList<Circuit> circuits, CancellationToken cancellationToken)
+    {
+        if (time <= TimeSpan.Zero)
+        {
+            return null;
+        }
+
+        using var limit = new CancellationTokenSource(time, clock);
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
+        try
+        {
+            return await analysis.MeasureAsync(circuits, either.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
     }
 }

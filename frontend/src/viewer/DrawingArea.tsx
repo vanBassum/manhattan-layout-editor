@@ -5,6 +5,8 @@ import { DesignCanvas } from "@/viewer/canvas/DesignCanvas"
 import { freePlace, placeBeside, placeNear } from "@/components/cardPlace"
 import {
   isAbout,
+  onWires,
+  pointOnWire,
   type CardSubject,
   type ChangeCards,
   type OpenCard,
@@ -47,6 +49,9 @@ export interface Probes {
   open: OpenCard[]
   onChange: ChangeCards
 }
+
+const noCards: OpenCard[] = []
+const noItems: Design["drawing"]["items"] = []
 
 /** About as large as a card gets with a graph in it: it is not there yet to measure. */
 const cardHeight = 290
@@ -95,8 +100,12 @@ export function DrawingArea({
     fit: view?.fit,
   })
 
+  const items = design?.drawing.items ?? noItems
+  const open = onWires(probes?.open ?? noCards, items)
+  const changeOpen: ChangeCards = (update) =>
+    probes?.onChange((cards) => update(onWires(cards, items)))
   const isOpen = (subject: CardSubject) =>
-    probes?.open.some((card) => isAbout(card, subject)) ?? false
+    open.some((card) => isAbout(card, subject))
 
   /** Opens a card on what was clicked, or closes the one that there is. */
   function pick(target: Element) {
@@ -111,7 +120,7 @@ export function DrawingArea({
       ? { kind: "part", part: part.reference }
       : subjectOfWire(Number(index), wire!)
     if (isOpen(subject)) {
-      probes.onChange((cards) => cards.filter((c) => !isAbout(c, subject)))
+      changeOpen((cards) => cards.filter((c) => !isAbout(c, subject)))
       return
     }
     const card = { width: cardWidth, height: cardHeight }
@@ -128,15 +137,15 @@ export function DrawingArea({
       beside,
       card,
       view.size,
-      probes.open.map(({ at: [left, top] }) => ({
+      open.map(({ at: [left, top] }) => ({
         left: x + left * scale,
         top: y + top * scale,
       }))
     )
     const from: [number, number] = part
       ? [part.area![0] + part.area![2] / 2, part.area![1] + part.area![3] / 2]
-      : inDrawing(mouse.x, mouse.y)
-    probes.onChange((cards) => [
+      : pointOnWire(Number(index), items, inDrawing(mouse.x, mouse.y))
+    changeOpen((cards) => [
       ...cards,
       { subject, at: inDrawing(place.left, place.top), from },
     ])
@@ -195,8 +204,8 @@ export function DrawingArea({
           )}
         {probes && design && view && (
           <ProbeCards
-            cards={probes.open}
-            onChange={probes.onChange}
+            cards={open}
+            onChange={changeOpen}
             design={design}
             wires={probes.wires}
             view={view}

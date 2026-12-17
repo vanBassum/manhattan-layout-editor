@@ -478,3 +478,20 @@ test("a project with a sweep opens with its graph, without measuring for the sch
 
   expect(backend.measurements).toEqual([])
 })
+
+test("a hidden trace does not hide that value of another parameter", async () => {
+  await open()
+  await choose(/^Traces parameter/, "Temperature")
+  await screen.findByText("11 points × 4 traces = 44 simulations")
+  await run()
+  await user.click(button("View"))
+  await user.click(await screen.findByRole("checkbox", { name: "0 °C" }))
+  await user.keyboard("{Escape}")
+
+  await user.click(button(/^Swap/))
+  await waitFor(() => expect(screen.getByText(old)).toBeVisible())
+  await run()
+
+  await user.click(button("View"))
+  expect(await screen.findByRole("checkbox", { name: "0 V" })).toBeChecked()
+})

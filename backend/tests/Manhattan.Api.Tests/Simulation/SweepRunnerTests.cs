@@ -186,6 +186,33 @@ public sealed class SweepRunnerTests(PostgresFixture postgres, NgspiceFixture ng
     }
 
     [Fact]
+    public async Task A_simulator_that_hangs_does_not_take_longer_than_a_sweep_can()
+    {
+        var sweep = Of(Over(SweepKind.Trimmer, "RV1", 10, 90, 10), null, "W");
+
+        var result = await MeasureAsync(Divider, sweep, new Hanging(), new HurriedClock()).WaitAsync(TimeSpan.FromSeconds(10), Token);
+
+        Assert.Equal(9, result.Failed.Count);
+        Assert.All(result.Failed, point => Assert.Contains("longer than 60 seconds", point.Reason, StringComparison.Ordinal));
+    }
+
+    private sealed class Hanging : ICircuitSimulator
+    {
+        public async Task<IReadOnlyList<Answer>> SolveAsync(IReadOnlyList<Circuit> circuits, Tolerances tolerances, CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return [];
+        }
+    }
+
+    /// <summary>A minute is over in 60 ms.</summary>
+    private sealed class HurriedClock : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            System.CreateTimer(callback, state, dueTime / 1000, period);
+    }
+
+    [Fact]
     public async Task Stops_when_nobody_waits_for_it()
     {
         using var leaving = new CancellationTokenSource();

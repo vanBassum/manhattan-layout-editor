@@ -16,7 +16,8 @@ export const boxOf = (scales: number): PlotBox => ({
 })
 
 /**
- * Where the lines of an axis come: at 1, 2 or 5 times a power of ten, or at the step that was asked for. On a logarithmic
+ * Where the lines of an axis come: at 1, 2 or 5 times a power of ten, or at the step that was asked for as long as that gives
+ * lines to read: not when somebody looks much closer, or from much further away. On a logarithmic
  * axis at every power of ten, and between them when there are only a few.
  */
 export function ticksOf(
@@ -36,12 +37,13 @@ export function ticksOf(
     }
     return ticks.filter((tick) => tick >= from && tick <= to)
   }
-  const size = step ?? stepOf((to - from) / about)
+  const steps = step ? (to - from) / step : 0
+  const fits = steps >= 2 && steps <= 3 * about
+  const size = step && fits ? step : stepOf((to - from) / about)
   const ticks: number[] = []
-  const most = 200
   for (
     let k = Math.ceil(from / size - 1e-9);
-    k * size <= to + size * 1e-9 && ticks.length < most;
+    k * size <= to + size * 1e-9;
     k++
   ) {
     ticks.push(Number((k * size).toPrecision(12)))

@@ -65,3 +65,12 @@ test("lines come at round values", () => {
     -0.1, -0.05, 0, 0.05, 0.1,
   ])
 })
+
+test("a step that somebody chose gives way when it is too large or too small for what is in sight", () => {
+  expect(ticksOf([0.011, 0.0149], false, 8, 0.005)).toEqual([
+    0.011, 0.0115, 0.012, 0.0125, 0.013, 0.0135, 0.014, 0.0145,
+  ])
+  const lines = ticksOf([-1, 1], false, 8, 0.005)
+  expect(lines.length).toBeLessThan(12)
+  expect(lines.at(-1)).toBe(1)
+})

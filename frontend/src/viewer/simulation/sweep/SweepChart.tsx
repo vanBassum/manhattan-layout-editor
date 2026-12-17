@@ -46,7 +46,13 @@ interface Props {
   lead: ReactNode
 }
 
-const noHidden: number[] = []
+/** The values of the second parameter of which the curves are hidden. Of another parameter they would mean something else. */
+interface Hidden {
+  of: string
+  values: number[]
+}
+
+const noHidden: Hidden = { of: "", values: [] }
 
 /** The curves of a sweep, with its traces and channels. How those look is remembered by the browser. */
 export function SweepChart({
@@ -66,10 +72,14 @@ export function SweepChart({
   const { id, history, undo, redo } = project
   const isDark = useIsDark()
   const { looks, changeLook, keepHues } = useLooks(id, channels)
-  const [hidden, changeHidden] = useStored(`sweep.hidden.${id}`, noHidden)
+  const [hidden, changeHidden] = useStored(`sweep.hiddenTraces.${id}`, noHidden)
+  const parameter = result?.traces?.name ?? ""
   const [first, setFirst] = useState<string | null>(null)
   const [pointedAt, setPointedAt] = useState<number | null>(null)
-  const hiddenTraces = useMemo(() => new Set(hidden), [hidden])
+  const hiddenTraces = useMemo(
+    () => new Set(hidden.of === parameter ? hidden.values : []),
+    [hidden, parameter]
+  )
 
   // New objects come with every render; only what is in them counts.
   const looksText = JSON.stringify(looks)
@@ -116,7 +126,9 @@ export function SweepChart({
             hues={looks.filter((look) => !look.isHidden).map(({ hue }) => hue)}
             hidden={hiddenTraces}
             isDark={isDark}
-            onHide={(next) => changeHidden(() => next)}
+            onHide={(next) =>
+              changeHidden(() => ({ of: parameter, values: next }))
+            }
             onPoint={setPointedAt}
           />
         )

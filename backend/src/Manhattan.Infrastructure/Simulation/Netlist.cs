@@ -77,6 +77,8 @@ internal sealed partial class Netlist
                     Line($"q{k} {_nodes[transistor.Collector.Net]} {_nodes[transistor.Base.Net]} {_nodes[transistor.Emitter.Net]} {models[transistor.Model]}");
                     saved.AddRange([$"@q{k}[ic]", $"@q{k}[ib]", $"@q{k}[ie]"]);
                     break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(tolerances), $"It is not known how to write {element.Name} for ngspice.");
             }
         }
 

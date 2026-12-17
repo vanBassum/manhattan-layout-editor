@@ -23,8 +23,11 @@ internal static class PinCurrents
             case Transistor transistor:
                 var amps = solution.TransistorAmps[transistor.Name];
                 return [(transistor.Collector, amps.Collector), (transistor.Base, amps.Base), (transistor.Emitter, amps.Emitter)];
+            case Capacitor:
+                return []; // it lets no direct current through
             default:
-                return []; // a capacitor lets no direct current through
+                // Left out it would also be left out of the balance, and then nobody would notice.
+                throw new ArgumentOutOfRangeException(nameof(element), $"It is not known what flows through {element.Name}.");
         }
     }
 }
