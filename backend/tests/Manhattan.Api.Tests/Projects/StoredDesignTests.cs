@@ -62,6 +62,15 @@ public sealed class StoredDesignTests
         Assert.True(JsonNode.DeepEquals(second, written), written.ToJsonString());
     }
 
+    [Fact]
+    public async Task A_design_of_the_next_format_can_be_read()
+    {
+        var sweep = StoredDesign.Read(await ReadFileAsync(4)).Bench.Sweep!;
+
+        Assert.Equal("RV1", sweep.X.Parameter.Subject);
+        Assert.Equal("Ic(Q2)", Assert.Single(sweep.Channels).Reading);
+    }
+
     private static Task<string> ReadFileAsync(int format) => File.ReadAllTextAsync(
         Path.Combine(AppContext.BaseDirectory, "Projects", $"stored-design-{format}.json"), TestContext.Current.CancellationToken);
 }

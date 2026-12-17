@@ -29,6 +29,9 @@ internal sealed record StoredDesign(
 {
     private const int CurrentFormat = 3;
 
+    /// <summary>The channels are beside the sweep, which can be off. A version after this one writes it.</summary>
+    private const int NextFormat = 4;
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         AllowOutOfOrderMetadataProperties = true, // jsonb keeps its keys in its own order
@@ -48,7 +51,7 @@ internal sealed record StoredDesign(
     public static Design Read(string json)
     {
         var stored = JsonSerializer.Deserialize<StoredDesign>(json, Json)!;
-        return stored.Format is 1 or 2 or CurrentFormat
+        return stored.Format is 1 or 2 or CurrentFormat or NextFormat
             ? stored.ToDesign()
             : throw new NotSupportedException($"This design was stored in format {stored.Format}, which this version cannot read.");
     }
@@ -182,7 +185,8 @@ internal sealed record StoredBench(
     IReadOnlyDictionary<string, double> Trimmers,
     double Temperature,
     IReadOnlyDictionary<string, StoredModel> Models,
-    StoredSweep? Sweep = null)
+    StoredSweep? Sweep = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<SweepChannel>? Channels = null)
 {
     public static StoredBench From(Bench bench) => new(
         bench.Sources,
@@ -195,12 +199,12 @@ internal sealed record StoredBench(
     {
         var bench = Bench.Empty.WithTemperature(Temperature);
         bench = Sources.Aggregate(bench, (bench, source) => bench.WithSource(source.Key, source.Value));
-        bench = Trimmers.Aggregate(bench, (bench, trimmer) => bench.WithTrimmer(trimmer.Key, trimmer.Value)).WithSweep(Sweep?.ToSweep());
+        bench = Trimmers.Aggregate(bench, (bench, trimmer) => bench.WithTrimmer(trimmer.Key, trimmer.Value)).WithSweep((Sweep is null ? null : Sweep with { Channels = Sweep.Channels.IsDefault ? Channels ?? [] : Sweep.Channels })?.ToSweep());
         return Models.Aggregate(bench, (bench, model) => bench.WithModel(model.Key, model.Value.ToModel()));
     }
 }
 
-internal sealed record StoredSweep(StoredAxis X, StoredAxis? Traces, ImmutableArray<SweepChannel> Channels)
+internal sealed record StoredSweep(StoredAxis X, StoredAxis? Traces, ImmutableArray<SweepChannel> Channels = default)
 {
     public static StoredSweep From(Sweep sweep) =>
         new(StoredAxis.Of(sweep.X), sweep.Traces is null ? null : StoredAxis.Of(sweep.Traces), sweep.Channels);
