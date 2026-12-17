@@ -112,13 +112,11 @@ export const acTracesHelp: Help = {
 export const timeHelp = {
   range: {
     title: "Time",
-    text: "How long the circuit is followed. It is always calculated from 0, so a later start only leaves out how the circuit settles.",
-    facts: [["Automatic", "3 periods of every signal"]],
-  },
-  step: {
-    title: "Max step",
-    text: "The longest time between two points. The simulator takes smaller ones by itself where something changes fast. A smaller one is more accurate and takes longer.",
-    facts: [["At most", "200,000 steps for a trace"]],
+    text: "How long the circuit is followed. It is always calculated from 0, so a later start only leaves out how the circuit settles. Max step is the longest time between two points: the simulator takes smaller ones where something changes fast. A smaller one is more accurate and takes longer.",
+    facts: [
+      ["Stop by itself", "3 periods of every signal"],
+      ["At most", "200,000 steps for a trace"],
+    ],
   },
   check: {
     title: "Accuracy check",

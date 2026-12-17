@@ -1,7 +1,6 @@
 import { Plus, X } from "lucide-react"
 
 import { exactQuantity, parseQuantity, quantity } from "@/components/quantity"
-import type { Help } from "@/components/HelpHint"
 import { IconButton } from "@/components/IconButton"
 import { SelectMenu } from "@/components/SelectMenu"
 import { Button } from "@/components/ui/button"
@@ -47,10 +46,9 @@ export function TransientSections({ state, draft }: Props) {
     name: string,
     value: number | null,
     automatic: number | undefined,
-    help: Help | undefined,
     onSet: (value: number | null) => void
   ) => (
-    <Field name={name} help={help}>
+    <Field name={name}>
       <div className="flex items-center gap-1">
         <div className="min-w-0 flex-1">
           <ValueField
@@ -158,7 +156,7 @@ export function TransientSections({ state, draft }: Props) {
           />
         )}
         {signals.length > 0 && (
-          <Field name="Before 0" help={startFromHelp}>
+          <Field name="Before" help={startFromHelp}>
             <ToggleGroup
               aria-label="Before t = 0"
               variant="outline"
@@ -183,21 +181,16 @@ export function TransientSections({ state, draft }: Props) {
         )}
       </PanelSection>
       <PanelSection id="transient.time" title="Time" help={timeHelp.range}>
-        {seconds(
-          "Stop",
-          transient.stop ?? null,
-          time?.stop,
-          undefined,
-          (stop) => change?.({ stop })
+        {seconds("Stop", transient.stop ?? null, time?.stop, (stop) =>
+          change?.({ stop })
         )}
-        {seconds("Start", transient.start ?? 0, undefined, undefined, (start) =>
+        {seconds("Start", transient.start ?? 0, undefined, (start) =>
           change?.({ start: start ?? 0 })
         )}
         {seconds(
           "Max step",
           transient.maxStep ?? null,
           time?.maxStep,
-          timeHelp.step,
           (maxStep) => change?.({ maxStep })
         )}
         <Field name="Method" help={timeHelp.method}>
