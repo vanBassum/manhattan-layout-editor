@@ -249,8 +249,10 @@ flowchart LR
 - **[`Sweep`](../backend/src/Manhattan.Domain/Simulation/Sweep.cs) hoort bij de meetopstelling** en verandert met `set_sweep`; de kanalen met `set_channels`. Undo, Save en conflicten werken dus vanzelf. Uitzetten bewaart hoe hij stond.
 - **Een punt is het ontwerp met een andere waarde**, gezet met dezelfde methodes als een gewone wijziging. Wat niet mag, wordt vooraf geweigerd. Het ontwerp zelf verandert nooit.
 - **Een punt zonder betrouwbaar antwoord is `null`** in elke kolom, met de reden in `failed`. De grafiek heeft daar een gat.
-- **Het antwoord is een stream**: eerst hoever hij is, en bij de laatste melding het resultaat. Verbreken stopt de meting. Na 60 seconden stopt hij zelf, met wat er dan is.
-- **`inputs` is een code van alles waar het resultaat van afhangt.** Verschilt die van de huidige opstelling, dan is het resultaat oud: vervaagd en niet af te lezen.
+- **Het antwoord is een stream**: eerst hoever hij is, en bij de laatste melding het resultaat. Verbreken stopt de meting. Na 60 seconden stopt hij zelf, ook als ngspice hangt, met de groepen die af zijn.
+- **`inputs` is een code van alles waar het resultaat van afhangt.** Verschilt die van de huidige opstelling, dan is het resultaat oud: vervaagd en niet af te lezen. Zolang de backend nog niet gezegd heeft of het klopt, is het ook niet af te lezen.
+- **Elke meetwaarde heeft één naam per resultaat.** Heten een net met een bron en een onderdeel hetzelfde, dan zijn er twee stromen `I(V1)`, en wordt de sweep vooraf geweigerd.
+- **Een nieuw soort element** moet in `Netlist` en `PinCurrents` staan. Ontbreekt het daar, dan is dat een fout, want stil weglaten zou een geldige meting van een andere schakeling geven.
 
 ### Component limits
 
@@ -304,7 +306,7 @@ flowchart LR
 - **Alles is dicht, tenzij het open moet.** Een nieuw endpoint vraagt vanzelf om een sessie. Open zijn alleen het inloggen zelf, de OAuth-endpoints, de bestanden van de viewer en `/api/health`. Een test loopt alle endpoints na.
 - **Een account is uitgever plus `sub`**, nooit het e-mailadres. Het adres hoort bij het eerste account dat ermee inlogt. Een ander account met hetzelfde adres wordt geweigerd.
 - **[`Admission`](../backend/src/Manhattan.Application/Access/Admission.cs) kijkt bij elk verzoek opnieuw.** Een ander adres in de instellingen sluit het oude account dus meteen buiten, met zijn tokens.
-- **Geheimen** staan alleen als hash in de database. De browser krijgt nooit een token van Authentik te zien.
+- **Geheimen van Manhattan** staan alleen als hash in de database. Het ID-token van Authentik staat er wel leesbaar in: de browser neemt het mee bij het uitloggen, zodat Authentik weet wie het is. In Manhattan geeft het nergens toegang toe.
 
 | | Browser | AI-assistent |
 |---|---|---|
@@ -375,7 +377,7 @@ flowchart LR
 - **De browser onthoudt** via `useStored` (localStorage) hoe je kijkt: open tabs, thema, breedte van de panelen en lagen. De selectie per project, zoom en positie ook per weergave. Het staat niet in de backend, want het zegt niets over het ontwerp.
 - **De positie is een punt van de tekening** dat in het midden ligt, met de schaal. Zo klopt ze ook in een venster van een andere grootte. Zolang je niet zelf zoomt of schuift, blijft alles in beeld.
 - **Een tekening en een meting horen bij een versie en wat daarop niet bewaard is.** Dat samen is de sleutel van de query, dus een antwoord dat te laat komt, raakt nooit op het scherm. Tot een nieuwe meting er is, staat er geen getal, ook geen oud.
-- **Een weergave die iets over een onderdeel of draad te zeggen heeft**, geeft `probes` mee. De tekening regelt dan zelf het aanwijzen, oplichten en de plaats van het kaartje. Klikken selecteert dan niet, maar laat het kaartje open staan, als een meetprobe. De browser onthoudt ze.
+- **Een weergave die iets over een onderdeel of draad te zeggen heeft**, geeft `probes` mee. De tekening regelt dan zelf het aanwijzen, oplichten en de plaats van het kaartje. Klikken selecteert dan niet, maar laat het kaartje open staan, als een meetprobe. De browser onthoudt ze. Een kaartje bij een draad onthoudt een punt op die draad, want de volgorde van de stukken is bij elke meting anders.
 - **Elke keuzelijst is een [`SelectMenu`](../frontend/src/components/SelectMenu.tsx)**, zodat je er altijd in kunt zoeken door te typen. Alleen een menu met acties, zoals Export, is een `DropdownMenu`.
 - **Zet iets anders een instelling**, zoals de sweep, dan komt er een [`Overridden`](../frontend/src/components/Overridden.tsx) omheen. Die legt over het veld waardoor het komt. De eigen waarde blijft staan.
 - **Uitleg bij een instelling** is een `Help` in [`help.tsx`](../frontend/src/viewer/simulation/help.tsx): één of twee zinnen, met eventueel een figuur. `Field` en `PanelSection` zetten er een `i` voor neer.

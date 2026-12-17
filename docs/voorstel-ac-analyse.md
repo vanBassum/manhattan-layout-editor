@@ -234,7 +234,17 @@ MCP: **`measure_frequency_response`**, met de referentie voor −3 dB als parame
 | `quantity` | −0,6 dB wordt `-600 mdB` | Geen voorvoegsel bij dB, ° en %. `G` erbij voor GHz. |
 | `MiniChart` | Lineair, één lijn | Ook logaritmisch, met een tweede lijn |
 
-Cursors, hover, zoom, export, kleuren per trace en `RunButton` veranderen niet.
+Zoom, kleuren per trace en `RunButton` veranderen niet.
+
+**Drie punten uit de [audit](audit-2026-12.md#5-klaar-voor-ac-en-transient)**, toegevoegd na de goedkeuring:
+
+| Punt | Nu | Bij AC |
+|---|---|---|
+| Frequentie aflezen | De hovertabel, de cursors en `describePoint` tonen de ruwe waarde: `1258.925411794167 Hz` | Afgerond met voorvoegsel: `1.259 kHz`. **Show in schematic** en de CSV gebruiken de exacte waarde. |
+| Meer dan twee eenheden | Alleen de eerste twee schalen krijgen een as. Bij Gain, Phase en Group delay samen heeft er één geen as, zonder dat dit ergens staat. | Twee assen blijft het maximum. Het kanaal zonder as zegt dat zelf, en je kiest zoals nu welk kanaal de eerste as krijgt. |
+| Logaritmische y-as | De schakelaar geldt voor alle schalen tegelijk. Waarden van 0 en lager worden gaten, dus bijna elke dB- en fasecurve verdwijnt. | Niet voor dB, ° en s: die schalen blijven altijd lineair. Voor V, A en verhoudingen blijft de keuze. |
+
+De oplossing bij de tweede rij is een voorstel. Dat kies je bij stap 5.
 
 ### Opslag
 
