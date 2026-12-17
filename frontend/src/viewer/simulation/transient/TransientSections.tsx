@@ -20,7 +20,9 @@ import {
 import { AxisFields } from "@/viewer/simulation/sweep/AxisFields"
 import { SignalFields } from "@/viewer/simulation/transient/SignalFields"
 import {
+  fieldsSweptBy,
   keyOfSource,
+  noteOnTraces,
   type Signal,
   type TransientSetup,
 } from "@/viewer/simulation/transient/transient"
@@ -39,6 +41,8 @@ export function TransientSections({ state, draft }: Props) {
   }
   const isUnsaved = pending !== undefined
   const { signals, traces } = transient
+  const activeTraces = transient.hasTraces === false ? null : traces
+  const traceNote = noteOnTraces(activeTraces, signals)
   const isVerified = transient.isVerified !== false
   const { time } = setup
   /** Null is what fits the signals by itself. */
@@ -105,6 +109,7 @@ export function TransientSections({ state, draft }: Props) {
                 free.includes(source)
             )}
             preview={previewOf(setup, signal)}
+            swept={fieldsSweptBy(activeTraces, signal)}
             isUnsaved={isUnsaved}
             onChange={change && ((next) => changeAt(k, [next]))}
             onRemove={change && (() => changeAt(k, []))}
@@ -265,6 +270,9 @@ export function TransientSections({ state, draft }: Props) {
           values={isFresh ? setup.traces?.values : undefined}
           onChange={change && ((traces) => change({ traces, hasTraces: true }))}
         />
+        {traceNote && (
+          <p className="pt-1 text-xs text-muted-foreground">{traceNote}</p>
+        )}
       </PanelSection>
     </>
   )

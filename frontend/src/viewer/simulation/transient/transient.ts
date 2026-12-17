@@ -1,5 +1,6 @@
 import type { Schemas } from "@/api/client"
 import { quantity } from "@/components/quantity"
+import type { SweepAxis } from "@/viewer/simulation/sweep/sweep"
 
 export type TransientData = Schemas["TransientData"]
 export type TransientSetup = Schemas["TransientSetupView"]
@@ -75,6 +76,44 @@ export const fieldsOf: Record<WaveformType, WaveformField[]> = {
     field("rise", "Rise", "s"),
     delay,
   ],
+}
+
+/** The fields of a signal that a parameter sets. The levels go up and down around their middle. */
+const fieldsSetBy: Partial<Record<SweepAxis["kind"], string[]>> = {
+  signalVoltage: ["amplitude", "low", "high", "to"],
+  signalCurrent: ["amplitude", "low", "high", "to"],
+  signalFrequency: ["hertz", "period"],
+  signalEdge: ["rise", "fall", "edge"],
+  signalWidth: ["width"],
+  signalDelay: ["delay"],
+}
+
+/** The fields that get their value from the traces in place of what is filled in. */
+export const fieldsSweptBy = (
+  traces: SweepAxis | null | undefined,
+  { subject }: Signal
+): string[] =>
+  traces?.subject === subject ? (fieldsSetBy[traces.kind] ?? []) : []
+
+/** A sweep of a source with a signal changes less than somebody may think. Null when there is nothing to say. */
+export function noteOnTraces(
+  traces: SweepAxis | null | undefined,
+  signals: Signal[]
+): string | null {
+  if (
+    traces?.kind !== "voltage" &&
+    traces?.kind !== "supply" &&
+    traces?.kind !== "current"
+  ) {
+    return null
+  }
+  const signal = signals.find(
+    ({ subject, waveform }) =>
+      waveform && (subject === traces.subject || subject === traces.opposite)
+  )
+  return signal
+    ? `This changes ${signal.subject} before t = 0 only: its signal stays as it is. For that, choose one of its parameters under Signals.`
+    : null
 }
 
 /** What the backend takes for a field that is left out. */

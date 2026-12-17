@@ -4,6 +4,7 @@ import { MiniChart } from "@/chart/MiniChart"
 import type { Schemas } from "@/api/client"
 import { IconButton } from "@/components/IconButton"
 import { exactQuantity, parseQuantity, quantity } from "@/components/quantity"
+import { Overridden } from "@/components/Overridden"
 import { SelectMenu } from "@/components/SelectMenu"
 import { ValueField } from "@/components/ValueField"
 import {
@@ -23,6 +24,8 @@ interface Props {
   /** The sources that it can be on, its own too. */
   sources: SignalOption[]
   preview: Schemas["SignalPreview"] | null
+  /** The fields that the traces set. */
+  swept: string[]
   isUnsaved: boolean
   /** Null when it cannot be changed. */
   onChange: ((signal: Signal) => void) | null
@@ -36,6 +39,7 @@ export function SignalFields({
   signal,
   sources,
   preview,
+  swept,
   isUnsaved,
   onChange,
   onRemove,
@@ -118,6 +122,7 @@ export function SignalFields({
                 key={key}
                 name={name}
                 label={`${label} of ${subject}`}
+                isSwept={swept.includes(key)}
                 value={valueOf(waveform, key)}
                 unit={unit === "level" ? unitOfSource(signal) : unit}
                 isUnsaved={isUnsaved}
@@ -156,6 +161,7 @@ export function SignalFields({
 function QuantityField({
   name,
   label,
+  isSwept,
   value,
   unit,
   isUnsaved,
@@ -163,6 +169,7 @@ function QuantityField({
 }: {
   name: string
   label: string
+  isSwept: boolean
   value: number
   unit: string
   isUnsaved: boolean
@@ -172,13 +179,15 @@ function QuantityField({
     <div className="flex items-center gap-1">
       <span className="w-10 shrink-0 text-muted-foreground">{name}</span>
       <div className="min-w-0 flex-1">
-        <ValueField
-          label={label}
-          value={exactQuantity(value, unit)}
-          isUnsaved={isUnsaved}
-          accepts={(text) => parseQuantity(text, unit) !== null}
-          onSet={onSet && ((text) => onSet(parseQuantity(text, unit)!))}
-        />
+        <Overridden by={isSwept ? "By traces" : null}>
+          <ValueField
+            label={label}
+            value={exactQuantity(value, unit)}
+            isUnsaved={isUnsaved}
+            accepts={(text) => parseQuantity(text, unit) !== null}
+            onSet={onSet && ((text) => onSet(parseQuantity(text, unit)!))}
+          />
+        </Overridden>
       </div>
     </div>
   )

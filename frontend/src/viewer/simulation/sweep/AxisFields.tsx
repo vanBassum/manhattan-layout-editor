@@ -1,6 +1,8 @@
 import { Field } from "@/viewer/panel/Field"
 import { rangeHelp } from "@/viewer/simulation/help"
 import { NumberField } from "@/viewer/simulation/NumberField"
+import { exactQuantity, hasPrefix, parseQuantity } from "@/components/quantity"
+import { ValueField } from "@/components/ValueField"
 import { SelectMenu } from "@/components/SelectMenu"
 import {
   axisOf,
@@ -91,7 +93,7 @@ export function AxisFields({
       {axis &&
         (["from", "to", "step"] as const).map((part) => (
           <Field key={part} name={names[part]} help={rangeHelp[part]}>
-            <NumberField
+            <AxisValue
               label={`${label} ${part}`}
               value={axis[part]}
               unit={unit ?? ""}
@@ -124,9 +126,34 @@ export function AxisFields({
       )}
       {axis && last !== undefined && last !== axis.to && (
         <p className="text-muted-foreground">
-          The last value is {last} {unit}: the steps do not end at {axis.to}.
+          The last value is {exactQuantity(last, unit ?? "")}: the steps do not
+          end at {exactQuantity(axis.to, unit ?? "")}.
         </p>
       )}
     </>
+  )
+}
+
+/** Small values are written as people do, such as "200 ns" and "1.5 µF". Voltages mostly have no prefix. */
+function AxisValue(props: {
+  label: string
+  value: number
+  unit: string
+  isUnsaved: boolean
+  onSet: ((value: number) => void) | null
+}) {
+  const { value, unit, onSet, ...field } = props
+  return hasPrefix(unit) && unit !== "V" ? (
+    // As wide as the fields that have their unit behind them.
+    <div className="mr-6">
+      <ValueField
+        {...field}
+        value={exactQuantity(value, unit)}
+        accepts={(text) => parseQuantity(text, unit) !== null}
+        onSet={onSet && ((text) => onSet(parseQuantity(text, unit)!))}
+      />
+    </div>
+  ) : (
+    <NumberField {...props} />
   )
 }

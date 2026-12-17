@@ -283,3 +283,32 @@ test("a file with values has every step, and not the summary", async () => {
   // Every µs of 3 ms, with the heading and the end.
   expect(written.split("\r\n")).toHaveLength(3001 + 2)
 })
+
+test("a field of a signal that the traces set says so, and keeps its value", async () => {
+  await openWithSignal()
+  await choose(/^Traces parameter/, "IN · Amplitude")
+  const signals = section("Signals")
+  expect(await signals.findByText("By traces")).toBeVisible()
+  await run()
+  expect(lastSettings()).toMatchObject({
+    signals: [{ waveform: { amplitude: 1 } }],
+    traces: { kind: "signalVoltage", subject: "IN" },
+  })
+
+  await user.click(screen.getByRole("switch", { name: "Traces" }))
+  await waitFor(() => expect(signals.queryByText("By traces")).toBeNull())
+  expect(screen.getByRole("textbox", { name: "Amplitude of IN" })).toHaveValue(
+    "1 V"
+  )
+})
+
+test("a sweep of a source with a signal tells that the signal stays", async () => {
+  await openWithSignal()
+  await choose(/^Traces parameter/, "IN · Voltage")
+
+  expect(
+    await section("Traces").findByText(
+      /^This changes IN before t = 0 only: its signal stays as it is/
+    )
+  ).toBeVisible()
+})

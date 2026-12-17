@@ -747,6 +747,7 @@ const suggested: Schemas["SweepData"] = {
 const namesOfKinds = {
   voltage: ["IN", "V"],
   temperature: ["Temperature", "°C"],
+  signalVoltage: ["IN amplitude", "V"],
 } as Record<string, [string, string]>
 
 const valuesOf = ({
@@ -1032,7 +1033,20 @@ function transientSetup(version: Version): Schemas["TransientSetupView"] {
             steps: Math.round(stop / maxStep),
           },
     traces: traces && hasTraces !== false ? valuesOf(traces) : null,
-    options,
+    options: [
+      ...signals.map(({ subject }) => ({
+        kind: "signalVoltage" as const,
+        subject,
+        opposite: null,
+        name: `${subject} amplitude`,
+        unit: "V",
+        from: 1,
+        to: 2,
+        step: 1,
+        traceStep: 1,
+      })),
+      ...options,
+    ],
     sources: [
       {
         kind: "voltage",
