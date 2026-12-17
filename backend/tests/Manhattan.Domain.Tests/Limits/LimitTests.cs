@@ -64,4 +64,15 @@ public sealed class LimitTests
         Assert.Throws<DomainException>(() => new Limit(LimitKind.Voltage, 1, new(25, ThermalReference.Ambient, 150)));
         Assert.Throws<DomainException>(() => Power(1, zeroAt: 20));
     }
+
+    [Fact]
+    public void Only_a_peak_is_given_for_a_pulse()
+    {
+        Assert.Equal(new(0.005, null), new Limit(LimitKind.PeakCollectorCurrent, 3, pulse: new(0.005, null)).Pulse);
+        Assert.Null(new Limit(LimitKind.PeakCollectorCurrent, 3).Pulse);
+
+        Assert.Throws<DomainException>(() => new Limit(LimitKind.CollectorCurrent, 3, pulse: new(0.005, 10)));
+        Assert.Throws<DomainException>(() => new Limit(LimitKind.PeakCollectorCurrent, 3, pulse: new(0, 10)));
+        Assert.Throws<DomainException>(() => new Limit(LimitKind.PeakCollectorCurrent, 3, pulse: new(0.005, 101)));
+    }
 }

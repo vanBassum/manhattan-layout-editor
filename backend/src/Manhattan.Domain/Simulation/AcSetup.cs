@@ -39,6 +39,11 @@ public sealed record AcSetup(FrequencyRange Frequencies, Excitation? Excitation,
             return;
         }
 
+        if (Traces.Parameter.IsOfSignal)
+        {
+            throw new DomainException($"{Traces.Parameter.Name} does nothing for small signals. Change it in the transient analysis.");
+        }
+
         Traces.Check(design);
         if (points * Traces.Count > MaxPoints)
         {

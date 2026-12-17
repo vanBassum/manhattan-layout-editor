@@ -28,6 +28,17 @@ export const kinds: Record<
   voltage: { name: "Voltage", symbol: "Vmax", unit: "V" },
   wiperCurrent: { name: "Wiper current", symbol: "Iw", unit: "A" },
   power: { name: "Power", symbol: "Ptot", unit: "W" },
+  peakCollectorCurrent: {
+    name: "Collector current, peak",
+    symbol: "ICM",
+    unit: "A",
+  },
+  peakBaseCurrent: { name: "Base current, peak", symbol: "IBM", unit: "A" },
+  peakForwardCurrent: {
+    name: "Forward current, peak",
+    symbol: "IFRM",
+    unit: "A",
+  },
 }
 
 /** Short, for in a graph, such as "Q1" for its power and "Q1 VCEO" for anything else. */

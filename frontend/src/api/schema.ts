@@ -1614,7 +1614,7 @@ export interface components {
             page?: null | number;
         };
         /** @enum {unknown} */
-        LimitKind: "collectorEmitterVoltage" | "collectorBaseVoltage" | "emitterBaseVoltage" | "collectorCurrent" | "baseCurrent" | "reverseVoltage" | "forwardCurrent" | "voltage" | "wiperCurrent" | "power";
+        LimitKind: "collectorEmitterVoltage" | "collectorBaseVoltage" | "emitterBaseVoltage" | "collectorCurrent" | "baseCurrent" | "reverseVoltage" | "forwardCurrent" | "voltage" | "wiperCurrent" | "power" | "peakCollectorCurrent" | "peakBaseCurrent" | "peakForwardCurrent";
         /** @enum {unknown} */
         LimitOutcome: "within" | "exceeded" | "unknown";
         /** @description What a kind of part can take, as its datasheet says: the absolute maximum ratings. It does not depend on the SPICE model. Take only what the datasheet says, for the maker and the package that are used, and leave out what it does not say. */
@@ -1967,7 +1967,7 @@ export interface components {
             ranges: components["schemas"]["ExceededRange"][];
         };
         /** @enum {unknown} */
-        SweepKind: "voltage" | "supply" | "current" | "resistance" | "trimmer" | "temperature" | "capacitance";
+        SweepKind: "voltage" | "supply" | "current" | "resistance" | "trimmer" | "temperature" | "capacitance" | "inductance" | "signalVoltage" | "signalCurrent" | "signalFrequency" | "signalEdge" | "signalWidth" | "signalDelay";
         SweepLimits: {
             /** @description The limits that are exceeded somewhere. */
             exceeded: components["schemas"]["SweepExceedance"][];

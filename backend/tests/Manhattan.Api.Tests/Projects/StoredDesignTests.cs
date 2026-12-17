@@ -128,6 +128,31 @@ public sealed class StoredDesignTests
         Assert.Equal([new("VOUT", "VIN", AcQuantity.Gain), new AcChannel("Ic(Q2)", null, AcQuantity.UnwrappedPhase)], design.Bench.AcChannels!.Value);
     }
 
+    [Fact]
+    public async Task The_eighth_format_says_how_a_circuit_is_measured_over_the_time()
+    {
+        var design = StoredDesign.Read(await ReadFileAsync(8));
+
+        var transient = design.Bench.Transient!;
+        Assert.Equal(
+            [
+                new(ExcitationKind.Voltage, "V+", new SineWave(12, 0.5, 100, 90, 0.001)),
+                new(ExcitationKind.Voltage, "V-", new PulseWave(-5, 5, 2e-7, 3e-7, 9.8e-6, 2e-5, 5e-6)),
+                new(ExcitationKind.Voltage, "VA", new SquareWave(0, 5, 1000, 1e-6, 30)),
+                new(ExcitationKind.Voltage, "VB", new TriangleWave(-1, 1, 1000, 25)),
+                new(ExcitationKind.Current, "I1", new StepWave(0, 0.001, 1e-8, 1e-6)),
+                new Signal(ExcitationKind.Current, "I2", null),
+            ],
+            transient.Signals);
+        Assert.Equal(
+            new TransientSetup(
+                transient.Signals, 0.001, 0.02, null, StartPoint.FirstLevel, IntegrationMethod.Gear, IsVerified: false,
+                new(new(SweepKind.SignalEdge, "V-"), 1e-7m, 3e-7m, 1e-7m)),
+            transient);
+        Assert.Equal([new Channel("VOUT")], design.Bench.TransientChannels!.Value);
+        Assert.Equal(new PulseCondition(0.005, null), design.LimitSets["BC546B"].Limits[1].Pulse);
+    }
+
     [Theory]
     [InlineData("isolation", "20")]
     [InlineData("wires", null)]
@@ -156,11 +181,13 @@ public sealed class StoredDesignTests
         Assert.Equal("Start Middle End", NamesOf<TextAnchor>());
         Assert.Equal("Name Flag Ground Power Terminal", NamesOf<LabelStyle>());
         Assert.Equal("Npn Pnp Diode", NamesOf<ModelKind>());
-        Assert.Equal("Voltage Supply Current Resistance Trimmer Temperature Capacitance", NamesOf<SweepKind>());
+        Assert.Equal("Voltage Supply Current Resistance Trimmer Temperature Capacitance Inductance SignalVoltage SignalCurrent SignalFrequency SignalEdge SignalWidth SignalDelay", NamesOf<SweepKind>());
         Assert.Equal("Voltage Current", NamesOf<ExcitationKind>());
         Assert.Equal("Gain Magnitude Phase UnwrappedPhase GroupDelay", NamesOf<AcQuantity>());
+        Assert.Equal("Rest FirstLevel", NamesOf<StartPoint>());
+        Assert.Equal("Trapezoidal Gear", NamesOf<IntegrationMethod>());
         Assert.Equal(
-            "CollectorEmitterVoltage CollectorBaseVoltage EmitterBaseVoltage CollectorCurrent BaseCurrent ReverseVoltage ForwardCurrent Voltage WiperCurrent Power",
+            "CollectorEmitterVoltage CollectorBaseVoltage EmitterBaseVoltage CollectorCurrent BaseCurrent ReverseVoltage ForwardCurrent Voltage WiperCurrent Power PeakCollectorCurrent PeakBaseCurrent PeakForwardCurrent",
             NamesOf<LimitKind>());
         Assert.Equal("Ambient Case", NamesOf<ThermalReference>());
         Assert.Equal([0, 90, 180, 270], Enum.GetValues<Turn>().Select(turn => (int)turn));

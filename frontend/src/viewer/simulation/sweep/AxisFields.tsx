@@ -36,6 +36,13 @@ const groups: Record<SweepAxis["kind"], string> = {
   current: "Current sources",
   resistance: "Resistors",
   capacitance: "Capacitors",
+  inductance: "Inductors",
+  signalVoltage: "Signals",
+  signalCurrent: "Signals",
+  signalFrequency: "Signals",
+  signalEdge: "Signals",
+  signalWidth: "Signals",
+  signalDelay: "Signals",
 }
 
 /** Which parameter changes, and over which values. */

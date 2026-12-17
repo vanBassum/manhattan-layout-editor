@@ -5790,7 +5790,10 @@
           "forwardCurrent",
           "voltage",
           "wiperCurrent",
-          "power"
+          "power",
+          "peakCollectorCurrent",
+          "peakBaseCurrent",
+          "peakForwardCurrent"
         ]
       },
       "LimitOutcome": {
@@ -7135,7 +7138,14 @@
           "resistance",
           "trimmer",
           "temperature",
-          "capacitance"
+          "capacitance",
+          "inductance",
+          "signalVoltage",
+          "signalCurrent",
+          "signalFrequency",
+          "signalEdge",
+          "signalWidth",
+          "signalDelay"
         ]
       },
       "SweepLimits": {

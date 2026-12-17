@@ -61,6 +61,42 @@ public sealed partial record Design
     /// <inheritdoc cref="SetChannels"/>
     public Design SetAcChannels(IReadOnlyCollection<AcChannel>? channels) => this with { Bench = Bench.WithAcChannels(channels) };
 
+    /// <param name="transient">Null takes it away.</param>
+    public Design SetTransient(TransientSetup? transient)
+    {
+        var changed = this with { Bench = Bench.WithTransient(transient) };
+        transient?.Check(changed);
+        return changed;
+    }
+
+    /// <inheritdoc cref="SetChannels"/>
+    public Design SetTransientChannels(IReadOnlyCollection<Channel>? channels) =>
+        this with { Bench = Bench.WithTransientChannels(channels) };
+
+    /// <summary>Gives one thing of a signal another value, for a sweep.</summary>
+    internal Design SetSignal(SweepParameter parameter, double value)
+    {
+        ExcitationKind? kind = parameter.Kind switch
+        {
+            SweepKind.SignalVoltage => ExcitationKind.Voltage,
+            SweepKind.SignalCurrent => ExcitationKind.Current,
+            _ => null,
+        };
+        var signals = Bench.Transient?.Signals ?? [];
+        if (signals.FirstOrDefault(signal => signal.Subject == parameter.Subject && signal.Kind == (kind ?? signal.Kind)) is not { Waveform: { } waveform } signal)
+        {
+            throw new DomainException($"There is no signal on {parameter.Subject} to change.");
+        }
+
+        var changed = waveform.With(parameter.Kind, value)
+            ?? throw new DomainException($"The signal on {parameter.Subject} has nothing for \"{parameter.Name}\" to change.");
+        changed.Check(signal.Subject);
+        return this with
+        {
+            Bench = Bench.WithTransient(Bench.Transient! with { Signals = signals.Replace(signal, signal with { Waveform = changed }) }),
+        };
+    }
+
     private bool IsTrimmer(string reference) =>
         Parts.TryGetValue(reference, out var part) && part.Definition.Behavior == Behavior.Trimmer;
 }

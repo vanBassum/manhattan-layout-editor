@@ -82,9 +82,10 @@ public sealed record Sweep(SweepAxis X, SweepAxis? Traces, bool IsEnabled = true
         }
 
         Traces?.Check(design);
-        if (new[] { X, Traces }.FirstOrDefault(axis => axis?.Parameter.Kind == SweepKind.Capacitance) is { } capacitance)
+        if (new[] { X, Traces }.FirstOrDefault(axis => axis?.Parameter.DoesNothingAtRest == true) is { } idle)
         {
-            throw new DomainException($"{capacitance.Parameter.Name} does nothing in a circuit at rest. Change it in the frequency response.");
+            throw new DomainException(
+                $"{idle.Parameter.Name} does nothing in a circuit at rest. Change it in the {(idle.Parameter.IsOfSignal ? "transient analysis" : "frequency response")}.");
         }
 
         if (Traces is not null && Traces.Parameter.Overlaps(X.Parameter))

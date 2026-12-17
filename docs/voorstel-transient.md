@@ -1,8 +1,8 @@
 # Voorstel: Transient-analyse
 
-Het vierde meetinstrument laat zien hoe spanningen en stromen in de tijd verlopen, met een signaal op de ingang. Dit voorstel beschrijft de meting, wat we hergebruiken, wat erbij moet, en waar jouw keuze nodig is.
+Het vierde meetinstrument laat zien hoe spanningen en stromen in de tijd verlopen, met een signaal op de ingang. Dit voorstel beschrijft de meting, wat we hergebruiken, wat erbij moet, en welke keuzes daarbij gemaakt zijn.
 
-**Status:** voorstel van 17 december 2026. Er is nog niets gebouwd. Zes keuzes staan [onderaan](#jouw-keuzes).
+**Status:** goedgekeurd op 17 december 2026, met de aanscherpingen [onderaan](#besloten). In aanbouw op de branch `transient`.
 
 ## Het voorstel in het kort
 
@@ -217,7 +217,7 @@ flowchart LR
 |---|---|---|---|
 | Spanning | Het hele venster eronder | Op één moment erboven | – |
 | Continue stroom | Het hele venster eronder | Het gemiddelde erboven | Alleen pieken erboven |
-| Piekstroom, nieuw | Het hele venster eronder | Op één moment erboven | De datasheet noemt een pulsduur die we niet controleren |
+| Piekstroom, nieuw | Pulsen binnen de voorwaarden, en eronder | Pulsen binnen de voorwaarden, en erboven | De pulsduur of duty cycle is niet bekend, of valt buiten de voorwaarden |
 | Vermogen | Het hele venster eronder | Het gemiddelde erboven | Alleen pieken erboven |
 
 - **Een gemiddelde telt alleen over hele perioden**, en alleen als de laatste twee perioden gelijk zijn. Over 1,25 periode geeft Q2 1,70 W en Q5 1,14 W; over een hele periode allebei circa 1,42 W.
@@ -320,11 +320,18 @@ De instrumenten die je noemt, bouwen we nu niet. Ze hebben dit nodig, en dat is 
 | Vermogen en rendement | Het gemiddelde over hele perioden |
 | Oscillatieonderzoek | De vergelijking tussen twee stapgroottes |
 
-## Jouw keuzes
+## Besloten
 
-1. **Begint een meting vanuit rust?** Mijn advies: ja, met `First level` als andere keuze onder Signal. Dat tweede is handig voor een schakeling zonder condensator in het signaal.
-2. **De nauwkeurigheidscontrole standaard aan?** Mijn advies: ja. Een meting duurt dan ongeveer drie keer zo lang; kandidaat P blijft onder een halve seconde.
-3. **Meerdere signalen tegelijk, meteen vanaf het begin?** Mijn advies: ja. De engine kan het al, en later toevoegen verandert de opslag opnieuw.
-4. **Een afgebroken meting helemaal niet tonen?** Mijn advies: ja, net als bij AC. Alleen het tijdstip en het net. Een halve curve is bruikbaar bij het zoeken, maar ook makkelijk verkeerd te lezen.
-5. **Bij inzoomen en bij een tijdstip opnieuw meten, in plaats van resultaten op de server bewaren?** Mijn advies: ja. Het antwoord is bit voor bit gelijk, en duurt meestal minder dan een seconde. Wordt het bij grote metingen te traag, dan komt er een tijdelijke cache bij.
-6. **Piekstroom als nieuwe limiet, in fase 9?** Mijn advies: ja. De BD139 mag 1,5 A continu en 3 A piek hebben, en zonder dat onderscheid is elke piek erboven onbekend.
+| | Keuze |
+|---|---|
+| 1 | **Een meting begint vanuit rust.** `First level` is de andere keuze onder Signal. |
+| 2 | **De nauwkeurigheidscontrole staat standaard aan** en kan uit. Staat ze uit, dan is dat duidelijk te zien. Ze geeft een indicatie van de fout, geen garantie. |
+| 3 | **Meerdere signalen tegelijk**, vanaf het begin. |
+| 4 | **Van een afgebroken meting is geen curve te zien**, alleen het tijdstip en het net. |
+| 5 | **Opnieuw meten in plaats van bewaren op de server.** Bij inzoomen alleen als de punten die er al zijn niet genoeg zijn. |
+| 6 | **Piekstroom is een eigen limiet**, die alleen geldt binnen de voorwaarden van de datasheet. Is de pulsduur of de duty cycle niet bekend, dan blijft het oordeel onbekend. |
+
+Verder:
+
+- **De UI blijft compact** en gebruikt de grafiekcomponenten die er al zijn.
+- **Waarden hebben drie significante cijfers** met een SI-prefix. Bij hover en cursors zijn het er vijf. De berekening houdt alle cijfers.

@@ -20,7 +20,7 @@ namespace Manhattan.Infrastructure.Projects;
 /// <param name="Bench">Null in format 1, which also does not say what a component does. Format 2 has no sweep in it, and
 /// format 3 has the channels in the sweep.</param>
 /// <param name="Limits">Null before format 5.</param>
-/// <remarks>From format 7 the bench has an analysis of small signals.</remarks>
+/// <remarks>From format 7 the bench has an analysis of small signals. From format 8 it has one over the time, and a limit can have a pulse.</remarks>
 internal sealed record StoredDesign(
     int Format,
     ImmutableArray<ComponentDefinition> Library,
@@ -34,6 +34,9 @@ internal sealed record StoredDesign(
 {
     private const int CurrentFormat = 7;
 
+    /// <summary>It can be read, and is not written yet: so there is a version to go back to once it is.</summary>
+    private const int NextFormat = 8;
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         AllowOutOfOrderMetadataProperties = true, // jsonb keeps its keys in its own order
@@ -45,7 +48,7 @@ internal sealed record StoredDesign(
             new NumbersConverter<GridPoint>(2, n => new((int)n[0], (int)n[1]), p => [p.X, p.Y]),
             new NumbersConverter<Rect>(4, n => new(n[0], n[1], n[2], n[3]), r => [r.X, r.Y, r.Width, r.Height]),
         },
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { NameSymbolGraphics } },
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { NameSymbolGraphics, NameWaveforms } },
     };
 
     public static string Write(Design design) => JsonSerializer.Serialize(From(design), Json);
@@ -55,7 +58,7 @@ internal sealed record StoredDesign(
         try
         {
             var stored = JsonSerializer.Deserialize<StoredDesign>(json, Json)!;
-            return stored.Format is 1 or 2 or 3 or 4 or 5 or 6 or CurrentFormat
+            return stored.Format is 1 or 2 or 3 or 4 or 5 or 6 or CurrentFormat or NextFormat
                 ? stored.ToDesign()
                 : throw new NotSupportedException($"This design was stored in format {stored.Format}, which this version cannot read.");
         }
@@ -124,6 +127,36 @@ internal sealed record StoredDesign(
                     new(typeof(SymbolRect), "rect"),
                     new(typeof(SymbolCircle), "circle"),
                     new(typeof(SymbolText), "text"),
+                },
+            };
+        }
+    }
+
+    /// <summary>Says which kind of signal it is, and leaves out what follows from the rest.</summary>
+    private static void NameWaveforms(JsonTypeInfo type)
+    {
+        if (!type.Type.IsAssignableTo(typeof(Waveform)))
+        {
+            return;
+        }
+
+        foreach (var derived in type.Properties.Where(property => property.Set is null).ToList())
+        {
+            type.Properties.Remove(derived);
+        }
+
+        if (type.Type == typeof(Waveform))
+        {
+            type.PolymorphismOptions = new()
+            {
+                TypeDiscriminatorPropertyName = "type",
+                DerivedTypes =
+                {
+                    new(typeof(SineWave), "sine"),
+                    new(typeof(PulseWave), "pulse"),
+                    new(typeof(SquareWave), "square"),
+                    new(typeof(TriangleWave), "triangle"),
+                    new(typeof(StepWave), "step"),
                 },
             };
         }
@@ -208,7 +241,9 @@ internal sealed record StoredBench(
     StoredSweep? Sweep = null,
     ImmutableArray<Channel>? Channels = null,
     StoredAc? Ac = null,
-    ImmutableArray<AcChannel>? AcChannels = null)
+    ImmutableArray<AcChannel>? AcChannels = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] StoredTransient? Transient = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<Channel>? TransientChannels = null)
 {
     public static StoredBench From(Bench bench) => new(
         bench.Sources,
@@ -226,7 +261,8 @@ internal sealed record StoredBench(
         bench = Sources.Aggregate(bench, (bench, source) => bench.WithSource(source.Key, source.Value));
         bench = Trimmers.Aggregate(bench, (bench, trimmer) => bench.WithTrimmer(trimmer.Key, trimmer.Value))
             .WithSweep(Sweep?.ToSweep()).WithChannels(Channels ?? Sweep?.Channels)
-            .WithAc(Ac?.ToAc()).WithAcChannels(AcChannels);
+            .WithAc(Ac?.ToAc()).WithAcChannels(AcChannels)
+            .WithTransient(Transient?.ToTransient()).WithTransientChannels(TransientChannels);
         return Models.Aggregate(bench, (bench, model) => bench.WithModel(model.Key, model.Value.ToModel()));
     }
 }
@@ -260,6 +296,20 @@ internal sealed record StoredAc(StoredFrequencies Frequencies, Excitation? Excit
     public AcSetup ToAc() => new(Frequencies.ToRange(), Excitation, Traces?.ToAxis(), HasTraces);
 }
 
+internal sealed record StoredTransient(
+    ImmutableArray<Signal> Signals,
+    double Start,
+    double? Stop,
+    double? MaxStep,
+    StartPoint From,
+    IntegrationMethod Method,
+    bool IsVerified,
+    StoredAxis? Traces,
+    bool HasTraces)
+{
+    public TransientSetup ToTransient() => new(Signals, Start, Stop, MaxStep, From, Method, IsVerified, Traces?.ToAxis(), HasTraces);
+}
+
 internal sealed record StoredFrequencies(double Lowest, double Highest, int Points, bool IsLogarithmic)
 {
     public static StoredFrequencies From(FrequencyRange range) => new(range.From, range.To, range.Points, range.IsLogarithmic);
@@ -288,9 +338,11 @@ internal sealed record StoredLimitSet(
 
 internal sealed record StoredLimitSource(string Title, string? Url);
 
-internal sealed record StoredLimit(LimitKind Kind, double Max, PowerCondition? At, string? Condition, int? Page)
+internal sealed record StoredLimit(
+    LimitKind Kind, double Max, PowerCondition? At, string? Condition, int? Page,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PulseCondition? Pulse = null)
 {
-    public static StoredLimit From(Limit limit) => new(limit.Kind, limit.Max, limit.At, limit.Condition, limit.Page);
+    public static StoredLimit From(Limit limit) => new(limit.Kind, limit.Max, limit.At, limit.Condition, limit.Page, limit.Pulse);
 
-    public Limit ToLimit() => new(Kind, Max, At, Condition, Page);
+    public Limit ToLimit() => new(Kind, Max, At, Condition, Page, Pulse);
 }

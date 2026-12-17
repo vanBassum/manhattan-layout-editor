@@ -44,6 +44,12 @@ public sealed record Bench
     /// <summary>What to look at in a graph over the frequency. Null when nobody chose.</summary>
     public ImmutableArray<AcChannel>? AcChannels { get; private init; }
 
+    /// <summary>How the circuit is measured over the time. Null when nobody set it.</summary>
+    public TransientSetup? Transient { get; private init; }
+
+    /// <summary>What to look at in a graph over the time. Null when nobody chose.</summary>
+    public ImmutableArray<Channel>? TransientChannels { get; private init; }
+
     private Bench()
     {
     }
@@ -88,11 +94,20 @@ public sealed record Bench
 
     public Bench WithAc(AcSetup? ac) => this with { Ac = ac };
 
+    public Bench WithTransient(TransientSetup? transient) => this with { Transient = transient };
+
     /// <param name="channels">Null when nobody chose.</param>
     public Bench WithChannels(IReadOnlyCollection<Channel>? channels)
     {
         RequireReadings(channels?.Select(channel => channel.Reading).ToList() ?? []);
         return this with { Channels = channels is null ? null : [.. channels] };
+    }
+
+    /// <inheritdoc cref="WithChannels"/>
+    public Bench WithTransientChannels(IReadOnlyCollection<Channel>? channels)
+    {
+        RequireReadings(channels?.Select(channel => channel.Reading).ToList() ?? []);
+        return this with { TransientChannels = channels is null ? null : [.. channels] };
     }
 
     /// <param name="channels">Null when nobody chose.</param>
@@ -129,6 +144,10 @@ public sealed record Bench
         Channels = Channels is { } channels ? [.. channels.Select(channel => channel.RenamePart(reference, newReference))] : null,
         Ac = Ac?.RenamePart(reference, newReference),
         AcChannels = AcChannels is { } acChannels ? [.. acChannels.Select(channel => channel.RenamePart(reference, newReference))] : null,
+        Transient = Transient?.RenamePart(reference, newReference),
+        TransientChannels = TransientChannels is { } transientChannels
+            ? [.. transientChannels.Select(channel => channel.RenamePart(reference, newReference))]
+            : null,
     };
 
     internal Bench WhereTrimmers(Func<string, bool> keep) => Trimmers.Keys.All(keep)

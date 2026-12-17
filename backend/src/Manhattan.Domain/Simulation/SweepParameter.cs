@@ -25,6 +25,21 @@ public enum SweepKind
 
     /// <summary>The value of a capacitor. It only does something for an analysis in which voltages change.</summary>
     Capacitance,
+
+    /// <summary>The value of an inductor. Like a capacitor, it does nothing at rest.</summary>
+    Inductance,
+
+    /// <summary>The amplitude of the signal on a net: half of what is between its levels, around the same middle. Of a step it is how far it goes.</summary>
+    SignalVoltage,
+
+    /// <summary>The same for the signal of a current source.</summary>
+    SignalCurrent,
+    SignalFrequency,
+
+    /// <summary>How long every edge of a signal takes.</summary>
+    SignalEdge,
+    SignalWidth,
+    SignalDelay,
 }
 
 /// <param name="Subject">The net or the part. Null for the temperature.</param>
@@ -35,18 +50,33 @@ public sealed record SweepParameter(SweepKind Kind, string? Subject = null, stri
     {
         SweepKind.Temperature => "Temperature",
         SweepKind.Supply => $"{Subject} and {Opposite}",
+        SweepKind.SignalVoltage or SweepKind.SignalCurrent => $"{Subject} amplitude",
+        SweepKind.SignalFrequency => $"{Subject} frequency",
+        SweepKind.SignalEdge => $"{Subject} edge time",
+        SweepKind.SignalWidth => $"{Subject} width",
+        SweepKind.SignalDelay => $"{Subject} delay",
         _ => Subject ?? "",
     };
 
     public string Unit => Kind switch
     {
-        SweepKind.Voltage or SweepKind.Supply => "V",
-        SweepKind.Current => "A",
+        SweepKind.Voltage or SweepKind.Supply or SweepKind.SignalVoltage => "V",
+        SweepKind.Current or SweepKind.SignalCurrent => "A",
         SweepKind.Resistance => "Ω",
         SweepKind.Trimmer => "%",
         SweepKind.Capacitance => "F",
+        SweepKind.Inductance => "H",
+        SweepKind.SignalFrequency => "Hz",
+        SweepKind.SignalEdge or SweepKind.SignalWidth or SweepKind.SignalDelay => "s",
         _ => "°C",
     };
+
+    /// <summary>Whether it changes a signal of a measurement over the time, and nothing of the circuit itself.</summary>
+    public bool IsOfSignal => Kind is SweepKind.SignalVoltage or SweepKind.SignalCurrent or SweepKind.SignalFrequency
+        or SweepKind.SignalEdge or SweepKind.SignalWidth or SweepKind.SignalDelay;
+
+    /// <summary>Whether it only does something while voltages change.</summary>
+    internal bool DoesNothingAtRest => IsOfSignal || Kind is SweepKind.Capacitance or SweepKind.Inductance;
 
     /// <summary>The design with this value. It is refused like any other change that is not possible.</summary>
     public Design Set(Design design, decimal value)
@@ -68,6 +98,10 @@ public sealed record SweepParameter(SweepKind Kind, string? Subject = null, stri
                 return SetValue(design, value, Behavior.CurrentSource, "current source");
             case SweepKind.Capacitance:
                 return SetValue(design, value, Behavior.Capacitor, "capacitor");
+            case SweepKind.Inductance:
+                return SetValue(design, value, Behavior.Inductor, "inductor");
+            case var _ when IsOfSignal:
+                return design.SetSignal(this, number);
             default:
                 throw new DomainException($"There is no sweep of {Kind}.");
         }
@@ -78,7 +112,7 @@ public sealed record SweepParameter(SweepKind Kind, string? Subject = null, stri
         Kind == SweepKind.Temperature ? other.Kind == SweepKind.Temperature : Subjects.Intersect(other.Subjects).Any();
 
     internal SweepParameter RenamePart(string reference, string newReference) =>
-        Kind is SweepKind.Trimmer or SweepKind.Resistance or SweepKind.Current or SweepKind.Capacitance && Subject == reference
+        Kind is SweepKind.Trimmer or SweepKind.Resistance or SweepKind.Current or SweepKind.Capacitance or SweepKind.Inductance && Subject == reference
             ? this with { Subject = newReference }
             : this;
 
