@@ -23,6 +23,9 @@ public abstract record Waveform
     /// <summary>How long a source takes to go to the first level when it starts from rest, in s.</summary>
     public abstract double StartEdge { get; }
 
+    /// <summary>How far it goes between its lowest and its highest.</summary>
+    public abstract double Reach { get; }
+
     public abstract double At(double seconds);
 
     /// <summary>What a sweep can change of it, as it is now. Null when it has no such thing.</summary>
@@ -75,6 +78,8 @@ public sealed record SineWave(double Offset, double Amplitude, double Hertz, dou
 
     public override double StartEdge => TransientSetup.StartEdgeOf(1 / Hertz);
 
+    public override double Reach => 2 * Amplitude;
+
     public override double At(double seconds) =>
         Offset + (Amplitude * Math.Sin((2 * Math.PI * Hertz * Math.Max(0, seconds - Delay)) + Radians));
 
@@ -117,6 +122,8 @@ public abstract record EdgedWave : Waveform
     public override double First => Shape.From;
 
     public override double? Cycle => double.IsFinite(Shape.Period) ? Shape.Period : null;
+
+    public override double Reach => Math.Abs(Shape.To - Shape.From);
 
     public override double At(double seconds) => Shape.At(seconds);
 }

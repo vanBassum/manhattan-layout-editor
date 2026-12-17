@@ -7,22 +7,23 @@ namespace Manhattan.Application.Simulation;
 public sealed record AvailableReading(ReadingGroup Group, string Name, string Label, string Unit)
 {
     /// <summary>The same as what is measured has, so it is measured of a circuit without any voltage or current.</summary>
-    internal static IReadOnlyList<AvailableReading> Of(Circuit circuit)
-    {
-        var nothing = new Solution(
-            "",
-            circuit.Nets.Append(Circuit.Ground).ToDictionary(net => net, _ => 0.0),
-            circuit.Sources.ToDictionary(source => source.Net, _ => 0.0),
-            circuit.Elements.OfType<Diode>().ToDictionary(diode => diode.Name, _ => 0.0),
-            circuit.Elements.OfType<Transistor>().ToDictionary(transistor => transistor.Name, _ => new TransistorAmps(0, 0, 0)),
-            circuit.Elements.OfType<Inductor>().ToDictionary(inductor => inductor.Name, _ => 0.0));
-        return
-        [
-            .. from thing in MeasuredThing.Of(OperatingPointReadings.Of(circuit, nothing))
-               from reading in thing.Readings
-               select new AvailableReading(thing.Group, reading.Name, reading.Label, reading.Unit),
-        ];
-    }
+    internal static IReadOnlyList<AvailableReading> Of(Circuit circuit) =>
+        Of(MeasuredThing.Of(OperatingPointReadings.Of(circuit, Nothing(circuit))));
+
+    internal static IReadOnlyList<AvailableReading> Of(IEnumerable<MeasuredThing> things) =>
+    [
+        .. from thing in things
+           from reading in thing.Readings
+           select new AvailableReading(thing.Group, reading.Name, reading.Label, reading.Unit),
+    ];
+
+    internal static Solution Nothing(Circuit circuit) => new(
+        "",
+        circuit.Nets.Append(Circuit.Ground).ToDictionary(net => net, _ => 0.0),
+        circuit.Sources.ToDictionary(source => source.Net, _ => 0.0),
+        circuit.Elements.OfType<Diode>().ToDictionary(diode => diode.Name, _ => 0.0),
+        circuit.Elements.OfType<Transistor>().ToDictionary(transistor => transistor.Name, _ => new TransistorAmps(0, 0, 0)),
+        circuit.Elements.OfType<Inductor>().ToDictionary(inductor => inductor.Name, _ => 0.0));
 
     /// <summary>Everything is found by the name of its reading. A net and a part with the same name can both have a current.</summary>
     internal static string? NameProblemIn(IReadOnlyList<AvailableReading> readings) =>

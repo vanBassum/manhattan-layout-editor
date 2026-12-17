@@ -37,7 +37,7 @@ internal static class AcCurrents
                 continue;
             }
 
-            var (from, to) = EndsOf(element);
+            var (from, to) = PinCurrents.EndsOf(element);
             var through = Through(element, excitation, waves)[k];
             Add(from, through);
             Add(to, -through);
@@ -45,19 +45,6 @@ internal static class AcCurrents
 
         return into;
     }
-
-    /// <summary>The terminals between which the current of an element counts. Not for a transistor, that has three.</summary>
-    public static (Terminal From, Terminal To) EndsOf(CircuitElement element) => element switch
-    {
-        Resistor resistor => (resistor.From, resistor.To),
-        Capacitor capacitor => (capacitor.From, capacitor.To),
-        Inductor inductor => (inductor.From, inductor.To),
-        CurrentSource source => (source.From, source.To),
-        Diode diode => (diode.Anode, diode.Cathode),
-
-        // Left out it would also be left out of the balance, and then nobody would notice.
-        _ => throw new ArgumentOutOfRangeException(nameof(element), $"It is not known between what {element.Name} is."),
-    };
 
     /// <summary>The voltage between two terminals at every frequency.</summary>
     public static Complex[] Between(Terminal from, Terminal to, AcWaves waves) =>

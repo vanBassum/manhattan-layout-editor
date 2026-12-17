@@ -5,7 +5,8 @@ namespace Manhattan.Application.Simulation;
 /// <param name="Part">The reference of the part; null for a net.</param>
 public sealed record MeasuredThing(ReadingGroup Group, string Name, string? Part, string? Net, IReadOnlyList<NamedReading> Readings)
 {
-    internal static IReadOnlyList<MeasuredThing> Of(OperatingPointReadings readings) =>
+    /// <param name="isOverTime">At a moment between others. Then a capacitor has a current, and what stores energy takes power.</param>
+    internal static IReadOnlyList<MeasuredThing> Of(OperatingPointReadings readings, bool isOverTime = false) =>
     [
         .. readings.Sources.Select(source => OfNet(ReadingGroup.Sources, source.Net, Current(source.Net, source.Amps), Power(source.Net, source.Watts))),
         .. readings.Transistors.Select(transistor => OfPart(
@@ -26,12 +27,21 @@ public sealed record MeasuredThing(ReadingGroup Group, string Name, string? Part
             ReadingGroup.Resistors,
             resistor.Name,
             Voltage(resistor.Name, resistor.Volts), Current(resistor.Name, resistor.Amps), Power(resistor.Name, resistor.Watts))),
-        .. readings.Capacitors.Select(capacitor =>
-            OfPart(ReadingGroup.Capacitors, capacitor.Reference, Voltage(capacitor.Reference, capacitor.Volts))),
+        .. readings.Capacitors.Select(capacitor => OfPart(
+            ReadingGroup.Capacitors,
+            capacitor.Reference,
+            [
+                Voltage(capacitor.Reference, capacitor.Volts),
+                .. capacitor.Amps is { } amps ? new[] { Current(capacitor.Reference, amps), Power(capacitor.Reference, capacitor.Volts * amps) } : [],
+            ])),
         .. readings.Inductors.Select(inductor => OfPart(
             ReadingGroup.Inductors,
             inductor.Reference,
-            Voltage(inductor.Reference, inductor.Volts), Current(inductor.Reference, inductor.Amps))),
+            [
+                Voltage(inductor.Reference, inductor.Volts),
+                Current(inductor.Reference, inductor.Amps),
+                .. isOverTime ? new[] { Power(inductor.Reference, inductor.Volts * inductor.Amps) } : [],
+            ])),
         .. readings.CurrentSources.Select(source => OfPart(
             ReadingGroup.CurrentSources,
             source.Reference,
@@ -51,7 +61,7 @@ public sealed record MeasuredThing(ReadingGroup Group, string Name, string? Part
 
     private static NamedReading Current(string of, double amps) => new($"I({of})", "Current", amps, "A");
 
-    private static NamedReading Power(string of, double watts) => new($"P({of})", "Power", watts, "W");
+    private static NamedReading Power(string of, double watts) => new($"P({of})", "Power", OperatingPointReadings.Short(watts), "W");
 }
 
 public enum ReadingGroup

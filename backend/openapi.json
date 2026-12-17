@@ -2829,6 +2829,14 @@
             "type": "number",
             "description": "From its first pin to its second.",
             "format": "double"
+          },
+          "amps": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "From its first pin to its second. Null at rest: nothing flows through it then.",
+            "format": "double"
           }
         },
         "additionalProperties": false

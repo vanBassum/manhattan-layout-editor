@@ -15,6 +15,9 @@ internal sealed partial class NgspiceEngine(IConfiguration configuration, ILogge
 {
     private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(10);
 
+    /// <summary>As long as there can be for all traces together, so that the largest one that is allowed can be done.</summary>
+    private static readonly TimeSpan TransientTimeLimit = TimeSpan.FromSeconds(60);
+
     private readonly SemaphoreSlim _places = new(2);
 
     /// <summary>More than one word where it runs in a container, as in development.</summary>
@@ -63,24 +66,82 @@ internal sealed partial class NgspiceEngine(IConfiguration configuration, ILogge
         return answers;
     }
 
+    public async Task<IReadOnlyList<TransientAnswer>> SolveTransientAsync(
+        IReadOnlyList<DrivenCircuit> circuits, TransientRequest request, CancellationToken cancellationToken)
+    {
+        var netlist = new TransientNetlist(circuits, request);
+        var solutions = new TransientSolution?[circuits.Count];
+        var output = await RunInPlaceAsync(netlist.Text, TransientTimeLimit, ReadAsync, cancellationToken);
+        if (circuits.Count == 1)
+        {
+            return [solutions[0] is { } solution ? new(solution) : new(null, WhyNotSolved(output, "course over the time", TransientTimeLimit))];
+        }
+
+        var answers = new List<TransientAnswer>();
+        foreach (var (circuit, solution) in circuits.Zip(solutions))
+        {
+            answers.Add(solution is null ? (await SolveTransientAsync([circuit], request, cancellationToken))[0] : new(solution));
+        }
+
+        return answers;
+
+        async Task<string> ReadAsync(Stream stream, Task<string> messages, CancellationToken token)
+        {
+            var plots = new BinaryPlots(stream);
+            await foreach (var plot in plots.ReadAllAsync(token))
+            {
+                if (netlist.SolutionOf(plot) is { } solved)
+                {
+                    solutions[solved.Circuit] = solved.Solution;
+                }
+            }
+
+            // What it has to say comes apart from the results, and in the same order.
+            var text = $"{await messages}\n{plots.Rest}";
+            var (simulator, troubles) = (CircuitText.SimulatorIn(text), new Queue<string?>(netlist.TroublesIn(text)));
+            for (var k = 0; k < solutions.Length; k++)
+            {
+                if (solutions[k] is { } solution)
+                {
+                    var hasTrouble = !request.EndsAt(solution.Seconds is [.., var last] ? last : 0) && troubles.Count > 0;
+                    solutions[k] = solution with { Simulator = simulator, Trouble = hasTrouble ? troubles.Dequeue() : null };
+                }
+            }
+
+            return text;
+        }
+    }
+
     /// <param name="output">Null when it took too long.</param>
-    private string WhyNotSolved(string? output, string what)
+    private string WhyNotSolved(string? output, string what, TimeSpan? limit = null)
     {
         if (output is null)
         {
-            return $"The simulator found no {what} within {TimeLimit.TotalSeconds} seconds.";
+            return $"The simulator found no {what} within {(limit ?? TimeLimit).TotalSeconds} seconds.";
         }
 
         LogNotSolved(output);
         return $"The simulator found no {what} for this circuit.";
     }
 
-    private async Task<string?> RunInPlaceAsync(string netlist, CancellationToken cancellationToken)
+    private Task<string?> RunInPlaceAsync(string netlist, CancellationToken cancellationToken) =>
+        RunInPlaceAsync(netlist, TimeLimit, ReadTextAsync, cancellationToken);
+
+    /// <summary>The messages first: the result is what comes after the last of them.</summary>
+    private static async Task<string> ReadTextAsync(Stream output, Task<string> messages, CancellationToken cancellationToken)
+    {
+        using var reader = new StreamReader(output);
+        var text = await reader.ReadToEndAsync(cancellationToken);
+        return $"{await messages}\n{text}";
+    }
+
+    private async Task<string?> RunInPlaceAsync(
+        string netlist, TimeSpan timeLimit, Func<Stream, Task<string>, CancellationToken, Task<string>> read, CancellationToken cancellationToken)
     {
         await _places.WaitAsync(cancellationToken);
         try
         {
-            return await RunAsync(netlist, cancellationToken);
+            return await RunAsync(netlist, timeLimit, read, cancellationToken);
         }
         finally
         {
@@ -88,22 +149,21 @@ internal sealed partial class NgspiceEngine(IConfiguration configuration, ILogge
         }
     }
 
-    /// <returns>Null when it took too long.</returns>
-    private async Task<string?> RunAsync(string netlist, CancellationToken cancellationToken)
+    /// <param name="read">Reads the results while they come, and the messages next to them.</param>
+    /// <returns>What it said. Null when it took too long.</returns>
+    private async Task<string?> RunAsync(
+        string netlist, TimeSpan timeLimit, Func<Stream, Task<string>, CancellationToken, Task<string>> read, CancellationToken cancellationToken)
     {
         using var process = new Process { StartInfo = Command() };
         process.Start();
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limit.CancelAfter(TimeLimit);
+        limit.CancelAfter(timeLimit);
         try
         {
-            var output = process.StandardOutput.ReadToEndAsync(limit.Token);
-            var messages = process.StandardError.ReadToEndAsync(limit.Token);
+            var output = read(process.StandardOutput.BaseStream, process.StandardError.ReadToEndAsync(limit.Token), limit.Token);
             await WriteAsync(process.StandardInput, netlist, limit.Token);
             await process.WaitForExitAsync(limit.Token);
-
-            // The messages first: the result is what comes after the last of them.
-            return $"{await messages}\n{await output}";
+            return await output;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

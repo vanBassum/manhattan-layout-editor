@@ -13,4 +13,8 @@ internal abstract class FakeSimulator : ICircuitSimulator
     public virtual Task<IReadOnlyList<AcAnswer>> SolveAcAsync(
         IReadOnlyList<Circuit> circuits, Excitation excitation, FrequencyRange frequencies, Tolerances tolerances, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
+
+    public virtual Task<IReadOnlyList<TransientAnswer>> SolveTransientAsync(
+        IReadOnlyList<DrivenCircuit> circuits, TransientRequest request, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
 }

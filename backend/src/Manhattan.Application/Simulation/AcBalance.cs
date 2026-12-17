@@ -47,7 +47,7 @@ public sealed record AcBalance(string Net, double Hertz, double Rest, double All
                 continue;
             }
 
-            var (from, to) = AcCurrents.EndsOf(element);
+            var (from, to) = PinCurrents.EndsOf(element);
             var through = AcCurrents.Through(element, excitation, waves);
             nets[from.Net].Add(through, sign: 1);
             nets[to.Net].Add(through, sign: -1);

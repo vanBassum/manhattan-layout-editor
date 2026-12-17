@@ -90,6 +90,19 @@ public sealed class Circuit
         }
     }
 
+    private Circuit(Circuit other, IEnumerable<CircuitElement> elements, IEnumerable<VoltageSource> sources)
+    {
+        (_bench, _netlist, _gaps, _conducting, Nets) = (other._bench, other._netlist, other._gaps, other._conducting, other.Nets);
+        _elements = [.. elements];
+        Sources = [.. sources];
+    }
+
+    /// <summary>The same circuit with other values for its sources.</summary>
+    internal Circuit WithSources(Func<VoltageSource, double> volts, Func<CurrentSource, double> amps) => new(
+        this,
+        _elements.Select(element => element is CurrentSource source ? source with { Amps = amps(source) } : element),
+        Sources.Select(source => source with { Volts = volts(source) }));
+
     /// <summary>The net of a pin; that of a pin on no net is called after the pin.</summary>
     private string NetOf(PinId pin) => _netlist.NetOf(pin) switch
     {

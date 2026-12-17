@@ -91,7 +91,10 @@ public sealed record OperatingPointReadings(
             ],
             [
                 .. circuit.Elements.OfType<Capacitor>()
-                    .Select(capacitor => new CapacitorReading(capacitor.Name, Short(Between(capacitor.From, capacitor.To)))),
+                    .Select(capacitor => new CapacitorReading(
+                        capacitor.Name,
+                        Short(Between(capacitor.From, capacitor.To)),
+                        solution.CapacitorAmps is { } amps ? Short(amps[capacitor.Name]) : null)),
             ],
             [
                 .. circuit.Elements.OfType<Inductor>().Select(inductor => new InductorReading(
@@ -141,8 +144,11 @@ public sealed record TransistorReading(
         OperatingPointReadings.Short(amps.Base),
         OperatingPointReadings.Short(vbe),
         OperatingPointReadings.Short(vce),
-        Math.Abs(amps.Collector) < LeakageAmps || amps.Base == 0 ? null : OperatingPointReadings.Short(amps.Collector / amps.Base),
+        GainOf(amps.Collector, amps.Base) is { } gain ? OperatingPointReadings.Short(gain) : null,
         OperatingPointReadings.Short((vce * amps.Collector) + (vbe * amps.Base)));
+
+    internal static double? GainOf(double collectorAmps, double baseAmps) =>
+        Math.Abs(collectorAmps) < LeakageAmps || baseAmps == 0 ? null : collectorAmps / baseAmps;
 }
 
 public sealed record DiodeReading(
@@ -152,7 +158,9 @@ public sealed record ResistorReading(
     string Name, [property: Description("From its first pin to its second.")] double Volts, double Amps, double Watts);
 
 public sealed record CapacitorReading(
-    string Reference, [property: Description("From its first pin to its second.")] double Volts);
+    string Reference,
+    [property: Description("From its first pin to its second.")] double Volts,
+    [property: Description("From its first pin to its second. Null at rest: nothing flows through it then.")] double? Amps = null);
 
 public sealed record InductorReading(
     string Reference,

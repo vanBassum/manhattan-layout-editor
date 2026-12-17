@@ -31,7 +31,44 @@ internal sealed partial class CircuitText
     public void Line(FormattableString line) => _text.Append(line.ToString(CultureInfo.InvariantCulture)).Append('\n');
 
     /// <param name="excitation">The small signal. With one, all currents of transistors and diodes run through a meter: ngspice gives the direct current for them at any frequency.</param>
-    public void AddElements(Excitation? excitation = null)
+    public void AddElements(Excitation? excitation = null) => AddElements(
+        excitation is not null,
+        source => $"DC {Text(source.Volts)}{SignalOf(excitation, ExcitationKind.Voltage, source.Net)}",
+        source => $"DC {Text(source.Amps)}{SignalOf(excitation, ExcitationKind.Current, source.Name)}");
+
+    /// <summary>
+    /// With what the sources do over the time. One with a signal is two: the first goes from the direct value to the first
+    /// level of the signal, and the second does what the signal does from there.
+    /// </summary>
+    /// <param name="stop">How long it takes, in s.</param>
+    public void AddElements(DrivenCircuit driven, double stop)
+    {
+        AddElements(
+            hasMeters: true,
+            source => driven.SignalOf(source) is { } signal ? FirstOf(signal, source.Volts, driven.Start, stop) : $"DC {Text(source.Volts)}",
+            source => driven.SignalOf(source) is { } signal ? FirstOf(signal, source.Amps, driven.Start, stop) : $"DC {Text(source.Amps)}",
+            source => driven.SignalOf(source) is not null);
+        foreach (var (k, source) in _circuit.Sources.Index())
+        {
+            if (driven.SignalOf(source) is { } signal)
+            {
+                Line($"vw{k} w{k} 0 DC 0 {WordOf(signal)}({string.Join(' ', WaveOf(signal, stop))})");
+            }
+        }
+
+        foreach (var (k, element) in _circuit.Elements.Index())
+        {
+            if (element is CurrentSource source && driven.SignalOf(source) is { } signal)
+            {
+                Line($"iw{k} {_nodes[source.From.Net]} {_nodes[source.To.Net]} DC 0 {WordOf(signal)}({string.Join(' ', WaveOf(signal, stop))})");
+            }
+        }
+    }
+
+    /// <param name="hasMeters">Whether all currents of transistors and diodes run through a meter. What ngspice says of them by itself is only right at rest.</param>
+    /// <param name="isSplit">Whether a source is on top of another one, on the node w with its number.</param>
+    private void AddElements(
+        bool hasMeters, Func<VoltageSource, string> volts, Func<CurrentSource, string> amps, Func<VoltageSource, bool>? isSplit = null)
     {
         var models = _circuit.Elements
             .Select(element => element switch { Diode diode => diode.Model, Transistor transistor => transistor.Model, _ => null })
@@ -48,7 +85,7 @@ internal sealed partial class CircuitText
 
         foreach (var (k, source) in _circuit.Sources.Index())
         {
-            Line($"v{k} {_nodes[source.Net]} 0 DC {source.Volts:R}{SignalOf(excitation, ExcitationKind.Voltage, source.Net)}");
+            Line($"v{k} {_nodes[source.Net]} {(isSplit?.Invoke(source) == true ? $"w{k}" : "0")} {volts(source)}");
         }
 
         Line($"v{Mark} {Mark} 0 DC 0 AC 0");
@@ -66,7 +103,7 @@ internal sealed partial class CircuitText
                     Line($"l{k} {_nodes[inductor.From.Net]} {_nodes[inductor.To.Net]} {inductor.Henries:R}");
                     break;
                 case CurrentSource source:
-                    Line($"i{k} {_nodes[source.From.Net]} {_nodes[source.To.Net]} DC {source.Amps:R}{SignalOf(excitation, ExcitationKind.Current, source.Name)}");
+                    Line($"i{k} {_nodes[source.From.Net]} {_nodes[source.To.Net]} {amps(source)}");
                     break;
                 case Diode diode:
                     Line($"d{k} {Into(diode.Anode, $"vd{k}")} {_nodes[diode.Cathode.Net]} {models[diode.Model]}");
@@ -75,14 +112,14 @@ internal sealed partial class CircuitText
                     Line($"q{k} {Into(transistor.Collector, $"vc{k}")} {Into(transistor.Base, $"vb{k}")} {Into(transistor.Emitter, $"ve{k}")} {models[transistor.Model]}");
                     break;
                 default:
-                    throw new ArgumentOutOfRangeException(nameof(excitation), $"It is not known how to write {element.Name} for ngspice.");
+                    throw new InvalidOperationException($"It is not known how to write {element.Name} for ngspice.");
             }
         }
 
         // The node to connect to: the net itself, or what is behind a meter in it.
         string Into(Terminal terminal, string meter)
         {
-            if (excitation is null)
+            if (!hasMeters)
             {
                 return _nodes[terminal.Net];
             }
@@ -91,6 +128,39 @@ internal sealed partial class CircuitText
             return $"x{meter}";
         }
     }
+
+    /// <summary>From the direct value to the first level, in the time of an edge. It stays there: the pulse takes longer than the measurement.</summary>
+    private static string FirstOf(Signal signal, double rest, StartPoint start, double stop) =>
+        $"DC {Text(signal.ValueAt(0, rest, start))} PULSE({string.Join(' ', RampOf(signal, rest, start, stop))})";
+
+    private static IEnumerable<string> RampOf(Signal signal, double rest, StartPoint start, double stop)
+    {
+        var (first, edge) = (signal.Waveform!.First, signal.Waveform.StartEdge);
+        return new[] { signal.ValueAt(0, rest, start), first, 0, edge, edge, Forever(stop), 2 * Forever(stop) }.Select(Text);
+    }
+
+    private static string WordOf(Signal signal) => signal.Waveform is SineWave ? "SIN" : "PULSE";
+
+    /// <summary>The signal, less its first level.</summary>
+    private static IEnumerable<string> WaveOf(Signal signal, double stop)
+    {
+        double[] numbers = signal.Waveform switch
+        {
+            SineWave sine => [sine.Offset - sine.First, sine.Amplitude, sine.Hertz, sine.Delay, 0, sine.Phase],
+            EdgedWave { Shape: var shape } =>
+            [
+                0, shape.To - shape.From, shape.Delay, shape.Rise, shape.Fall,
+                double.IsFinite(shape.Width) ? shape.Width : Forever(stop),
+                double.IsFinite(shape.Period) ? shape.Period : 2 * Forever(stop),
+            ],
+            _ => throw new InvalidOperationException($"It is not known how to write the signal on {signal.Subject} for ngspice."),
+        };
+        return numbers.Select(Text);
+    }
+
+    private static double Forever(double stop) => 10 * stop;
+
+    private static string Text(double value) => value.ToString("R", CultureInfo.InvariantCulture);
 
     private static string SignalOf(Excitation? excitation, ExcitationKind kind, string subject) =>
         excitation is not null && (excitation.Kind, excitation.Subject) == (kind, subject)
@@ -102,7 +172,7 @@ internal sealed partial class CircuitText
         $"reltol={tolerances.Relative:R} vntol={tolerances.Volts:R} abstol={tolerances.Amps:R} temp={circuit.Temperature:R}");
 
     /// <summary>Written as a file, an answer has all its digits.</summary>
-    public void StartCommands() => Line($".control\nset filetype=ascii\nset appendwrite");
+    public void StartCommands(bool isBinary = false) => Line($".control\nset filetype={(isBinary ? "binary" : "ascii")}\nset appendwrite");
 
     public string End()
     {
@@ -157,6 +227,39 @@ internal sealed partial class CircuitText
         }
     }
 
+    /// <summary>Gives the sources the signals of the next circuit, after <see cref="AddChanges"/>.</summary>
+    public void AddChangedSignals(DrivenCircuit before, DrivenCircuit after, double stop)
+    {
+        foreach (var (k, (old, source)) in before.Circuit.Sources.Zip(after.Circuit.Sources).Index())
+        {
+            AddChange($"v{k}", before.SignalOf(old), after.SignalOf(source), old.Volts, source.Volts);
+        }
+
+        foreach (var (k, (old, element)) in before.Circuit.Elements.Zip(after.Circuit.Elements).Index())
+        {
+            if ((old, element) is (CurrentSource was, CurrentSource source))
+            {
+                AddChange($"i{k}", before.SignalOf(was), after.SignalOf(source), was.Amps, source.Amps);
+            }
+        }
+
+        void AddChange(string name, Signal? old, Signal? signal, double oldRest, double rest)
+        {
+            if ((old, oldRest) == (signal, rest) || signal is null)
+            {
+                return;
+            }
+
+            if (old is null || WordOf(old) != WordOf(signal))
+            {
+                throw NotAlike();
+            }
+
+            Line($"alter @{name}[pulse] = [ {string.Join(' ', RampOf(signal, rest, after.Start, stop))} ]");
+            Line($"alter @{name.Insert(1, "w")}[{(signal.Waveform is SineWave ? "sin" : "pulse")}] = [ {string.Join(' ', WaveOf(signal, stop))} ]");
+        }
+    }
+
     private static ArgumentException NotAlike() => new("Circuits that are solved together differ only in temperature and values.");
 
     /// <summary>The circuit at rest, from the values of a plot.</summary>
@@ -180,9 +283,41 @@ internal sealed partial class CircuitText
         source => Array.ConvertAll(values.All($"i(v{source.Index})", $"v{source.Index}#branch"), Complex.Negate));
 
     /// <summary>For every element of a kind, by its name, what belongs to its number.</summary>
-    public IReadOnlyDictionary<string, TValue> ByName<TElement, TValue>(Func<int, TValue> valueOf)
+    /// <param name="isAsked">Which names. Left out: all of them.</param>
+    public IReadOnlyDictionary<string, TValue> ByName<TElement, TValue>(Func<int, TValue> valueOf, Func<string, bool>? isAsked = null)
         where TElement : CircuitElement =>
-        _circuit.Elements.Index().Where(element => element.Item is TElement).ToDictionary(element => element.Item.Name, element => valueOf(element.Index));
+        _circuit.Elements.Index().Where(element => element.Item is TElement && isAsked?.Invoke(element.Item.Name) != false)
+            .ToDictionary(element => element.Item.Name, element => valueOf(element.Index));
+
+    public string NodeOf(string net) => _nodes[net];
+
+    /// <summary>What somebody knows a node by, such as "the base of Q1". Null for what is not in their circuit.</summary>
+    public string? PlaceOfNode(string node)
+    {
+        if (_nodes.FirstOrDefault(net => net.Value == node).Key is { } name)
+        {
+            return $"the net {name}";
+        }
+
+        // Behind a meter, or inside the part.
+        var match = InsidePattern().Match(node);
+        return match.Success && int.Parse(match.Groups["number"].Value, CultureInfo.InvariantCulture) is var k && k < _circuit.Elements.Count
+            ? match.Groups["terminal"].Value switch
+            {
+                "c" or "collector" => $"the collector of {_circuit.Elements[k].Name}",
+                "b" or "base" => $"the base of {_circuit.Elements[k].Name}",
+                "e" or "emitter" => $"the emitter of {_circuit.Elements[k].Name}",
+                _ => _circuit.Elements[k].Name,
+            }
+            : null;
+    }
+
+    /// <inheritdoc cref="PlaceOfNode"/>
+    public string? PlaceOfPart(string name) =>
+        int.TryParse(name.AsSpan(1), CultureInfo.InvariantCulture, out var k) && k >= 0 && k < _circuit.Elements.Count ? _circuit.Elements[k].Name : null;
+
+    [GeneratedRegex(@"^(?:xv(?<terminal>[cbed])(?<number>\d+)|[qd](?<number>\d+)#(?<terminal>\w+))$")]
+    private static partial Regex InsidePattern();
 
     /// <summary>The names of everything that is not inside a part.</summary>
     public IEnumerable<string> Nodes => _nodes.Values.Where(node => node != "0").Append(Mark);

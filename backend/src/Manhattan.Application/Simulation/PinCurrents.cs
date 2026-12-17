@@ -9,6 +9,30 @@ internal static class PinCurrents
     public static IEnumerable<(Terminal At, double Amps)> Of(Circuit circuit, Solution solution) =>
         circuit.Elements.SelectMany(element => Into(element, solution));
 
+    /// <summary>The terminals between which the current of an element counts. Not for a transistor, that has three.</summary>
+    public static (Terminal From, Terminal To) EndsOf(CircuitElement element) => element switch
+    {
+        Resistor resistor => (resistor.From, resistor.To),
+        Capacitor capacitor => (capacitor.From, capacitor.To),
+        Inductor inductor => (inductor.From, inductor.To),
+        CurrentSource source => (source.From, source.To),
+        Diode diode => (diode.Anode, diode.Cathode),
+
+        // Left out it would also be left out of the balance, and then nobody would notice.
+        _ => throw new ArgumentOutOfRangeException(nameof(element), $"It is not known between what {element.Name} is."),
+    };
+
+    public static IReadOnlyList<Terminal> TerminalsOf(CircuitElement element)
+    {
+        if (element is Transistor transistor)
+        {
+            return [transistor.Collector, transistor.Base, transistor.Emitter];
+        }
+
+        var (from, to) = EndsOf(element);
+        return [from, to];
+    }
+
     private static (Terminal At, double Amps)[] Into(CircuitElement element, Solution solution)
     {
         switch (element)
@@ -25,8 +49,10 @@ internal static class PinCurrents
             case Transistor transistor:
                 var amps = solution.TransistorAmps[transistor.Name];
                 return [(transistor.Collector, amps.Collector), (transistor.Base, amps.Base), (transistor.Emitter, amps.Emitter)];
-            case Capacitor:
-                return []; // it lets no direct current through
+            case Capacitor capacitor:
+                return solution.CapacitorAmps is { } moving
+                    ? [(capacitor.From, moving[capacitor.Name]), (capacitor.To, -moving[capacitor.Name])]
+                    : [];
             default:
                 // Left out it would also be left out of the balance, and then nobody would notice.
                 throw new ArgumentOutOfRangeException(nameof(element), $"It is not known what flows through {element.Name}.");
