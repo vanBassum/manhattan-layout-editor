@@ -52,8 +52,10 @@ public sealed record TransientFilm(
     private const double SameStep = 1e-3;
 
     /// <param name="channels">What somebody looks at: the extremes of these are always in it.</param>
+    /// <param name="exceeded">The parts that get more than they can take in this trace, at this moment or not.</param>
     internal static TransientFilm Of(
-        int version, TransientPoint point, TransientTime time, Design design, TransientMeasurement measured, IReadOnlyList<AvailableReading> channels)
+        int version, TransientPoint point, TransientTime time, Design design, TransientMeasurement measured, IReadOnlyList<AvailableReading> channels,
+        IReadOnlySet<string> exceeded)
     {
         var (driven, solution) = (measured.Driven, measured.Solution!);
         var readings = new TransientReadings(driven, solution);
@@ -100,7 +102,7 @@ public sealed record TransientFilm(
             filmed,
             currents,
             ReadingsDrawing.LeastAmpsOf(sizes.Max()),
-            DrawingView.Of(ReadingsDrawing.Of(design, LongestOf(things, filmed, currents), stretches, new HashSet<string>())));
+            DrawingView.Of(ReadingsDrawing.Of(design, LongestOf(things, filmed, currents), stretches, exceeded)));
 
         List<int> FramesOf(int first, int last, int chosen)
         {

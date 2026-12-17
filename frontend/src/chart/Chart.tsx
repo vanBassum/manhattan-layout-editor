@@ -464,7 +464,13 @@ export function Chart({
                   ))}
                 <LimitTable
                   limits={limitsOf(limits, nearest?.curve.row ?? null)}
-                  indexOf={indexOf}
+                  indexOf={({ x: own }) =>
+                    own
+                      ? own[0] <= readX! && readX! <= own[own.length - 1]
+                        ? nearestIndex(own, readX!, sight.x.isLog)
+                        : -1
+                      : index!
+                  }
                 />
               </Reading>
             )}

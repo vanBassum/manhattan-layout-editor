@@ -119,9 +119,9 @@ public sealed class TransientAnalysis(IProjectRepository projects, ICircuitSimul
         var measured = answers is null
             ? throw new DomainException($"Not measured: it took longer than {TimeLimit.TotalSeconds} seconds.")
             : TransientMeasurement.Of(driven, request, answers[0]);
-        return measured.Solution is null
+        return measured.Solution is not { } solution
             ? throw new DomainException(measured.Problem ?? "Not measured.")
-            : TransientFilm.Of(prepared.Version, at, prepared.Time, design, measured, prepared.Readings);
+            : TransientFilm.Of(prepared.Version, at, prepared.Time, design, measured, prepared.Readings, prepared.ExceededIn(driven, solution));
     }
 
     /// <returns>How far it is after every group of traces, and the result with the last one.</returns>

@@ -3,36 +3,34 @@ import { ExternalLink, TriangleAlert } from "lucide-react"
 import { usedOf } from "@/components/quantity"
 import { Field } from "@/viewer/panel/Field"
 import {
+  isPeak,
   kinds,
   shareOf,
   type LimitCheck,
   type LimitsView,
   type PartLimits,
+  type TransientLimitCheck,
 } from "@/viewer/simulation/limits/limits"
 
 interface Props {
   part: PartLimits
   limits: LimitsView
   /** Of this part, when there is a measurement. */
-  checks: LimitCheck[]
+  checks: (LimitCheck | TransientLimitCheck)[]
   /** Whether the card stays: then there is room for all of them, and not only for what is too much or in doubt. */
   isOpen: boolean
-  /** Of the air, in °C. */
-  temperature: number | undefined
+  /** What the measurement is of. */
+  about: string | null
 }
 
 /** How a part stands against what it can take. */
-export function LimitNotes({
-  part,
-  limits,
-  checks,
-  isOpen,
-  temperature,
-}: Props) {
+export function LimitNotes({ part, limits, checks, isOpen, about }: Props) {
   const set = limits.sets.find(({ name }) => name === part.set)?.set
   const exceeded = checks.filter(({ outcome }) => outcome === "exceeded")
   const others = checks.filter(({ outcome }) => outcome !== "exceeded")
   const unknown = checks.filter(({ outcome }) => outcome === "unknown")
+  const isOverTime = checks.some((check) => "isAverage" in check)
+  const notSet = part.notSet.filter((kind) => isOverTime || !isPeak(kind))
   if (!set && !part.warning && !isOpen) {
     return null
   }
@@ -60,15 +58,15 @@ export function LimitNotes({
         </p>
       ))}
       {part.warning && <Warning>{part.warning}</Warning>}
-      {isOpen && checks.length > 0 && temperature !== undefined && (
-        <p className="text-muted-foreground">In air of {temperature} °C.</p>
+      {about && checks.length > 0 && (isOpen || exceeded.length > 0) && (
+        <p className="text-muted-foreground">{about}</p>
       )}
       {isOpen && part.assumption && (
         <p className="text-muted-foreground">{part.assumption}</p>
       )}
-      {isOpen && set && part.notSet.length > 0 && (
+      {isOpen && set && notSet.length > 0 && (
         <p className="text-muted-foreground">
-          Not checked: {part.notSet.map((k) => kinds[k].symbol).join(", ")}
+          Not checked: {notSet.map((kind) => kinds[kind].symbol).join(", ")}
         </p>
       )}
       {set ? (
@@ -94,12 +92,13 @@ export function LimitNotes({
 }
 
 /** The bar is all that it gets, with a line at what is allowed of that. */
-function Exceeded({ check }: { check: LimitCheck }) {
+function Exceeded({ check }: { check: LimitCheck | TransientLimitCheck }) {
   const { kind, actual, allowed, unit } = check
   return (
     <div className="space-y-1">
       <p className="font-medium text-warning">
         {kinds[kind].name} limit exceeded
+        {"isAverage" in check && check.isAverage && ", on average"}
       </p>
       <p className="flex justify-between gap-2 tabular-nums">
         {usedOf(actual, allowed, unit)}

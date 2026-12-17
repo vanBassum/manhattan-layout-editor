@@ -61,6 +61,13 @@ export class FakeBackend {
   partsWithoutFootprint: string[] = []
   /** The traces of a frequency response, or over the time, that have no answer. */
   failedTraces: number[] = []
+  /** How the parts stand over all of a measurement over the time. */
+  transientLimits: Schemas["TransientLimits"] = {
+    exceeded: [],
+    unknown: [],
+    within: [],
+    coverage: { partsWithLimits: 0, parts: 0, warnings: [] },
+  }
   /** Why the simulator has no answer. */
   simulatorProblem: string | null = null
   /** Why nothing is told about the sweep. */
@@ -292,7 +299,8 @@ export class FakeBackend {
     const result = transientResult(
       shown,
       this.failedTraces,
-      request.window ?? null
+      request.window ?? null,
+      this.transientLimits
     )
     return this.stream(result.curves.length * 100, result)
   }
@@ -1107,7 +1115,8 @@ function transientSetup(version: Version): Schemas["TransientSetupView"] {
 function transientResult(
   version: Version,
   failed: number[],
-  window: Schemas["TransientWindow"] | null
+  window: Schemas["TransientWindow"] | null,
+  limits: Schemas["TransientLimits"]
 ): Schemas["TransientResult"] {
   const { transient, inputs, time, traces, channels } = transientSetup(version)
   const isVerified = transient.isVerified !== false && window === null
@@ -1174,6 +1183,7 @@ function transientResult(
     }),
     failed: failed.map((trace) => ({ trace, reason: "It does not add up." })),
     method: null,
+    limits: window ? null : limits,
   }
 }
 
@@ -1518,8 +1528,12 @@ const limitsIn = ({ limitSets, chosenLimits }: Bench) => [
   chosenLimits,
 ]
 
-/** What both resistors can have. */
-const kindsOfResistor: Schemas["LimitKind"][] = ["power", "voltage"]
+/** What both resistors can have. A real one has no peak current, but the viewer does not know that. */
+const kindsOfResistor: Schemas["LimitKind"][] = [
+  "power",
+  "voltage",
+  "peakForwardCurrent",
+]
 
 const setFor = ({ limitSets, chosenLimits }: Bench, reference: string) =>
   limitSets[chosenLimits[reference] ?? ""]

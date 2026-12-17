@@ -28,7 +28,7 @@ internal sealed class TransientTable(PreparedTransient prepared, int mostPoints)
             _method = new(solution.Simulator, Tolerances.OverTime, measured.Balance!);
         }
 
-        var (first, last) = Asked(solution.Seconds);
+        var (first, last) = Asked(solution);
         var seconds = solution.Seconds[first..(last + 1)];
         double?[][] CurvesOf(TransientSolution from) =>
             [.. prepared.Readings.Select(new TransientReadings(measured.Driven, from).CurveOf)];
@@ -79,11 +79,12 @@ internal sealed class TransientTable(PreparedTransient prepared, int mostPoints)
     }
 
     /// <summary>The first and the last step to give. Of a part that is looked at, the steps just outside are there too, as the lines go on.</summary>
-    private (int First, int Last) Asked(double[] seconds)
+    private (int First, int Last) Asked(TransientSolution solution)
     {
+        var seconds = solution.Seconds;
         if (prepared.Window is not { } window)
         {
-            return (Math.Min(FirstFrom(prepared.Time.Start * (1 - 1e-9)), seconds.Length - 1), seconds.Length - 1);
+            return (prepared.FirstOf(solution), seconds.Length - 1);
         }
 
         var first = Math.Max(0, FirstFrom(Math.Max(window.From, prepared.Time.Start)) - 1);

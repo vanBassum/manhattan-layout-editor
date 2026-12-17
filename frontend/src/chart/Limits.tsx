@@ -73,7 +73,7 @@ export function LimitTable({
   indexOf,
 }: {
   limits: ChartLimit[]
-  /** The place of the value of x in those that a limit counts in. */
+  /** The place of the value of x in those that a limit counts in. Below 0 when it is not there. */
   indexOf: (limit: ChartLimit) => number
 }) {
   const here = limits

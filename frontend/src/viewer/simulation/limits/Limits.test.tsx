@@ -211,3 +211,23 @@ test("a limit that somebody changes starts with all of its digits", async () => 
     screen.getByRole("textbox", { name: "Max in W of Power" })
   ).toHaveValue("12.3456 mW")
 })
+
+test("a peak goes with the pulses that it is given for", async () => {
+  await open()
+  await startFor("R1 · 10k")
+  await type("Name", "Pulsed")
+  await type("Datasheet", "Test")
+  expect(
+    screen.queryByRole("textbox", { name: /^Duty cycle/ })
+  ).not.toBeInTheDocument()
+  await type("Max in A of Forward current, peak", "3")
+  await type("Pulse of Forward current, peak", "5 ms")
+  await type("Duty cycle of Forward current, peak", "10 %")
+  await user.click(button("Set"))
+  await screen.findByText("1 of 2 parts have limits")
+
+  await user.click(within(section()).getByRole("button", { name: /^Pulsed/ }))
+  const value = (name: string) => screen.getByRole("textbox", { name })
+  expect(value("Pulse of Forward current, peak")).toHaveValue("5 ms")
+  expect(value("Duty cycle of Forward current, peak")).toHaveValue("10")
+})

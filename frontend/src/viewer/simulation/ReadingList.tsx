@@ -19,10 +19,12 @@ export function ReadingList({ things, isFresh, more }: Props) {
         <p className="pt-1 font-medium">{name}</p>
       )}
       {readings.map((reading) => (
-        <Field key={reading.name} name={reading.label} isRight>
-          <Reading text={textOf(reading)} isFresh={isFresh} />
+        <Fragment key={reading.name}>
+          <Field name={reading.label} isRight>
+            <Reading text={textOf(reading)} isFresh={isFresh} />
+          </Field>
           {more?.(reading.name)}
-        </Field>
+        </Fragment>
       ))}
     </Fragment>
   ))

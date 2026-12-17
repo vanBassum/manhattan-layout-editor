@@ -2,6 +2,7 @@ using System.Globalization;
 using Manhattan.Application.Limits;
 using Manhattan.Domain;
 using Manhattan.Domain.Designs;
+using Manhattan.Domain.Limits;
 using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Simulation;
@@ -67,6 +68,17 @@ public sealed record PreparedTransient
     internal Design At(TransientPoint point) => point.Inputs == Inputs
         ? Setup.At(Design, point.Trace)
         : throw new DomainException("The circuit or the settings changed since this moment was measured. Run the measurement again.");
+
+    /// <summary>The first step that is asked for: what is before it only leads to it.</summary>
+    internal int FirstOf(TransientSolution solution)
+    {
+        var place = Array.BinarySearch(solution.Seconds, Time.Start * (1 - 1e-9));
+        return Math.Min(place < 0 ? ~place : place, solution.Seconds.Length - 1);
+    }
+
+    /// <summary>The parts that get more than they can take in a trace.</summary>
+    internal HashSet<string> ExceededIn(DrivenCircuit driven, TransientSolution solution) =>
+        [.. Limits.Check(driven, solution, FirstOf(solution)).Where(check => check.Verdict.Outcome == LimitOutcome.Exceeded).Select(check => check.Part)];
 
     internal static string InputsOf(Circuit first, TransientSetup setup, LimitChecker limits) => CircuitInputs.CodeOf(
         first,

@@ -27,8 +27,10 @@ import {
   type MeasurementState,
 } from "@/viewer/simulation/MeasurementStatus"
 import {
+  checksInTrace,
   findingsOfPoint,
   findingsOfSweep,
+  findingsOfTransient,
 } from "@/viewer/simulation/limits/limits"
 import { amplitudeOf, signalOf } from "@/viewer/simulation/ac/ac"
 import { AcChart } from "@/viewer/simulation/ac/AcChart"
@@ -209,26 +211,32 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
   const things =
     (isMoment ? film.frame?.things : undefined) ?? query.data?.things ?? []
   const limits = setup?.limits
+  // At a moment it is about all of the measurement: what is too much only for that moment can be allowed.
   const findings =
-    view === "graph"
-      ? result && findingsOfSweep(result)
-      : atRest?.measurement.limits
-        ? findingsOfPoint(atRest.measurement.limits)
-        : null
+    isTransient && (view === "graph" || isMoment)
+      ? transientResult && findingsOfTransient(transientResult)
+      : view === "graph"
+        ? result && findingsOfSweep(result)
+        : atRest?.measurement.limits
+          ? findingsOfPoint(atRest.measurement.limits)
+          : null
+
+  const checksOf = (part: string) =>
+    film.moment
+      ? transientResult
+        ? checksInTrace(transientResult, film.moment.trace, part)
+        : []
+      : (atRest?.checks.filter((check) => check.part === part) ?? [])
+  const temperature = operatingPoint.data?.measurement.temperature
 
   /** How far a reading goes around the moment that shows. */
   function extentIn(name: string) {
     const extent = film.film && extentOf(film.film, name)
     return (
       extent && (
-        <p className="pb-0.5 text-[11px] leading-tight text-muted-foreground">
+        <p className="-mt-1.5 pb-0.5 text-right text-[11px] leading-tight text-muted-foreground tabular-nums">
           {extent.range}
-          {extent.mean !== null && (
-            <>
-              <br />
-              mean {extent.mean}
-            </>
-          )}
+          {extent.mean !== null && ` · mean ${extent.mean}`}
         </p>
       )
     )
@@ -261,8 +269,6 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
           : []
     const limited =
       part && limits?.parts.find((p) => p.reference === part.reference)
-    const checks =
-      atRest?.checks.filter((check) => check.part === part?.reference) ?? []
     return (
       <>
         {part && isOpen && part.value !== "" && version !== undefined && (
@@ -277,13 +283,19 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
             more={isOpen ? extentIn : undefined}
           />
         )}
-        {limits && limited && !acAt && !isMoment && (
+        {limits && limited && !acAt && (
           <LimitNotes
             part={limited}
             limits={limits}
-            checks={checks}
+            checks={checksOf(limited.reference)}
             isOpen={isOpen}
-            temperature={operatingPoint.data?.measurement.temperature}
+            about={
+              isMoment
+                ? "Over the whole measurement, and not at this moment."
+                : isOpen && temperature !== undefined
+                  ? `In air of ${temperature} °C.`
+                  : null
+            }
           />
         )}
         {limits && limited && isOpen && (
@@ -529,12 +541,12 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
           selected={null}
           probes={{
             wires: wires ?? [],
+            height: isMoment ? 420 : 290,
             about,
             isWarned: (subject) =>
               subject.kind === "part" &&
-              (atRest?.checks ?? []).some(
-                ({ part, outcome }) =>
-                  part === subject.part && outcome === "exceeded"
+              checksOf(subject.part).some(
+                ({ outcome }) => outcome === "exceeded"
               ),
             open: cards,
             onChange: changeCards,

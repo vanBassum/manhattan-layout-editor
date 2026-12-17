@@ -1,13 +1,16 @@
 import type { Schemas } from "@/api/client"
-import { percentage, quantity } from "@/components/quantity"
+import { percentage, preciseQuantity, quantity } from "@/components/quantity"
 import { describePoint, pointOf } from "@/viewer/simulation/sweep/curves"
 import type { SweepResult } from "@/viewer/simulation/sweep/sweep"
+import { rowOf } from "@/viewer/simulation/channels/channelChart"
+import type { TransientResult } from "@/viewer/simulation/transient/transient"
 
 export type LimitKind = Schemas["LimitKind"]
 export type LimitsView = Schemas["LimitsView"]
 export type PartLimits = Schemas["PartLimits"]
 export type LimitSet = Schemas["LimitSetData"]
 export type LimitCheck = Schemas["LimitCheck"]
+export type TransientLimitCheck = Schemas["TransientLimitCheck"]
 
 /** As people say it, and as a datasheet calls it. */
 export const kinds: Record<
@@ -41,6 +44,9 @@ export const kinds: Record<
   },
 }
 
+/** Whether it is only for a pulse: at rest there are none. */
+export const isPeak = (kind: LimitKind) => kind.startsWith("peak")
+
 /** Short, for in a graph, such as "Q1" for its power and "Q1 VCEO" for anything else. */
 export const nameOfLimit = ({
   part,
@@ -55,6 +61,12 @@ export const tooMuch = (
   upTo = ""
 ) =>
   `${kinds[kind].name.toLowerCase()} ${upTo}${quantity(actual, unit)}, ${quantity(allowed, unit)} allowed`
+
+/** Such as "power 1.42 W on average, 1.25 W allowed". */
+export const tooMuchOverTime = (check: TransientLimitCheck, upTo = "") =>
+  check.isAverage
+    ? `${kinds[check.kind].name.toLowerCase()} ${quantity(check.actual, check.unit)} on average, ${quantity(check.allowed, check.unit)} allowed`
+    : tooMuch(check, check, upTo)
 
 /** How much of a limit is used, such as "61 %". */
 export const shareOf = ({ share, outcome }: LimitCheck) =>
@@ -107,3 +119,58 @@ export const findingsOfSweep = (result: SweepResult): LimitFindings => ({
     text: `${kinds[kind].name.toLowerCase()}: ${reason}`,
   })),
 })
+
+/** Of a measurement over the time: each limit once, for the trace with the most. */
+export function findingsOfTransient({
+  limits,
+  traces,
+}: TransientResult): LimitFindings | null {
+  if (!limits) {
+    return null
+  }
+  const worst = new Map<string, TransientLimitCheck>()
+  for (const check of limits.exceeded) {
+    const key = `${check.part} ${check.kind}`
+    const other = worst.get(key)
+    if (!other || check.actual * other.allowed > other.actual * check.allowed) {
+      worst.set(key, check)
+    }
+  }
+  return {
+    exceeded: [...worst.values()].map((check) => ({
+      part: check.part,
+      text: [
+        tooMuchOverTime(check),
+        !check.isAverage && `at ${preciseQuantity(check.seconds, "s")}`,
+        check.times > 1 && `${check.times} times`,
+        traces &&
+          `${traces.name} ${rowOf(traces.values[check.trace], traces.unit)}`,
+      ]
+        .filter(Boolean)
+        .join(", "),
+    })),
+    unknown: limits.unknown.map(({ part, kind, reason }) => ({
+      part,
+      text: `${kinds[kind].name.toLowerCase()}: ${reason}`,
+    })),
+  }
+}
+
+/** How a part stands in one trace. Of what is not exceeded there is only the trace with the most. */
+export function checksInTrace(
+  { limits }: TransientResult,
+  trace: number,
+  part: string
+): TransientLimitCheck[] {
+  const exceeded =
+    limits?.exceeded.filter(
+      (check) => check.part === part && check.trace === trace
+    ) ?? []
+  return [
+    ...exceeded,
+    ...[...(limits?.unknown ?? []), ...(limits?.within ?? [])].filter(
+      (check) =>
+        check.part === part && !exceeded.some(({ kind }) => kind === check.kind)
+    ),
+  ]
+}

@@ -58,6 +58,7 @@ export function TransientChart({
   const { channels, setup, run, detail, standing, problems } = state
   // An old one is only there to look at.
   const result = detail.detailed ?? run.result
+  const limits = run.result?.limits
   const isDark = useIsDark()
   const { looks, changeLook, keepHues } = useLooks(
     looksKeyOf(id),
@@ -91,8 +92,9 @@ export function TransientChart({
         shown: JSON.parse(shownText) as ShownChannel[],
         hiddenTraces,
         isDark,
+        limits,
       }),
-    [channels, shownText, hiddenTraces]
+    [channels, shownText, hiddenTraces, limits]
   )
   const dataFor = useCallback(
     (isDark: boolean) => chartFor(result!, isDark),

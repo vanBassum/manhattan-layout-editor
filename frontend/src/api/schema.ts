@@ -1476,6 +1476,10 @@ export interface components {
             summary: string;
             edits: components["schemas"]["DesignEdit"][];
         };
+        ExceededPoints: {
+            seconds: number[];
+            actual: number[];
+        };
         ExceededRange: {
             /**
              * Format: int32
@@ -1498,6 +1502,13 @@ export interface components {
             allowed: number;
             /** @description The same for every point from the first to the last. Null when only the worst was asked for. */
             points: null | components["schemas"]["LimitUse"][];
+        };
+        ExceededTime: {
+            /** Format: double */
+            from: number;
+            /** Format: double */
+            to: number;
+            points: null | components["schemas"]["ExceededPoints"];
         };
         /** @description The small signal, on top of the direct voltage or current of one source. All other sources have none. */
         ExcitationData: {
@@ -1703,7 +1714,7 @@ export interface components {
             warnings: string[];
         };
         LimitData: {
-            /** @description collectorEmitterVoltage: VCEO. collectorBaseVoltage: VCBO. emitterBaseVoltage: VEBO. collectorCurrent, baseCurrent and forwardCurrent: the continuous ones, never a peak or pulse. reverseVoltage: of a diode, or of an electrolytic capacitor the wrong way around. voltage: across a resistor, trimmer or capacitor. wiperCurrent: of a trimmer. power: what it can dissipate. */
+            /** @description collectorEmitterVoltage: VCEO. collectorBaseVoltage: VCBO. emitterBaseVoltage: VEBO. collectorCurrent, baseCurrent and forwardCurrent: the continuous ones. peakCollectorCurrent, peakBaseCurrent and peakForwardCurrent: for a pulse, ICM, IBM and IFRM. reverseVoltage: of a diode, or of an electrolytic capacitor the wrong way around. voltage: across a resistor, trimmer or capacitor. wiperCurrent: of a trimmer. power: what it can dissipate. */
             kind: components["schemas"]["LimitKind"];
             /**
              * Format: double
@@ -1711,6 +1722,7 @@ export interface components {
              */
             max: number;
             at?: null | components["schemas"]["PowerConditionData"];
+            pulse?: null | components["schemas"]["PulseConditionData"];
             /** @description What else the datasheet says about it, such as "Base open". */
             condition?: null | string;
             /**
@@ -1936,6 +1948,18 @@ export interface components {
             createdAt: string;
             /** Format: int32 */
             version: number;
+        };
+        PulseConditionData: {
+            /**
+             * Format: double
+             * @description How long a pulse takes at most, in s: tp. Null when the datasheet does not say.
+             */
+            seconds?: null | number;
+            /**
+             * Format: double
+             * @description The part of the time that there is a pulse at most, in percent. Null when the datasheet does not say.
+             */
+            dutyCycle?: null | number;
         };
         /** @enum {unknown} */
         ReadingGroup: "sources" | "transistors" | "diodes" | "nets" | "resistors" | "capacitors" | "inductors" | "currentSources";
@@ -2286,6 +2310,57 @@ export interface components {
             leastAmps: number;
             drawing: components["schemas"]["DrawingView"];
         };
+        TransientLimitCheck: {
+            part: string;
+            kind: components["schemas"]["LimitKind"];
+            unit: string;
+            reading: null | string;
+            /**
+             * Format: double
+             * @description The most at any moment, or the average over the last period when isAverage is true. Never below 0.
+             */
+            actual: number;
+            /**
+             * Format: double
+             * @description The most that is allowed at the temperature of the trace, which is taken as that of the air.
+             */
+            allowed: number;
+            /**
+             * Format: double
+             * @description The actual value as a part of what is allowed. Null when nothing is allowed.
+             */
+            share: null | number;
+            /** @description unknown: it cannot be said, for the reason. That is not the same as within. */
+            outcome: components["schemas"]["LimitOutcome"];
+            reason: null | string;
+            /**
+             * Format: double
+             * @description When there is the most, in s.
+             */
+            seconds: number;
+            /**
+             * Format: int32
+             * @description The place of the trace, from 0.
+             */
+            trace: number;
+            isAverage: boolean;
+            /**
+             * Format: int32
+             * @description How many times it is exceeded in this trace.
+             */
+            times: number;
+            /** @description When it is exceeded: the first ones, or all of them for a graph. For an average this is the period that it is of. */
+            stretches: components["schemas"]["ExceededTime"][];
+        };
+        TransientLimits: {
+            /** @description What is exceeded, for every trace apart. */
+            exceeded: components["schemas"]["TransientLimitCheck"][];
+            /** @description Of which it cannot be said in some trace, with the reason. Each limit once, for the trace with the most. */
+            unknown: components["schemas"]["TransientLimitCheck"][];
+            /** @description What stays within its limit in every trace. Each limit once, for the trace with the most. */
+            within: components["schemas"]["TransientLimitCheck"][];
+            coverage: components["schemas"]["LimitCoverage"];
+        };
         TransientMethod: {
             simulator: string;
             tolerances: components["schemas"]["Tolerances"];
@@ -2330,6 +2405,7 @@ export interface components {
             /** @description The traces without an answer that can be trusted. They have no points. */
             failed: components["schemas"]["FailedTrace"][];
             method: null | components["schemas"]["TransientMethod"];
+            limits: null | components["schemas"]["TransientLimits"];
         };
         TransientRunRequest: {
             /** Format: int32 */

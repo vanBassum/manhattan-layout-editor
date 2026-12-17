@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input"
 import { reviewChanges, type ProjectDraft } from "@/drafts/useDraft"
 import type { CircuitEdit } from "@/viewer/edits"
 import {
+  isPeak,
   kinds,
   type LimitKind,
   type LimitSet,
@@ -48,6 +49,9 @@ interface Fields {
   max: Partial<Record<LimitKind, string>>
   condition: Partial<Record<LimitKind, string>>
   page: Partial<Record<LimitKind, string>>
+  /** Of a peak: how long, and how much of the time in percent. */
+  pulse: Partial<Record<LimitKind, string>>
+  dutyCycle: Partial<Record<LimitKind, string>>
   celsius: string
   of: "ambient" | "case" | null
   zeroAt: string
@@ -56,7 +60,7 @@ interface Fields {
 type TextField = {
   [K in keyof Fields]: Fields[K] extends string ? K : never
 }[keyof Fields]
-type KindField = "max" | "condition" | "page"
+type KindField = "max" | "condition" | "page" | "pulse" | "dutyCycle"
 
 /** The limits of a kind of part, as its datasheet has them, to see and to replace. */
 export function LimitsDialog({ opened, limits, draft, onClose }: Props) {
@@ -155,11 +159,11 @@ export function LimitsDialog({ opened, limits, draft, onClose }: Props) {
     field: KindField,
     kind: LimitKind,
     label: string,
-    hasExample = true
+    example?: string
   ) => (
     <Input
       aria-label={`${label} of ${kinds[kind].name}`}
-      placeholder={hasExample ? label : undefined}
+      placeholder={example}
       value={fields[field][kind] ?? ""}
       onChange={({ target }) =>
         setFields((all) => ({
@@ -170,6 +174,7 @@ export function LimitsDialog({ opened, limits, draft, onClose }: Props) {
     />
   )
   const problem = problemIn(fields, shown)
+  const peaks = shown.filter((kind) => isPeak(kind) && fields.max[kind]?.trim())
 
   return (
     <Dialog open onOpenChange={onClose}>
@@ -190,8 +195,8 @@ export function LimitsDialog({ opened, limits, draft, onClose }: Props) {
           </div>
           <p className="text-xs text-muted-foreground">
             With a value, parts in one of the packages get these limits by
-            themselves. Copy only what the datasheet says, and take the
-            continuous values.
+            themselves. Copy only what the datasheet says. A peak only counts
+            for the pulses that it is given for.
           </p>
           <table className="w-full">
             <thead className="text-left text-xs text-muted-foreground">
@@ -204,7 +209,7 @@ export function LimitsDialog({ opened, limits, draft, onClose }: Props) {
             </thead>
             <tbody>
               {shown.map((kind) => (
-                <tr key={kind} className="*:py-0.5 *:pr-1.5 last:*:pr-0">
+                <tr key={kind} className="*:py-0.5 *:pr-1.5 *:last:pr-0">
                   <th className="w-36 text-left font-normal">
                     {kinds[kind].name}{" "}
                     <span className="text-muted-foreground">
@@ -212,12 +217,15 @@ export function LimitsDialog({ opened, limits, draft, onClose }: Props) {
                     </span>
                   </th>
                   <td className="w-24">
-                    {ofKind("max", kind, `Max in ${kinds[kind].unit}`)}
+                    {ofKind(
+                      "max",
+                      kind,
+                      `Max in ${kinds[kind].unit}`,
+                      `Max in ${kinds[kind].unit}`
+                    )}
                   </td>
-                  <td>{ofKind("condition", kind, "Condition", false)}</td>
-                  <td className="w-16">
-                    {ofKind("page", kind, "Page", false)}
-                  </td>
+                  <td>{ofKind("condition", kind, "Condition")}</td>
+                  <td className="w-16">{ofKind("page", kind, "Page")}</td>
                 </tr>
               ))}
             </tbody>
@@ -242,6 +250,30 @@ export function LimitsDialog({ opened, limits, draft, onClose }: Props) {
               {text("celsius", "Power up to, in °C")}
               {text("zeroAt", "No power left at, in °C", "Tj max")}
             </div>
+          )}
+          {peaks.length > 0 && (
+            <table className="w-full">
+              <thead className="text-left text-xs text-muted-foreground">
+                <tr className="*:pb-0.5 *:font-normal">
+                  <th />
+                  <th>Pulse of at most, in s</th>
+                  <th>Duty cycle of at most, in %</th>
+                </tr>
+              </thead>
+              <tbody>
+                {peaks.map((kind) => (
+                  <tr key={kind} className="*:py-0.5 *:pr-1.5 *:last:pr-0">
+                    <th className="w-36 text-left font-normal">
+                      {kinds[kind].symbol} for
+                    </th>
+                    <td>{ofKind("pulse", kind, "Pulse", "Not given")}</td>
+                    <td>
+                      {ofKind("dutyCycle", kind, "Duty cycle", "Not given")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
           <fieldset>
             <legend className="pb-1 font-medium">Chosen for</legend>
@@ -332,6 +364,8 @@ function emptyFor(part: PartLimits | undefined): Fields {
     max: {},
     condition: {},
     page: {},
+    pulse: {},
+    dutyCycle: {},
     celsius: "",
     of: null,
     zeroAt: "",
@@ -352,11 +386,19 @@ function fieldsOf(name: string, set: LimitSet): Fields {
     max: byKind(({ kind, max }) => exactQuantity(max, kinds[kind].unit)),
     condition: byKind(({ condition }) => condition ?? ""),
     page: byKind(({ page }) => (page ? `${page}` : "")),
+    pulse: byKind(({ pulse }) =>
+      pulse?.seconds != null ? exactQuantity(pulse.seconds, "s") : ""
+    ),
+    dutyCycle: byKind(({ pulse }) =>
+      pulse?.dutyCycle != null ? `${pulse.dutyCycle}` : ""
+    ),
     celsius: at ? `${at.celsius}` : "",
     of: at?.of ?? null,
     zeroAt: at?.zeroAt != null ? `${at.zeroAt}` : "",
   }
 }
+
+const parsePercent = (text: string) => parseNumber(text.replace(/%\s*$/, ""))
 
 /** What is not a number, or is missing. What the limits mean is judged by the backend. */
 function problemIn(fields: Fields, shown: LimitKind[]): string | null {
@@ -369,6 +411,15 @@ function problemIn(fields: Fields, shown: LimitKind[]): string | null {
     const onPage = page[kind]?.trim()
     if (onPage && !/^[1-9]\d{0,4}$/.test(onPage)) {
       return `The page of ${kinds[kind].name} is no number.`
+    }
+    if (isPeak(kind) && text) {
+      const [long, part] = [fields.pulse[kind], fields.dutyCycle[kind]]
+      if (long?.trim() && parseQuantity(long, "s") === null) {
+        return `The pulse of ${kinds[kind].symbol} is no number.`
+      }
+      if (part?.trim() && parsePercent(part) === null) {
+        return `The duty cycle of ${kinds[kind].symbol} is no number.`
+      }
     }
   }
   if (max.power?.trim()) {
@@ -410,10 +461,20 @@ function setOf(fields: Fields, shown: LimitKind[]): LimitSet {
                       zeroAt: parseNumber(zeroAt),
                     }
                   : null,
+              pulse: pulseOf(fields, kind),
               condition: condition[kind]?.trim() || null,
               page: page[kind]?.trim() ? Number(page[kind]) : null,
             },
           ]
     }),
   }
+}
+
+/** Null for what is no peak, and when nothing is known about its pulse. */
+function pulseOf({ pulse, dutyCycle }: Fields, kind: LimitKind) {
+  const seconds = parseQuantity(pulse[kind] ?? "", "s")
+  const part = parsePercent(dutyCycle[kind] ?? "")
+  return isPeak(kind) && (seconds !== null || part !== null)
+    ? { seconds, dutyCycle: part }
+    : null
 }

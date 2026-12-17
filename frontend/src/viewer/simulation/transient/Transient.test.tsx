@@ -376,3 +376,88 @@ test("letting go of a moment gives the circuit at rest", async () => {
     await screen.findByText(/^The DC operating point, with what is set/)
   ).toBeVisible()
 })
+
+const limitOfR1 = {
+  part: "R1",
+  kind: "voltage",
+  unit: "V",
+  reading: "V(R1)",
+  actual: 18,
+  allowed: 12,
+  share: 1.5,
+  outcome: "exceeded",
+  reason: null,
+  seconds: 0.00205,
+  trace: 0,
+  isAverage: false,
+  times: 2,
+  stretches: [
+    {
+      from: 0.0015,
+      to: 0.0018,
+      points: { seconds: [0.0015, 0.0018], actual: [13, 18] },
+    },
+    {
+      from: 0.0024,
+      to: 0.0027,
+      points: { seconds: [0.0024, 0.0027], actual: [14, 14] },
+    },
+  ],
+} satisfies Schemas["TransientLimitCheck"]
+
+const powerOfR1 = {
+  ...limitOfR1,
+  kind: "power",
+  unit: "W",
+  reading: "P(R1)",
+  actual: 0.4,
+  allowed: 0.25,
+  share: 1.6,
+  outcome: "unknown",
+  reason: "It is above it for a part of the time.",
+  times: 0,
+  stretches: [],
+} satisfies Schemas["TransientLimitCheck"]
+
+test("the graph shows when a part gets too much, and what is unknown is said", async () => {
+  backend.transientLimits = {
+    ...backend.transientLimits,
+    exceeded: [limitOfR1],
+    unknown: [powerOfR1],
+  }
+  await openWithSignal()
+  await run()
+
+  const chart = screen.getByRole("group", { name: "Over time" })
+  expect(chart.querySelectorAll("[data-limit-area]")).toHaveLength(2)
+  expect(chart.querySelector("[data-limit]")).toHaveTextContent(
+    "R1 Vmax · 12 V1.5 ms"
+  )
+  const limits = screen.getByRole("region", { name: "Limits" })
+  expect(limits).toHaveTextContent("1 exceeded")
+  await user.click(screen.getByRole("button", { name: /^Limits/ }))
+  expect(limits).toHaveTextContent(
+    "R1: voltage 18 V, 12 V allowed, at 2.05 ms, 2 times"
+  )
+  expect(limits).toHaveTextContent(
+    "R1: Not certain: power: It is above it for a part of the time."
+  )
+})
+
+test("a part in the schematic is held against its limits over all of the time", async () => {
+  backend.transientLimits = {
+    ...backend.transientLimits,
+    exceeded: [limitOfR1],
+  }
+  await pickMoment()
+  await user.click(button("Show in schematic"))
+  await screen.findByRole("slider", { name: "Moment" })
+
+  await user.click(screen.getByText("R1 10k"))
+
+  const card = screen.getByRole("region", { name: "Probe on R1" })
+  expect(card).toHaveTextContent("Voltage limit exceeded18 / 12 V150 %")
+  expect(card).toHaveTextContent(
+    "Over the whole measurement, and not at this moment."
+  )
+})

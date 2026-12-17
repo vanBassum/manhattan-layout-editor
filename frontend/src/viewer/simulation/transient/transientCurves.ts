@@ -1,11 +1,12 @@
 import { allX } from "@/chart/ownX"
-import type { ChartData } from "@/chart/types"
+import type { ChartData, ChartLimit } from "@/chart/types"
 import { preciseQuantity, quantity } from "@/components/quantity"
 import {
   chartOfChannels,
   rowOf,
   type ShownChannel,
 } from "@/viewer/simulation/channels/channelChart"
+import { nameOfLimit, tooMuchOverTime } from "@/viewer/simulation/limits/limits"
 import { gathered, type Note } from "@/viewer/simulation/notes"
 import type { SweepChannel } from "@/viewer/simulation/sweep/sweep"
 import {
@@ -19,6 +20,8 @@ interface Options {
   shown: ShownChannel[]
   hiddenTraces: ReadonlySet<number>
   isDark: boolean
+  /** Those of the whole measurement: a part of it does not know them. */
+  limits?: TransientResult["limits"]
 }
 
 /** What a chart shows of a result: every channel and every trace that is in sight, each at the steps of its own trace. */
@@ -28,6 +31,7 @@ export function chartOf({
   shown,
   hiddenTraces,
   isDark,
+  limits = result.limits,
 }: Options): ChartData {
   const { curves, scales } = chartOfChannels(
     channels.map(({ reading, isAbsolute }, k) => ({
@@ -60,8 +64,34 @@ export function chartOf({
     curves,
     scales,
     marks: [],
+    limits: limits ? limitsOf(limits, result, hiddenTraces) : [],
   }
 }
+
+/** When parts get more than they can take, also those that no channel shows. Not in a trace that is hidden. */
+const limitsOf = (
+  { exceeded }: NonNullable<TransientResult["limits"]>,
+  { traces }: TransientResult,
+  hiddenTraces: ReadonlySet<number>
+): ChartLimit[] =>
+  exceeded.flatMap((check) => {
+    const trace = traces?.values[check.trace]
+    return trace !== undefined && hiddenTraces.has(trace)
+      ? []
+      : check.stretches.map(({ points }): ChartLimit => ({
+          name: nameOfLimit(check),
+          unit: check.unit,
+          row: trace === undefined ? null : rowOf(trace, traces!.unit),
+          from: 0,
+          to: points!.seconds.length - 1,
+          x: points!.seconds,
+          uses: points!.actual.map((actual) => ({
+            actual,
+            allowed: check.allowed,
+          })),
+          about: `${check.part}: ${tooMuchOverTime(check, "up to ")}`,
+        }))
+  })
 
 const countOf = ({ traces }: TransientResult) => traces?.values.length ?? 1
 

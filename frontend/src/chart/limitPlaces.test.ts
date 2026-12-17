@@ -81,3 +81,37 @@ test("what starts out of sight has no flag, and its area fills what is in sight"
   expect(areas).toEqual([{ left: 0, width: 500 }])
   expect(flags).toEqual([])
 })
+
+const at = (name: string, ...seconds: number[]): ChartLimit => ({
+  ...limit(name, 0, seconds.length - 1),
+  x: seconds,
+})
+
+test("limits with values of x of their own go on only where they touch", () => {
+  const { areas, flags } = placesOf([
+    at("Q5", 2.2, 2.5, 2.8),
+    at("Q5", 2.8, 4),
+    at("R1", 7.5),
+  ])
+
+  expect(areas.map(({ left, width }) => [left, width].map(Math.round))).toEqual(
+    [
+      [220, 180],
+      [750, 2],
+    ]
+  )
+  expect(flags.map(({ text, x }) => [text, x])).toEqual([
+    ["Q5 · 1 W", "2.2 V"],
+    ["R1 · 1 W", "7.5 V"],
+  ])
+})
+
+test("a limit that is exceeded again and again has no flag over its own last one", () => {
+  const { areas, flags } = placesOf(
+    Array.from({ length: 50 }, (_, k) => at("Q5", k / 5, k / 5 + 0.05))
+  )
+
+  expect(areas).toHaveLength(50)
+  expect(flags.length).toBeLessThan(12)
+  expect(flags.every(({ flag }) => flag?.lane === 0)).toBe(true)
+})

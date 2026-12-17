@@ -45,6 +45,8 @@ interface Props {
 export interface Probes {
   /** The stretches of wire that there are. */
   wires: WireStretch[]
+  /** About as high as a card gets: it is not there yet to measure. */
+  height: number
   /** What to say about something. In a card that stays open it can have something to set. */
   about: (subject: CardSubject, isOpen: boolean) => ReactNode
   /** Whether there is something wrong with it. */
@@ -56,9 +58,6 @@ export interface Probes {
 
 const noCards: OpenCard[] = []
 const noItems: Design["drawing"]["items"] = []
-
-/** About as large as a card gets with a graph in it: it is not there yet to measure. */
-const cardHeight = 290
 
 /** The drawing with its toolbar. Each drawing of each project keeps its own place. */
 export function DrawingArea({
@@ -128,7 +127,7 @@ export function DrawingArea({
       changeOpen((cards) => cards.filter((c) => !isAbout(c, subject)))
       return
     }
-    const card = { width: cardWidth, height: cardHeight }
+    const card = { width: cardWidth, height: probes.height }
     const { x, y, scale } = view.view
     const inDrawing = (left: number, top: number): [number, number] => [
       (left - x) / scale,

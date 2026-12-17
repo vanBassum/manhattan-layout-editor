@@ -30,7 +30,7 @@ export const modelsHelp: Help = {
 
 export const limitsHelp: Help = {
   title: "Limits",
-  text: "The most that a part can take, from its datasheet. They only warn: a measurement is as valid with something exceeded, and the simulator goes on as if the part can take it. The temperature below counts as that of the air. A safe operating area and parts that warm up are not checked, so within its limits is not the same as safe.",
+  text: "The most that a part can take, from its datasheet. They only warn: a measurement is as valid with something exceeded, and the simulator goes on as if the part can take it. Over the time a voltage is too much at any moment, and a power or a continuous current when its average over a period is. A peak current only counts for the pulses that its datasheet gives it for. The temperature below counts as that of the air. A safe operating area and parts that warm up are not checked, so within its limits is not the same as safe.",
 }
 
 export const xAxisHelp: Help = {
