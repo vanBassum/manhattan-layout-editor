@@ -103,6 +103,16 @@ export const smallSignalsHelp: Help = {
   ],
 }
 
+export const momentHelp: Help = {
+  title: "A moment",
+  text: "Everything in the circuit at one step of the simulator. The arrows point the way the current goes at that moment. A capacitor or an inductor with a power below 0 gives back what it took. The mean is over the part that the strip shows, and only says something when that is a whole number of periods.",
+  facts: [
+    ["Drag", "to another moment"],
+    ["← →", "one step"],
+    ["Page Up, Down", "10 steps"],
+  ],
+}
+
 export const acTracesHelp: Help = {
   title: "Traces",
   text: "A parameter that changes between the curves, such as a capacitor. Everything is measured again for each of its values. Your design keeps the value it has.",

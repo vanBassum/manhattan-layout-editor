@@ -1,6 +1,7 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react"
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react"
 
 import { ChartPanel } from "@/chart/ChartPanel"
+import { nearestIndex, type Range } from "@/chart/range"
 import { useIsDark } from "@/settings/useIsDark"
 import { useStored } from "@/settings/useStored"
 import { ErrorBar } from "@/viewer/ErrorBar"
@@ -12,15 +13,18 @@ import {
 import { useLooks } from "@/viewer/simulation/channels/looks"
 import { HistoryTools } from "@/viewer/simulation/HistoryTools"
 import { NoteList } from "@/viewer/simulation/NoteList"
+import { PickedAbout } from "@/viewer/simulation/PickedAbout"
 import { noHidden } from "@/viewer/simulation/sweep/hiddenTraces"
 import { titleOf } from "@/viewer/simulation/sweep/sweep"
 import { SweepChannels } from "@/viewer/simulation/sweep/SweepChannels"
 import { TracesList } from "@/viewer/simulation/sweep/TracesList"
 import {
   chartOf,
+  describeMoment,
   notesOf,
   sizesOf,
 } from "@/viewer/simulation/transient/transientCurves"
+import type { Moment } from "@/viewer/simulation/transient/useFilm"
 import type { TransientResult } from "@/viewer/simulation/transient/transient"
 import type { TransientState } from "@/viewer/simulation/transient/useTransientState"
 import type { Project } from "@/viewer/useProject"
@@ -30,19 +34,33 @@ interface Props {
   state: TransientState
   /** What went wrong. */
   errors: string[]
+  /** The moment that is looked at. */
+  moment: Moment | null
+  onPick: (moment: Moment | null) => void
+  onShowInSchematic: () => void
   /** Buttons before the others in the toolbar. */
   lead: ReactNode
 }
 
+export const looksKeyOf = (projectId: string) => `transient.looks.${projectId}`
+
 /** The channels over the time. How those look is remembered by the browser. */
-export function TransientChart({ project, state, errors, lead }: Props) {
+export function TransientChart({
+  project,
+  state,
+  errors,
+  moment,
+  onPick,
+  onShowInSchematic,
+  lead,
+}: Props) {
   const { id, history, undo, redo } = project
   const { channels, setup, run, detail, standing, problems } = state
   // An old one is only there to look at.
   const result = detail.detailed ?? run.result
   const isDark = useIsDark()
   const { looks, changeLook, keepHues } = useLooks(
-    `transient.looks.${id}`,
+    looksKeyOf(id),
     channels.map(({ reading }) => reading)
   )
   const [hidden, changeHidden] = useStored(
@@ -95,6 +113,9 @@ export function TransientChart({ project, state, errors, lead }: Props) {
       setIsWriting(false)
     }
   }
+  // Only to know it when somebody picks a moment, so nothing has to be drawn for it.
+  const sight = useRef<Range>([-Infinity, Infinity])
+  const times = moment && result?.curves[moment.trace]?.seconds
   const isShown = (trace: number) =>
     !result?.traces || !hiddenTraces.has(result.traces.values[trace])
 
@@ -148,7 +169,43 @@ export function TransientChart({ project, state, errors, lead }: Props) {
           />
         )
       }
-      onSight={(range) => detail.look(range, isShown)}
+      onSight={(range) => {
+        sight.current = range
+        detail.look(range, isShown)
+      }}
+      picked={
+        moment &&
+        result &&
+        times && {
+          point: {
+            curve: moment.curve,
+            index: nearestIndex(times, moment.seconds, false),
+          },
+          about: (
+            <PickedAbout
+              text={describeMoment(result, moment.seconds, moment.trace)}
+              onShowInSchematic={onShowInSchematic}
+              onLetGo={() => onPick(null)}
+            />
+          ),
+        }
+      }
+      onPick={({ curve: id, index }, { row }) => {
+        const trace =
+          result?.traces && row !== null
+            ? result.traces.values.findIndex(
+                (value) => rowOf(value, result.traces!.unit) === row
+              )
+            : 0
+        if (result) {
+          onPick({
+            curve: id,
+            seconds: result.curves[trace].seconds[index],
+            trace,
+            sight: sight.current,
+          })
+        }
+      }}
       busy={
         isWriting
           ? "Getting every step for the file"

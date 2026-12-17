@@ -19,6 +19,8 @@ interface Props {
   lead?: ReactNode
   /** More messages about the drawing. */
   messages?: ReactNode
+  /** Below the drawing. */
+  foot?: ReactNode
   left?: ReactNode
   right: ReactNode
 }
@@ -33,6 +35,7 @@ export function ProjectFrame({
   probes,
   lead,
   messages,
+  foot,
   left,
   right,
 }: Props) {
@@ -48,6 +51,7 @@ export function ProjectFrame({
         redo={project.redo}
         probes={probes}
         lead={lead}
+        foot={foot}
       >
         <VersionMessages project={project} />
         {messages}

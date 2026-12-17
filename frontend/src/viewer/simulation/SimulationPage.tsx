@@ -38,7 +38,7 @@ import { AcStatus } from "@/viewer/simulation/ac/AcStatus"
 import { bodesOfPart, bodesOfWire } from "@/viewer/simulation/ac/bode"
 import { useAcPoint } from "@/viewer/simulation/ac/useAcPoint"
 import { useAcState } from "@/viewer/simulation/ac/useAcState"
-import { smallSignalsHelp } from "@/viewer/simulation/help"
+import { momentHelp, smallSignalsHelp } from "@/viewer/simulation/help"
 import { LimitNotes } from "@/viewer/simulation/limits/LimitNotes"
 import { LimitsSection } from "@/viewer/simulation/limits/LimitsSection"
 import { PartLimitsField } from "@/viewer/simulation/limits/PartLimitsField"
@@ -67,7 +67,21 @@ import {
   unitOfSource,
   type Signal,
 } from "@/viewer/simulation/transient/transient"
-import { TransientChart } from "@/viewer/simulation/transient/TransientChart"
+import {
+  extentOf,
+  filmOfPart,
+  filmOfWire,
+} from "@/viewer/simulation/transient/film"
+import {
+  TimeStrip,
+  TimeStripToCome,
+} from "@/viewer/simulation/transient/TimeStrip"
+import { describeMoment } from "@/viewer/simulation/transient/transientCurves"
+import { useFilm } from "@/viewer/simulation/transient/useFilm"
+import {
+  looksKeyOf,
+  TransientChart,
+} from "@/viewer/simulation/transient/TransientChart"
 import { TransientSections } from "@/viewer/simulation/transient/TransientSections"
 import { TransientStatus } from "@/viewer/simulation/transient/TransientStatus"
 import { useTransientState } from "@/viewer/simulation/transient/useTransientState"
@@ -150,6 +164,11 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
         : null,
     [acPoint, acResult]
   )
+  const film = useFilm(
+    project,
+    transientResult,
+    isTransient && view === "schematic"
+  )
   const operatingPoint = useOperatingPoint(
     id,
     version,
@@ -158,28 +177,37 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
     // Until it is known whether there is a sweep, it is not known either whether this is in sight.
     view === "schematic" &&
       acAt === null &&
+      film.moment === null &&
       (setup !== undefined || state.error !== null)
   )
   const signals = useAcPoint(id, version, changes, acAt, view === "schematic")
 
   // The schematic shows one of both: the circuit at rest, or the small signals at a point of the frequency response.
-  const query = acAt ? signals : operatingPoint
+  const isMoment = film.moment !== null
+  const query = isMoment ? film.query : acAt ? signals : operatingPoint
   const isFresh =
     query.data !== undefined && !query.isPlaceholderData && !query.isFetching
-  const measured = isFresh ? query.data : undefined
+  const atPoint = acAt ? signals.data : operatingPoint.data
+  const measured = !isFresh
+    ? undefined
+    : isMoment
+      ? film.frame
+      : atPoint && { ...atPoint, items: atPoint.drawing.items }
   // An amplitude is not held against what a part can take, so those only come with the circuit at rest.
-  const atRest = acAt || !isFresh ? undefined : operatingPoint.data
+  const atRest = acAt || isMoment || !isFresh ? undefined : operatingPoint.data
   const shapes = acAt && isFresh ? signals.data?.shapes : undefined
   const measurement: MeasurementState =
     atRest?.measurement.status ?? (query.error ? "failed" : "measuring")
+  const measuredItems = measured?.items
   const design = useMemo(
-    () => drawn && withReadings(drawn, measured?.drawing),
-    [drawn, measured]
+    () => drawn && withReadings(drawn, measuredItems),
+    [drawn, measuredItems]
   )
 
   const [cards, changeCards] = useStored(`probes.${id}`, noCards)
   const wires = measured?.stretches
-  const things = query.data?.things ?? []
+  const things =
+    (isMoment ? film.frame?.things : undefined) ?? query.data?.things ?? []
   const limits = setup?.limits
   const findings =
     view === "graph"
@@ -188,25 +216,49 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
         ? findingsOfPoint(atRest.measurement.limits)
         : null
 
+  /** How far a reading goes around the moment that shows. */
+  function extentIn(name: string) {
+    const extent = film.film && extentOf(film.film, name)
+    return (
+      extent && (
+        <p className="pb-0.5 text-[11px] leading-tight text-muted-foreground">
+          {extent.range}
+          {extent.mean !== null && (
+            <>
+              <br />
+              mean {extent.mean}
+            </>
+          )}
+        </p>
+      )
+    )
+  }
+
   function about(subject: CardSubject, isOpen: boolean) {
     const part =
       subject.kind === "part"
         ? design?.parts.find((p) => p.reference === subject.part)
         : undefined
     const wire = subject.kind === "wire" ? wires?.[subject.wire] : undefined
-    const curves = part
-      ? shapes
-        ? bodesOfPart(shapes, part)
-        : result
-          ? curvesOfPart(result, part, point)
+    const curves = film.film
+      ? part
+        ? filmOfPart(film.film, part, film.index)
+        : wire
+          ? filmOfWire(film.film, wire, film.index)
           : []
-      : wire
+      : part
         ? shapes
-          ? bodesOfWire(shapes, wire)
+          ? bodesOfPart(shapes, part)
           : result
-            ? curvesOfWire(result, wire, point)
+            ? curvesOfPart(result, part, point)
             : []
-        : []
+        : wire
+          ? shapes
+            ? bodesOfWire(shapes, wire)
+            : result
+              ? curvesOfWire(result, wire, point)
+              : []
+          : []
     const limited =
       part && limits?.parts.find((p) => p.reference === part.reference)
     const checks =
@@ -222,9 +274,10 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
           <ReadingList
             things={thingsOf(things, { part: part.reference, net: null })}
             isFresh={isFresh}
+            more={isOpen ? extentIn : undefined}
           />
         )}
-        {limits && limited && !acAt && (
+        {limits && limited && !acAt && !isMoment && (
           <LimitNotes
             part={limited}
             limits={limits}
@@ -336,7 +389,7 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
       badge={
         isAc && (view === "graph" || (acAt && isFresh)) ? (
           acResult && <AcStatus result={acResult} />
-        ) : isTransient && view === "graph" ? (
+        ) : isTransient && (view === "graph" || isMoment) ? (
           transientResult && <TransientStatus result={transientResult} />
         ) : view === "graph" ? (
           result && <SweepStatus result={result} />
@@ -442,6 +495,9 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
             project={project}
             state={transient}
             errors={errors}
+            moment={film.moment}
+            onPick={film.pick}
+            onShowInSchematic={() => chooseView(() => "schematic")}
             lead={viewButtons}
           />
         </ProjectLayout>
@@ -516,14 +572,39 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
                     </PointStatus>
                   ) : isAc ? (
                     "The DC operating point that the small signals are around, with what is set on the bench. Click a curve in the graph to see the small signals at that frequency here."
+                  ) : film.moment && transientResult ? (
+                    <PointStatus
+                      text={describeMoment(
+                        transientResult,
+                        film.moment.seconds,
+                        film.moment.trace
+                      )}
+                      backLabel="Back to the operating point"
+                      onBack={() => film.pick(null)}
+                    >
+                      <HelpHint {...momentHelp} />
+                    </PointStatus>
                   ) : isTransient ? (
-                    "The DC operating point, with what is set on the bench and without the signals."
+                    "The DC operating point, with what is set on the bench and without the signals. Click a curve in the graph to see that moment here."
                   ) : (
                     "With what is set on the bench, and not by the sweep. Click a curve in the graph to see that point here."
                   )}
                 </p>
               )}
             </>
+          }
+          foot={
+            film.film ? (
+              <TimeStrip
+                film={film.film}
+                index={film.index}
+                readings={transient.channels.map(({ reading }) => reading)}
+                looksKey={looksKeyOf(id)}
+                onShow={film.show}
+              />
+            ) : (
+              isMoment && !film.query.error && <TimeStripToCome />
+            )
           }
           right={panel}
         />
@@ -535,15 +616,15 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
 /** The design, with what was measured of it as it is now in the drawing. */
 const withReadings = (
   design: Design,
-  measured: Design["drawing"] | undefined
+  items: Design["drawing"]["items"] | undefined
 ): Design =>
-  measured
+  items
     ? {
         ...design,
         drawing: {
           // Without the readings, so that the drawing does not move when they come.
           bounds: design.drawing.bounds,
-          items: measured.items,
+          items,
         },
       }
     : design

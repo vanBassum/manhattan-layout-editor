@@ -53,6 +53,8 @@ export class FakeBackend {
   readonly measurements: Schemas["OperatingPointRequest"][] = []
   /** Every point of a frequency response that was asked for. */
   readonly acPoints: Schemas["AcPoint"][] = []
+  /** Every moment of a measurement over the time that was asked for. */
+  readonly moments: Schemas["TransientPoint"][] = []
   /** The points of a sweep that have no answer. */
   failedPoints: number[] = []
   /** The parts whose footprint is still to be chosen. The others are a 1206. */
@@ -237,6 +239,9 @@ export class FakeBackend {
         transientSetup(this.withChanges(await request.json()))
       )
     }
+    if (path === "measurements/transient/point") {
+      return this.film(await request.json())
+    }
     if (path === "measurements/transient") {
       return this.transient(await request.json())
     }
@@ -290,6 +295,14 @@ export class FakeBackend {
       request.window ?? null
     )
     return this.stream(result.curves.length * 100, result)
+  }
+
+  private film(request: Schemas["TransientPointRequest"]): Response {
+    this.moments.push(request.at)
+    const shown = this.withChanges(request)
+    return request.at.inputs === transientSetup(shown).inputs
+      ? Response.json(filmOf(shown, request.at))
+      : refuse(400, "The circuit changed after this was measured.")
   }
 
   /** The events of an analysis. While measurements are held, the result waits. */
@@ -1161,6 +1174,87 @@ function transientResult(
     }),
     failed: failed.map((trace) => ({ trace, reason: "It does not add up." })),
     method: null,
+  }
+}
+
+/** Five moments, 10 µs apart. Through R1 runs 1 mA less at each, so that it turns around halfway. */
+function filmOf(
+  version: Version,
+  at: Schemas["TransientPoint"]
+): Schemas["TransientFilm"] {
+  const frames = [-2, -1, 0, 1, 2]
+  const seconds = frames.map((k) =>
+    Number((at.seconds + k * 1e-5).toPrecision(12))
+  )
+  const amps = frames.map((k) => -k / 1000)
+  const volts = frames.map((k) => 5 + k)
+  const readings = [
+    { name: "OUT", unit: "V", values: volts },
+    { name: "I(R1)", unit: "A", values: amps },
+  ]
+  const drawing = drawingOf(version)
+  return {
+    version: version.number,
+    at,
+    from: seconds[0],
+    to: seconds[4],
+    seconds,
+    frame: 2,
+    leastAmps: 1e-6,
+    things: [
+      thingOf("nets", "OUT", [["OUT", "Voltage", volts[2], "V"]]),
+      thingOf("resistors", "R1", [["I(R1)", "Current", amps[2], "A"]]),
+    ],
+    stretches: [
+      {
+        net: "OUT",
+        parts: ["R1", "R2"],
+        volts: volts[2],
+        amps: 0,
+        currentReading: "I(R1)",
+      },
+    ],
+    readings: readings.map(({ name, unit, values }) => ({
+      name,
+      unit,
+      values,
+      min: Math.min(...values),
+      max: Math.max(...values),
+      mean: name === "OUT" ? 5 : 0,
+      shape: {
+        seconds: [seconds[0], seconds[4]],
+        values: [values[0], values[4]],
+      },
+    })),
+    currents: [amps],
+    drawing: {
+      ...drawing,
+      items: [
+        ...drawing.items.map((item) =>
+          item.type === "path" ? { ...item, stretch: 0 } : item
+        ),
+        {
+          type: "path",
+          part: null,
+          net: "OUT",
+          stretch: 0,
+          layer: "currents",
+          lines: [
+            [
+              [13, 4.8],
+              [13.5, 5],
+              [13, 5.2],
+            ],
+          ],
+          closed: true,
+          fill: "current",
+          stroke: null,
+          strokeWidth: 0,
+        },
+        reading("currents", [13, 5.6], "888 mA", 0.6),
+        reading("voltages", [15, 5.6], "888 V", 0.6),
+      ],
+    },
   }
 }
 

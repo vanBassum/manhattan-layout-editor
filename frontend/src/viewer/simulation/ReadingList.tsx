@@ -1,4 +1,4 @@
-import { Fragment } from "react"
+import { Fragment, type ReactNode } from "react"
 
 import { Field } from "@/viewer/panel/Field"
 import { Reading } from "@/viewer/simulation/Reading"
@@ -7,10 +7,12 @@ import { textOf, type Thing } from "@/viewer/simulation/readings"
 interface Props {
   things: Thing[]
   isFresh: boolean
+  /** More about a reading, under it. */
+  more?: (name: string) => ReactNode
 }
 
 /** Every reading of a part or a net on a line of its own. */
-export function ReadingList({ things, isFresh }: Props) {
+export function ReadingList({ things, isFresh, more }: Props) {
   return things.map(({ group, name, part, readings }) => (
     <Fragment key={`${group} ${name}`}>
       {part !== null && name !== part && (
@@ -19,6 +21,7 @@ export function ReadingList({ things, isFresh }: Props) {
       {readings.map((reading) => (
         <Field key={reading.name} name={reading.label} isRight>
           <Reading text={textOf(reading)} isFresh={isFresh} />
+          {more?.(reading.name)}
         </Field>
       ))}
     </Fragment>

@@ -38,6 +38,8 @@ interface Props {
   lead?: ReactNode
   /** Messages about the drawing. */
   children: ReactNode
+  /** Below the drawing, which then has less room. */
+  foot?: ReactNode
 }
 
 export interface Probes {
@@ -70,6 +72,7 @@ export function DrawingArea({
   probes,
   lead,
   children,
+  foot,
 }: Props) {
   const svg = useRef<SVGSVGElement>(null)
   const [place, changePlace] = useStored<Place | null>(
@@ -222,6 +225,7 @@ export function DrawingArea({
         {/* On top of the drawing, so that it stays where it is. */}
         <div className="absolute inset-x-0 top-0 bg-card">{children}</div>
       </div>
+      {foot}
     </main>
   )
 }
