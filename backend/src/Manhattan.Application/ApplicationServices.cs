@@ -18,6 +18,7 @@ public static class ApplicationServices
             .AddScoped<DesignReader>()
             .AddScoped<DraftReader>()
             .AddScoped<OperatingPoint>()
+            .AddScoped<ParameterSweep>()
             .AddScoped<Admission>()
             .AddScoped<Sessions>()
             .AddScoped<AiConnections>();

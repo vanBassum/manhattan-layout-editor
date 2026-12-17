@@ -63,7 +63,7 @@ public sealed partial record Sweep(SweepAxis X, SweepAxis? Traces, ImmutableArra
         select X.Parameter.Set(start, value);
 
     /// <summary>Refuses a sweep that cannot be done with this design.</summary>
-    internal void Check(Design design)
+    public void Check(Design design)
     {
         if (X.Count < 2)
         {

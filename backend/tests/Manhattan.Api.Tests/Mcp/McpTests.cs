@@ -241,6 +241,13 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
             mcp, "measure_operating_point", new { project = "Test", temporary = new[] { new { type = "set_trimmer", reference = "RV1", percent = 0 } } });
         Assert.Equal(3, VoltsAtWiper(tried), 1e-5);
 
+        // Nobody set a sweep, so it is that of the trimmer.
+        var sweep = await CallAsync(mcp, "measure_sweep", new { project = "Test", readings = new[] { "W" } });
+        Assert.Equal("RV1", sweep.GetProperty("x").GetProperty("name").GetString());
+        var column = Assert.Single(sweep.GetProperty("columns").EnumerateArray().ToList());
+        Assert.Equal(1.5, column.GetProperty("values")[50].GetDouble());
+        Assert.Contains("There is no reading \"X\"", TextOf(await TryAsync(mcp, "measure_sweep", new { project = "Test", readings = new[] { "X" } })), StringComparison.Ordinal);
+
         using var plain = await ScreenshotAsync(mcp, new { project = "Test", view = "schematic" });
         using var withReadings = await ScreenshotAsync(mcp, new { project = "Test", view = "simulation" });
         Assert.False(HasVoltages(plain));

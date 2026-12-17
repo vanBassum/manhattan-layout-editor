@@ -35,6 +35,7 @@ namespace Manhattan.Application.Edits;
 [JsonDerivedType(typeof(SetTrimmer), "set_trimmer")]
 [JsonDerivedType(typeof(SetTemperature), "set_temperature")]
 [JsonDerivedType(typeof(SetModel), "set_model")]
+[JsonDerivedType(typeof(SetSweep), "set_sweep")]
 public abstract record DesignEdit
 {
     private static readonly Dictionary<Type, string> TypeNames = TypesOf(typeof(DesignEdit));

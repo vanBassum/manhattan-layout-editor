@@ -14,7 +14,8 @@ public sealed record BenchView(
     [property: Description("Of all parts, in °C.")] double Temperature,
     IReadOnlyList<BenchModel> Models,
     [property: Description("What has to be known or done before anything can be measured.")] IReadOnlyList<CircuitGap> Missing,
-    [property: Description("The nets that have no source and can get one.")] IReadOnlyList<string> FreeNets)
+    [property: Description("The nets that have no source and can get one.")] IReadOnlyList<string> FreeNets,
+    [property: Description("How the parameter sweep is set. Null when nobody set it; then measure_sweep makes a choice.")] SweepData? Sweep)
 {
     internal static BenchView Of(int version, Design design)
     {
@@ -44,7 +45,8 @@ public sealed record BenchView(
                 .. design.Wiring.Labels.Select(label => label.Name).Distinct()
                     .Where(net => !NetLabel.IsGround(net) && !bench.Sources.ContainsKey(net))
                     .Order(Domain.NaturalOrder.Comparer),
-            ]);
+            ],
+            bench.Sweep is { } sweep ? SweepData.Of(sweep) : null);
     }
 
     private static IEnumerable<string> UsersOf(string value, Design design) => design.Parts.Values

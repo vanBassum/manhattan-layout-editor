@@ -16,7 +16,7 @@ namespace Manhattan.Infrastructure.Projects;
 /// A design as it is in the database, as JSON. Versions are never rewritten, so every format that was ever stored has to
 /// stay readable: raise <see cref="CurrentFormat"/> on a change and read the older ones as well.
 /// </summary>
-/// <param name="Bench">Null in format 1, which also does not say what a component does.</param>
+/// <param name="Bench">Null in format 1, which also does not say what a component does. Format 2 has no sweep in it.</param>
 internal sealed record StoredDesign(
     int Format,
     ImmutableArray<ComponentDefinition> Library,
@@ -27,10 +27,7 @@ internal sealed record StoredDesign(
     ImmutableArray<StoredIsland> Islands,
     StoredBench? Bench = null)
 {
-    private const int CurrentFormat = 2;
-
-    /// <summary>It can have a sweep on its bench. Versions with this one are written once every version that runs can read them.</summary>
-    private const int NextFormat = 3;
+    private const int CurrentFormat = 3;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -51,7 +48,7 @@ internal sealed record StoredDesign(
     public static Design Read(string json)
     {
         var stored = JsonSerializer.Deserialize<StoredDesign>(json, Json)!;
-        return stored.Format is 1 or CurrentFormat or NextFormat
+        return stored.Format is 1 or 2 or CurrentFormat
             ? stored.ToDesign()
             : throw new NotSupportedException($"This design was stored in format {stored.Format}, which this version cannot read.");
     }
@@ -185,13 +182,14 @@ internal sealed record StoredBench(
     IReadOnlyDictionary<string, double> Trimmers,
     double Temperature,
     IReadOnlyDictionary<string, StoredModel> Models,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] StoredSweep? Sweep = null)
+    StoredSweep? Sweep = null)
 {
     public static StoredBench From(Bench bench) => new(
         bench.Sources,
         bench.Trimmers,
         bench.Temperature,
-        bench.Models.ToDictionary(model => model.Key, model => StoredModel.From(model.Value)));
+        bench.Models.ToDictionary(model => model.Key, model => StoredModel.From(model.Value)),
+        bench.Sweep is { } sweep ? StoredSweep.From(sweep) : null);
 
     public Bench ToBench()
     {

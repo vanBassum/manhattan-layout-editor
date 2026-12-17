@@ -9,7 +9,7 @@ namespace Manhattan.Api.Mcp;
 
 /// <summary>What a design is measured with, and a tool for every instrument.</summary>
 [McpServerToolType]
-internal sealed class SimulationTools(ProjectCatalog catalog, DesignReader designs, OperatingPoint operatingPoint)
+internal sealed class SimulationTools(ProjectCatalog catalog, DesignReader designs, OperatingPoint operatingPoint, ParameterSweep sweep)
 {
     private const string Project = ProjectTools.ProjectParameter;
     private const string OldVersion = "The version to look at. Left out: the current one.";
@@ -17,7 +17,7 @@ internal sealed class SimulationTools(ProjectCatalog catalog, DesignReader desig
     [McpServerTool(Name = "get_bench", ReadOnly = true, OpenWorld = false)]
     [Description("What a design is measured with: the sources, how the trimmers are set, the temperature and the SPICE models, and what is "
         + "still missing before anything can be measured. It belongs to the design: change it with the edits set_source, set_trimmer, "
-        + "set_temperature and set_model of edit_design.")]
+        + "set_temperature, set_model and set_sweep of edit_design.")]
     public async Task<BenchView> GetBench(
         [Description(Project)] string project,
         CancellationToken cancellationToken,
@@ -35,6 +35,22 @@ internal sealed class SimulationTools(ProjectCatalog catalog, DesignReader desig
         [Description("Edits as edit_design takes them, for this measurement only: nothing is saved. Use it to try other values or settings.")]
         IReadOnlyList<CircuitEdit>? temporary = null) =>
         await operatingPoint.MeasureAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], cancellationToken);
+
+    [McpServerTool(Name = "measure_sweep", ReadOnly = true, OpenWorld = false)]
+    [Description("Measures the operating point again and again while one or two parameters change: a source, a symmetrical supply, a trimmer, "
+        + "a resistor, a current source or the temperature. It uses the sweep of the design, as get_bench gives it; to try another one, "
+        + "give set_sweep as a temporary edit. The columns have a value for every point: first all x values of the first trace, then "
+        + "all of the next. A point without an answer that can be trusted is null, and failed says why. All parts have the same "
+        + "temperature and nothing warms itself up, so it does not tell whether a circuit runs away.")]
+    public async Task<SweepResult> MeasureSweep(
+        [Description(Project)] string project,
+        CancellationToken cancellationToken,
+        [Description(OldVersion)] int? version = null,
+        [Description("Edits as edit_design takes them, for this measurement only: nothing is saved.")]
+        IReadOnlyList<CircuitEdit>? temporary = null,
+        [Description("The readings to give, such as \"Ic(Q2)\" or \"VOUT\". Left out: the channels of the sweep. Every one adds a number for each point.")]
+        IReadOnlyList<string>? readings = null) =>
+        await sweep.MeasureAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], readings, cancellationToken);
 
     private Task<Guid> FindAsync(string project, CancellationToken cancellationToken) =>
         catalog.FindAsync(project, deleted: false, cancellationToken);

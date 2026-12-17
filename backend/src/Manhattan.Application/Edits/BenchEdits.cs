@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Manhattan.Application.Simulation;
 using Manhattan.Domain.Designs;
 using Manhattan.Domain.Simulation;
 
@@ -81,4 +82,23 @@ public sealed record SetModel : CircuitEdit
         : new(
             $"{model.Name}, {model.Origin}",
             $"{model.Kind} {string.Join(' ', model.Parameters.Select(parameter => $"{parameter.Key}={parameter.Value:R}"))}");
+}
+
+[Description("Says how the parameter sweep of the design is set, for measure_sweep and the viewer. It changes nothing about the circuit.")]
+public sealed record SetSweep : CircuitEdit
+{
+    [Description("All of it: what is left out is gone. Null takes the sweep away.")]
+    public required SweepData? Sweep { get; init; }
+
+    public override Design Apply(Design design) => design.SetSweep(Sweep?.ToSweep());
+
+    internal override Setting Setting => Of(Sweep?.ToSweep());
+
+    internal override Setting SettingIn(Design design) => Of(design.Bench.Sweep);
+
+    private static Setting Of(Sweep? sweep) => sweep is null
+        ? new("no sweep")
+        : new(
+            sweep.Traces is null ? $"{sweep.X}" : $"{sweep.X}, and {sweep.Traces}",
+            $"{sweep.X.Parameter} {sweep.Traces?.Parameter} {string.Join(' ', sweep.Channels)}");
 }

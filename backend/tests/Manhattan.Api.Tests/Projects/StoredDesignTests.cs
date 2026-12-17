@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 using Manhattan.Domain.Designs;
 using Manhattan.Domain.Library;
-using Manhattan.Domain.Simulation;
 using Manhattan.Infrastructure.Projects;
 
 namespace Manhattan.Api.Tests.Projects;
@@ -15,7 +14,7 @@ public sealed class StoredDesignTests
     [Fact]
     public async Task A_stored_design_is_read_and_written_without_a_difference()
     {
-        var stored = await ReadFileAsync(2);
+        var stored = await ReadFileAsync(3);
 
         var written = StoredDesign.Write(StoredDesign.Read(stored));
 
@@ -29,9 +28,9 @@ public sealed class StoredDesignTests
 
         var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(first.ToJsonString())))!.AsObject();
 
-        first["format"] = 2;
+        first["format"] = 3;
         first["library"]![0]!["behavior"] = "unknown";
-        first["bench"] = JsonNode.Parse("""{ "sources": {}, "trimmers": {}, "temperature": 25, "models": {} }""");
+        first["bench"] = JsonNode.Parse("""{ "sources": {}, "trimmers": {}, "temperature": 25, "models": {}, "sweep": null }""");
         Assert.True(JsonNode.DeepEquals(first, written), written.ToJsonString());
     }
 
@@ -51,15 +50,16 @@ public sealed class StoredDesignTests
         Assert.Equal(Behavior.Unknown, read.Parts["J1"].Definition.Behavior);
     }
 
-    /// <summary>The version after this one writes it. Going back to this one has to stay possible then.</summary>
     [Fact]
-    public async Task A_design_of_the_next_format_can_be_read()
+    public async Task A_design_of_the_second_format_is_the_same_without_a_sweep()
     {
-        var sweep = StoredDesign.Read(await ReadFileAsync(3)).Bench.Sweep!;
+        var second = JsonNode.Parse(await ReadFileAsync(2))!.AsObject();
 
-        Assert.Equal(new SweepAxis(new(SweepKind.Trimmer, "RV1"), 30, 90, 0.5m), sweep.X);
-        Assert.Equal(new SweepAxis(new(SweepKind.Supply, "V+", "V-"), 9, 15, 1.5m), sweep.Traces);
-        Assert.Equal([new SweepChannel("Ic(Q2)", IsAbsolute: true)], sweep.Channels);
+        var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(second.ToJsonString())))!.AsObject();
+
+        second["format"] = 3;
+        second["bench"]!["sweep"] = null;
+        Assert.True(JsonNode.DeepEquals(second, written), written.ToJsonString());
     }
 
     private static Task<string> ReadFileAsync(int format) => File.ReadAllTextAsync(

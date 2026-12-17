@@ -1366,6 +1366,130 @@
           }
         }
       }
+    },
+    "/api/projects/{id}/measurements/sweep/setup": {
+      "post": {
+        "tags": [
+          "Simulation"
+        ],
+        "summary": "How the sweep is set, what else it can be set to, and what it would measure.",
+        "operationId": "GetSweepSetup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SweepSetup"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/measurements/sweep": {
+      "post": {
+        "tags": [
+          "Simulation"
+        ],
+        "summary": "Measures the sweep of the design. Says how far it is, and gives the result with the last event. Leaving stops it.",
+        "operationId": "MeasureSweep",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SseItemOfSweepProgress"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1569,7 +1693,8 @@
           "temperature",
           "models",
           "missing",
-          "freeNets"
+          "freeNets",
+          "sweep"
         ],
         "type": "object",
         "properties": {
@@ -1614,6 +1739,17 @@
               "type": "string"
             },
             "description": "The nets that have no source and can get one."
+          },
+          "sweep": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "How the parameter sweep is set. Null when nobody set it; then measure_sweep makes a choice.",
+                "$ref": "#/components/schemas/SweepData"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -1854,6 +1990,9 @@
           },
           {
             "$ref": "#/components/schemas/CircuitEditSetModel"
+          },
+          {
+            "$ref": "#/components/schemas/CircuitEditSetSweep"
           }
         ],
         "discriminator": {
@@ -1863,7 +2002,8 @@
             "set_source": "#/components/schemas/CircuitEditSetSource",
             "set_trimmer": "#/components/schemas/CircuitEditSetTrimmer",
             "set_temperature": "#/components/schemas/CircuitEditSetTemperature",
-            "set_model": "#/components/schemas/CircuitEditSetModel"
+            "set_model": "#/components/schemas/CircuitEditSetModel",
+            "set_sweep": "#/components/schemas/CircuitEditSetSweep"
           }
         }
       },
@@ -1930,6 +2070,33 @@
         },
         "additionalProperties": false,
         "description": "Puts a direct voltage between a net and ground for measurements, in place of what is on it, or takes it away."
+      },
+      "CircuitEditSetSweep": {
+        "required": [
+          "sweep",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_sweep"
+            ],
+            "type": "string"
+          },
+          "sweep": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "All of it: what is left out is gone. Null takes the sweep away.",
+                "$ref": "#/components/schemas/SweepData"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says how the parameter sweep of the design is set, for measure_sweep and the viewer. It changes nothing about the circuit."
       },
       "CircuitEditSetTemperature": {
         "required": [
@@ -2259,6 +2426,9 @@
           },
           {
             "$ref": "#/components/schemas/DesignEditSetModel"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditSetSweep"
           }
         ],
         "discriminator": {
@@ -2290,7 +2460,8 @@
             "set_source": "#/components/schemas/DesignEditSetSource",
             "set_trimmer": "#/components/schemas/DesignEditSetTrimmer",
             "set_temperature": "#/components/schemas/DesignEditSetTemperature",
-            "set_model": "#/components/schemas/DesignEditSetModel"
+            "set_model": "#/components/schemas/DesignEditSetModel",
+            "set_sweep": "#/components/schemas/DesignEditSetSweep"
           }
         }
       },
@@ -2900,6 +3071,33 @@
         },
         "additionalProperties": false,
         "description": "Puts a direct voltage between a net and ground for measurements, in place of what is on it, or takes it away."
+      },
+      "DesignEditSetSweep": {
+        "required": [
+          "sweep",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_sweep"
+            ],
+            "type": "string"
+          },
+          "sweep": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "All of it: what is left out is gone. Null takes the sweep away.",
+                "$ref": "#/components/schemas/SweepData"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says how the parameter sweep of the design is set, for measure_sweep and the viewer. It changes nothing about the circuit."
       },
       "DesignEditSetTemperature": {
         "required": [
@@ -3588,6 +3786,23 @@
             "items": {
               "$ref": "#/components/schemas/DesignEdit"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "FailedPoint": {
+        "required": [
+          "point",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "point": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -4738,6 +4953,428 @@
               "null",
               "string"
             ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "SseItemOfSweepProgress": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SweepProgress"
+          },
+          "eventType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "eventId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reconnectionInterval": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "SweepAxisData": {
+        "required": [
+          "kind",
+          "from",
+          "to",
+          "step"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "voltage: the source on a net. supply: the sources on two nets, the value on subject and minus the value on opposite. current: a current source, in A. resistance: a resistor, in Ω. trimmer: its position in %. temperature: of all parts, in °C.",
+            "$ref": "#/components/schemas/SweepKind"
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The net or the part, such as \"V+\" or \"RV1\". Null for the temperature."
+          },
+          "opposite": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The other net of a supply, such as \"V-\"."
+          },
+          "from": {
+            "type": "number",
+            "format": "double"
+          },
+          "to": {
+            "type": "number",
+            "format": "double"
+          },
+          "step": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SweepAxisValues": {
+        "required": [
+          "name",
+          "unit",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "SweepChannelData": {
+        "required": [
+          "reading"
+        ],
+        "type": "object",
+        "properties": {
+          "reading": {
+            "type": "string",
+            "description": "The name of a reading: Ic(Q2), Ib(Q2), Vce(Q2), Vbe(Q2), β(Q2), V(R1), I(R1), P(R1), or a net such as VOUT for its voltage."
+          },
+          "isAbsolute": {
+            "type": "boolean",
+            "description": "Without its sign, to compare an NPN with a PNP."
+          }
+        },
+        "additionalProperties": false
+      },
+      "SweepColumn": {
+        "required": [
+          "name",
+          "unit",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": [
+                "null",
+                "number"
+              ],
+              "format": "double"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "SweepData": {
+        "required": [
+          "x"
+        ],
+        "type": "object",
+        "properties": {
+          "x": {
+            "description": "The parameter along the horizontal axis.",
+            "$ref": "#/components/schemas/SweepAxisData"
+          },
+          "traces": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "A second parameter: everything is measured for each of its values. Null for none.",
+                "$ref": "#/components/schemas/SweepAxisData"
+              }
+            ]
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SweepChannelData"
+            },
+            "description": "What to look at: at most 8 readings."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Measures the circuit again and again while a parameter changes. It never changes the design."
+      },
+      "SweepKind": {
+        "enum": [
+          "voltage",
+          "supply",
+          "current",
+          "resistance",
+          "trimmer",
+          "temperature"
+        ]
+      },
+      "SweepOption": {
+        "required": [
+          "kind",
+          "subject",
+          "opposite",
+          "name",
+          "unit",
+          "from",
+          "to",
+          "step",
+          "traceStep"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/SweepKind"
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "opposite": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "from": {
+            "type": "number",
+            "format": "double"
+          },
+          "to": {
+            "type": "number",
+            "format": "double"
+          },
+          "step": {
+            "type": "number",
+            "format": "double"
+          },
+          "traceStep": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SweepProgress": {
+        "required": [
+          "done",
+          "total",
+          "result"
+        ],
+        "type": "object",
+        "properties": {
+          "done": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "result": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SweepResult"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "SweepReading": {
+        "required": [
+          "group",
+          "name",
+          "label",
+          "unit"
+        ],
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/ReadingGroup"
+          },
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SweepResult": {
+        "required": [
+          "version",
+          "sweep",
+          "inputs",
+          "x",
+          "traces",
+          "columns",
+          "failed",
+          "method"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sweep": {
+            "$ref": "#/components/schemas/SweepData"
+          },
+          "inputs": {
+            "type": "string"
+          },
+          "x": {
+            "$ref": "#/components/schemas/SweepAxisValues"
+          },
+          "traces": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The second parameter. Null when there is none.",
+                "$ref": "#/components/schemas/SweepAxisValues"
+              }
+            ]
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SweepColumn"
+            },
+            "description": "First all points of the first trace along x, then all of the next."
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FailedPoint"
+            },
+            "description": "The points without an answer that can be trusted. They are null in every column."
+          },
+          "method": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "With the balance of the point where the currents add up the least well. Null when no point was measured.",
+                "$ref": "#/components/schemas/MeasurementMethod"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "SweepSetup": {
+        "required": [
+          "bench",
+          "sweep",
+          "problem",
+          "missing",
+          "inputs",
+          "x",
+          "traces",
+          "options",
+          "readings"
+        ],
+        "type": "object",
+        "properties": {
+          "bench": {
+            "$ref": "#/components/schemas/BenchView"
+          },
+          "sweep": {
+            "$ref": "#/components/schemas/SweepData"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CircuitGap"
+            }
+          },
+          "inputs": {
+            "type": "string"
+          },
+          "x": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SweepAxisValues"
+              }
+            ]
+          },
+          "traces": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SweepAxisValues"
+              }
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SweepOption"
+            }
+          },
+          "readings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SweepReading"
+            }
           }
         },
         "additionalProperties": false
