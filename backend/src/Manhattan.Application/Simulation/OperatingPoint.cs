@@ -37,7 +37,7 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
             measurement,
             BenchView.Of(draft.Version.Number, draft.Design),
             measurement.Readings is { } readings ? MeasuredThing.Of(readings) : [],
-            measured.Readings is { } volts ? MeasuredStretch.Of(design, volts, stretches) : [],
+            measured.Readings is { } volts ? MeasuredStretch.Of(design, measured.Circuit, volts, stretches) : [],
             DrawingView.Of(ReadingsDrawing.Of(design, measured.Readings, stretches)));
     }
 

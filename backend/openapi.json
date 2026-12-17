@@ -4303,7 +4303,8 @@
           "net",
           "parts",
           "volts",
-          "amps"
+          "amps",
+          "currentReading"
         ],
         "type": "object",
         "properties": {
@@ -4335,6 +4336,13 @@
             ],
             "description": "Never below 0. Null when the schematic does not tell how the current divides.",
             "format": "double"
+          },
+          "currentReading": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the reading that is the same current, such as \"I(R1)\". Its sign can differ. Null when there is none."
           }
         },
         "additionalProperties": false

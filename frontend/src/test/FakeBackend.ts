@@ -525,15 +525,23 @@ function measured(
           ),
         ]
       : [],
-    traces: isValid
-      ? [{ net: "OUT", parts: ["R1", "R2"], volts: out, amps }]
+    stretches: isValid
+      ? [
+          {
+            net: "OUT",
+            parts: ["R1", "R2"],
+            volts: out,
+            amps,
+            currentReading: "I(R1)",
+          },
+        ]
       : [],
     drawing: isValid
       ? {
           ...drawing,
           items: [
             ...drawing.items.map((item) =>
-              item.type === "path" ? { ...item, trace: 0 } : item
+              item.type === "path" ? { ...item, stretch: 0 } : item
             ),
             reading("currents", [13, 5.6], "fits closer", 0.2),
             reading("voltages", [15, 5.6], `${out} V`, 0.6),
@@ -552,7 +560,7 @@ const reading = (
   type: "text",
   part: null,
   net: "OUT",
-  trace: 0,
+  stretch: 0,
   layer,
   position,
   text,
@@ -786,7 +794,7 @@ const drawingOf = (
       type: "path",
       part: null,
       net: "OUT",
-      trace: null,
+      stretch: null,
       layer: null,
       lines: [
         [
@@ -803,7 +811,7 @@ const drawingOf = (
       type: "text",
       part: null,
       net: "OUT",
-      trace: null,
+      stretch: null,
       layer: "netNames",
       position: [15, 4.5],
       text: "OUT",
@@ -816,7 +824,7 @@ const drawingOf = (
       type: "circle" as const,
       part: reference,
       net: null,
-      trace: null,
+      stretch: null,
       layer: "components" as const,
       center: [x, 5],
       radius: 1,
@@ -828,7 +836,7 @@ const drawingOf = (
       type: "text" as const,
       part: reference,
       net: null,
-      trace: null,
+      stretch: null,
       layer: "references" as const,
       position: [x, 4],
       text: `${reference} ${version.values[reference]}`,

@@ -6,7 +6,7 @@ export type Side = "schematic" | "board"
 export type DrawingName = Side | "simulation"
 
 /** A stretch of wire without a branch, with what was measured of it. */
-export type Trace = Schemas["MeasuredTrace"]
+export type WireStretch = Schemas["MeasuredStretch"]
 
 /** One version of a design from one side, in the same form for both. Points are [x, y] in the units of the drawing. */
 export interface Design {

@@ -22,7 +22,7 @@ interface Props {
   /** The part that is looked at, with everything it is connected to. */
   hovered: DesignPart | null
   /** The stretches of wire that light up, by their place in the list. */
-  litTraces: number[]
+  litWires: number[]
   onSelect: (selection: Selection | null) => void
 }
 
@@ -45,7 +45,7 @@ export function DesignCanvas({
   linesPerMajor,
   selected,
   hovered,
-  litTraces,
+  litWires,
   onSelect,
 }: Props) {
   const gestures = useGestures(
@@ -88,7 +88,7 @@ export function DesignCanvas({
             part={selected?.part?.reference ?? null}
             net={selected?.net ?? null}
             hovered={hovered}
-            litTraces={litTraces}
+            litWires={litWires}
             maxReadingSize={maxReadingPixels / view.view.scale}
           />
           <PinLayer

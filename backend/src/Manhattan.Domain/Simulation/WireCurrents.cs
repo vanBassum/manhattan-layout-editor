@@ -8,8 +8,9 @@ namespace Manhattan.Domain.Simulation;
 public sealed record WireCurrent(GridPoint From, GridPoint To, double Amps);
 
 /// <summary>A stretch of wire without a branch: the same current runs through all of it.</summary>
+/// <param name="Series">The pins that it ends at and that nothing else is connected to, so that they have the same current.</param>
 /// <param name="Current">On its longest straight piece. Null when the schematic does not tell how the current divides.</param>
-public sealed record WireStretch(IReadOnlyList<Wire> Pieces, WireCurrent? Current);
+public sealed record WireStretch(IReadOnlyList<Wire> Pieces, IReadOnlyList<PinId> Series, WireCurrent? Current);
 
 /// <summary>
 /// How the currents of the parts run through the wires of the schematic. What the pins on one side of a piece of wire
@@ -24,6 +25,7 @@ public static class WireCurrents
         var connectivity = design.Connect();
         var takenAt = design.Parts.Values.SelectMany(part => part.PinEnds)
             .ToLookup(pin => pin.End, pin => ampsInto.GetValueOrDefault(pin.Pin));
+        var pinsAt = design.Parts.Values.SelectMany(part => part.PinEnds).ToLookup(pin => pin.End, pin => pin.Pin);
         var openAt = OpenLabels(design, connectivity);
         var piecesAt = connectivity.Pieces.SelectMany(piece => new[] { (At: piece.Start, piece), (At: piece.End, piece) })
             .ToLookup(end => end.At, end => end.piece);
@@ -58,8 +60,11 @@ public static class WireCurrents
         [
             .. connectivity.Pieces.GroupBy(stretches.GroupOf).Select(stretch => new WireStretch(
                 [.. stretch],
+                [.. stretch.SelectMany(piece => new[] { piece.Start, piece.End }).Where(IsEndAtOnePin).Select(end => pinsAt[end].Single())],
                 stretch.Select(piece => currents.GetValueOrDefault(piece)).OfType<WireCurrent>().MaxBy(Length))),
         ];
+
+        bool IsEndAtOnePin(GridPoint point) => piecesAt[point].Count() == 1 && pinsAt[point].Count() == 1 && !openAt.Contains(point);
 
         double TakenBy(HashSet<GridPoint> points) => points.Sum(point => takenAt[point].Sum());
 

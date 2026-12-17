@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 
-import type { Design, DrawingName, Trace } from "@/viewer/design"
+import type { Design, DrawingName, WireStretch } from "@/viewer/design"
 import { DrawingArea } from "@/viewer/DrawingArea"
 import { ErrorBar } from "@/viewer/ErrorBar"
 import { ProjectLayout, VersionMessages } from "@/viewer/ProjectLayout"
@@ -16,8 +16,8 @@ interface Props {
   /** What to say about a part that is pointed at. */
   aboutPart?: (reference: string) => ReactNode
   /** The stretches of wire that can be pointed at, and what to say about one. */
-  traces?: Trace[]
-  aboutTrace?: (trace: Trace) => ReactNode
+  wires?: WireStretch[]
+  aboutWire?: (wire: WireStretch) => ReactNode
   /** More messages about the drawing. */
   messages?: ReactNode
   left?: ReactNode
@@ -32,8 +32,8 @@ export function ProjectFrame({
   designError,
   selected,
   aboutPart,
-  traces,
-  aboutTrace,
+  wires,
+  aboutWire,
   messages,
   left,
   right,
@@ -49,8 +49,8 @@ export function ProjectFrame({
         undo={project.undo}
         redo={project.redo}
         aboutPart={aboutPart}
-        traces={traces}
-        aboutTrace={aboutTrace}
+        wires={wires}
+        aboutWire={aboutWire}
       >
         <VersionMessages project={project} />
         {messages}

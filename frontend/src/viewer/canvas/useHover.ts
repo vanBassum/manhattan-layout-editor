@@ -6,7 +6,7 @@ interface Target {
   /** One of these is not null. */
   part: string | null
   /** The index of a stretch of wire. */
-  trace: number | null
+  wire: number | null
   /** Where the mouse came on it, from the corner of the drawing. */
   at: ScreenPoint
 }
@@ -58,7 +58,7 @@ export function useHover() {
 }
 
 const isSame = (a: Target | null, b: Target | null) =>
-  a?.part === b?.part && a?.trace === b?.trace
+  a?.part === b?.part && a?.wire === b?.wire
 
 function targetOf({
   target,
@@ -66,16 +66,16 @@ function targetOf({
   clientX,
   clientY,
 }: PointerEvent): Target | null {
-  const { part, trace } =
-    (target as Element).closest<SVGElement>("[data-part], [data-trace]")
+  const { part, wire } =
+    (target as Element).closest<SVGElement>("[data-part], [data-wire]")
       ?.dataset ?? {}
-  if (part === undefined && trace === undefined) {
+  if (part === undefined && wire === undefined) {
     return null
   }
   const { left, top } = currentTarget.getBoundingClientRect()
   return {
     part: part ?? null,
-    trace: trace === undefined ? null : Number(trace),
+    wire: wire === undefined ? null : Number(wire),
     at: { x: clientX - left, y: clientY - top },
   }
 }

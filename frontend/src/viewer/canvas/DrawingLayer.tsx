@@ -18,7 +18,7 @@ interface Props {
   /** This part lights up with the voltages on its pins, and the rest fades. Then the net above does not count. */
   hovered?: DesignPart | null
   /** The stretches of wire that light up. */
-  litTraces?: number[]
+  litWires?: number[]
   /** Readings are never larger than this, in units of the drawing. What has no room at that size is left out. */
   maxReadingSize?: number
 }
@@ -30,7 +30,7 @@ export const DrawingLayer = memo(function DrawingLayer({
   part,
   net,
   hovered = null,
-  litTraces = none,
+  litWires = none,
   maxReadingSize = Infinity,
 }: Props) {
   return items.map((item, index) => {
@@ -43,7 +43,7 @@ export const DrawingLayer = memo(function DrawingLayer({
     const isSelected = part !== null && item.part === part
     const isLit =
       (hovered !== null && item.part === hovered.reference) ||
-      (item.trace !== null && litTraces.includes(item.trace))
+      (item.stretch !== null && litWires.includes(item.stretch))
     const isItsVoltage =
       item.layer === "voltages" &&
       hovered?.pins.some((pin) => pin.net === item.net)
@@ -105,11 +105,11 @@ const DrawnItem = memo(function DrawnItem({
     <g
       data-part={item.part ?? undefined}
       data-net={item.net ?? undefined}
-      data-trace={item.trace ?? undefined}
+      data-wire={item.stretch ?? undefined}
       className={cn(isClickable ? "cursor-pointer" : "pointer-events-none")}
       opacity={opacity < 1 ? opacity : undefined}
     >
-      {item.part === null && item.net !== null && item.trace === null && (
+      {item.part === null && item.net !== null && item.stretch === null && (
         <title>{item.net}</title>
       )}
       <Shape item={item} textSize={textSize} isMarked={isMarked} />

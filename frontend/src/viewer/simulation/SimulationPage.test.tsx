@@ -89,7 +89,7 @@ test("a reading stays readable and no larger, and what has no room comes when so
 
 test("pointing at a wire tells about that stretch of it, and lights up nothing else", async () => {
   await openMeasured()
-  const wire = () => drawing().querySelector("[data-trace] path")!
+  const wire = () => drawing().querySelector("[data-wire] path")!
   const card = () => screen.queryByRole("dialog", { name: "OUT" })
   expect(wire()).not.toHaveAttribute("stroke", "var(--selection)")
 

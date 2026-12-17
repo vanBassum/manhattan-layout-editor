@@ -7,7 +7,7 @@ import { HoverCard } from "@/viewer/canvas/HoverCard"
 import { useHover } from "@/viewer/canvas/useHover"
 import { useView } from "@/viewer/canvas/useView"
 import { onScreen, type Place } from "@/viewer/canvas/viewport"
-import type { Design, DrawingName, Trace } from "@/viewer/design"
+import type { Design, DrawingName, WireStretch } from "@/viewer/design"
 import { useLayers } from "@/viewer/layers"
 import type { Selected, Selection } from "@/viewer/selection"
 import { Toolbar, type Step } from "@/viewer/Toolbar"
@@ -25,8 +25,8 @@ interface Props {
   /** What to say about a part that is pointed at. Left out: pointing does nothing. */
   aboutPart?: (reference: string) => ReactNode
   /** The stretches of wire that can be pointed at, and what to say about one. */
-  traces?: Trace[]
-  aboutTrace?: (trace: Trace) => ReactNode
+  wires?: WireStretch[]
+  aboutWire?: (wire: WireStretch) => ReactNode
   /** Messages about the drawing. */
   children: ReactNode
 }
@@ -41,8 +41,8 @@ export function DrawingArea({
   undo,
   redo,
   aboutPart,
-  traces,
-  aboutTrace,
+  wires,
+  aboutWire,
   children,
 }: Props) {
   const svg = useRef<SVGSVGElement>(null)
@@ -57,18 +57,18 @@ export function DrawingArea({
   const hovered = aboutPart
     ? design?.parts.find(({ reference }) => reference === hover.target?.part)
     : undefined
-  const hoveredTrace =
-    hover.target?.trace != null ? traces?.[hover.target.trace] : undefined
+  const hoveredWire =
+    hover.target?.wire != null ? wires?.[hover.target.wire] : undefined
   const litPart = hovered?.reference
-  const litTrace = hoveredTrace && hover.target?.trace
-  const litTraces = useMemo(
+  const litWire = hoveredWire && hover.target?.wire
+  const litWires = useMemo(
     () =>
-      (traces ?? []).flatMap(({ parts }, index) =>
-        index === litTrace || (litPart && parts.includes(litPart))
+      (wires ?? []).flatMap(({ parts }, index) =>
+        index === litWire || (litPart && parts.includes(litPart))
           ? [index]
           : []
       ),
-    [traces, litPart, litTrace]
+    [wires, litPart, litWire]
   )
   useShortcuts({
     undo: undo.take,
@@ -93,7 +93,7 @@ export function DrawingArea({
           linesPerMajor={linesPerMajor}
           selected={selected}
           hovered={hovered ?? null}
-          litTraces={litTraces}
+          litWires={litWires}
           onSelect={onSelect}
         />
         {hovered?.area && view && (
@@ -108,13 +108,13 @@ export function DrawingArea({
             {aboutPart!(hovered.reference)}
           </HoverCard>
         )}
-        {hoveredTrace && hover.target && view && (
+        {hoveredWire && hover.target && view && (
           <HoverCard
-            key={hover.target.trace}
-            title={hoveredTrace.net ?? "Wire"}
+            key={hover.target.wire}
+            title={hoveredWire.net ?? "Wire"}
             place={(card) => placeNear(hover.target!.at, card, view.size)}
           >
-            {aboutTrace?.(hoveredTrace)}
+            {aboutWire?.(hoveredWire)}
           </HoverCard>
         )}
         {/* On top of the drawing, so that it stays where it is. */}

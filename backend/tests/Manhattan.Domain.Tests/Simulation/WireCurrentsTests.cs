@@ -43,6 +43,15 @@ public sealed class WireCurrentsTests
     }
 
     [Fact]
+    public void A_pin_that_a_wire_passes_does_not_have_its_current()
+    {
+        var stretches = WireCurrents.Of(Wired([(2, 0), (2, 20)]), Amps);
+
+        // R2 is halfway, so what runs on either side of it is not what it takes.
+        Assert.Equal(["R1.2", "R3.2"], stretches.SelectMany(stretch => stretch.Series).Select(pin => pin.ToString()).Order());
+    }
+
+    [Fact]
     public void In_a_loop_it_is_not_known_how_a_current_divides()
     {
         Assert.Equal(["(2, 10) > (2, 20): 2"], Currents(Wired([(2, 0), (2, 20)], [(2, 0), (6, 0), (6, 10), (2, 10)])));
