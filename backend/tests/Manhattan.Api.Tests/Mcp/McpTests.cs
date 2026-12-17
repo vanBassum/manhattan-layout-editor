@@ -350,6 +350,22 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
 
         var part = await CallAsync(mcp, "measure_transient", new { project = "Test", from = 5e-6, to = 5.2e-6 });
         Assert.InRange(part.GetProperty("curves")[0].GetProperty("seconds")[1].GetDouble(), 5e-6, 5.1e-6);
+
+        // Three periods are too few for a spectrum. With the Stop that the answer gives there is one.
+        await EditAsync(mcp, 3, new { type = "set_spectrum", spectrum = new { periods = 10 } }, new { type = "set_transient_channels", channels = new[] { new { reading = "IN" } } });
+        var tooShort = (await CallAsync(mcp, "measure_spectrum", new { project = "Test" })).GetProperty("spectrum").GetProperty("traces")[0];
+        var longer = new
+        {
+            type = "set_transient",
+            transient = new
+            {
+                signals = new[] { new { kind = "voltage", subject = "IN", waveform = new { type = "square", low = 0, high = 5, hertz = 1e5, rise = 1e-8, fall = 1e-8 } } },
+                stop = tooShort.GetProperty("problem").GetProperty("stop").GetDouble(),
+            },
+        };
+        var spectrum = (await CallAsync(mcp, "measure_spectrum", new { project = "Test", temporary = new[] { longer } })).GetProperty("spectrum").GetProperty("traces")[0];
+        Assert.Equal(10, spectrum.GetProperty("stretch").GetProperty("periods").GetInt32());
+        Assert.Equal(-9.54, spectrum.GetProperty("curves")[0].GetProperty("harmonics")[1].GetProperty("decibels").GetDouble(), 0.01);
     }
 
     [Fact]

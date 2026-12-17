@@ -27,7 +27,8 @@ public sealed record TransientSetupView(
     IReadOnlyList<SignalOption> Sources,
     IReadOnlyList<SignalPreview?> Previews,
     IReadOnlyList<AvailableReading> Readings,
-    IReadOnlyList<ChannelData> Channels);
+    IReadOnlyList<ChannelData> Channels,
+    SpectrumSetupView Spectrum);
 
 /// <param name="Rest">Its direct voltage or current.</param>
 /// <param name="Waveforms">One of every type to start from, as close as possible to the signal that it has now.</param>

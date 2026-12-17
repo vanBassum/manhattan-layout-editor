@@ -20,7 +20,8 @@ public sealed record BenchView(
     [property: Description("How the answer to small signals is measured. Null when nobody set it.")] AcData? Ac,
     [property: Description("What to look at over the frequency. Null when nobody chose.")] IReadOnlyList<AcChannelData>? AcChannels,
     [property: Description("The signals, and how long and how closely they are followed. Null when nobody set it.")] TransientData? Transient,
-    [property: Description("What to look at over the time. Null when nobody chose.")] IReadOnlyList<ChannelData>? TransientChannels)
+    [property: Description("What to look at over the time. Null when nobody chose.")] IReadOnlyList<ChannelData>? TransientChannels,
+    [property: Description("Which part of that the spectrum is of. Null when nobody set it; then it is chosen by itself.")] SpectrumData? Spectrum)
 {
     internal static BenchView Of(int version, Design design)
     {
@@ -56,7 +57,8 @@ public sealed record BenchView(
             bench.Ac is { } ac ? AcData.Of(ac) : null,
             bench.AcChannels is { } acChannels ? [.. acChannels.Select(AcChannelData.Of)] : null,
             bench.Transient is { } transient ? TransientData.Of(transient) : null,
-            bench.TransientChannels is { } transientChannels ? [.. transientChannels.Select(ChannelData.Of)] : null);
+            bench.TransientChannels is { } transientChannels ? [.. transientChannels.Select(ChannelData.Of)] : null,
+            bench.Spectrum is { } spectrum ? SpectrumData.Of(spectrum) : null);
     }
 
     private static IEnumerable<string> UsersOf(string value, Design design) => design.Parts.Values

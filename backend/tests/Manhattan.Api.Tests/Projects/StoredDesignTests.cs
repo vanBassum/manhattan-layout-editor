@@ -17,7 +17,7 @@ public sealed class StoredDesignTests
     [Fact]
     public async Task A_stored_design_is_read_and_written_without_a_difference()
     {
-        var stored = await ReadFileAsync(8);
+        var stored = await ReadFileAsync(9);
 
         var written = StoredDesign.Write(StoredDesign.Read(stored));
 
@@ -31,11 +31,11 @@ public sealed class StoredDesignTests
 
         var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(first.ToJsonString())))!.AsObject();
 
-        first["format"] = 8;
+        first["format"] = 9;
         WithoutLimits(first);
         WithKeptOffBoard(first);
         first["library"]![0]!["behavior"] = "unknown";
-        first["bench"] = JsonNode.Parse("""{ "sources": {}, "trimmers": {}, "temperature": 25, "models": {}, "sweep": null, "channels": null, "ac": null, "acChannels": null, "transient": null, "transientChannels": null }""");
+        first["bench"] = JsonNode.Parse("""{ "sources": {}, "trimmers": {}, "temperature": 25, "models": {}, "sweep": null, "channels": null, "ac": null, "acChannels": null, "transient": null, "transientChannels": null, "spectrum": null }""");
         Assert.True(JsonNode.DeepEquals(first, written), written.ToJsonString());
     }
 
@@ -62,7 +62,7 @@ public sealed class StoredDesignTests
 
         var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(second.ToJsonString())))!.AsObject();
 
-        second["format"] = 8;
+        second["format"] = 9;
         WithoutLimits(second);
         WithKeptOffBoard(second);
         second["bench"]!["sweep"] = null;
@@ -77,7 +77,7 @@ public sealed class StoredDesignTests
         var third = StoredDesign.Write(StoredDesign.Read(await ReadFileAsync(3)));
 
         var fourth = JsonNode.Parse(await ReadFileAsync(4))!.AsObject();
-        fourth["format"] = 8;
+        fourth["format"] = 9;
         WithoutSignals(fourth);
         WithoutLimits(fourth);
         WithKeptOffBoard(fourth);
@@ -228,6 +228,7 @@ public sealed class StoredDesignTests
         design["bench"]!["acChannels"] = null;
         design["bench"]!["transient"] = null;
         design["bench"]!["transientChannels"] = null;
+        design["bench"]!["spectrum"] = null;
     }
 
     private static Task<string> ReadFileAsync(int format) => File.ReadAllTextAsync(

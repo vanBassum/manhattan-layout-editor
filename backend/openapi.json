@@ -2714,7 +2714,8 @@
           "ac",
           "acChannels",
           "transient",
-          "transientChannels"
+          "transientChannels",
+          "spectrum"
         ],
         "type": "object",
         "properties": {
@@ -2822,6 +2823,17 @@
               "$ref": "#/components/schemas/ChannelData"
             },
             "description": "What to look at over the time. Null when nobody chose."
+          },
+          "spectrum": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Which part of that the spectrum is of. Null when nobody set it; then it is chosen by itself.",
+                "$ref": "#/components/schemas/SpectrumData"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -3115,6 +3127,9 @@
             "$ref": "#/components/schemas/CircuitEditSetTransientChannels"
           },
           {
+            "$ref": "#/components/schemas/CircuitEditSetSpectrum"
+          },
+          {
             "$ref": "#/components/schemas/CircuitEditSetLimits"
           },
           {
@@ -3135,6 +3150,7 @@
             "set_ac_channels": "#/components/schemas/CircuitEditSetAcChannels",
             "set_transient": "#/components/schemas/CircuitEditSetTransient",
             "set_transient_channels": "#/components/schemas/CircuitEditSetTransientChannels",
+            "set_spectrum": "#/components/schemas/CircuitEditSetSpectrum",
             "set_limits": "#/components/schemas/CircuitEditSetLimits",
             "use_limits": "#/components/schemas/CircuitEditUseLimits"
           }
@@ -3314,6 +3330,33 @@
         },
         "additionalProperties": false,
         "description": "Puts a direct voltage between a net and ground for measurements, in place of what is on it, or takes it away."
+      },
+      "CircuitEditSetSpectrum": {
+        "required": [
+          "spectrum",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_spectrum"
+            ],
+            "type": "string"
+          },
+          "spectrum": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "All of it: what is left out is chosen by itself. Null takes it away.",
+                "$ref": "#/components/schemas/SpectrumData"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says which part of a measurement over the time its spectrum is of, for measure_spectrum and the viewer. It changes nothing about the circuit, and nothing about measure_transient. Without it everything is chosen by itself, which is nearly always right."
       },
       "CircuitEditSetSweep": {
         "required": [
@@ -3922,6 +3965,9 @@
             "$ref": "#/components/schemas/DesignEditSetTransientChannels"
           },
           {
+            "$ref": "#/components/schemas/DesignEditSetSpectrum"
+          },
+          {
             "$ref": "#/components/schemas/DesignEditSetLimits"
           },
           {
@@ -3965,6 +4011,7 @@
             "set_ac_channels": "#/components/schemas/DesignEditSetAcChannels",
             "set_transient": "#/components/schemas/DesignEditSetTransient",
             "set_transient_channels": "#/components/schemas/DesignEditSetTransientChannels",
+            "set_spectrum": "#/components/schemas/DesignEditSetSpectrum",
             "set_limits": "#/components/schemas/DesignEditSetLimits",
             "use_limits": "#/components/schemas/DesignEditUseLimits"
           }
@@ -4706,6 +4753,33 @@
         },
         "additionalProperties": false,
         "description": "Puts a direct voltage between a net and ground for measurements, in place of what is on it, or takes it away."
+      },
+      "DesignEditSetSpectrum": {
+        "required": [
+          "spectrum",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_spectrum"
+            ],
+            "type": "string"
+          },
+          "spectrum": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "All of it: what is left out is chosen by itself. Null takes it away.",
+                "$ref": "#/components/schemas/SpectrumData"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says which part of a measurement over the time its spectrum is of, for measure_spectrum and the viewer. It changes nothing about the circuit, and nothing about measure_transient. Without it everything is chosen by itself, which is nearly always right."
       },
       "DesignEditSetSweep": {
         "required": [
@@ -7785,8 +7859,43 @@
         },
         "additionalProperties": false
       },
+      "SpectrumSetupView": {
+        "required": [
+          "setup",
+          "stretch",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "setup": {
+            "$ref": "#/components/schemas/SpectrumData"
+          },
+          "stretch": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpectrumStretch"
+              }
+            ]
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpectrumProblem"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "SpectrumStretch": {
         "required": [
+          "earliest",
           "from",
           "to",
           "periods",
@@ -7796,6 +7905,10 @@
         ],
         "type": "object",
         "properties": {
+          "earliest": {
+            "type": "number",
+            "format": "double"
+          },
           "from": {
             "type": "number",
             "format": "double"
@@ -9236,7 +9349,8 @@
           "sources",
           "previews",
           "readings",
-          "channels"
+          "channels",
+          "spectrum"
         ],
         "type": "object",
         "properties": {
@@ -9313,6 +9427,9 @@
             "items": {
               "$ref": "#/components/schemas/ChannelData"
             }
+          },
+          "spectrum": {
+            "$ref": "#/components/schemas/SpectrumSetupView"
           }
         },
         "additionalProperties": false

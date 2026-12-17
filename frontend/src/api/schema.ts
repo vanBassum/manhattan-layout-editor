@@ -754,6 +754,7 @@ export interface components {
             transient: null | components["schemas"]["TransientData"];
             /** @description What to look at over the time. Null when nobody chose. */
             transientChannels: null | components["schemas"]["ChannelData"][];
+            spectrum: null | components["schemas"]["SpectrumData"];
         };
         BoardIsland: {
             net: string;
@@ -830,7 +831,7 @@ export interface components {
             /** @description Without its sign, to compare an NPN with a PNP. */
             isAbsolute?: boolean;
         };
-        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetSweep"] | components["schemas"]["CircuitEditSetChannels"] | components["schemas"]["CircuitEditSetAc"] | components["schemas"]["CircuitEditSetAcChannels"] | components["schemas"]["CircuitEditSetTransient"] | components["schemas"]["CircuitEditSetTransientChannels"] | components["schemas"]["CircuitEditSetLimits"] | components["schemas"]["CircuitEditUseLimits"];
+        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetSweep"] | components["schemas"]["CircuitEditSetChannels"] | components["schemas"]["CircuitEditSetAc"] | components["schemas"]["CircuitEditSetAcChannels"] | components["schemas"]["CircuitEditSetTransient"] | components["schemas"]["CircuitEditSetTransientChannels"] | components["schemas"]["CircuitEditSetSpectrum"] | components["schemas"]["CircuitEditSetLimits"] | components["schemas"]["CircuitEditUseLimits"];
         /** @description Says how the answer to small signals is measured, for measure_frequency_response and the viewer: the frequencies, where the signal comes in, and a parameter for traces. It changes nothing about the circuit. What to look at is set with set_ac_channels. */
         CircuitEditSetAc: {
             /** @enum {string} */
@@ -881,6 +882,12 @@ export interface components {
              * @description The voltage. Null takes the source away.
              */
             volts: null | number;
+        };
+        /** @description Says which part of a measurement over the time its spectrum is of, for measure_spectrum and the viewer. It changes nothing about the circuit, and nothing about measure_transient. Without it everything is chosen by itself, which is nearly always right. */
+        CircuitEditSetSpectrum: {
+            /** @enum {string} */
+            type: "set_spectrum";
+            spectrum: null | components["schemas"]["SpectrumData"];
         };
         /** @description Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels. */
         CircuitEditSetSweep: {
@@ -1032,7 +1039,7 @@ export interface components {
              */
             hertz?: null | number;
         };
-        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditKeepOffBoard"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"] | components["schemas"]["DesignEditSetAc"] | components["schemas"]["DesignEditSetAcChannels"] | components["schemas"]["DesignEditSetTransient"] | components["schemas"]["DesignEditSetTransientChannels"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
+        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditKeepOffBoard"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"] | components["schemas"]["DesignEditSetAc"] | components["schemas"]["DesignEditSetAcChannels"] | components["schemas"]["DesignEditSetTransient"] | components["schemas"]["DesignEditSetTransientChannels"] | components["schemas"]["DesignEditSetSpectrum"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
         /** @description Puts more net labels in the schematic. */
         DesignEditAddLabels: {
             /** @enum {string} */
@@ -1282,6 +1289,12 @@ export interface components {
              * @description The voltage. Null takes the source away.
              */
             volts: null | number;
+        };
+        /** @description Says which part of a measurement over the time its spectrum is of, for measure_spectrum and the viewer. It changes nothing about the circuit, and nothing about measure_transient. Without it everything is chosen by itself, which is nearly always right. */
+        DesignEditSetSpectrum: {
+            /** @enum {string} */
+            type: "set_spectrum";
+            spectrum: null | components["schemas"]["SpectrumData"];
         };
         /** @description Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels. */
         DesignEditSetSweep: {
@@ -2147,7 +2160,14 @@ export interface components {
             /** @description One for every trace, in order. */
             traces: components["schemas"]["TraceSpectrum"][];
         };
+        SpectrumSetupView: {
+            setup: components["schemas"]["SpectrumData"];
+            stretch: null | components["schemas"]["SpectrumStretch"];
+            problem: null | components["schemas"]["SpectrumProblem"];
+        };
         SpectrumStretch: {
+            /** Format: double */
+            earliest: number;
             /** Format: double */
             from: number;
             /** Format: double */
@@ -2541,6 +2561,7 @@ export interface components {
             previews: components["schemas"]["SignalPreview"][];
             readings: components["schemas"]["AvailableReading"][];
             channels: components["schemas"]["ChannelData"][];
+            spectrum: components["schemas"]["SpectrumSetupView"];
         };
         TransientTime: {
             /** Format: double */

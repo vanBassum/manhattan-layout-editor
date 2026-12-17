@@ -72,7 +72,8 @@ public sealed class TransientAnalysis(IProjectRepository projects, ICircuitSimul
                     time?.Stop)),
             ],
             readings,
-            [.. channels.Select(ChannelData.Of)]);
+            [.. channels.Select(ChannelData.Of)],
+            SpectrumSetupView.Of(design, setup, problem is null ? time : null));
     }
 
     /// <inheritdoc cref="GetSetupAsync"/>

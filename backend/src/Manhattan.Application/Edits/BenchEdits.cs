@@ -179,6 +179,26 @@ public sealed record SetTransientChannels : CircuitEdit
     private List<Channel>? Chosen => Channels?.Select(channel => channel.ToChannel()).ToList();
 }
 
+[Description("Says which part of a measurement over the time its spectrum is of, for measure_spectrum and the viewer. It changes nothing about the circuit, and nothing about measure_transient. Without it everything is chosen by itself, which is nearly always right.")]
+public sealed record SetSpectrum : CircuitEdit
+{
+    [Description("All of it: what is left out is chosen by itself. Null takes it away.")]
+    public required SpectrumData? Spectrum { get; init; }
+
+    public override Design Apply(Design design) => design.SetSpectrum(Spectrum?.ToSetup());
+
+    internal override Setting Setting => Of(Spectrum?.ToSetup());
+
+    internal override Setting SettingIn(Design design) => Of(design.Bench.Spectrum);
+
+    private static Setting Of(SpectrumSetup? spectrum) => new(spectrum is null
+        ? "by itself"
+        : $"{(spectrum.Periods is { } periods ? $"{periods} periods" : "as many periods as fit")}"
+            + (spectrum.EndsAt is { } end ? $", to {InText(end)} s" : "")
+            + (spectrum.UpTo is { } top ? $", up to {InText(top)} Hz" : "")
+            + (spectrum.Window is { } window ? $", {window}" : ""));
+}
+
 [Description("Says what to look at over the frequency: at most 8 readings or ratios. It changes nothing about the circuit.")]
 public sealed record SetAcChannels : CircuitEdit
 {

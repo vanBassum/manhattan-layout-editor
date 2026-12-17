@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Manhattan.Domain.Designs;
 using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Simulation;
@@ -7,6 +8,28 @@ namespace Manhattan.Application.Simulation;
 public sealed record SpectrumResult(
     [property: Description("What was asked for. What is null was chosen by itself.")] SpectrumData Setup,
     [property: Description("One for every trace, in order.")] IReadOnlyList<TraceSpectrum> Traces);
+
+/// <summary>Which part of the measurement its spectrum would be of.</summary>
+/// <param name="Setup">As the design has it.</param>
+/// <param name="Stretch">Of the first trace that has one. Null when none has, and as long as nothing can be measured.</param>
+/// <param name="Problem">Why a trace would have no spectrum.</param>
+public sealed record SpectrumSetupView(SpectrumData Setup, SpectrumStretch? Stretch, SpectrumProblem? Problem)
+{
+    internal static SpectrumSetupView Of(Design design, TransientSetup setup, TransientTime? time)
+    {
+        var spectrum = design.Bench.Spectrum ?? new();
+        if (time is null || !setup.Signals.Any(signal => signal.Waveform is not null))
+        {
+            return new(SpectrumData.Of(spectrum), null, null);
+        }
+
+        var traces = setup.Over(design).Select(trace => spectrum.StretchOf(DrivenCircuit.Of(trace), setup, time)).ToList();
+        return new(
+            SpectrumData.Of(spectrum),
+            traces.Select(trace => trace.Stretch).FirstOrDefault(stretch => stretch is not null),
+            traces.Select(trace => trace.Problem).OfType<SpectrumProblem>().MaxBy(problem => problem.Stop ?? 0));
+    }
+}
 
 /// <summary>A spectrum for who reads all of it, without the curves that it is of.</summary>
 public sealed record SpectrumReport(

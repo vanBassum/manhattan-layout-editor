@@ -200,6 +200,29 @@ public sealed class SpectrumReferenceTests(NgspiceFixture ngspice)
         Assert.NotNull(Assert.Single(enough.Curves)!.Distortion);
     }
 
+    [Theory]
+    [InlineData(SpectrumWindow.BlackmanHarris)]
+    [InlineData(SpectrumWindow.Hann)]
+    [InlineData(SpectrumWindow.Rectangular)]
+    public async Task What_the_design_says_is_what_is_measured_and_it_makes_no_other_measurement_of_it(SpectrumWindow window)
+    {
+        var sine = Resistor.SetTransient(new([new(ExcitationKind.Voltage, "IN", new SineWave(0, 1, 1000))], Stop: 30e-3));
+        var chosen = sine.SetSpectrum(new(Periods: 8, EndsAt: 20e-3, UpTo: 5000, window));
+
+        var view = await (await AnalysisOfAsync(chosen)).GetSetupAsync(Guid.Empty, null, [], Token);
+        var analysis = await AnalysisOfAsync(chosen);
+        var result = (await analysis.MeasureAsync(await analysis.PrepareAsync(Guid.Empty, null, [], null, true, Token), Token).LastAsync(Token)).Result!;
+
+        var trace = Assert.Single(result.Spectrum!.Traces);
+        Assert.Equal((8, 12e-3, 20e-3, window), (trace.Stretch!.Periods, Math.Round(trace.Stretch.From, 9), trace.Stretch.To, trace.Stretch.Window));
+        Assert.Equal(trace.Stretch.From, view.Spectrum.Stretch!.From);
+        Assert.Equal(40, trace.Curves[0]!.Values.Count);
+        Assert.Equal(Math.Sqrt(0.5), trace.Curves[0]!.Reference!.Rms, 1e-4);
+        Assert.Contains("H10", trace.Problem!.Message, StringComparison.Ordinal);
+        Assert.Equal(view.Inputs, result.Inputs);
+        Assert.Equal(view.Inputs, (await (await AnalysisOfAsync(sine)).GetSetupAsync(Guid.Empty, null, [], Token)).Inputs);
+    }
+
     [Fact]
     public async Task The_AI_gets_the_measures_and_the_values_only_when_it_asks()
     {

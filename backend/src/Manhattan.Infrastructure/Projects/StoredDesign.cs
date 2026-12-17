@@ -33,10 +33,7 @@ internal sealed record StoredDesign(
     StoredBench? Bench = null,
     ImmutableArray<StoredLimitSet>? Limits = null)
 {
-    private const int CurrentFormat = 8;
-
-    /// <summary>It can be read, and is not written yet: so there is a version to go back to once it is.</summary>
-    private const int NextFormat = 9;
+    private const int CurrentFormat = 9;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -59,7 +56,7 @@ internal sealed record StoredDesign(
         try
         {
             var stored = JsonSerializer.Deserialize<StoredDesign>(json, Json)!;
-            return stored.Format is 1 or 2 or 3 or 4 or 5 or 6 or 7 or CurrentFormat or NextFormat
+            return stored.Format is 1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or CurrentFormat
                 ? stored.ToDesign()
                 : throw new NotSupportedException($"This design was stored in format {stored.Format}, which this version cannot read.");
         }
@@ -245,7 +242,7 @@ internal sealed record StoredBench(
     ImmutableArray<AcChannel>? AcChannels = null,
     StoredTransient? Transient = null,
     ImmutableArray<Channel>? TransientChannels = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SpectrumSetup? Spectrum = null)
+    SpectrumSetup? Spectrum = null)
 {
     public static StoredBench From(Bench bench) => new(
         bench.Sources,
@@ -257,7 +254,8 @@ internal sealed record StoredBench(
         bench.Ac is { } ac ? StoredAc.From(ac) : null,
         bench.AcChannels,
         bench.Transient is { } transient ? StoredTransient.Of(transient) : null,
-        bench.TransientChannels);
+        bench.TransientChannels,
+        bench.Spectrum);
 
     public Bench ToBench()
     {

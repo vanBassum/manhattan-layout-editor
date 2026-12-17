@@ -84,7 +84,7 @@ public sealed record SpectrumSetup(int? Periods = null, double? EndsAt = null, d
         if (tones.Count == 0)
         {
             return settled < end
-                ? (new(settled, end, null, tones, UpTo ?? top, window), null)
+                ? (new(earliest, settled, end, null, tones, UpTo ?? top, window), null)
                 : (null, new("There is nothing to make a spectrum of between Start and the end of it."));
         }
 
@@ -106,7 +106,7 @@ public sealed record SpectrumSetup(int? Periods = null, double? EndsAt = null, d
         }
 
         return (
-            new(end - (periods * period), end, periods, tones, UpTo ?? Math.Min(top, HighestHarmonic * tones[^1]), window),
+            new(earliest, end - (periods * period), end, periods, tones, UpTo ?? Math.Min(top, HighestHarmonic * tones[^1]), window),
             null);
     }
 
@@ -137,12 +137,14 @@ public sealed record SpectrumSetup(int? Periods = null, double? EndsAt = null, d
 }
 
 /// <summary>What a spectrum is of, with nothing left to choose.</summary>
+/// <param name="Earliest">Where it can begin: what is before that is not shown, or is before the signals. In s.</param>
 /// <param name="From">In s.</param>
 /// <param name="To">In s.</param>
 /// <param name="Periods">In which all signals repeat together. Null when no signal repeats, and then it does not fit the circuit.</param>
 /// <param name="Tones">The frequencies of the signals, from low to high.</param>
 /// <param name="UpTo">The highest frequency.</param>
-public sealed record SpectrumStretch(double From, double To, int? Periods, IReadOnlyList<double> Tones, double UpTo, SpectrumWindow Window)
+public sealed record SpectrumStretch(
+    double Earliest, double From, double To, int? Periods, IReadOnlyList<double> Tones, double UpTo, SpectrumWindow Window)
 {
     /// <summary>From one frequency to the next, in Hz.</summary>
     public double Spacing => 1 / (To - From);

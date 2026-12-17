@@ -38,7 +38,7 @@ public sealed record PreparedTransient
         (Version, Design, Setup, Time, Readings, Inputs, Limits, Window) = (version, design, setup, time, readings, inputs, limits, window);
 
     /// <summary>The same with the spectrum of every curve in it.</summary>
-    internal PreparedTransient WithSpectrum() => this with { Spectrum = new() };
+    internal PreparedTransient WithSpectrum() => this with { Spectrum = Design.Bench.Spectrum ?? new() };
 
     /// <summary>Refused when it cannot be measured.</summary>
     internal static PreparedTransient Of(int version, Design design, TransientWindow? window = null)

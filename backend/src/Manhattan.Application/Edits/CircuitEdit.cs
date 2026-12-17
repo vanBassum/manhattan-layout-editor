@@ -20,6 +20,7 @@ namespace Manhattan.Application.Edits;
 [JsonDerivedType(typeof(SetAcChannels), "set_ac_channels")]
 [JsonDerivedType(typeof(SetTransient), "set_transient")]
 [JsonDerivedType(typeof(SetTransientChannels), "set_transient_channels")]
+[JsonDerivedType(typeof(SetSpectrum), "set_spectrum")]
 [JsonDerivedType(typeof(SetLimits), "set_limits")]
 [JsonDerivedType(typeof(UseLimits), "use_limits")]
 public abstract record CircuitEdit : DesignEdit
