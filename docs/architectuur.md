@@ -391,3 +391,9 @@ flowchart LR
 ## Waar dit naartoe gaat
 
 - **Meer instrumenten**, zoals Bode en oscilloscoop. Voor elk komt eerst een kort voorstel. De eisen aan de metingen staan in [het onderzoek](onderzoek-amplifier-test.md).
+
+### Backlog
+
+- **Grafieken via MCP.** De AI krijgt van een sweep nu alleen getallen. Met een plaatje kan ze de vorm van een curve ook zien, zoals `screenshot` dat voor het schema doet. De grafiek wordt nu in de viewer getekend, dus de backend moet dat dan ook kunnen.
+- **Subcircuits** (`.SUBCKT`). Nodig voor opamps en complexere modellen. `SpiceModel` leest nu alleen een `.model` met getallen. Ook bij een subcircuit mag geen tekst van buiten rechtstreeks naar ngspice. Een onvoltooide poging uit de oude editor staat in de branch `archive/subcircuit-simulation`.
+- **Zelfopwarming**, als los vraagstuk voor later. Alle onderdelen hebben nu dezelfde temperatuur, dus thermisch weglopen is niet te zien.
