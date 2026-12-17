@@ -174,6 +174,24 @@ test("another scale only changes how it looks", async () => {
   expect(backend.measurements).toHaveLength(before)
 })
 
+test("both axes can be logarithmic, but decibels are that already", async () => {
+  await measured()
+  await toSpectrum()
+  await user.click(button("View"))
+  // Less than three decades: then there are lines at 2 and 5 times too.
+  await user.click(screen.getByRole("checkbox", { name: "Logarithmic x-axis" }))
+  expect(
+    screen.getByRole("checkbox", { name: "Logarithmic y-axis" })
+  ).toBeDisabled()
+
+  await choose(/^Scale of the spectrum/, "V RMS, or A RMS")
+  const logY = screen.getByRole("checkbox", { name: "Logarithmic y-axis" })
+  await user.click(logY)
+  expect(logY).toBeChecked()
+  await user.keyboard("{Escape}")
+  expect(screen.getByRole("group", { name: "Spectrum" })).toBeVisible()
+})
+
 test("a power has no spectrum, and its channel says so", async () => {
   await measured()
   await choose(/^Reading of CH2/, "P(R1)")

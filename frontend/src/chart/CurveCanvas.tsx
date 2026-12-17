@@ -110,6 +110,8 @@ export function CurveCanvas({
         raster
           ? rasterLines([from, to], side === 2 ? raster.across : raster.down)
           : ticksOf([from, to], isLog, side === 2 ? 10 : 8, step),
+      // uPlot leaves out what is not a power of ten on a logarithmic axis. Which lines there are is up to us.
+      filter: (_, splits) => splits,
       values: (plot, splits) =>
         splits.map((value, k) => {
           const text = side === 2 ? xTickText(x, value) : tickText(value, unit)
@@ -158,6 +160,7 @@ export function CurveCanvas({
             ticks: { show: false },
             splits: (_, __, from, to) => minorTicksOf([from, to], isLog.x),
             values: (_, splits) => splits.map(() => ""),
+            filter: (_, splits) => splits,
           },
           axis("x", x, isLog.x, 2, box.bottom),
           ...scales
