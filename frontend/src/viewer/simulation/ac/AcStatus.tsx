@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/popover"
 import { Field } from "@/viewer/panel/Field"
 import type { AcChannel, AcResult } from "@/viewer/simulation/ac/ac"
-import { notesOf } from "@/viewer/simulation/ac/acCurves"
+import { notesOf, type AcNote } from "@/viewer/simulation/ac/acCurves"
 
 /** Whether all traces can be trusted, and how that was found out. */
 export function AcStatus({
@@ -77,6 +77,13 @@ export function AcStatus({
 /** More does not read at a glance. */
 const maxNotes = 4
 
+const Note = ({ text, traces }: Pick<AcNote, "text" | "traces">) => (
+  <>
+    {traces && <strong className="font-medium">{traces}: </strong>}
+    {text}
+  </>
+)
+
 /** What to know before reading the curves. */
 export function AcNotes({
   result,
@@ -92,10 +99,30 @@ export function AcNotes({
       aria-label="Notes"
       className="shrink-0 border-b px-3 py-1.5 text-[13px] text-warning"
     >
-      {notes.slice(0, maxNotes).map(({ text, traces, isFailure }) => (
-        <li key={text} className={cn(isFailure && "text-destructive")}>
-          {traces && <strong className="font-medium">{traces}: </strong>}
-          {text}
+      {notes.slice(0, maxNotes).map((note) => (
+        <li
+          key={note.text}
+          className={cn(note.isFailure && "text-destructive")}
+        >
+          {note.alike.length === 0 ? (
+            <Note {...note} />
+          ) : (
+            <details>
+              <summary className="w-fit cursor-pointer rounded outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+                <Note {...note} />{" "}
+                <span className="underline underline-offset-2">
+                  {note.alike.length} more like this
+                </span>
+              </summary>
+              <ul className="max-h-32 overflow-y-auto pl-4">
+                {note.alike.map((other) => (
+                  <li key={other.text}>
+                    <Note {...other} />
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </li>
       ))}
       {notes.length > maxNotes && <li>{notes.length - maxNotes} more</li>}

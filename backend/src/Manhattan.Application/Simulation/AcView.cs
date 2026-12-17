@@ -41,16 +41,11 @@ public sealed record AcResult(
     [property: Description("The parameter of the traces. Null when there is only one.")] SweepAxisValues? Traces,
     [property: Description("One for every reading or ratio that a channel looks at.")] IReadOnlyList<AcResponseView> Responses,
     [property: Description("The traces without an answer that can be trusted. They have no curves in any response.")] IReadOnlyList<FailedTrace> Failed,
-    [property: Description("What to know about the operating point of a trace: with transistors that are off, the measurement is right and says little.")]
-    IReadOnlyList<TraceNote> Notes,
     [property: Description("What the −3 dB points are measured from, as it was asked for. Null when nobody did.")] CutoffReference? Cutoff,
     [property: Description("With the balance where the currents add up the least well. Null when nothing was measured.")] AcMethod? Method);
 
 /// <param name="Trace">Its number, from 0.</param>
 public sealed record FailedTrace(int Trace, string Reason);
-
-/// <inheritdoc cref="FailedTrace"/>
-public sealed record TraceNote(int Trace, string Text);
 
 /// <param name="AtRest">The balance of the operating points that it is around.</param>
 public sealed record AcMethod(string Simulator, Tolerances Tolerances, CurrentBalance AtRest, AcBalance Balance);

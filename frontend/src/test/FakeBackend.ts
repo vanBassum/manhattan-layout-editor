@@ -952,7 +952,6 @@ function acResult(
       }),
     })),
     failed: failed.map((trace) => ({ trace, reason: "It does not add up." })),
-    notes: [],
     cutoff,
     method: null,
   }
@@ -1059,7 +1058,6 @@ function thingOf(
       label,
       value,
       unit,
-      text: null,
     })),
   }
 }

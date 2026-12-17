@@ -20,7 +20,6 @@ public sealed record AvailableReading(ReadingGroup Group, string Name, string La
         [
             .. from thing in MeasuredThing.Of(OperatingPointReadings.Of(circuit, nothing))
                from reading in thing.Readings
-               where reading.Text is null
                select new AvailableReading(thing.Group, reading.Name, reading.Label, reading.Unit),
         ];
     }

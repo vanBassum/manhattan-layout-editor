@@ -186,7 +186,6 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
             .ToDictionary(reading => reading.GetProperty("name").GetString()!);
 
         Assert.Equal(12, readings["IN"].GetProperty("value").GetDouble());
-        Assert.Equal("active", readings["State(Q1)"].GetProperty("text").GetString());
         Assert.Equal(200, readings["β(Q1)"].GetProperty("value").GetDouble(), 1);
         Assert.Equal(JsonValueKind.Null, readings["β(Q2)"].GetProperty("value").ValueKind);
         Assert.Subset(

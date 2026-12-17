@@ -129,34 +129,20 @@ public sealed record TransistorReading(
     [property: Description("Into the base.")] double BaseAmps,
     double BaseEmitterVolts,
     double CollectorEmitterVolts,
-    [property: Description("The collector current as a multiple of the base current; null when it is off.")] double? CurrentGain,
-    double Watts,
-    [property: Description("off: less than 1 µA through the collector. saturated: not off, with less than 0.3 V from collector to emitter. active: else.")]
-    TransistorState State)
+    [property: Description("The collector current as a multiple of the base current; null with less than 1 µA through the collector, as that is leakage.")] double? CurrentGain,
+    double Watts)
 {
-    private const double OffAmps = 1e-6;
-    private const double SaturatedVolts = 0.3;
+    /// <summary>Below this a ratio of two currents is one of leakage and rounding.</summary>
+    private const double LeakageAmps = 1e-6;
 
-    internal static TransistorReading Of(Transistor transistor, TransistorAmps amps, double vbe, double vce)
-    {
-        var isOff = Math.Abs(amps.Collector) < OffAmps;
-        return new(
-            transistor.Name,
-            OperatingPointReadings.Short(amps.Collector),
-            OperatingPointReadings.Short(amps.Base),
-            OperatingPointReadings.Short(vbe),
-            OperatingPointReadings.Short(vce),
-            isOff || amps.Base == 0 ? null : OperatingPointReadings.Short(amps.Collector / amps.Base),
-            OperatingPointReadings.Short((vce * amps.Collector) + (vbe * amps.Base)),
-            isOff ? TransistorState.Off : Math.Abs(vce) < SaturatedVolts ? TransistorState.Saturated : TransistorState.Active);
-    }
-}
-
-public enum TransistorState
-{
-    Off,
-    Active,
-    Saturated,
+    internal static TransistorReading Of(Transistor transistor, TransistorAmps amps, double vbe, double vce) => new(
+        transistor.Name,
+        OperatingPointReadings.Short(amps.Collector),
+        OperatingPointReadings.Short(amps.Base),
+        OperatingPointReadings.Short(vbe),
+        OperatingPointReadings.Short(vce),
+        Math.Abs(amps.Collector) < LeakageAmps || amps.Base == 0 ? null : OperatingPointReadings.Short(amps.Collector / amps.Base),
+        OperatingPointReadings.Short((vce * amps.Collector) + (vbe * amps.Base)));
 }
 
 public sealed record DiodeReading(

@@ -256,12 +256,29 @@ public sealed class AcAnalysisTests(NgspiceFixture ngspice)
         Assert.Null(result.Responses[0].Traces[1].Magnitude);
     }
 
+    /// <summary>
+    /// Against a netlist of ngspice that was written by hand, without anything of this application. That in turn gives the same
+    /// gain and phase as a sine of 5 mV in a transient analysis, at 1 kHz, 1 MHz and 10 MHz.
+    /// </summary>
     [Fact]
-    public async Task Says_which_transistors_are_off()
+    public async Task An_output_stage_that_conducts_has_the_bandwidth_of_an_independent_calculation()
     {
-        var design = Circuits.OutputStage.SetTrimmer("RV1", 80.6).SetAc(new(new(10, 1e4, 5), new(ExcitationKind.Voltage, "VIN")));
+        var design = Circuits.CandidateP.SetAc(new(new(0.01, 1e9, 50), new(ExcitationKind.Voltage, "VIN")));
 
-        Assert.Equal("Q2 and Q5 are off at this operating point.", Assert.Single((await MeasureAsync(design)).Notes).Text);
+        var result = await MeasureAsync(design, new() { Hertz = 1e3 });
+
+        var curves = Assert.Single(Assert.Single(result.Responses, response => response.Reading == "VOUT").Traces);
+        double? At(IReadOnlyList<double?>? curve, double hertz) => curve![result.Frequencies.Index().MinBy(at => Math.Abs(Math.Log(at.Item / hertz))).Index];
+        foreach (var (hertz, gain, phase) in new[]
+        {
+            (1e3, -0.6219369, 0.00577149), (1e6, -0.6190871, -0.4229940), (1e7, -0.6281073, -4.230365), (1e8, -3.595326, -41.46820), (1e9, -14.53237, -52.37677),
+        })
+        {
+            Assert.Equal(gain, At(curves.Gain, hertz)!.Value, 1e-5);
+            Assert.Equal(phase, At(curves.Phase, hertz)!.Value, 1e-4);
+        }
+
+        Assert.Collection(curves.Cutoff!.Points, low => Near(0.0968082, low, 1e-3), high => Near(1.006219e8, high, 1e-3));
     }
 
     [Fact]

@@ -35,6 +35,27 @@ public sealed class AcPointTests(NgspiceFixture ngspice)
     private async Task<DrawnAcPoint> LookAsync(Design design, AcPoint at) =>
         await (await AnalysisOfAsync(design)).MeasureAndDrawAsync(Guid.Empty, null, [], at, Token);
 
+    /// <summary>By the same calculation as the bandwidth in <see cref="AcAnalysisTests"/>.</summary>
+    [Theory]
+    [InlineData(1e3, 0.05255001, 179.9960, 0.05328627, -179.9865)]
+    [InlineData(1e6, 0.05236345, 179.2611, 0.05351467, 177.9600)]
+    [InlineData(1e8, 0.04556879, 58.61303, 0.03165127, 60.79153)]
+    public async Task The_current_through_output_transistors_that_conduct_is_that_of_an_independent_calculation(
+        double hertz, double upper, double upperPhase, double lower, double lowerPhase)
+    {
+        var design = Circuits.CandidateP.SetAc(new(new(1, 1e9, 10), new(ExcitationKind.Voltage, "VIN")));
+        var result = await MeasureAsync(design);
+
+        var point = await LookAsync(design, new(result.Frequencies.MinBy(at => Math.Abs(Math.Log(at / hertz))), null, result.Inputs));
+
+        var readings = point.Things.SelectMany(thing => thing.Readings).ToDictionary(reading => reading.Name);
+        foreach (var (name, amps, phase) in new[] { ("Ic(Q2)", upper, upperPhase), ("Ic(Q5)", lower, lowerPhase) })
+        {
+            Assert.Equal(amps, readings[name].Value!.Value, 1e-7);
+            Assert.Equal(phase, readings[name].Phase!.Value, 1e-3);
+        }
+    }
+
     public static TheoryData<SweepAxis> Traces => new(
         new SweepAxis(new(SweepKind.Capacitance, "C1"), 0.000001m, 0.000003m, 0.000002m),
         new SweepAxis(new(SweepKind.Temperature), 10, 45, 35),

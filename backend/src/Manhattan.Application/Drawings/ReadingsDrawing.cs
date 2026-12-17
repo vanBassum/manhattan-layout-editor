@@ -31,7 +31,6 @@ internal static class ReadingsDrawing
 
         var schematic = SchematicDrawing.Of(design, stretches);
 
-        var off = readings.Off;
         IEnumerable<Reading> AtParts(Ink ink, Layer layer, IEnumerable<(string Part, string Text)> texts) => texts.Select(text => new Reading(
             new(default, text.Text, TextSize, ink) { Part = text.Part, Layer = layer },
             size => AtPart(design.Parts[text.Part], NamesOf(text.Part, schematic), size)));
@@ -44,9 +43,6 @@ internal static class ReadingsDrawing
             .. exceeded.Select(part => WarningArea(design.Parts[part])),
             .. schematic.Items,
             .. signs,
-            .. schematic.Items.Where(item => item.Part is { } part && off.Contains(part)).Select(Faded).OfType<DrawingItem>()
-                .On(Layer.Currents),
-            .. places.PutAll(AtParts(Ink.Current, Layer.Currents, off.Select(part => (part, "off")))),
             .. OnWires(design, readings, stretches, places),
             .. places.PutAll(AtParts(Ink.Power, Layer.Powers, readings.Powers.Select(power => (power.Part, Measured.Text(power.Watts, "W"))))),
         ]);
@@ -81,16 +77,6 @@ internal static class ReadingsDrawing
             },
         ];
     }
-
-    /// <summary>The lines of a symbol once more, in the colour of what does nothing.</summary>
-    private static DrawingItem? Faded(DrawingItem item) => item switch
-    {
-        PathItem path => path with { Stroke = Fade(path.Stroke), Fill = Fade(path.Fill) },
-        CircleItem circle => circle with { Stroke = Fade(circle.Stroke), Fill = Fade(circle.Fill) },
-        _ => null,
-    };
-
-    private static Ink? Fade(Ink? ink) => ink == Ink.Symbol ? Ink.Unused : ink;
 
     /// <summary>The texts that say which part it is, from top to bottom.</summary>
     private static List<TextItem> NamesOf(string part, Drawing schematic) =>

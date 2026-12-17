@@ -10,7 +10,6 @@ internal sealed class AcTable(PreparedAc prepared, CutoffReference? cutoff)
 
     private readonly List<AcCurves[]> _traces = [];
     private readonly List<FailedTrace> _failed = [];
-    private readonly List<TraceNote> _notes = [];
     private readonly IReadOnlyList<double> _hertz = prepared.Setup.Frequencies.Values;
     private Dictionary<string, string> _units = [];
     private AcMethod? _method;
@@ -27,15 +26,9 @@ internal sealed class AcTable(PreparedAc prepared, CutoffReference? cutoff)
 
         var (at, beside) = (new AcReadings(circuit, prepared.Excitation, solution.Waves), new AcReadings(circuit, prepared.Excitation, solution.Beside));
         _units = AcReadings.AvailableIn(circuit).ToDictionary(reading => reading.Name, reading => reading.Unit);
-        var off = measured.AtRest!.Readings!.Transistors.Where(transistor => transistor.State == TransistorState.Off).Select(transistor => transistor.Reference).ToList();
-        if (off.Count > 0)
-        {
-            _notes.Add(new(Count, $"{string.Join(" and ", off)} {(off.Count == 1 ? "is" : "are")} off at this operating point."));
-        }
-
         if (_method is null || measured.Balance!.PartOfAllowed > _method.Balance.PartOfAllowed)
         {
-            _method = new(solution.AtRest.Simulator, Tolerances.AtRest, measured.AtRest.Method!.Balance, measured.Balance!);
+            _method = new(solution.AtRest.Simulator, Tolerances.AtRest, measured.AtRest!.Method!.Balance, measured.Balance!);
         }
 
         _traces.Add([.. _ratios.Select(ratio => CurvesOf(AcResponse.Of(at, beside, ratio.Reading, ratio.Reference)))]);
@@ -60,7 +53,6 @@ internal sealed class AcTable(PreparedAc prepared, CutoffReference? cutoff)
                 ratio.Item.Reading, ratio.Item.Reference, UnitOf(ratio.Item), [.. _traces.Select(trace => trace[ratio.Index])])),
         ],
         _failed,
-        _notes,
         cutoff,
         _method);
 

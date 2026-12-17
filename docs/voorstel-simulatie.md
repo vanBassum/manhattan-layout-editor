@@ -6,6 +6,7 @@ De simulator wordt een verzameling losse meetinstrumenten met één gezamenlijke
 
 - Iets proberen zonder te bewaren kan ook in de viewer.
 - De viewer toont alleen de meting van de schakeling zoals die nu is, nooit een oudere.
+- Op 17 december 2026 is de toestand van een transistor (uit, actief, verzadigd) vervallen, ook het grijs in het schema. De editor geeft berekende waarden; wat ze betekenen, is aan wie kijkt.
 - Op 17 december 2026 is het paneel Readings vervallen, net als de knoppen V, I en P. De waarden staan in het schema, en View zet ze aan en uit.
 
 Hoe het in elkaar zit, staat in [architectuur.md](architectuur.md#simulatie).
@@ -133,15 +134,9 @@ flowchart LR
 |---|---|
 | Elk net | Spanning ten opzichte van GND |
 | Elke bron | Geleverde stroom en vermogen |
-| Elke transistor | Ic, Ib, Vbe, Vce, vermogen, en de toestand |
+| Elke transistor | Ic, Ib, Vbe, Vce, β en vermogen |
 | Elke weerstand | Spanning, stroom, vermogen |
 | Elke diode en stroombron | Spanning, stroom, vermogen |
-
-De toestand van een transistor heeft een vaste definitie:
-
-- **Uit:** de collectorstroom is kleiner dan 1 µA.
-- **Verzadigd:** niet uit, en Vce is kleiner dan 0,3 V.
-- **Actief:** al het andere.
 
 **Er is geen regel "ruststroom".** De oude test raadde die uit de kleinste weerstanden. Nu lees je gewoon de stroom door R12 en R13.
 
@@ -192,7 +187,7 @@ Simulation wordt het derde icoon in de linkerbalk.
 │▦ │ V-   −1.604 mA │   de waarden erop            │   V-    −12 V    │
 │∿ │ Transistors    │                              │   VIN     0 V    │
 │  │ Q1  0.438 mA   │        11.90 V               │ ▾ Trimmers       │
-│  │ Q2  off        │      ───┬───                 │   RV1 ──●── 80 % │
+│  │ Q2 −0.02 nA    │      ───┬───                 │   RV1 ──●── 80 % │
 │  │ Nets           │         │                    │ ▾ Temperature    │
 │  │ VOUT −1.74 mV  │                              │   25 °C          │
 │⚙ │                │                              │ ▸ Models       4 │
@@ -202,7 +197,6 @@ Simulation wordt het derde icoon in de linkerbalk.
 **Midden: het schema als meetscherm**
 
 - Spanning staat bij elk net, stroom bij elke transistor. Met **V**, **I** en **P** zet je ze aan en uit.
-- Een transistor die uit staat, wordt grijs.
 - De backend tekent de waarden, net als het schema zelf. De AI ziet in een screenshot dus hetzelfde.
 
 **Links: Readings**, op de plek van Components

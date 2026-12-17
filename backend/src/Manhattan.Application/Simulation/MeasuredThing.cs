@@ -16,8 +16,7 @@ public sealed record MeasuredThing(ReadingGroup Group, string Name, string? Part
             new($"Vce({transistor.Reference})", "Vce", transistor.CollectorEmitterVolts, "V"),
             new($"Vbe({transistor.Reference})", "Vbe", transistor.BaseEmitterVolts, "V"),
             new($"β({transistor.Reference})", "β", transistor.CurrentGain, ""),
-            Power(transistor.Reference, transistor.Watts),
-            new($"State({transistor.Reference})", "State", null, "", transistor.State.ToString().ToLowerInvariant()))),
+            Power(transistor.Reference, transistor.Watts))),
         .. readings.Diodes.Select(diode => OfPart(
             ReadingGroup.Diodes,
             diode.Reference,
@@ -69,7 +68,6 @@ public enum ReadingGroup
 
 /// <param name="Name">The same in every measurement, so that it can be found again: "Ic(Q2)", "I(R12)", or "VOUT" for the voltage of a net.</param>
 /// <param name="Label">What it is of the thing, such as "Ic".</param>
-/// <param name="Value">Of a small signal the amplitude. Null when there is none now, such as the current gain of a transistor that is off.</param>
-/// <param name="Text">For what is no number, such as "active".</param>
+/// <param name="Value">Of a small signal the amplitude. Null when there is none now, such as the current gain of a transistor without current.</param>
 /// <param name="Phase">In degrees, of a small signal. Null when it has none, and at rest.</param>
-public sealed record NamedReading(string Name, string Label, double? Value, string Unit, string? Text = null, double? Phase = null);
+public sealed record NamedReading(string Name, string Label, double? Value, string Unit, double? Phase = null);

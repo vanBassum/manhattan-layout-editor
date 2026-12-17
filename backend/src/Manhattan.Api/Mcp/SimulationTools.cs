@@ -38,8 +38,8 @@ internal sealed class SimulationTools(ProjectCatalog catalog, DesignReader desig
         await designs.GetLimitsAsync(await FindAsync(project, cancellationToken), version, cancellationToken);
 
     [McpServerTool(Name = "measure_operating_point", ReadOnly = true, OpenWorld = false)]
-    [Description("Measures how the circuit comes to rest with only direct voltages on it: the voltage on every net, the current and power of "
-        + "every part, and whether each transistor is off, active or saturated. Look at the status first: without valid there are no "
+    [Description("Measures how the circuit comes to rest with only direct voltages on it: the voltage on every net, and the voltages, current and power "
+        + "of every part. What they mean for the circuit is for you to judge. Look at the status first: without valid there are no "
         + "readings. Limits says which parts get more than they can take, as far as get_limits knows: a valid measurement can have those. "
         + "It does not tell whether the circuit oscillates or warms up, and nothing about a safe operating area. Look at it in the schematic with the view simulation of screenshot.")]
     public async Task<OperatingPointView> MeasureOperatingPoint(

@@ -593,8 +593,6 @@ export interface components {
             responses: components["schemas"]["AcResponseView"][];
             /** @description The traces without an answer that can be trusted. They have no curves in any response. */
             failed: components["schemas"]["FailedTrace"][];
-            /** @description What to know about the operating point of a trace: with transistors that are off, the measurement is right and says little. */
-            notes: components["schemas"]["TraceNote"][];
             cutoff: null | components["schemas"]["CutoffReference"];
             method: null | components["schemas"]["AcMethod"];
         };
@@ -1702,7 +1700,6 @@ export interface components {
             /** Format: double */
             value: null | number;
             unit: string;
-            text?: null | string;
             /** Format: double */
             phase?: null | number;
         };
@@ -2056,11 +2053,6 @@ export interface components {
             /** Format: double */
             amps: number;
         };
-        TraceNote: {
-            /** Format: int32 */
-            trace: number;
-            text: string;
-        };
         TransistorReading: {
             reference: string;
             /**
@@ -2079,16 +2071,12 @@ export interface components {
             collectorEmitterVolts: number;
             /**
              * Format: double
-             * @description The collector current as a multiple of the base current; null when it is off.
+             * @description The collector current as a multiple of the base current; null with less than 1 µA through the collector, as that is leakage.
              */
             currentGain: null | number;
             /** Format: double */
             watts: number;
-            /** @description off: less than 1 µA through the collector. saturated: not off, with less than 0.3 V from collector to emitter. active: else. */
-            state: components["schemas"]["TransistorState"];
         };
-        /** @enum {unknown} */
-        TransistorState: "off" | "active" | "saturated";
         TrimmerSetting: {
             reference: string;
             /**

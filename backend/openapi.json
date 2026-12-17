@@ -2089,7 +2089,6 @@
           "traces",
           "responses",
           "failed",
-          "notes",
           "cutoff",
           "method"
         ],
@@ -2137,13 +2136,6 @@
               "$ref": "#/components/schemas/FailedTrace"
             },
             "description": "The traces without an answer that can be trusted. They have no curves in any response."
-          },
-          "notes": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TraceNote"
-            },
-            "description": "What to know about the operating point of a trace: with transistors that are off, the measurement is right and says little."
           },
           "cutoff": {
             "oneOf": [
@@ -6103,12 +6095,6 @@
           "unit": {
             "type": "string"
           },
-          "text": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
           "phase": {
             "type": [
               "null",
@@ -7489,23 +7475,6 @@
         },
         "additionalProperties": false
       },
-      "TraceNote": {
-        "required": [
-          "trace",
-          "text"
-        ],
-        "type": "object",
-        "properties": {
-          "trace": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "text": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false
-      },
       "TransistorReading": {
         "required": [
           "reference",
@@ -7514,8 +7483,7 @@
           "baseEmitterVolts",
           "collectorEmitterVolts",
           "currentGain",
-          "watts",
-          "state"
+          "watts"
         ],
         "type": "object",
         "properties": {
@@ -7545,26 +7513,15 @@
               "null",
               "number"
             ],
-            "description": "The collector current as a multiple of the base current; null when it is off.",
+            "description": "The collector current as a multiple of the base current; null with less than 1 µA through the collector, as that is leakage.",
             "format": "double"
           },
           "watts": {
             "type": "number",
             "format": "double"
-          },
-          "state": {
-            "description": "off: less than 1 µA through the collector. saturated: not off, with less than 0.3 V from collector to emitter. active: else.",
-            "$ref": "#/components/schemas/TransistorState"
           }
         },
         "additionalProperties": false
-      },
-      "TransistorState": {
-        "enum": [
-          "off",
-          "active",
-          "saturated"
-        ]
       },
       "TrimmerSetting": {
         "required": [

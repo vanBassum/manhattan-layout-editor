@@ -93,7 +93,7 @@ Faalt er één, dan is de hele trace ongeldig. Een halve curve tonen we nooit. D
 - **Unwrapped is een eigen grootheid** in de lijst en geen losse schakelaar. Zo zegt de naam van het kanaal altijd wat je ziet.
 - **V gedeeld door I geeft vanzelf Ω.** Meer doen we nu niet aan impedantie.
 - **Een fase van niets bestaat niet.** Op een net zonder signaal, zoals V+, is de fase ruis. Daar komt een gat, met de reden.
-- **Alleen spanning en stroom.** Vermogen, β en de toestand van een transistor hebben geen kleinsignaalwaarde.
+- **Alleen spanning en stroom.** Vermogen en β hebben geen kleinsignaalwaarde.
 
 ### Groepsvertraging
 
@@ -137,7 +137,7 @@ Je kiest een net dat al een bron heeft, of een stroombron in het schema. De DC-w
 - **De amplitude verandert een verhouding niet.** Ook 1 V AC laat niets clippen, want de meting is lineair. Dat komt in de uitleg bij het veld. Absolute waarden, zoals de stroom door R1, schalen wel mee.
 - **De fase van de bron doet weinig.** Met één bron verschuift ze alle meetpunten evenveel, en een verhouding verandert niet. Ik bouw het veld omdat het bijna niets kost.
 
-**Transistoren die uit staan.** Met RV1 op 80,6% staan Q2 en Q5 uit. De AC-meting is dan geldig, maar zegt weinig: −10,7 dB op 1 kHz. Bij het resultaat staat daarom `Q2 and Q5 are off at this operating point.`
+**Transistoren die uit staan.** Met RV1 op 80,6% staan Q2 en Q5 uit. De AC-meting is dan geldig, maar zegt weinig: −10,7 dB op 1 kHz. De editor oordeelt daar niet over: de stromen van het werkpunt staan in het schema.
 
 **Wat deze meting niet ziet:** clippen, vervorming en of de schakeling oscilleert. Dat staat in de uitleg en in de beschrijving voor de AI.
 
@@ -270,6 +270,7 @@ Alle referenties gaan door de hele backend, met de echte ngspice.
 | Werkpunt met en zonder AC | Gelijk binnen 10⁻⁹ V |
 | Elke trace van een sweep | Exact gelijk aan een losse meting |
 | Een punt in het schema | Gelijk aan de curve op die frequentie |
+| Kandidaat P, met alle vier de transistoren in geleiding | Gain, fase, −3 dB (100,6 MHz) en de stromen door Q2 en Q5 gelijk aan een losse ngspice-netlijst. Die geeft dezelfde gain en fase als een sinus van 5 mV in de tijd. |
 
 En wat er fout kan gaan:
 

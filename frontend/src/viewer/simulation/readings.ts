@@ -28,5 +28,5 @@ export const withPhase = (
       `${quantity(value, unit)} ∠ ${quantity(Number(phase.toFixed(2)) + 0, "°")}`
 
 /** A reading as people read it. Not everything has a value at every moment. */
-export const textOf = ({ value, unit, text, phase }: NamedReading): string =>
-  text ?? (value === null ? "–" : withPhase(value, unit, phase))
+export const textOf = ({ value, unit, phase }: NamedReading): string =>
+  value === null ? "–" : withPhase(value, unit, phase)

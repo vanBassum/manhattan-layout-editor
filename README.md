@@ -126,6 +126,7 @@ A version cannot read a design that a later one stored in a newer format. Go bac
 
 | When designs are stored in format | Oldest version | Image |
 |---|---|---|
+| 7: small signals, and inductors | `74bcdd3`, tag `rollback-format-7` | `sha-74bcdd3fa7c9` |
 | 6: a footprint can be missing | `b16fb3c`, tag `rollback-format-6` | `sha-b16fb3ce2632` |
 | 5: limits of parts | `9b243c5` | `sha-9b243c5e81e7` |
 
