@@ -1,8 +1,8 @@
 # Guidance for Claude
 
-Read [docs/architectuur.md](docs/architectuur.md) before changing code: it has the layers, what belongs
-where, and the decisions already made. Keep it true when you change the structure. The commands are in
-[README.md](README.md).
+Search [docs/architectuur.md](docs/architectuur.md) for the part you change and read that section: it has the layers,
+what belongs where, and the decisions already made. Read all of it only when you change the structure, and keep it true
+then. The commands are in [README.md](README.md).
 
 - Rules of the design live only in `Manhattan.Domain`, which depends on nothing.
 - A design only changes through `ProjectEditor`, with a `DesignEdit`. MCP tools and endpoints hold no logic.
@@ -16,14 +16,17 @@ where, and the decisions already made. Keep it true when you change the structur
 
 ## Working on a change
 
-- While working: `node scripts/check.mjs <word>` (2 to 20 s) runs the types and the tests of one part. Once before a
-  commit: `node scripts/check.mjs` (about 1 minute). Do not write a check script of your own.
-- A fault gets a test that fails without the repair. When the same code is in more places, repair and test all of them,
-  and look for a sequence of steps that nobody tested (add, remove, change, run, add again).
-- Do not wait for CI. Look at it in the background, and only tell when it fails.
-- Browser: only for what tests cannot see, such as a drawn curve. One round at the end, not after every step.
-- Show something that works within half an hour, and tell when a step takes twice as long as was said. Stop optimising
-  once the goal is met.
-- When something that was agreed is not done, or done differently, say so in the same message.
-- A test file of a page has at most about ten tests: the tests in one file wait for each other. What they share is in
-  `frontend/src/test`.
+- A regular request takes 5 to 10 minutes. That is a goal and no limit: finish what was asked without asking for
+  permission in between. When it takes much longer, say in one line why, and go on.
+- Choose the first solution that fits the architecture, and build it. Compare alternatives only when the choice is hard
+  to undo: what is stored, the API, or how the user works with it. Then give one recommendation in a few lines.
+- Try something small instead of reasoning about it for long.
+- Do what was asked. Put anything else you find in one line at the end; do not repair or measure it.
+- A large feature goes in parts that each show something. Go on with the next part by yourself.
+- Look up what you need with a search. Do not read a file again that did not change.
+- Test only the part you change: `node scripts/check.mjs <word>`. CI runs everything, and nothing goes live before it
+  passes. Run `node scripts/check.mjs` yourself, once, only after a change to storage, the simulation core or the API.
+- A fault gets a test that fails without the repair.
+- Push and finish. Do not wait for CI or the live site. When CI fails, repairing that comes first.
+- Browser: one look at the end, and only when something drawn changed.
+- Optimise only when asked, with a goal set beforehand. Stop when it is reached.
