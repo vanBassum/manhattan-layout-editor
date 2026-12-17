@@ -265,19 +265,13 @@ test("pointing at a part tells about it and lights up what it is connected to, a
   const card = () => screen.queryByRole("dialog", { name: "R1" })
 
   await user.hover(await drawn("R1 10k"))
-  expect(card()).toBeNull()
-  await waitFor(() => expect(card()).toHaveTextContent("Current1 mA"))
+  expect(card()).toHaveTextContent("Current1 mA")
   expect(faded("R2 1k")).toBe(true)
   expect(faded("R1 10k")).toBe(false)
   expect(faded("1 V")).toBe(false)
 
-  // On the card it stays, to read it or copy from it.
-  await user.hover(card()!)
-  await new Promise((resolve) => setTimeout(resolve, 400))
-  expect(card()).toBeInTheDocument()
-
   await user.hover(panel())
-  await waitFor(() => expect(card()).toBeNull())
+  expect(card()).toBeNull()
   expect(faded("R2 1k")).toBe(false)
 })
 

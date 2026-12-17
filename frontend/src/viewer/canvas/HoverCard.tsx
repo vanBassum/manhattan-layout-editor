@@ -12,7 +12,7 @@ interface Props {
   children: ReactNode
 }
 
-/** More about what is pointed at, beside it in the drawing. */
+/** More about what is pointed at, beside it in the drawing. The mouse goes through it, to what is behind it. */
 export function HoverCard({ title, subtitle, place, children }: Props) {
   const card = useRef<HTMLDivElement>(null)
   const height = useElementSize(card)?.height
@@ -23,13 +23,12 @@ export function HoverCard({ title, subtitle, place, children }: Props) {
       ref={card}
       role="dialog"
       aria-label={title}
-      data-card
       style={{
         width,
         ...at,
         visibility: height === undefined ? "hidden" : undefined,
       }}
-      className="absolute z-10 rounded-lg bg-popover px-2.5 py-2 text-xs text-popover-foreground shadow-md ring-1 ring-foreground/10"
+      className="pointer-events-none absolute z-10 rounded-lg bg-popover px-2.5 py-2 text-xs text-popover-foreground shadow-md ring-1 ring-foreground/10"
     >
       <p className="flex items-baseline gap-1.5 pb-0.5">
         <span className="text-[13px] font-semibold">{title}</span>

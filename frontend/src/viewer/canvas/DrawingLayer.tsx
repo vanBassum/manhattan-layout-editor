@@ -106,10 +106,7 @@ const DrawnItem = memo(function DrawnItem({
       data-part={item.part ?? undefined}
       data-net={item.net ?? undefined}
       data-trace={item.trace ?? undefined}
-      className={cn(
-        "transition-opacity duration-150",
-        isClickable ? "cursor-pointer" : "pointer-events-none"
-      )}
+      className={cn(isClickable ? "cursor-pointer" : "pointer-events-none")}
       opacity={opacity < 1 ? opacity : undefined}
     >
       {item.part === null && item.net !== null && item.trace === null && (
