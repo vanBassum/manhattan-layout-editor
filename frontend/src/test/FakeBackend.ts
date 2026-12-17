@@ -561,6 +561,7 @@ function measured(
             diodes: [],
             resistors: [],
             capacitors: [],
+            inductors: [],
             currentSources: [],
           }
         : null,

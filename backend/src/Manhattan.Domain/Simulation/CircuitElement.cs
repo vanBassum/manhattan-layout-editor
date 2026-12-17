@@ -18,6 +18,9 @@ public sealed record Resistor(string Name, Terminal From, Terminal To, double Oh
 
 public sealed record Capacitor(string Name, Terminal From, Terminal To, double Farads) : CircuitElement(Name);
 
+/// <param name="From">Its first pin; a current to the second one is positive.</param>
+public sealed record Inductor(string Name, Terminal From, Terminal To, double Henries) : CircuitElement(Name);
+
 public sealed record Diode(string Name, Terminal Anode, Terminal Cathode, SpiceModel Model) : CircuitElement(Name);
 
 public sealed record Transistor(string Name, Terminal Collector, Terminal Base, Terminal Emitter, SpiceModel Model) : CircuitElement(Name);

@@ -20,6 +20,7 @@ const suffixes: Record<SweepAxis["kind"], string> = {
   voltage: " · Voltage",
   current: " · Current",
   resistance: " · Resistance",
+  capacitance: " · Capacitance",
 }
 
 export const nameOf = (parameter: Parameter) =>

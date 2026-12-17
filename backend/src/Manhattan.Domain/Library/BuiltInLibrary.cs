@@ -57,6 +57,12 @@ public static class BuiltInLibrary
             SymbolTemplates.Electrolytic("1", "2"),
             [FootprintTemplates.Can("Can-5.0", two, 5, pitch: 2), FootprintTemplates.Can("Can-6.3", two, 6.3, pitch: 2.5)],
             Behavior.Capacitor);
+        yield return new("inductor", "Inductor", [new("1"), new("2")], SymbolTemplates.Inductor("1", "2"),
+        [
+            FootprintTemplates.Axial("Axial-10.16", two, 6.3, 2.3, holeSpacing: 10.16),
+            FootprintTemplates.Can("Can-8.0", two, 8, pitch: 5),
+            FootprintTemplates.Chip("1206", two, 3.2, 1.6),
+        ], Behavior.Inductor);
         yield return new("diode", "Diode", [new("1", "K"), new("2", "A")], SymbolTemplates.Diode("1", "2"),
         [
             FootprintTemplates.Axial("DO-35", two, 3.8, 1.9, holeSpacing: 7.62),

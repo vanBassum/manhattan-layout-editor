@@ -461,7 +461,7 @@ export interface components {
             unit: string;
         };
         /** @enum {unknown} */
-        Behavior: "unknown" | "none" | "resistor" | "trimmer" | "capacitor" | "diode" | "npn" | "pnp" | "currentSource";
+        Behavior: "unknown" | "none" | "resistor" | "trimmer" | "capacitor" | "diode" | "npn" | "pnp" | "currentSource" | "inductor";
         BenchModel: {
             /** @description The value of the parts it is for. */
             value: string;
@@ -1245,6 +1245,19 @@ export interface components {
             text: string;
             anchor?: components["schemas"]["TextAnchor"];
         };
+        InductorReading: {
+            reference: string;
+            /**
+             * Format: double
+             * @description From its first pin to its second.
+             */
+            volts: number;
+            /**
+             * Format: double
+             * @description From its first pin to its second.
+             */
+            amps: number;
+        };
         /** @enum {unknown} */
         Ink: "background" | "grid" | "ruler" | "rulerText" | "text" | "mutedText" | "symbol" | "symbolBody" | "wire" | "netName" | "copper" | "planeCopper" | "copperText" | "lead" | "lightBody" | "darkBody" | "blueBody" | "metal" | "bodyText" | "good" | "problem" | "unused" | "voltage" | "current" | "power" | "warning" | "warningArea" | null;
         /** @description Names the net at a point. Labels with the same name are one net, wherever they are. */
@@ -1418,6 +1431,7 @@ export interface components {
             /** @description Each half of a trimmer is one, with its pins in the name. */
             resistors: components["schemas"]["ResistorReading"][];
             capacitors: components["schemas"]["CapacitorReading"][];
+            inductors: components["schemas"]["InductorReading"][];
             currentSources: components["schemas"]["CurrentSourceReading"][];
         };
         OperatingPointRequest: {
@@ -1525,7 +1539,7 @@ export interface components {
             version: number;
         };
         /** @enum {unknown} */
-        ReadingGroup: "sources" | "transistors" | "diodes" | "nets" | "resistors" | "capacitors" | "currentSources";
+        ReadingGroup: "sources" | "transistors" | "diodes" | "nets" | "resistors" | "capacitors" | "inductors" | "currentSources";
         ResistorReading: {
             name: string;
             /**
@@ -1654,7 +1668,7 @@ export interface components {
             ranges: components["schemas"]["ExceededRange"][];
         };
         /** @enum {unknown} */
-        SweepKind: "voltage" | "supply" | "current" | "resistance" | "trimmer" | "temperature";
+        SweepKind: "voltage" | "supply" | "current" | "resistance" | "trimmer" | "temperature" | "capacitance";
         SweepLimits: {
             /** @description The limits that are exceeded somewhere. */
             exceeded: components["schemas"]["SweepExceedance"][];

@@ -44,6 +44,16 @@ public sealed class OperatingPointTests(NgspiceFixture ngspice)
     }
 
     [Fact]
+    public async Task An_inductor_is_a_short_circuit_for_a_direct_current()
+    {
+        var solution = await SolveAsync(
+            Circuits.Of("R1 resistor 1k IN A", "L1 inductor 10mH A B", "R2 resistor 2k B GND").SetSource("IN", 3));
+
+        Assert.Equal(solution.Volts["A"], solution.Volts["B"], Nanovolt);
+        Assert.Equal(0.001, solution.InductorAmps["L1"], 1e-11);
+    }
+
+    [Fact]
     public async Task A_diode_follows_the_law_of_Shockley()
     {
         var solution = await SolveAsync(
@@ -80,7 +90,8 @@ public sealed class OperatingPointTests(NgspiceFixture ngspice)
     public async Task Every_kind_of_element_gets_to_the_simulator()
     {
         var design = Circuits.Of(
-            "R1 resistor 1k V C", "C1 capacitor 1uF C GND", "I1 current-source 1mA GND D", "D1 diode X D GND", "Q1 npn-cbe Y C B GND", "R2 resistor 100k V B")
+            "R1 resistor 1k V C", "C1 capacitor 1uF C GND", "I1 current-source 1mA GND D", "D1 diode X D GND", "Q1 npn-cbe Y C B GND", "R2 resistor 100k V B",
+            "L1 inductor 1mH C E", "R3 resistor 10k E GND")
             .SetSource("V", 5).WithModel("X", ".model X D(IS=1e-14 N=1)").WithModel("Y", ".model Y NPN(IS=1e-14 BF=100)");
         var kinds = typeof(CircuitElement).Assembly.GetTypes().Where(type => type.IsSubclassOf(typeof(CircuitElement)));
 
@@ -156,7 +167,8 @@ public sealed class OperatingPointTests(NgspiceFixture ngspice)
     {
         var circuit = new Circuit(Circuits.Of("R1 resistor 3k IN A", "R2 resistor 1k A GND").SetSource("IN", 12));
         Solution Answer(double volts) => new("test", new Dictionary<string, double> { ["IN"] = 12, ["A"] = volts, ["GND"] = 0 },
-            new Dictionary<string, double> { ["IN"] = (12 - volts) / 3000 }, new Dictionary<string, double>(), new Dictionary<string, TransistorAmps>());
+            new Dictionary<string, double> { ["IN"] = (12 - volts) / 3000 }, new Dictionary<string, double>(), new Dictionary<string, TransistorAmps>(),
+            new Dictionary<string, double>());
 
         Assert.True(CurrentBalance.WorstOf(circuit, Answer(3)).IsRight);
         var wrong = CurrentBalance.WorstOf(circuit, Answer(3.01));

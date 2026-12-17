@@ -4394,6 +4394,30 @@
         },
         "additionalProperties": false
       },
+      "InductorReading": {
+        "required": [
+          "reference",
+          "volts",
+          "amps"
+        ],
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "volts": {
+            "type": "number",
+            "description": "From its first pin to its second.",
+            "format": "double"
+          },
+          "amps": {
+            "type": "number",
+            "description": "From its first pin to its second.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
       "Ink": {
         "enum": [
           "background",
@@ -4971,6 +4995,7 @@
           "diodes",
           "resistors",
           "capacitors",
+          "inductors",
           "currentSources"
         ],
         "type": "object",
@@ -5010,6 +5035,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CapacitorReading"
+            }
+          },
+          "inductors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InductorReading"
             }
           },
           "currentSources": {
@@ -5419,6 +5450,7 @@
           "nets",
           "resistors",
           "capacitors",
+          "inductors",
           "currentSources"
         ]
       },

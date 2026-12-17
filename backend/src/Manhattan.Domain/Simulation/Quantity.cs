@@ -9,7 +9,7 @@ namespace Manhattan.Domain.Simulation;
 /// </summary>
 public static partial class Quantity
 {
-    /// <param name="unit">The unit it may be written with: "Ω", "F" or "A".</param>
+    /// <param name="unit">The unit it may be written with: "Ω", "F", "H" or "A".</param>
     /// <returns>Null when it cannot be read.</returns>
     public static double? Parse(string text, string unit)
     {
@@ -46,6 +46,6 @@ public static partial class Quantity
         return double.Parse($"{whole}{(after.Length > 0 ? "." : "")}{after}e{exponent}", NumberStyles.Float, CultureInfo.InvariantCulture);
     }
 
-    [GeneratedRegex(@"^(?<number>[0-9]{1,15}([.,][0-9]{1,28})?)\s*(?<prefix>[pnuµμmkKMGR]?)(?<after>[0-9]{0,15})\s*(?<unit>Ω|\u2126|[Oo]hm|ohms|F|A)?$")]
+    [GeneratedRegex(@"^(?<number>[0-9]{1,15}([.,][0-9]{1,28})?)\s*(?<prefix>[pnuµμmkKMGR]?)(?<after>[0-9]{0,15})\s*(?<unit>Ω|\u2126|[Oo]hm|ohms|F|H|A)?$")]
     private static partial Regex Pattern();
 }

@@ -43,6 +43,7 @@ const groups: Record<Reading["group"], string> = {
   nets: "Nets",
   resistors: "Resistors",
   capacitors: "Capacitors",
+  inductors: "Inductors",
   currentSources: "Current sources",
 }
 

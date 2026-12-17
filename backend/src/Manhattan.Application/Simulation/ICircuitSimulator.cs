@@ -7,7 +7,7 @@ public interface ICircuitSimulator
 {
     /// <summary>The state in which each circuit comes to rest. What one has for an answer does not depend on the others.</summary>
     /// <param name="circuits">
-    /// Circuits without gaps. They are the same but for the temperature and the values of resistors and sources, which
+    /// Circuits without gaps. They are the same but for the temperature and the values of resistors, capacitors and sources, which
     /// makes many of them together a lot faster than one by one.
     /// </param>
     /// <returns>An answer for each, in their order.</returns>
@@ -29,12 +29,14 @@ public sealed record Tolerances(double Relative, double Volts, double Amps)
 /// <param name="Volts">By net, ground included.</param>
 /// <param name="SourceAmps">What each source delivers, by net.</param>
 /// <param name="DiodeAmps">From anode to cathode, by name.</param>
+/// <param name="InductorAmps">From its first pin to its second, by name.</param>
 public sealed record Solution(
     string Simulator,
     IReadOnlyDictionary<string, double> Volts,
     IReadOnlyDictionary<string, double> SourceAmps,
     IReadOnlyDictionary<string, double> DiodeAmps,
-    IReadOnlyDictionary<string, TransistorAmps> TransistorAmps);
+    IReadOnlyDictionary<string, TransistorAmps> TransistorAmps,
+    IReadOnlyDictionary<string, double> InductorAmps);
 
 /// <summary>The currents into a transistor.</summary>
 public sealed record TransistorAmps(double Collector, double Base, double Emitter);

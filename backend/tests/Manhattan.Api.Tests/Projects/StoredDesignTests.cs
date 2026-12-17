@@ -17,7 +17,7 @@ public sealed class StoredDesignTests
     [Fact]
     public async Task A_stored_design_is_read_and_written_without_a_difference()
     {
-        var stored = await ReadFileAsync(6);
+        var stored = await ReadFileAsync(7);
 
         var written = StoredDesign.Write(StoredDesign.Read(stored));
 
@@ -31,11 +31,11 @@ public sealed class StoredDesignTests
 
         var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(first.ToJsonString())))!.AsObject();
 
-        first["format"] = 6;
+        first["format"] = 7;
         WithoutLimits(first);
         WithKeptOffBoard(first);
         first["library"]![0]!["behavior"] = "unknown";
-        first["bench"] = JsonNode.Parse("""{ "sources": {}, "trimmers": {}, "temperature": 25, "models": {}, "sweep": null, "channels": null }""");
+        first["bench"] = JsonNode.Parse("""{ "sources": {}, "trimmers": {}, "temperature": 25, "models": {}, "sweep": null, "channels": null, "ac": null, "acChannels": null }""");
         Assert.True(JsonNode.DeepEquals(first, written), written.ToJsonString());
     }
 
@@ -62,11 +62,12 @@ public sealed class StoredDesignTests
 
         var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(second.ToJsonString())))!.AsObject();
 
-        second["format"] = 6;
+        second["format"] = 7;
         WithoutLimits(second);
         WithKeptOffBoard(second);
         second["bench"]!["sweep"] = null;
         second["bench"]!["channels"] = null;
+        WithoutAc(second);
         Assert.True(JsonNode.DeepEquals(second, written), written.ToJsonString());
     }
 
@@ -76,7 +77,8 @@ public sealed class StoredDesignTests
         var third = StoredDesign.Write(StoredDesign.Read(await ReadFileAsync(3)));
 
         var fourth = JsonNode.Parse(await ReadFileAsync(4))!.AsObject();
-        fourth["format"] = 6;
+        fourth["format"] = 7;
+        WithoutAc(fourth);
         WithoutLimits(fourth);
         WithKeptOffBoard(fourth);
         Assert.True(JsonNode.DeepEquals(fourth, JsonNode.Parse(third)), third);
@@ -116,20 +118,14 @@ public sealed class StoredDesignTests
     {
         var design = StoredDesign.Read(await ReadFileAsync(7));
 
-        AssertAc(design);
-        AssertAc(StoredDesign.Read(StoredDesign.Write(design)));
-
-        static void AssertAc(Design design)
-        {
-            Assert.Equal(
-                new AcSetup(
-                    new(10, 1e6, 50),
-                    new(ExcitationKind.Voltage, "V+", 0.5, 30),
-                    new(new(SweepKind.Capacitance, "C1"), 0.000001m, 0.000003m, 0.000001m),
-                    HasTraces: false),
-                design.Bench.Ac);
-            Assert.Equal([new("VOUT", "VIN", AcQuantity.Gain), new AcChannel("Ic(Q2)", null, AcQuantity.UnwrappedPhase)], design.Bench.AcChannels!.Value);
-        }
+        Assert.Equal(
+            new AcSetup(
+                new(10, 1e6, 50),
+                new(ExcitationKind.Voltage, "V+", 0.5, 30),
+                new(new(SweepKind.Capacitance, "C1"), 0.000001m, 0.000003m, 0.000001m),
+                HasTraces: false),
+            design.Bench.Ac);
+        Assert.Equal([new("VOUT", "VIN", AcQuantity.Gain), new AcChannel("Ic(Q2)", null, AcQuantity.UnwrappedPhase)], design.Bench.AcChannels!.Value);
     }
 
     [Theory]
@@ -190,6 +186,13 @@ public sealed class StoredDesignTests
         {
             part!["isKeptOffBoard"] = part["board"] is null;
         }
+    }
+
+    /// <summary>As a design of before small signals could be measured is written now.</summary>
+    private static void WithoutAc(JsonObject design)
+    {
+        design["bench"]!["ac"] = null;
+        design["bench"]!["acChannels"] = null;
     }
 
     private static Task<string> ReadFileAsync(int format) => File.ReadAllTextAsync(

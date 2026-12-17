@@ -66,6 +66,9 @@ internal sealed partial class Netlist
                 case Capacitor capacitor:
                     Line($"c{k} {_nodes[capacitor.From.Net]} {_nodes[capacitor.To.Net]} {capacitor.Farads:R}");
                     break;
+                case Inductor inductor:
+                    Line($"l{k} {_nodes[inductor.From.Net]} {_nodes[inductor.To.Net]} {inductor.Henries:R}");
+                    break;
                 case CurrentSource source:
                     Line($"i{k} {_nodes[source.From.Net]} {_nodes[source.To.Net]} DC {source.Amps:R}");
                     break;
@@ -136,6 +139,9 @@ internal sealed partial class Netlist
                 case (Resistor a, Resistor b) when a with { Ohms = b.Ohms } == b:
                     line($"alter r{k} = {b.Ohms:R}");
                     break;
+                case (Capacitor a, Capacitor b) when a with { Farads = b.Farads } == b:
+                    line($"alter c{k} = {b.Farads:R}");
+                    break;
                 case (CurrentSource a, CurrentSource b) when a with { Amps = b.Amps } == b:
                     line($"alter i{k} = {b.Amps:R}");
                     break;
@@ -195,7 +201,9 @@ internal sealed partial class Netlist
             elements.Where(element => element.Item is Transistor).ToDictionary(
                 element => element.Item.Name,
                 element => new TransistorAmps(
-                    Current("q", element.Index, "ic"), Current("q", element.Index, "ib"), Current("q", element.Index, "ie"))));
+                    Current("q", element.Index, "ic"), Current("q", element.Index, "ib"), Current("q", element.Index, "ie"))),
+            elements.Where(element => element.Item is Inductor).ToDictionary(
+                element => element.Item.Name, element => Value($"i(l{element.Index})", $"l{element.Index}#branch")));
         return isComplete ? solution : null;
 
         double Current(string kind, int k, string terminal) => Value($"i(@{kind}{k}[{terminal}])", $"@{kind}{k}[{terminal}]");

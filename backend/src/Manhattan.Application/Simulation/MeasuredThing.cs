@@ -29,6 +29,10 @@ public sealed record MeasuredThing(ReadingGroup Group, string Name, string? Part
             Voltage(resistor.Name, resistor.Volts), Current(resistor.Name, resistor.Amps), Power(resistor.Name, resistor.Watts))),
         .. readings.Capacitors.Select(capacitor =>
             OfPart(ReadingGroup.Capacitors, capacitor.Reference, Voltage(capacitor.Reference, capacitor.Volts))),
+        .. readings.Inductors.Select(inductor => OfPart(
+            ReadingGroup.Inductors,
+            inductor.Reference,
+            Voltage(inductor.Reference, inductor.Volts), Current(inductor.Reference, inductor.Amps))),
         .. readings.CurrentSources.Select(source => OfPart(
             ReadingGroup.CurrentSources,
             source.Reference,
@@ -56,6 +60,7 @@ public enum ReadingGroup
     Nets,
     Resistors,
     Capacitors,
+    Inductors,
     CurrentSources,
 }
 

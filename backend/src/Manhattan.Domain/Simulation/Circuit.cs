@@ -81,6 +81,7 @@ public sealed class Circuit
         }
 
         Sources = sources.ToImmutable();
+        AddShortedInductors();
 
         // What a forgotten wire or an unknown part does to the rest is no news.
         if (_gaps.TrueForAll(gap => gap.Kind is not (GapKind.Schematic or GapKind.Behavior)))
@@ -115,6 +116,10 @@ public sealed class Circuit
                 break;
             case Behavior.Capacitor:
                 AddWithValue(part, "F", "100nF", farads => new Capacitor(name, ends[0], ends[1], farads));
+                break;
+            case Behavior.Inductor:
+                _conducting.Join(ends[0].Net, ends[1].Net);
+                AddWithValue(part, "H", "10mH", henries => new Inductor(name, ends[0], ends[1], henries));
                 break;
             case Behavior.CurrentSource:
                 AddWithValue(part, "A", "1mA", amps => new CurrentSource(name, ends[0], ends[1], amps));
@@ -199,6 +204,26 @@ public sealed class Circuit
         {
             _elements.Add(element(model));
         }
+    }
+
+    /// <summary>
+    /// An inductor is a short circuit for a direct current. In a loop with only sources and other inductors nothing says how
+    /// large that current is. A simulator gives one all the same.
+    /// </summary>
+    private void AddShortedInductors()
+    {
+        var shorted = new UnionFind<string>();
+        foreach (var source in Sources)
+        {
+            shorted.Join(source.Net, Ground);
+        }
+
+        _gaps.AddRange(_elements.OfType<Inductor>()
+            .Where(inductor => !shorted.Join(inductor.From.Net, inductor.To.Net))
+            .Select(inductor => new CircuitGap(
+                GapKind.Schematic,
+                inductor.Name,
+                $"Nothing limits the direct current through {inductor.Name}: it is in a loop of only inductors and sources. Put its resistance in series.")));
     }
 
     /// <summary>

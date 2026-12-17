@@ -18,6 +18,8 @@ internal static class PinCurrents
                 return [(resistor.From, through), (resistor.To, -through)];
             case CurrentSource source:
                 return [(source.From, source.Amps), (source.To, -source.Amps)];
+            case Inductor inductor:
+                return [(inductor.From, solution.InductorAmps[inductor.Name]), (inductor.To, -solution.InductorAmps[inductor.Name])];
             case Diode diode:
                 return [(diode.Anode, solution.DiodeAmps[diode.Name]), (diode.Cathode, -solution.DiodeAmps[diode.Name])];
             case Transistor transistor:

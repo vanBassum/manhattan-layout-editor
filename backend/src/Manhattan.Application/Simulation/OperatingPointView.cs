@@ -57,6 +57,7 @@ public sealed record OperatingPointReadings(
     IReadOnlyList<DiodeReading> Diodes,
     [property: Description("Each half of a trimmer is one, with its pins in the name.")] IReadOnlyList<ResistorReading> Resistors,
     IReadOnlyList<CapacitorReading> Capacitors,
+    IReadOnlyList<InductorReading> Inductors,
     IReadOnlyList<CurrentSourceReading> CurrentSources)
 {
     internal static OperatingPointReadings Of(Circuit circuit, Solution solution)
@@ -91,6 +92,10 @@ public sealed record OperatingPointReadings(
             [
                 .. circuit.Elements.OfType<Capacitor>()
                     .Select(capacitor => new CapacitorReading(capacitor.Name, Short(Between(capacitor.From, capacitor.To)))),
+            ],
+            [
+                .. circuit.Elements.OfType<Inductor>().Select(inductor => new InductorReading(
+                    inductor.Name, Short(Between(inductor.From, inductor.To)), Short(solution.InductorAmps[inductor.Name]))),
             ],
             [
                 .. from source in circuit.Elements.OfType<CurrentSource>()
@@ -162,6 +167,11 @@ public sealed record ResistorReading(
 
 public sealed record CapacitorReading(
     string Reference, [property: Description("From its first pin to its second.")] double Volts);
+
+public sealed record InductorReading(
+    string Reference,
+    [property: Description("From its first pin to its second.")] double Volts,
+    [property: Description("From its first pin to its second.")] double Amps);
 
 public sealed record CurrentSourceReading(
     string Reference,

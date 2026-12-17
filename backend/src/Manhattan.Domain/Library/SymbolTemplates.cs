@@ -49,6 +49,22 @@ internal static class SymbolTemplates
         };
     }
 
+    public static Symbol Inductor(string a, string b) => new(
+        [new(a, new(-2, 0), Direction.Left), new(b, new(2, 0), Direction.Right)],
+        [Line((-2, 0), (-1, 0)), Line((1, 0), (2, 0)), Winding(-0.75), Winding(-0.25), Winding(0.25), Winding(0.75)],
+        new(-1, -1.65));
+
+    /// <summary>Half an ellipse above the line, in straight pieces.</summary>
+    private static SymbolLine Winding(double middle)
+    {
+        const int pieces = 10;
+        const double halfWidth = 0.25, height = 0.4;
+        return Line([
+            .. Enumerable.Range(0, pieces + 1).Select(k => Math.PI * k / pieces)
+                .Select(angle => (middle - (halfWidth * Math.Cos(angle)), -height * Math.Sin(angle))),
+        ]);
+    }
+
     /// <summary>The cathode on the right, so the current flows from left to right.</summary>
     public static Symbol Diode(string cathode, string anode) => new(
         [new(cathode, new(2, 0), Direction.Right), new(anode, new(-2, 0), Direction.Left)],

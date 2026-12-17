@@ -17,12 +17,16 @@ internal sealed class UnionFind<T>
         return item;
     }
 
-    public void Join(T a, T b)
+    /// <returns>Whether they were in different groups until now.</returns>
+    public bool Join(T a, T b)
     {
         var (groupA, groupB) = (GroupOf(a), GroupOf(b));
-        if (!groupA.Equals(groupB))
+        if (groupA.Equals(groupB))
         {
-            _parents[groupA] = groupB;
+            return false;
         }
+
+        _parents[groupA] = groupB;
+        return true;
     }
 }

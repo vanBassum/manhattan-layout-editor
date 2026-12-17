@@ -67,6 +67,19 @@ public sealed class CircuitTests
     }
 
     [Fact]
+    public void An_inductor_needs_something_that_limits_its_direct_current()
+    {
+        var acrossTheSource = Add(Divider, "L1", "inductor", "10mH", "IN", "GND");
+        Assert.Equal(
+            ["Schematic L1: Nothing limits the direct current through L1: it is in a loop of only inductors and sources. Put its resistance in series."],
+            Gaps(acrossTheSource));
+
+        var inSeries = Add(Add(Divider, "L1", "inductor", "10mH", "OUT", "X"), "R3", "resistor", "1", "X", "GND");
+        Assert.Empty(Gaps(inSeries));
+        Assert.StartsWith("Schematic L2", Assert.Single(Gaps(Add(inSeries, "L2", "inductor", "1uH", "X", "OUT"))), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_net_behind_a_capacitor_floats_until_it_gets_a_source()
     {
         var design = Add(Divider, "C1", "capacitor", "2.2uF", "VIN", "OUT");
