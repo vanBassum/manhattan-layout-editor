@@ -22,19 +22,38 @@ public abstract record WaveformData
     {
         SineWave sine => new SineData
         {
-            Offset = sine.Offset, Amplitude = sine.Amplitude, Hertz = sine.Hertz, Phase = sine.Phase, Delay = sine.Delay,
+            Offset = sine.Offset,
+            Amplitude = sine.Amplitude,
+            Hertz = sine.Hertz,
+            Phase = sine.Phase,
+            Delay = sine.Delay,
         },
         PulseWave pulse => new PulseData
         {
-            Low = pulse.Low, High = pulse.High, Rise = pulse.Rise, Fall = pulse.Fall, Width = pulse.Width, Period = pulse.Period, Delay = pulse.Delay,
+            Low = pulse.Low,
+            High = pulse.High,
+            Rise = pulse.Rise,
+            Fall = pulse.Fall,
+            Width = pulse.Width,
+            Period = pulse.Period,
+            Delay = pulse.Delay,
         },
         SquareWave square => new SquareData
         {
-            Low = square.Low, High = square.High, Hertz = square.Hertz, Edge = square.Edge, DutyCycle = square.DutyCycle, Delay = square.Delay,
+            Low = square.Low,
+            High = square.High,
+            Hertz = square.Hertz,
+            Edge = square.Edge,
+            DutyCycle = square.DutyCycle,
+            Delay = square.Delay,
         },
         TriangleWave triangle => new TriangleData
         {
-            Low = triangle.Low, High = triangle.High, Hertz = triangle.Hertz, Symmetry = triangle.Symmetry, Delay = triangle.Delay,
+            Low = triangle.Low,
+            High = triangle.High,
+            Hertz = triangle.Hertz,
+            Symmetry = triangle.Symmetry,
+            Delay = triangle.Delay,
         },
         StepWave step => new StepData { From = step.From, To = step.To, Rise = step.Rise, Delay = step.Delay },
         _ => throw new ArgumentOutOfRangeException(nameof(waveform), $"There is no data for {waveform}."),

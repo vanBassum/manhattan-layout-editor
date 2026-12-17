@@ -93,7 +93,7 @@ public sealed class TransientSetupTests
     public void A_sweep_can_change_every_thing_of_a_signal()
     {
         Waveform Changed(SweepKind kind, decimal value, Waveform waveform) =>
-            new SweepParameter(kind, "IN").Set(Filter.SetTransient(On(waveform) with { Stop = 1 , MaxStep = 1e-5 }), value).Bench.Transient!.Signals[0].Waveform!;
+            new SweepParameter(kind, "IN").Set(Filter.SetTransient(On(waveform) with { Stop = 1, MaxStep = 1e-5 }), value).Bench.Transient!.Signals[0].Waveform!;
         var slow = new PulseWave(0, 4, 1e-3, 2e-3, 0.01, 0.1);
 
         // Around the same middle.
