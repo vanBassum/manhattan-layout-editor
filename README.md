@@ -72,6 +72,8 @@ Keep the project open at http://localhost:5178 while the assistant works: change
 | See which parts get more than they can take | Simulation > Limits. Give them limits there, or ask the assistant to fill them in from the datasheets |
 | See how the circuit changes with a parameter | Simulation > switch Sweep on, choose what changes, then Run, or Ctrl+Enter |
 | See the gain and phase over the frequency | Simulation > Analysis > Frequency response (AC), choose the source of the signal, then Run |
+| See what happens over the time | Simulation > Analysis > Over time (transient), add a signal, then Run |
+| Go through the moments of that in the schematic | Click the curve > Show in schematic, and drag the strip below it, or use the arrow keys |
 | See where the gain is 3 dB less | In that graph: View > −3 dB points, and choose what they are measured from |
 | See one point of a graph in the schematic | Click the curve > Show in schematic |
 | Zoom and move in a graph | Wheel and drag; the wheel over an axis zooms that one |

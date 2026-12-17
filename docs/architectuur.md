@@ -65,7 +65,7 @@ flowchart LR
 | [Schematics](../backend/src/Manhattan.Domain/Schematics) | Draden en labels, wat er verbonden is (`Connectivity`), draden die meebewegen (`WireFollower`) |
 | [Boards](../backend/src/Manhattan.Domain/Boards) | Eilanden, aansluitdraden en wat er mis is (`BoardAnalysis`) |
 | [Library](../backend/src/Manhattan.Domain/Library) | Componenten met symbool en behuizingen, en de ingebouwde bibliotheek |
-| [Simulation](../backend/src/Manhattan.Domain/Simulation) | De meetopstelling (`Bench`), SPICE-modellen, en het schema als elektrische schakeling (`Circuit`) |
+| [Simulation](../backend/src/Manhattan.Domain/Simulation) | De meetopstelling (`Bench`), signalen (`Waveform`), SPICE-modellen, en het schema als elektrische schakeling (`Circuit`) |
 | [Limits](../backend/src/Manhattan.Domain/Limits) | Wat een onderdeel aankan volgens zijn datasheet (`LimitSet`), en welke set voor welk onderdeel geldt |
 | [Geometry](../backend/src/Manhattan.Domain/Geometry) | Punten, rechthoeken en gebieden (`Region`) |
 
@@ -173,7 +173,7 @@ flowchart LR
 | Oude versie terugzetten | Nieuwe versie met die inhoud, dus ook weer ongedaan te maken |
 | Project verwijderen | Het gaat in de prullenbak, met alle versies |
 
-In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 7 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
+In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 8 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
 
 ## De MCP-server
 
@@ -184,7 +184,7 @@ Staat op `/api/mcp`. De tools staan in [Mcp](../backend/src/Manhattan.Api/Mcp) e
 | Projecten | `list_projects`, `create_project`, `duplicate_project`, `rename_project`, `delete_project`, `undelete_project` |
 | Lezen | `get_schematic`, `get_board`, `get_bench`, `get_limits`, `screenshot`, `list_components`, `get_component` |
 | Wijzigen | `edit_design`, met alle soorten bewerkingen |
-| Meten | `measure_operating_point`, `measure_sweep`, `measure_frequency_response` |
+| Meten | `measure_operating_point`, `measure_sweep`, `measure_frequency_response`, `measure_transient` |
 | Geschiedenis | `undo`, `redo`, `list_versions`, `restore_version` |
 
 - **Een project** is zijn naam of zijn id. Een naam die twee keer voorkomt, geeft een fout met de id's.
@@ -224,7 +224,7 @@ flowchart LR
 - **De meetopstelling hoort bij het ontwerp.** Een versienummer legt een meting dus vast, en undo en kopiëren werken vanzelf.
 - **Er zijn drie uitkomsten.** `valid`; `notMeasured` als er iets ontbreekt; `invalid` als ngspice geen antwoord gaf of de stromen niet kloppen. Alleen `valid` heeft getallen.
 - **Meten kan zonder versie.** De viewer stuurt mee wat [nog niet bewaard](#nog-niet-bewaard) is; de AI geeft tijdelijke bewerkingen mee.
-- **[`NgspiceEngine`](../backend/src/Manhattan.Infrastructure/Simulation/NgspiceEngine.cs) is de enige die ngspice kent.** Een proces rekent één schakeling uit of een hele lijst die alleen in waarden verschilt, met invoer en uitvoer via stdin en stdout: hoogstens 10 seconden, en twee tegelijk. Loopt een lijst vast, dan gaat elke schakeling nog eens alleen, zodat alleen de foute wegvalt.
+- **[`NgspiceEngine`](../backend/src/Manhattan.Infrastructure/Simulation/NgspiceEngine.cs) is de enige die ngspice kent.** Een proces rekent één schakeling uit of een hele lijst die alleen in waarden verschilt, met invoer en uitvoer via stdin en stdout: hoogstens 10 seconden (over de tijd 60), en twee tegelijk. In het image heeft het een geheugengrens van 1,5 GB. Loopt een lijst vast, dan gaat elke schakeling nog eens alleen, zodat alleen de foute wegvalt.
 - **Tekst van buiten komt nooit in ngspice**, want die kan commando's uitvoeren. `SpiceModel` leest een model als getallen, en [`Netlist`](../backend/src/Manhattan.Infrastructure/Simulation/Netlist.cs) geeft alles een eigen naam.
 - **De gemeten waarden zijn lagen van de tekening** (`voltages`, `currents`, `powers`), zodat de AI in een screenshot hetzelfde ziet.
 - **De editor rekent, en oordeelt niet over de schakeling.** Hij zegt niet dat een transistor uit staat of verzadigd is, ook niet met een kleur. Dat leest de gebruiker of de AI uit de stromen. Wel zegt hij of een meting geldig is, en wat boven een opgegeven grens komt.
@@ -293,6 +293,27 @@ flowchart LR
 - **De mini-Bodeplots komen met het punt mee** (`AcShape`), met circa 40 punten. De hoogste, de laagste en het gekozen punt zitten er altijd bij, zodat een scherpe resonantie niet wegvalt.
 - **[`TimeBudget`](../backend/src/Manhattan.Application/Simulation/TimeBudget.cs) en [`CircuitInputs`](../backend/src/Manhattan.Application/Simulation/CircuitInputs.cs)** deelt deze meting met de sweep.
 
+### Over de tijd (transient)
+
+Wat een schakeling doet met een signaal op een of meer bronnen. Het waarom staat in [het voorstel](voorstel-transient.md). In de viewer is het de analyse **Over time (transient)**.
+
+```mermaid
+flowchart LR
+  setup["TransientSetup<br/>signalen, tijd, traces"] --> engine["NgspiceEngine<br/>TransientNetlist"]
+  engine --> measurement["TransientMeasurement<br/>zes controles per trace"]
+  measurement --> table["TransientTable<br/>kanalen, fout, limieten"]
+  table --> result["TransientResult"]
+```
+
+- **[`TransientMeasurement`](../backend/src/Manhattan.Application/Simulation/TransientMeasurement.cs) beslist of een trace geldig is.** ngspice geeft exitcode 0, ook als het halverwege stopt. Van een trace die niet klopt, is er geen curve, ook geen halve.
+- **[`Waveform`](../backend/src/Manhattan.Domain/Simulation/Waveform.cs) is de enige formule van een signaal**: voor de netlist, de controle en het voorbeeld in de viewer. Wat ngspice stil zou aanpassen, zoals een flank van 0, wordt geweigerd.
+- **Een meting begint in rust**, met elke bron op zijn gelijkspanning.
+- **De nauwkeurigheid is een tweede berekening** met een halve stap en strengere toleranties ([`TransientAccuracy`](../backend/src/Manhattan.Application/Simulation/TransientAccuracy.cs)). Het is een indicatie, geen garantie, en kan uit. De viewer zegt dan "Accuracy not checked".
+- **Elk punt is een echte rekenstap, en elke trace houdt zijn eigen stappen.** Zijn het er te veel, dan houdt [`TransientSummary`](../backend/src/Manhattan.Application/Simulation/TransientSummary.cs) van elk stukje tijd per kanaal de eerste, laagste, hoogste en laatste. Een korte piek valt dus nooit weg.
+- **Inzoomen meet alleen opnieuw** als er in beeld een samenvatting staat ([`detail.ts`](../frontend/src/viewer/simulation/transient/detail.ts)). Het verzoek heeft dan een `window`. Een CSV vraagt met `isComplete` alle stappen.
+- **Een moment in het schema is een film** ([`TransientFilm`](../backend/src/Manhattan.Application/Simulation/TransientFilm.cs)): die trace opnieuw gemeten, met hoogstens circa 500 rekenstappen uit wat in beeld was. Slepen vraagt dus niets aan de backend. De tekening heeft plek voor de langste tekst van elke waarde, zodat er niets verspringt; de viewer vult de teksten in.
+- **Traces over een signaal** veranderen dat signaal in de meetopstelling van die trace. De tijd is voor alle traces dezelfde.
+
 ### Component limits
 
 Elke meting zegt welke onderdelen meer krijgen dan ze aankunnen. Het waarom staat in [het voorstel](voorstel-component-limits.md).
@@ -314,6 +335,10 @@ flowchart LR
 - **In het schema** krijgt het symbool een amberkleurige lijn en zijn naam een driehoekje, in de laag `limits`. Het kaartje toont bij aanwijzen alleen wat te veel of onzeker is. Een kaartje dat blijft staan, toont alle limieten.
 - **In een grafiek** staat een stippellijn met een label waar het te veel wordt, en een licht gearceerd gebied tot waar het duurt ([`limitPlaces.ts`](../frontend/src/chart/limitPlaces.ts), ook voor de afbeelding). Met meerdere traces heeft een limiet één label, bij de eerste trace die eroverheen gaat; wijs je een trace aan, dan gelden alleen die van die trace.
 - **`ExceededRange.Points` zegt het voor elk punt** en is er alleen voor de viewer. De AI krijgt het ergste punt, want elk getal per punt maakt het antwoord langer.
+- **Over de tijd** oordeelt [`Limit.OverTime`](../backend/src/Manhattan.Domain/Limits/Limit.OverTime.cs) over het hele verloop (`LoadCourse`). Eén moment is al te veel voor een spanning. Bij vermogen en continue stroom telt het gemiddelde over een periode; zijn alleen pieken te hoog, of is er geen gemiddelde, dan is het `unknown`.
+- **Een gemiddelde bestaat alleen** als alle signalen samen twee keer rondgaan (`DrivenCircuit.CycleIn`) en de laatste twee perioden hooguit 1% verschillen. Met een Step bestaat het dus nooit.
+- **Een piekstroom** telt alleen voor pulsen binnen de pulsduur en duty cycle van de datasheet. Een puls is de tijd boven de continue limiet. Is een van die drie niet bekend, dan is het `unknown`. Blijft de stroom onder de continue limiet, dan is er geen puls en is het in orde.
+- **Een moment in het schema** toont de limieten over de hele meting, want wat op één moment te veel lijkt, kan toegestaan zijn.
 - **Een nieuwe soort limiet** is een waarde in `LimitKind`, met zijn eenheid en onderdelen, en een regel in `LimitChecker`.
 
 ## Live meekijken
@@ -409,6 +434,7 @@ flowchart LR
 | [src/viewer/simulation/sweep](../frontend/src/viewer/simulation/sweep) | De sweep: instellingen, traces en kanalen. `curves.ts` maakt van een resultaat wat de grafiek toont. |
 | [src/viewer/simulation/limits](../frontend/src/viewer/simulation/limits) | De limieten: de sectie, het venster en wat er op een kaartje staat. Welke limiet bij welk onderdeel hoort, zegt de backend. |
 | [src/viewer/simulation/ac](../frontend/src/viewer/simulation/ac) | De frequentiekarakteristiek: instellingen, kanalen en curves. |
+| [src/viewer/simulation/transient](../frontend/src/viewer/simulation/transient) | Metingen over de tijd: signalen, tijd, curves, en het doorlopen van momenten in het schema (`film.ts`, `TimeStrip`). |
 | [src/viewer/simulation/channels](../frontend/src/viewer/simulation/channels) | Wat kanalen van elke analyse delen: de kaart, de kleuren, en welke eenheid een as krijgt (`channelChart.ts`). |
 | [src/chart](../frontend/src/chart) | De grafiek voor alle analyses: assen, zoomen, aflezen en cursors. Ze weet niet waar de curves over gaan. |
 | [src/components](../frontend/src/components) | Bouwstenen, met die van shadcn/ui in `ui` |
@@ -422,7 +448,7 @@ flowchart LR
 - **De positie is een punt van de tekening** dat in het midden ligt, met de schaal. Zo klopt ze ook in een venster van een andere grootte. Zolang je niet zelf zoomt of schuift, blijft alles in beeld.
 - **Een tekening en een meting horen bij een versie en wat daarop niet bewaard is.** Dat samen is de sleutel van de query, dus een antwoord dat te laat komt, raakt nooit op het scherm. Tot een nieuwe meting er is, staat er geen getal, ook geen oud.
 - **Een weergave die iets over een onderdeel of draad te zeggen heeft**, geeft `probes` mee. De tekening regelt dan zelf het aanwijzen, oplichten en de plaats van het kaartje. Klikken selecteert dan niet, maar laat het kaartje open staan, als een meetprobe. De browser onthoudt ze. Een kaartje bij een draad onthoudt een punt op die draad, want de volgorde van de stukken is bij elke meting anders.
-- **Elk gemeten getal gaat door [`quantity.ts`](../frontend/src/components/quantity.ts)**: drie cijfers die tellen, met het voorvoegsel dat past. Wie iets aanwijst of een cursor zet, leest er vijf (`preciseQuantity`). Wat je instelt houdt al zijn cijfers (`exactQuantity`), en een CSV ook. `Measured.Text` doet in de backend hetzelfde voor het schema.
+- **Elk gemeten getal gaat door [`quantity.ts`](../frontend/src/components/quantity.ts)**: drie cijfers die tellen, met het voorvoegsel dat past. Wie iets aanwijst of een cursor zet, leest er vijf (`preciseQuantity`). Wat je instelt houdt al zijn cijfers (`exactQuantity`), en een CSV ook. `Quantity.Text` doet in de backend hetzelfde voor het schema en voor meldingen.
 - **Elke keuzelijst is een [`SelectMenu`](../frontend/src/components/SelectMenu.tsx)**, zodat je er altijd in kunt zoeken door te typen. Alleen een menu met acties, zoals Export, is een `DropdownMenu`.
 - **Zet iets anders een instelling**, zoals de sweep, dan komt er een [`Overridden`](../frontend/src/components/Overridden.tsx) omheen. Die legt over het veld waardoor het komt. De eigen waarde blijft staan.
 - **Uitleg bij een instelling** is een `Help` in [`help.tsx`](../frontend/src/viewer/simulation/help.tsx): één of twee zinnen, met eventueel een figuur. `Field` en `PanelSection` zetten er een `i` voor neer.
@@ -449,6 +475,7 @@ flowchart LR
 | Export | PNG, SVG of CSV van wat er te zien is |
 
 - **De browser onthoudt** zoom, assen en cursors per project en analyse (`storageKey`).
+- **Een curve kan eigen x-waarden hebben** (`ChartCurve.x`), zoals de rekenstappen van een trace. De x-as heeft ze dan allemaal ([`ownX.ts`](../frontend/src/chart/ownX.ts)). Aflezen gebeurt altijd op een punt dat er echt is.
 - **Er zijn hoogstens twee y-assen**, en de verdeling gaat vanzelf. De eerste eenheid staat links, de tweede rechts. Een derde wacht, met een melding op de kaart van het kanaal, tot een as vrijkomt. Dat volgt steeds uit wat er nu te zien is; er wordt niets van bewaard.
 - **dB, graden en seconden blijven lineair**, want op een logaritmische as vallen waarden van 0 en lager weg.
 - **Een plek met een naam** is een `ChartCallout`: een punt op een curve, of een niveau over de hele breedte. De −3 dB-punten gebruiken dat. Bij meer dan zes staat de naam er alleen bij de curve die oplicht.
@@ -464,7 +491,7 @@ flowchart LR
 
 ## Waar dit naartoe gaat
 
-- **Meer instrumenten**, zoals Bode en oscilloscoop. Voor elk komt eerst een kort voorstel. De eisen aan de metingen staan in [het onderzoek](onderzoek-amplifier-test.md).
+- **Meer instrumenten**, zoals vervorming (FFT) en rendement. Voor elk komt eerst een kort voorstel. De eisen aan de metingen staan in [het onderzoek](onderzoek-amplifier-test.md).
 
 ### Backlog
 
