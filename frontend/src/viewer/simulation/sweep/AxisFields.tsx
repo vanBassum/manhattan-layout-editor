@@ -1,0 +1,97 @@
+import { Field } from "@/viewer/panel/Field"
+import { NumberField } from "@/viewer/simulation/NumberField"
+import { SelectMenu } from "@/viewer/simulation/SelectMenu"
+import {
+  axisOf,
+  keyOf,
+  nameOf,
+  type SweepAxis,
+  type SweepOption,
+} from "@/viewer/simulation/sweep/sweep"
+
+interface Props {
+  /** "X-axis" or "Traces". */
+  label: string
+  use: "x" | "traces"
+  axis: SweepAxis | null
+  options: SweepOption[]
+  isUnsaved: boolean
+  /** What it comes to, when it can be done. */
+  values: number[] | undefined
+  onChange: ((axis: SweepAxis | null) => void) | null
+}
+
+const none = "none"
+
+const names = { from: "From", to: "To", step: "Step" }
+
+const groups: Record<SweepAxis["kind"], string> = {
+  trimmer: "Trimmers",
+  temperature: "Circuit",
+  supply: "Sources",
+  voltage: "Sources",
+  current: "Current sources",
+  resistance: "Resistors",
+}
+
+/** Which parameter changes, and over which values. */
+export function AxisFields({
+  label,
+  use,
+  axis,
+  options,
+  isUnsaved,
+  values,
+  onChange,
+}: Props) {
+  const unit = axis && options.find((o) => keyOf(o) === keyOf(axis))?.unit
+  const choices = options.map((option) => ({
+    value: keyOf(option),
+    name: nameOf(option),
+    group: groups[option.kind],
+  }))
+  const last = values?.at(-1)
+
+  return (
+    <>
+      <div className="pb-1">
+        <SelectMenu
+          label={`${label} parameter`}
+          value={axis ? keyOf(axis) : none}
+          fallback={axis ? nameOf(axis) : "None"}
+          options={
+            use === "traces"
+              ? [{ value: none, name: "None" }, ...choices]
+              : choices
+          }
+          onChange={
+            onChange &&
+            ((key) => {
+              const option = options.find((o) => keyOf(o) === key)
+              onChange(option ? axisOf(option, use) : null)
+            })
+          }
+        />
+      </div>
+      {axis &&
+        (["from", "to", "step"] as const).map((part) => (
+          <Field key={part} name={names[part]}>
+            <NumberField
+              label={`${label} ${part}`}
+              value={axis[part]}
+              unit={unit ?? ""}
+              isUnsaved={isUnsaved}
+              onSet={
+                onChange && ((value) => onChange({ ...axis, [part]: value }))
+              }
+            />
+          </Field>
+        ))}
+      {axis && last !== undefined && last !== axis.to && (
+        <p className="text-muted-foreground">
+          The last value is {last} {unit}: the steps do not end at {axis.to}.
+        </p>
+      )}
+    </>
+  )
+}

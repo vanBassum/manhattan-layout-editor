@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 
-import { parseNumber, quantity } from "@/viewer/simulation/quantity"
+import { parseNumber, quantity } from "@/components/quantity"
 
 test.each([
   [0.0004383359, "A", "438.3 µA"],

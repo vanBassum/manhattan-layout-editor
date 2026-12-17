@@ -1,5 +1,5 @@
 import { ValueField } from "@/viewer/panel/ValueField"
-import { parseNumber } from "@/viewer/simulation/quantity"
+import { parseNumber } from "@/components/quantity"
 
 interface Props {
   label: string

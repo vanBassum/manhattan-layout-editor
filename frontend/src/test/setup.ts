@@ -41,3 +41,26 @@ globalThis.DOMRect ??= class {
   }
 } as typeof DOMRect
 Element.prototype.setPointerCapture = () => {}
+globalThis.matchMedia ??= () =>
+  ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }) as unknown as MediaQueryList
+// A chart draws on a canvas. What it draws is not looked at, only what is around it.
+globalThis.Path2D ??= class {
+  moveTo() {}
+  lineTo() {}
+  rect() {}
+  arc() {}
+  closePath() {}
+} as unknown as typeof Path2D
+HTMLCanvasElement.prototype.getContext = (() =>
+  new Proxy(
+    {},
+    {
+      get: (_, name) =>
+        name === "measureText" ? () => ({ width: 10 }) : () => {},
+      set: () => true,
+    }
+  )) as unknown as typeof HTMLCanvasElement.prototype.getContext

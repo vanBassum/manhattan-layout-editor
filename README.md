@@ -69,6 +69,8 @@ Keep the project open at http://localhost:5178 while the assistant works: change
 | Measure the circuit at rest | Simulation, at the left; it measures by itself after every change |
 | See what a part or a piece of wire does | Point at it in Simulation, or tap it |
 | Choose which readings are in the schematic | View: voltages, currents and powers. Zoom in for those that had no room |
+| See how the circuit changes with a parameter | Simulation > Parameter sweep: choose what changes, then Run sweep |
+| Zoom and move in a graph | Wheel and drag; the wheel over an axis zooms that one |
 | See or restore an older version, also one of the assistant | History |
 
 ## Who may come in

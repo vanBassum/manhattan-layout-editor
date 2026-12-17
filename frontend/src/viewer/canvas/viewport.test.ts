@@ -1,12 +1,7 @@
 import { expect, test } from "vitest"
 
-import {
-  fitTo,
-  follow,
-  zoomAt,
-  type ScreenPoint,
-  type Viewport,
-} from "@/viewer/canvas/viewport"
+import type { ScreenPoint } from "@/components/cardPlace"
+import { fitTo, follow, zoomAt, type Viewport } from "@/viewer/canvas/viewport"
 
 const view: Viewport = { x: 30, y: -20, scale: 10 }
 

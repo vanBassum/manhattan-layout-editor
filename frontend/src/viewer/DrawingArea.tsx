@@ -2,7 +2,7 @@ import { useMemo, useRef, type ReactNode } from "react"
 
 import { useStored } from "@/settings/useStored"
 import { DesignCanvas } from "@/viewer/canvas/DesignCanvas"
-import { placeBeside, placeNear } from "@/viewer/canvas/cardPlace"
+import { placeBeside, placeNear } from "@/components/cardPlace"
 import { HoverCard } from "@/viewer/canvas/HoverCard"
 import { useHover } from "@/viewer/canvas/useHover"
 import { useView } from "@/viewer/canvas/useView"

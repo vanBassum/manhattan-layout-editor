@@ -2,12 +2,12 @@
 
 Het tweede meetinstrument herhaalt het DC-werkpunt terwijl één of twee parameters veranderen. Dit voorstel beschrijft de meting, de grafiek die latere instrumenten ook gebruiken, en wat we bewust nog niet bouwen.
 
-**Status:** voorstel van 17 december 2026. Er is nog niets gebouwd. Onderaan staan [vier keuzes](#te-beslissen).
+**Status:** goedgekeurd en gebouwd op 17 december 2026. Onderaan staat wat er [besloten](#besloten) is en [wat anders werd](#wat-anders-werd-bij-het-bouwen). Hoe het in elkaar zit, staat in [architectuur.md](architectuur.md#de-parameter-sweep).
 
 ## Het voorstel in het kort
 
 1. **Een sweep is een lijst gewone werkpunten.** Elk punt krijgt dezelfde controles als een losse meting. Er komt geen tweede rekenmethode.
-2. **ngspice rekent 50 punten per proces.** Dat is ongeveer 40 keer sneller dan een proces per punt, met exact dezelfde uitkomst.
+2. **ngspice rekent 200 punten per proces.** Dat is ongeveer 40 keer sneller dan een proces per punt, met exact dezelfde uitkomst.
 3. **Geen wachtrij of opgeslagen taken.** Jouw voorbeeld van 484 punten duurt naar schatting een halve seconde. Het verzoek blijft open en meldt de voortgang.
 4. **uPlot tekent de grafiek**, achter een eigen component. Alleen die component kent uPlot.
 5. **Alle meetwaarden komen in één keer mee.** Een kanaal wijzigen vraagt dus nooit een nieuwe simulatie.
@@ -47,7 +47,7 @@ De echte curves zien er anders uit dan de mock-up. Dat heeft gevolgen voor de gr
 
 ```mermaid
 flowchart LR
-  plan["1. Plan<br/>alle punten"] --> check["2. Compleet?"] --> run["3. Per 50 punten<br/>naar ngspice"] --> judge["4. Elk punt<br/>controleren"] --> result["Tabel met<br/>meetwaarden"]
+  plan["1. Plan<br/>alle punten"] --> check["2. Compleet?"] --> run["3. Per 200 punten<br/>naar ngspice"] --> judge["4. Elk punt<br/>controleren"] --> result["Tabel met<br/>meetwaarden"]
   check -. nee .-> refuse["Geweigerd,<br/>met reden"]
   judge -. nee .-> gap["Gat op dit punt,<br/>met reden"]
 ```
@@ -106,11 +106,11 @@ failed:
 method: { simulator: ngspice-42, tolerances: ..., worstBalance: ... }
 ```
 
-Met circa 100 meetwaarden is dat voor 484 punten ongeveer 0,5 MB, en bij de grens van 5.000 punten ongeveer 5 MB. We zetten daarom compressie aan voor dit endpoint.
+Met circa 100 meetwaarden is dat voor 484 punten ongeveer 0,5 MB, en bij de grens van 5.000 punten ongeveer 5 MB.
 
 ### Voortgang en annuleren
 
-- **REST:** het antwoord is een stream. Eerst meldingen zoals `150 of 484`, dan het resultaat. Verbreek je de verbinding, dan stopt ngspice.
+- **REST:** het antwoord is een stream. Eerst meldingen zoals `200 of 484`, dan het resultaat. Verbreek je de verbinding, dan stopt ngspice.
 - **MCP:** `measure_sweep` geeft het resultaat in één keer. Annuleren werkt ook daar. De AI noemt welke meetwaarden hij wil, hoogstens 8, anders wordt het antwoord te groot.
 
 Een wachtrij met taken in de database is pas nodig als een meting minuten duurt.
@@ -196,16 +196,13 @@ Een parameter die de sweep aanstuurt, is grijs met de tekst "Set by the sweep". 
 
 ## Waar de instellingen staan
 
-Het [vorige voorstel](voorstel-simulatie.md#de-meetopstelling) zei: instellingen van een instrument horen in het ontwerp. Ik stel nu voor ze eerst **in de browser** te bewaren, per project en analyse.
+De meetconfiguratie hoort bij het project, zoals het [vorige voorstel](voorstel-simulatie.md#de-meetopstelling) al zei. Wat alleen over de weergave gaat, onthoudt de browser.
 
-| | In de browser | In het ontwerp |
-|---|---|---|
-| Een andere stap proberen | Direct | Maakt het project "niet bewaard" |
-| Geschiedenis | Blijft over het ontwerp gaan | Krijgt versies die niets aan de schakeling veranderen |
-| Andere computer of AI | Ziet de instellingen niet | Ziet ze wel |
-| Opslagformaat | Blijft gelijk | Moet in twee stappen veranderen |
-
-Elk resultaat bevat zijn volledige instellingen en het versienummer, dus het blijft herhaalbaar. Wil je later vaste metingen bewaren, zoals "ruststroom tegen temperatuur", dan past dat als preset met een naam wel in het ontwerp.
+| In het project, via Save | In de browser |
+|---|---|
+| Beide parameters met hun bereik | Zoom, cursors en welke as links staat |
+| De kanalen, met of zonder `\|x\|` | Kleur, schaal, offset en zichtbaarheid van een kanaal |
+| | Verborgen traces, log-assen en raster |
 
 ## Hoe we bewijzen dat het klopt
 
@@ -239,7 +236,7 @@ Een algemene interface voor "een meting in een sweep" maken we pas bij de tweede
 |---|---|---|
 | Eén en twee parameters, alle vijf soorten | Logaritmische stappen en losse lijsten met waarden | Drie parameters |
 | Grafiek met zoom, pan, hover en cursors | Een gemeten waarde op de x-as | Wachtrij en opgeslagen taken |
-| Lineaire en log-assen | Presets in het ontwerp | Resultaten bewaren in de database |
+| Lineaire en log-assen | Meer dan één bewaarde sweep per project | Resultaten bewaren in de database |
 | Kanalen, traces, automatische en handmatige schaal | Uitvoer als CSV of afbeelding | Formules als kanaal, zoals `Ic(Q2) − Ic(Q5)` |
 | REST met voortgang, MCP | De grafiek als screenshot voor de AI | Een raamwerk voor instrumenten |
 
@@ -256,9 +253,18 @@ Elke stap is een eigen branch en kan los live.
 | 5 | Cursors, handmatige schalen en grotere aantallen traces |
 | 6 | Samen het praktijkvoorbeeld nalopen op de echte schakeling |
 
-## Te beslissen
+## Besloten
 
-1. **Instellingen in de browser of in het ontwerp?** Voorstel: in de browser.
-2. **Een verouderd resultaat vervaagd laten staan, of weghalen?** Voorstel: vervaagd, zonder afleesbare waarden.
-3. **Hoogstens 5.000 punten en 50 traces?** Voorstel: ja. Eén getal om te verhogen als het knelt.
-4. **uPlot?** Voorstel: ja, achter de eigen component.
+Op 17 december 2026:
+
+1. **De meetconfiguratie staat in het project**: parameters, bereik en kanalen. Ze gaat via Save, zoals elke wijziging, en is er dus ook op andere apparaten en via MCP. Hoe het eruitziet, blijft in de browser: kleur, schaal, verborgen traces, zoom en cursors.
+2. **Een verouderd resultaat blijft vervaagd staan**, zonder afleesbare waarden.
+3. **Hoogstens 5.000 punten en 50 traces.**
+4. **uPlot**, achter een eigen component.
+
+## Wat anders werd bij het bouwen
+
+- **200 punten per proces in plaats van 50.** Het starten van een proces kost het meeste.
+- **Geen compressie.** .NET zet die bij een stream bewust uit. Een gewone sweep is 0,5 MB, dus dat omzeilen is het niet waard.
+- **De eenheid staat bij de getallen op de as**, zoals `20 mA`, en niet in de titel. Dan klopt ze ook na zoomen.
+- **Een resultaat heeft een code van alles waar het van afhangt** (`inputs`). Daaraan ziet de viewer of het nog geldt. Save maakt een resultaat daardoor niet oud, en een ander kanaal ook niet.

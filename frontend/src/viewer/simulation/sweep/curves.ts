@@ -1,0 +1,133 @@
+import type { ChartCurve, ChartMark, ChartScale } from "@/chart/types"
+import { colorOf, shadeOf } from "@/chart/palette"
+import type { Look } from "@/viewer/simulation/sweep/looks"
+import {
+  titleOf,
+  type SweepChannel,
+  type SweepResult,
+} from "@/viewer/simulation/sweep/sweep"
+
+/** The lines from the bottom to the top of a scale that somebody sets. */
+const divisions = 8
+
+interface Options {
+  result: SweepResult
+  channels: SweepChannel[]
+  looks: Look[]
+  hiddenTraces: ReadonlySet<number>
+  /** The value of the second parameter that is pointed at. */
+  pointedAt: number | null
+  /** The reading of the channel whose axis comes first. */
+  first: string | null
+  isLog: boolean
+  isDark: boolean
+}
+
+/** What a chart shows of a result: a curve for every channel and every trace that is in sight. */
+export function chartOf({
+  result,
+  channels,
+  looks,
+  hiddenTraces,
+  pointedAt,
+  first,
+  isLog,
+  isDark,
+}: Options) {
+  const length = result.x.values.length
+  const traces = result.traces?.values ?? [null]
+  const isFirst = (channel: SweepChannel) => Number(channel.reading === first)
+  const shown = channels
+    .map((channel, k) => ({
+      channel,
+      look: looks[k],
+      column: result.columns.find(({ name }) => name === channel.reading),
+    }))
+    .filter(({ look, column }) => column && !look.isHidden)
+    .sort((a, b) => isFirst(b.channel) - isFirst(a.channel))
+
+  const scales = new Map<string, ChartScale>()
+  const curves: ChartCurve[] = []
+  for (const { channel, look, column } of shown) {
+    const { unit, values } = column!
+    const color = colorOf(look.hue, isDark)
+    const isOwn = look.perDivision !== null && !isLog
+    const scale = isOwn ? `own ${channel.reading}` : `auto ${unit}`
+    if (isOwn) {
+      const step = look.perDivision!
+      scales.set(scale, {
+        id: scale,
+        label: titleOf(channel),
+        unit,
+        color,
+        isLog,
+        step,
+        range: [look.offset, look.offset + divisions * step],
+      })
+    } else if (!scales.has(scale)) {
+      scales.set(scale, {
+        id: scale,
+        label: kinds[unit] ?? "Value",
+        unit,
+        isLog,
+      })
+    }
+    traces.forEach((trace, k) => {
+      if (trace !== null && hiddenTraces.has(trace)) {
+        return
+      }
+      const own = values.slice(k * length, (k + 1) * length)
+      curves.push({
+        id: `${channel.reading} ${k}`,
+        scale,
+        color: shadeOf(look.hue, k, traces.length, isDark),
+        unit,
+        values: channel.isAbsolute
+          ? own.map((value) => value && Math.abs(value))
+          : own,
+        column: titleOf(channel),
+        columnColor: color,
+        row: trace === null ? null : `${trace} ${result.traces!.unit}`,
+        isFaded: pointedAt !== null && trace !== pointedAt,
+      })
+    })
+  }
+  return { scales: [...scales.values()], curves, marks: marksOf(result) }
+}
+
+const kinds: Record<string, string> = {
+  A: "Current",
+  V: "Voltage",
+  W: "Power",
+}
+
+/** The values of x without an answer, with the reasons. */
+function marksOf({ failed, x, traces }: SweepResult): ChartMark[] {
+  const reasons = new Map<number, string[]>()
+  for (const { point, reason } of failed) {
+    const index = point % x.values.length
+    const trace = traces?.values[Math.floor(point / x.values.length)]
+    const text =
+      trace === undefined ? reason : `${trace} ${traces!.unit}: ${reason}`
+    reasons.set(index, [...(reasons.get(index) ?? []), text])
+  }
+  const most = 3
+  return [...reasons].map(([index, texts]) => ({
+    index,
+    text: texts.slice(0, most).join(" "),
+  }))
+}
+
+/** The largest value of each channel, without its sign. Null when it was not measured. */
+export const sizesOf = (
+  result: SweepResult | null,
+  channels: SweepChannel[]
+): (number | null)[] =>
+  channels.map(({ reading }) => {
+    const column = result?.columns.find(({ name }) => name === reading)
+    const size = column?.values.reduce<number>(
+      (most, value) => Math.max(most, Math.abs(value ?? 0)),
+      0
+    )
+    return size || null
+  })

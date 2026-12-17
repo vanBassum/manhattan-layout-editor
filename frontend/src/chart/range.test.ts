@@ -1,0 +1,67 @@
+import { expect, test } from "vitest"
+
+import { stepOf, ticksOf } from "@/chart/layout"
+import {
+  isUsable,
+  nearestIndex,
+  positionOf,
+  rangeOf,
+  shifted,
+  valueAt,
+  zoomed,
+} from "@/chart/range"
+
+test("a value is where its position says, also when every factor of ten is as long as the next", () => {
+  expect(positionOf(25, [0, 100], false)).toBe(0.25)
+  expect(positionOf(10, [1, 1000], true)).toBeCloseTo(1 / 3)
+  expect(valueAt(2 / 3, [1, 1000], true)).toBeCloseTo(100)
+})
+
+test("zooming leaves what is under the mouse where it is", () => {
+  const linear = zoomed([0, 100], 0.25, 0.5, false)
+  expect(linear).toEqual([12.5, 62.5])
+  expect(positionOf(25, linear, false)).toBe(0.25)
+
+  const decades = zoomed([1, 1000], 1 / 3, 2, true)
+  expect(positionOf(10, decades, true)).toBeCloseTo(1 / 3)
+})
+
+test("moving keeps the length", () => {
+  expect(shifted([10, 20], 0.5, false)).toEqual([15, 25])
+  const [from, to] = shifted([1, 100], 0.5, true)
+  expect([from, to / from]).toEqual([expect.closeTo(10), expect.closeTo(100)])
+})
+
+test("a range that is too small to tell two values apart is of no use", () => {
+  expect(isUsable([1, 1 + 1e-12], false)).toBe(false)
+  expect(isUsable([0, 10], true)).toBe(false)
+  expect(isUsable([0, 10], false)).toBe(true)
+})
+
+test("everything fits, with 0 in sight when it starts near it", () => {
+  expect(rangeOf([0.001, 0.06], false)).toEqual([0, expect.closeTo(0.06295)])
+  expect(rangeOf([-12, -11.9], false)[1]).toBeLessThan(-11.8)
+  expect(rangeOf([0, -5, 1e-6, 1], true)).toEqual([1e-6 / 1.5, 1.5])
+  expect(rangeOf([], false)).toEqual([0, 1])
+})
+
+test("the nearest value is found, at the ends too", () => {
+  const values = [0, 1, 2, 10]
+  expect(
+    [-5, 0.4, 0.6, 5.9, 6.1, 99].map((v) => nearestIndex(values, v, false))
+  ).toEqual([0, 0, 1, 2, 3, 3])
+  expect(nearestIndex([1, 10, 100], 40, true)).toBe(2)
+})
+
+test("lines come at round values", () => {
+  expect(stepOf(0.0033)).toBe(0.005)
+  expect(ticksOf([0, 0.062], false, 8)).toEqual([
+    0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06,
+  ])
+  expect(ticksOf([1e-6, 1], true, 8)).toEqual([
+    1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1, 1,
+  ])
+  expect(ticksOf([-0.1, 0.1], false, 8, 0.05)).toEqual([
+    -0.1, -0.05, 0, 0.05, 0.1,
+  ])
+})

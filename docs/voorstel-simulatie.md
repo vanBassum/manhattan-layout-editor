@@ -252,7 +252,7 @@ Een resultaat noemt altijd de versie, de temperatuur, de ngspice-versie, de cont
 
 Stap 1 gaat apart live, zodat terugzetten naar de vorige versie altijd mogelijk blijft.
 
-Daarna volgt per instrument eerst een kort voorstel. Ik zou beginnen met de DC-sweep: die gebruikt het werkpunt en levert de eerste grafiek op.
+Daarna volgt per instrument eerst een kort voorstel. Het eerste is de [Parameter Sweep](voorstel-parameter-sweep.md): die gebruikt het werkpunt en levert de eerste grafiek op.
 
 ## Besloten
 

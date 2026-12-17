@@ -11,7 +11,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { Field } from "@/viewer/panel/Field"
-import { quantity } from "@/viewer/simulation/quantity"
+import { quantity } from "@/components/quantity"
 
 /** Failed: there is no answer from the backend. */
 export type MeasurementState =

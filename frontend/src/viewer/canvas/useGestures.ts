@@ -6,12 +6,8 @@ import {
   type RefObject,
 } from "react"
 
-import {
-  follow,
-  zoomAt,
-  type ScreenPoint,
-  type Viewport,
-} from "@/viewer/canvas/viewport"
+import type { ScreenPoint } from "@/components/cardPlace"
+import { follow, zoomAt, type Viewport } from "@/viewer/canvas/viewport"
 
 /** A hand is never quite still: closer than this, in pixels, is a click and not a drag. */
 const dragFrom = 4

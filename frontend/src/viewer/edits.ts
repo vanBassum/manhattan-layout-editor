@@ -14,6 +14,7 @@ export function targetOf(edit: CircuitEdit): string {
     case "set_model":
       return `${edit.type} ${edit.value}`
     case "set_temperature":
+    case "set_sweep":
       return edit.type
   }
 }
@@ -37,6 +38,8 @@ export function partsOf(edit: CircuitEdit): [setting: string, text: string] {
       ]
     case "set_temperature":
       return ["Temperature", `${edit.celsius} °C`]
+    case "set_sweep":
+      return ["The sweep", edit.sweep ? "this one" : "no sweep"]
   }
 }
 
@@ -76,5 +79,9 @@ function phraseOf(edit: CircuitEdit): string {
         : `set the model of ${edit.value}`
     case "set_temperature":
       return `measure at ${edit.celsius} °C`
+    case "set_sweep":
+      return edit.sweep
+        ? `sweep ${edit.sweep.x.subject ?? "the temperature"}`
+        : "remove the sweep"
   }
 }

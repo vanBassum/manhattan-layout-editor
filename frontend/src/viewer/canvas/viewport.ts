@@ -1,3 +1,4 @@
+import type { ScreenBox, ScreenPoint } from "@/components/cardPlace"
 import type { Size } from "@/components/useElementSize"
 
 /** Where a drawing is on the screen: a point p of it is at p × scale + (x, y), in pixels. */
@@ -5,18 +6,6 @@ export interface Viewport {
   x: number
   y: number
   scale: number
-}
-
-export interface ScreenPoint {
-  x: number
-  y: number
-}
-
-export interface ScreenBox {
-  left: number
-  top: number
-  right: number
-  bottom: number
 }
 
 /** Where an area [x, y, width, height] of the drawing is. */

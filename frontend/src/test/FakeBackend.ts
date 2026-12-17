@@ -9,6 +9,7 @@ interface Bench {
   sources: Record<string, number>
   percent: number | null
   temperature: number
+  sweep: Schemas["SweepData"] | null
 }
 
 interface Project {
@@ -42,6 +43,8 @@ export class FakeBackend {
   isSignedIn = true
   /** The version and the unsaved changes of every measurement that was asked for. */
   readonly measurements: Schemas["DraftRequest"][] = []
+  /** The points of a sweep that have no answer. */
+  failedPoints: number[] = []
   /** Why the simulator has no answer. */
   simulatorProblem: string | null = null
   /** How long after signing out the session is gone, in ms. With 0 that is before the answer. */
@@ -56,7 +59,7 @@ export class FakeBackend {
       parent: null,
       summary: "Draw it",
       values: values("10k"),
-      bench: { sources: { IN: 11 }, percent: 80, temperature: 25 },
+      bench: { sources: { IN: 11 }, percent: 80, temperature: 25, sweep: null },
     },
   ]
   private current = 1
@@ -177,12 +180,48 @@ export class FakeBackend {
     if (path === "measurements/operating-point") {
       return this.measure(await request.json())
     }
+    if (path === "measurements/sweep/setup") {
+      return Response.json(sweepSetup(this.withChanges(await request.json())))
+    }
+    if (path === "measurements/sweep") {
+      return this.sweep(await request.json())
+    }
     if (path.startsWith("draft")) {
       return this.draft(path, await request.json())
     }
     return path === "versions"
       ? Response.json(this.history(project))
       : this.change(path, await request.json())
+  }
+
+  /** The events of a sweep. While measurements are held, the result waits. */
+  private sweep(request: Schemas["DraftRequest"]): Response {
+    this.measurements.push(request)
+    const result = sweepResult(this.withChanges(request), this.failedPoints)
+    const total = result.columns[0].values.length
+    const event = (progress: Schemas["SweepProgress"]) =>
+      new TextEncoder().encode(`data: ${JSON.stringify(progress)}\n\n`)
+    const { held } = this
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(event({ done: 0, total, result: null }))
+          const finish = () => {
+            // In two pieces, as a large event comes.
+            const last = event({ done: total, total, result })
+            controller.enqueue(last.slice(0, 40))
+            controller.enqueue(last.slice(40))
+            controller.close()
+          }
+          if (held) {
+            held.push(finish)
+          } else {
+            finish()
+          }
+        },
+      }),
+      { headers: { "Content-Type": "text/event-stream" } }
+    )
   }
 
   private draft(path: string, request: Schemas["DraftRequest"]): Response {
@@ -376,6 +415,8 @@ function edited(circuit: Circuit, edit: Schemas["CircuitEdit"]): Circuit {
       }
       return { values, bench: { ...bench, sources } }
     }
+    case "set_sweep":
+      return { values, bench: { ...bench, sweep: edit.sweep } }
     case "set_model":
       return circuit
   }
@@ -396,6 +437,8 @@ function settingOf(
       return edit.net in bench.sources
         ? `${bench.sources[edit.net]} V`
         : "no source"
+    case "set_sweep":
+      return JSON.stringify(bench.sweep)
     case "set_model":
       return ""
   }
@@ -464,6 +507,7 @@ function measured(
       models: [],
       missing,
       freeNets: ["IN", "OUT"].filter((net) => !(net in bench.sources)),
+      sweep: bench.sweep,
     },
     things: isValid
       ? [
@@ -517,6 +561,121 @@ const reading = (
   ink: "voltage",
   anchor: "middle",
 })
+
+const suggested: Schemas["SweepData"] = {
+  x: { kind: "voltage", subject: "IN", from: 0, to: 10, step: 1 },
+  traces: null,
+  channels: [{ reading: "OUT", isAbsolute: false }],
+}
+
+const namesOfKinds = {
+  voltage: ["IN", "V"],
+  temperature: ["Temperature", "°C"],
+} as Record<string, [string, string]>
+
+const valuesOf = ({
+  kind,
+  from,
+  to,
+  step,
+}: Schemas["SweepAxisData"]): Schemas["SweepAxisValues"] => ({
+  name: namesOfKinds[kind][0],
+  unit: namesOfKinds[kind][1],
+  values: Array.from(
+    { length: Math.floor((to - from) / step) + 1 },
+    (_, k) => from + k * step
+  ),
+})
+
+function sweepSetup(version: Version): Schemas["SweepSetup"] {
+  const { bench } = measured(version, null)
+  const sweep = version.bench.sweep ?? suggested
+  const problem = sweep.x.to < sweep.x.from ? "IN has to go up." : null
+  return {
+    bench,
+    sweep,
+    problem,
+    missing: [],
+    inputs: inputsOf(version, sweep),
+    x: problem ? null : valuesOf(sweep.x),
+    traces: problem || !sweep.traces ? null : valuesOf(sweep.traces),
+    options: [
+      {
+        kind: "voltage",
+        subject: "IN",
+        opposite: null,
+        name: "IN",
+        unit: "V",
+        from: 0,
+        to: 10,
+        step: 1,
+        traceStep: 5,
+      },
+      {
+        kind: "temperature",
+        subject: null,
+        opposite: null,
+        name: "Temperature",
+        unit: "°C",
+        from: 0,
+        to: 75,
+        step: 5,
+        traceStep: 25,
+      },
+    ],
+    readings: [
+      { group: "nets", name: "OUT", label: "Voltage", unit: "V" },
+      { group: "resistors", name: "I(R1)", label: "Current", unit: "A" },
+      { group: "resistors", name: "P(R1)", label: "Power", unit: "W" },
+    ],
+  }
+}
+
+const inputsOf = (
+  { values, bench }: Version,
+  { x, traces }: Schemas["SweepData"]
+) => JSON.stringify([values, bench.sources, x, traces])
+
+/** The temperature adds 1 mV for every degree, so that the traces differ. */
+function sweepResult(
+  version: Version,
+  failed: number[]
+): Schemas["SweepResult"] {
+  const sweep = version.bench.sweep ?? suggested
+  const x = valuesOf(sweep.x)
+  const traces = sweep.traces ? valuesOf(sweep.traces) : null
+  const r1 = 1000 * parseFloat(version.values.R1)
+  const points = (traces?.values ?? [0]).flatMap((degrees) =>
+    x.values.map((volts) => ({ volts, amps: volts / (r1 + 1000), degrees }))
+  )
+  const column = (
+    name: string,
+    unit: string,
+    of: (point: (typeof points)[number]) => number
+  ) => ({
+    name,
+    unit,
+    values: points.map((point, k) => (failed.includes(k) ? null : of(point))),
+  })
+  return {
+    version: version.number,
+    sweep,
+    inputs: inputsOf(version, sweep),
+    x,
+    traces,
+    columns: [
+      column("OUT", "V", (p) => 1000 * p.amps + p.degrees / 1000),
+      column("I(R1)", "A", (p) => -p.amps),
+      column("P(R1)", "W", (p) => p.amps * p.amps * r1),
+    ],
+    failed: failed.map((point) => ({ point, reason: "It does not add up." })),
+    method: {
+      simulator: "fake-1",
+      tolerances: { relative: 1e-6, volts: 1e-9, amps: 1e-12 },
+      balance: { net: "OUT", rest: 0, allowed: 1e-9 },
+    },
+  }
+}
 
 function thingOf(
   group: Schemas["ReadingGroup"],

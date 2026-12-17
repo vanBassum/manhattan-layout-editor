@@ -1,0 +1,59 @@
+import type { Range } from "@/chart/range"
+
+/** The room around the curves, in pixels. */
+export interface PlotBox {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+export const boxOf = (scales: number): PlotBox => ({
+  left: 68,
+  right: scales > 1 ? 68 : 20,
+  top: 14,
+  bottom: 50,
+})
+
+/**
+ * Where the lines of an axis come: at 1, 2 or 5 times a power of ten, or at the step that was asked for. On a logarithmic
+ * axis at every power of ten, and between them when there are only a few.
+ */
+export function ticksOf(
+  [from, to]: Range,
+  isLog: boolean,
+  about: number,
+  step?: number
+): number[] {
+  if (isLog && to / from > 20) {
+    const first = Math.ceil(Math.log10(from) - 1e-9)
+    const last = Math.floor(Math.log10(to) + 1e-9)
+    const every = Math.max(1, Math.ceil((last - first) / about))
+    const between = last - first < 3 ? [1, 2, 5] : [1]
+    const ticks: number[] = []
+    for (let power = first - 1; power <= last; power += every) {
+      ticks.push(...between.map((digit) => Number(`${digit}e${power}`)))
+    }
+    return ticks.filter((tick) => tick >= from && tick <= to)
+  }
+  const size = step ?? stepOf((to - from) / about)
+  const ticks: number[] = []
+  const most = 200
+  for (
+    let k = Math.ceil(from / size - 1e-9);
+    k * size <= to + size * 1e-9 && ticks.length < most;
+    k++
+  ) {
+    ticks.push(Number((k * size).toPrecision(12)))
+  }
+  return ticks
+}
+
+/** The first of 1, 2 and 5 times a power of ten that is large enough. */
+export function stepOf(atLeast: number): number {
+  const power = Math.floor(Math.log10(atLeast))
+  const digit = [1, 2, 5, 10].find(
+    (digit) => digit * 10 ** power >= atLeast * 0.9999
+  )!
+  return Number(`${digit}e${power}`)
+}

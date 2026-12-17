@@ -1,5 +1,5 @@
 import type { Schemas } from "@/api/client"
-import { quantity } from "@/viewer/simulation/quantity"
+import { quantity } from "@/components/quantity"
 
 /** A part or a net with what was measured of it. */
 export type Thing = Schemas["MeasuredThing"]

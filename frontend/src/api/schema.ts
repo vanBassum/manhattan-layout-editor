@@ -393,6 +393,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/measurements/sweep/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** How the sweep is set, what else it can be set to, and what it would measure. */
+        post: operations["GetSweepSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/measurements/sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Measures the sweep of the design. Says how far it is, and gives the result with the last event. Leaving stops it. */
+        post: operations["MeasureSweep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -465,6 +499,7 @@ export interface components {
             missing: components["schemas"]["CircuitGap"][];
             /** @description The nets that have no source and can get one. */
             freeNets: string[];
+            sweep: null | components["schemas"]["SweepData"];
         };
         BoardIsland: {
             net: string;
@@ -528,7 +563,7 @@ export interface components {
         };
         /** @enum {unknown} */
         ChangeState: "unsaved" | "same" | "conflict" | "impossible";
-        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"];
+        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetSweep"];
         /** @description Says how all transistors or diodes with a value behave, with a SPICE model, or takes that model away. */
         CircuitEditSetModel: {
             /** @enum {string} */
@@ -551,6 +586,12 @@ export interface components {
              * @description The voltage. Null takes the source away.
              */
             volts: null | number;
+        };
+        /** @description Says how the parameter sweep of the design is set, for measure_sweep and the viewer. It changes nothing about the circuit. */
+        CircuitEditSetSweep: {
+            /** @enum {string} */
+            type: "set_sweep";
+            sweep: null | components["schemas"]["SweepData"];
         };
         /** @description Sets the temperature of all parts for measurements. It is 25 °C when nobody sets it. */
         CircuitEditSetTemperature: {
@@ -635,7 +676,7 @@ export interface components {
              */
             watts: number;
         };
-        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"];
+        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"];
         /** @description Puts more net labels in the schematic. */
         DesignEditAddLabels: {
             /** @enum {string} */
@@ -852,6 +893,12 @@ export interface components {
              */
             volts: null | number;
         };
+        /** @description Says how the parameter sweep of the design is set, for measure_sweep and the viewer. It changes nothing about the circuit. */
+        DesignEditSetSweep: {
+            /** @enum {string} */
+            type: "set_sweep";
+            sweep: null | components["schemas"]["SweepData"];
+        };
         /** @description Sets the temperature of all parts for measurements. It is 25 °C when nobody sets it. */
         DesignEditSetTemperature: {
             /** @enum {string} */
@@ -1030,6 +1077,11 @@ export interface components {
             version: number;
             summary: string;
             edits: components["schemas"]["DesignEdit"][];
+        };
+        FailedPoint: {
+            /** Format: int32 */
+            point: number;
+            reason: string;
         };
         /** @enum {unknown} */
         Fill: "none" | "solid" | "open" | "body";
@@ -1330,6 +1382,104 @@ export interface components {
             eventType?: null | string;
             eventId?: null | string;
             reconnectionInterval?: null | string;
+        };
+        SseItemOfSweepProgress: {
+            data?: components["schemas"]["SweepProgress"];
+            eventType?: null | string;
+            eventId?: null | string;
+            reconnectionInterval?: null | string;
+        };
+        SweepAxisData: {
+            /** @description voltage: the source on a net. supply: the sources on two nets, the value on subject and minus the value on opposite. current: a current source, in A. resistance: a resistor, in Ω. trimmer: its position in %. temperature: of all parts, in °C. */
+            kind: components["schemas"]["SweepKind"];
+            /** @description The net or the part, such as "V+" or "RV1". Null for the temperature. */
+            subject?: null | string;
+            /** @description The other net of a supply, such as "V-". */
+            opposite?: null | string;
+            /** Format: double */
+            from: number;
+            /** Format: double */
+            to: number;
+            /** Format: double */
+            step: number;
+        };
+        SweepAxisValues: {
+            name: string;
+            unit: string;
+            values: number[];
+        };
+        SweepChannelData: {
+            /** @description The name of a reading: Ic(Q2), Ib(Q2), Vce(Q2), Vbe(Q2), β(Q2), V(R1), I(R1), P(R1), or a net such as VOUT for its voltage. */
+            reading: string;
+            /** @description Without its sign, to compare an NPN with a PNP. */
+            isAbsolute?: boolean;
+        };
+        SweepColumn: {
+            name: string;
+            unit: string;
+            values: (null | number)[];
+        };
+        /** @description Measures the circuit again and again while a parameter changes. It never changes the design. */
+        SweepData: {
+            /** @description The parameter along the horizontal axis. */
+            x: components["schemas"]["SweepAxisData"];
+            traces?: null | components["schemas"]["SweepAxisData"];
+            /** @description What to look at: at most 8 readings. */
+            channels?: components["schemas"]["SweepChannelData"][];
+        };
+        /** @enum {unknown} */
+        SweepKind: "voltage" | "supply" | "current" | "resistance" | "trimmer" | "temperature";
+        SweepOption: {
+            kind: components["schemas"]["SweepKind"];
+            subject: null | string;
+            opposite: null | string;
+            name: string;
+            unit: string;
+            /** Format: double */
+            from: number;
+            /** Format: double */
+            to: number;
+            /** Format: double */
+            step: number;
+            /** Format: double */
+            traceStep: number;
+        };
+        SweepProgress: {
+            /** Format: int32 */
+            done: number;
+            /** Format: int32 */
+            total: number;
+            result: null | components["schemas"]["SweepResult"];
+        };
+        SweepReading: {
+            group: components["schemas"]["ReadingGroup"];
+            name: string;
+            label: string;
+            unit: string;
+        };
+        SweepResult: {
+            /** Format: int32 */
+            version: number;
+            sweep: components["schemas"]["SweepData"];
+            inputs: string;
+            x: components["schemas"]["SweepAxisValues"];
+            traces: null | components["schemas"]["SweepAxisValues"];
+            /** @description First all points of the first trace along x, then all of the next. */
+            columns: components["schemas"]["SweepColumn"][];
+            /** @description The points without an answer that can be trusted. They are null in every column. */
+            failed: components["schemas"]["FailedPoint"][];
+            method: null | components["schemas"]["MeasurementMethod"];
+        };
+        SweepSetup: {
+            bench: components["schemas"]["BenchView"];
+            sweep: components["schemas"]["SweepData"];
+            problem: null | string;
+            missing: components["schemas"]["CircuitGap"][];
+            inputs: string;
+            x: null | components["schemas"]["SweepAxisValues"];
+            traces: null | components["schemas"]["SweepAxisValues"];
+            options: components["schemas"]["SweepOption"][];
+            readings: components["schemas"]["SweepReading"][];
         };
         SymbolPlace: {
             reference: string;
@@ -2414,6 +2564,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DrawnOperatingPoint"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSweepSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SweepSetup"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MeasureSweep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["SseItemOfSweepProgress"];
                 };
             };
             /** @description Bad Request */

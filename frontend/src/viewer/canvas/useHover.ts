@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react"
 
-import type { ScreenPoint } from "@/viewer/canvas/viewport"
+import type { ScreenPoint } from "@/components/cardPlace"
 
 interface Target {
   /** One of these is not null. */

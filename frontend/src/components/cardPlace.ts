@@ -1,5 +1,16 @@
 import type { Size } from "@/components/useElementSize"
-import type { ScreenBox, ScreenPoint } from "@/viewer/canvas/viewport"
+
+export interface ScreenPoint {
+  x: number
+  y: number
+}
+
+export interface ScreenBox {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
 
 /** Between what it is about and the card, and between the card and the edge of the drawing, in pixels. */
 const gap = 10

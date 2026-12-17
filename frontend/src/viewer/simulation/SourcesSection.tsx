@@ -13,7 +13,7 @@ import { isBlocked } from "@/drafts/useDraft"
 import { partsOf } from "@/viewer/edits"
 import { Field } from "@/viewer/panel/Field"
 import { PanelSection } from "@/viewer/panel/PanelSection"
-import { setterOf, type BenchProps } from "@/viewer/simulation/bench"
+import { setterOf, sweptText, type BenchProps } from "@/viewer/simulation/bench"
 import { NumberField } from "@/viewer/simulation/NumberField"
 
 /** The voltages on the circuit, from outside. */
@@ -41,6 +41,7 @@ export function SourcesSection(props: BenchProps) {
       {bench.sources.map(({ net, volts }) => {
         const pending = draft?.pendingOf({ type: "set_source", net, volts })
         const edit = pending?.change.edit
+        const isSwept = props.swept?.has(`set_source ${net}`)
         return (
           <Field key={net} name={net}>
             <div className="flex items-center gap-1 py-0.5">
@@ -49,18 +50,19 @@ export function SourcesSection(props: BenchProps) {
                 value={edit?.type === "set_source" ? edit.volts : volts}
                 unit="V"
                 isUnsaved={edit !== undefined}
-                onSet={set && ((value) => set(net, value))}
+                onSet={isSwept || !set ? null : (value) => set(net, value)}
               />
               <IconButton
                 label={`Remove the source on ${net}`}
                 size="icon-sm"
                 className="ml-auto text-muted-foreground"
-                disabled={!set}
+                disabled={!set || isSwept}
                 onClick={() => set?.(net, null)}
               >
                 <X />
               </IconButton>
             </div>
+            {isSwept && <p className="text-muted-foreground">{sweptText}</p>}
             <Choice pending={pending} draft={draft} />
           </Field>
         )

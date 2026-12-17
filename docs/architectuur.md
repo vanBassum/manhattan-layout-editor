@@ -158,7 +158,7 @@ flowchart LR
 | Oude versie terugzetten | Nieuwe versie met die inhoud, dus ook weer ongedaan te maken |
 | Project verwijderen | Het gaat in de prullenbak, met alle versies |
 
-In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 2 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
+In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 3 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
 
 ## De MCP-server
 
@@ -209,7 +209,7 @@ flowchart LR
 - **De meetopstelling hoort bij het ontwerp.** Een versienummer legt een meting dus vast, en undo en kopiëren werken vanzelf.
 - **Er zijn drie uitkomsten.** `valid`; `notMeasured` als er iets ontbreekt; `invalid` als ngspice geen antwoord gaf of de stromen niet kloppen. Alleen `valid` heeft getallen.
 - **Meten kan zonder versie.** De viewer stuurt mee wat [nog niet bewaard](#nog-niet-bewaard) is; de AI geeft tijdelijke bewerkingen mee.
-- **[`NgspiceEngine`](../backend/src/Manhattan.Infrastructure/Simulation/NgspiceEngine.cs) is de enige die ngspice kent.** Per meting draait één proces, met invoer en uitvoer via stdin en stdout: hoogstens 10 seconden, en twee tegelijk.
+- **[`NgspiceEngine`](../backend/src/Manhattan.Infrastructure/Simulation/NgspiceEngine.cs) is de enige die ngspice kent.** Een proces rekent één schakeling uit of een hele lijst die alleen in waarden verschilt, met invoer en uitvoer via stdin en stdout: hoogstens 10 seconden, en twee tegelijk. Loopt een lijst vast, dan gaat elke schakeling nog eens alleen, zodat alleen de foute wegvalt.
 - **Tekst van buiten komt nooit in ngspice**, want die kan commando's uitvoeren. `SpiceModel` leest een model als getallen, en [`Netlist`](../backend/src/Manhattan.Infrastructure/Simulation/Netlist.cs) geeft alles een eigen naam.
 - **De gemeten waarden zijn lagen van de tekening** (`voltages`, `currents`, `powers`), zodat de AI in een screenshot hetzelfde ziet.
 - **Het schema is het meetinstrument.** Er is geen lijst met meetwaarden ernaast. Spanning en stroom staan in het schema; de rest komt bij het aanwijzen van een onderdeel of een draad.
@@ -218,7 +218,26 @@ flowchart LR
 - **Een draad is verdeeld in traces** ([`MeasuredTrace`](../backend/src/Manhattan.Application/Simulation/MeasuredTrace.cs)): stukken zonder aftakking, met overal dezelfde stroom. Aanwijzen gaat per trace, niet per net.
 - **De pijlen op de draden volgen uit de stromen van de pinnen.** [`WireCurrents`](../backend/src/Manhattan.Domain/Simulation/WireCurrents.cs) telt per draadstuk op wat er doorheen moet. Waar dat niet vastligt, zoals in een lus van draden, komt geen pijl.
 - **Elke meetwaarde heeft een vaste naam**, zoals `Ic(Q2)`, `I(R12)` of `VOUT` ([`MeasuredThing`](../backend/src/Manhattan.Application/Simulation/MeasuredThing.cs)). De details in de viewer gebruiken die vorm, dus ze weten niets van soorten onderdelen.
-- **Een nieuw instrument** is een klasse naast [`OperatingPoint`](../backend/src/Manhattan.Application/Simulation/OperatingPoint.cs), met een endpoint en een MCP-tool. Wat er echt gedeeld wordt, bepaalt het tweede.
+- **Elk antwoord wordt op één plek beoordeeld**: [`Measurement`](../backend/src/Manhattan.Application/Simulation/Measurement.cs). Alle instrumenten gebruiken die.
+- **Een nieuw instrument** is een klasse naast [`OperatingPoint`](../backend/src/Manhattan.Application/Simulation/OperatingPoint.cs) en [`ParameterSweep`](../backend/src/Manhattan.Application/Simulation/ParameterSweep.cs), met een endpoint en een MCP-tool. In de viewer is het een regel in [`analysis.ts`](../frontend/src/viewer/simulation/analysis.ts) en een pagina.
+
+### De Parameter Sweep
+
+Een sweep is het werkpunt, steeds opnieuw, terwijl één of twee parameters veranderen. Het waarom staat in [het voorstel](voorstel-parameter-sweep.md).
+
+```mermaid
+flowchart LR
+  sweep["Sweep<br/>in de meetopstelling"] --> points["een Design<br/>per punt"]
+  points -- "200 tegelijk" --> engine["NgspiceEngine"]
+  engine --> judge["Measurement<br/>per punt"]
+  judge --> table["SweepResult<br/>kolom per meetwaarde"]
+```
+
+- **[`Sweep`](../backend/src/Manhattan.Domain/Simulation/Sweep.cs) hoort bij de meetopstelling** en verandert met `set_sweep`. Undo, Save en conflicten werken dus vanzelf. Hij weet niet wat er per punt gemeten wordt.
+- **Een punt is het ontwerp met een andere waarde**, gezet met dezelfde methodes als een gewone wijziging. Wat niet mag, wordt vooraf geweigerd. Het ontwerp zelf verandert nooit.
+- **Een punt zonder betrouwbaar antwoord is `null`** in elke kolom, met de reden in `failed`. De grafiek heeft daar een gat.
+- **Het antwoord is een stream**: eerst hoever hij is, en bij de laatste melding het resultaat. Verbreken stopt de meting. Na 60 seconden stopt hij zelf, met wat er dan is.
+- **`inputs` is een code van alles waar het resultaat van afhangt.** Verschilt die van de huidige opstelling, dan is het resultaat oud: vervaagd en niet af te lezen.
 
 ## Live meekijken
 
@@ -307,9 +326,11 @@ flowchart LR
 | [src/settings](../frontend/src/settings) | De instellingenpagina, en wat deze browser onthoudt |
 | [src/drafts](../frontend/src/drafts) | Wat niet bewaard is: de opslag in de browser, undo, Save en kiezen bij een conflict |
 | [src/viewer](../frontend/src/viewer) | Eén project: ophalen, selecteren en wijzigen. `useProject` en `ProjectFrame` zijn wat alle weergaven delen; `ProjectPage` is het schema of de print. |
-| [src/viewer/simulation](../frontend/src/viewer/simulation) | De weergave Simulation: metingen links, de meetopstelling rechts. `SimulationPage` voegt alles samen. |
+| [src/viewer/simulation](../frontend/src/viewer/simulation) | De weergave Simulation, met de meetopstelling rechts. `SimulationPage` kiest het instrument. |
 | [src/viewer/canvas](../frontend/src/viewer/canvas) | De tekening met raster en linialen, zoomen, schuiven en aanklikken |
 | [src/viewer/panel](../frontend/src/viewer/panel) | De panelen naast de tekening: onderdelen links, eigenschappen, controles en geschiedenis rechts |
+| [src/viewer/simulation/sweep](../frontend/src/viewer/simulation/sweep) | De Parameter Sweep: instellingen, uitvoeren, traces en kanalen. `curves.ts` maakt van een resultaat wat de grafiek toont. |
+| [src/chart](../frontend/src/chart) | De grafiek voor alle analyses: assen, zoomen, aflezen en cursors. Ze weet niet waar de curves over gaan. |
 | [src/components](../frontend/src/components) | Bouwstenen, met die van shadcn/ui in `ui` |
 
 - **Gegevens** komen via hooks. De hooks krijgen de client via `ApiProvider`. Servergegevens staan alleen in TanStack Query, niet in eigen state.
@@ -321,6 +342,7 @@ flowchart LR
 - **De positie is een punt van de tekening** dat in het midden ligt, met de schaal. Zo klopt ze ook in een venster van een andere grootte. Zolang je niet zelf zoomt of schuift, blijft alles in beeld.
 - **Een tekening en een meting horen bij een versie en wat daarop niet bewaard is.** Dat samen is de sleutel van de query, dus een antwoord dat te laat komt, raakt nooit op het scherm. Tot een nieuwe meting er is, staat er geen getal, ook geen oud.
 - **Een weergave die iets over een onderdeel te zeggen heeft**, geeft `aboutPart` mee. De tekening regelt dan zelf het aanwijzen, oplichten en de plaats van het kaartje.
+- **Alleen [`CurveCanvas`](../frontend/src/chart/CurveCanvas.tsx) kent uPlot.** Wat eroverheen ligt, zoals cursors en de tabel, is gewone React.
 - **Een nieuwe weergave** is een regel in [`views.ts`](../frontend/src/shell/views.ts) en een route in `App.tsx`. Tabs en balk werken dan vanzelf.
 - **Licht en donker** staan samen in elke kleur (`light-dark()` in `index.css` en `inks.ts`). Alleen `data-theme` op de pagina kiest.
 - **Zoomen verandert alleen de `transform`** van de tekening. De lijst zelf wordt dan niet opnieuw getekend.
@@ -335,4 +357,4 @@ flowchart LR
 
 ## Waar dit naartoe gaat
 
-- **Meer instrumenten**, zoals Bode en oscilloscoop. Voor elk komt eerst een kort voorstel. Het eerstvolgende is de [Parameter Sweep](voorstel-parameter-sweep.md). De eisen aan de metingen staan in [het onderzoek](onderzoek-amplifier-test.md).
+- **Meer instrumenten**, zoals Bode en oscilloscoop. Voor elk komt eerst een kort voorstel. De eisen aan de metingen staan in [het onderzoek](onderzoek-amplifier-test.md).

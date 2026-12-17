@@ -1,12 +1,13 @@
 import { Choice } from "@/drafts/Choice"
 import { Field } from "@/viewer/panel/Field"
 import { PanelSection } from "@/viewer/panel/PanelSection"
-import { setterOf, type BenchProps } from "@/viewer/simulation/bench"
+import { setterOf, sweptText, type BenchProps } from "@/viewer/simulation/bench"
 import { NumberField } from "@/viewer/simulation/NumberField"
 
 export function TemperatureSection(props: BenchProps) {
   const { bench, draft } = props
-  const change = setterOf(props)
+  const isSwept = props.swept?.has("set_temperature")
+  const change = isSwept ? null : setterOf(props)
   const pending = draft?.pendingOf({
     type: "set_temperature",
     celsius: bench.temperature,
@@ -27,6 +28,7 @@ export function TemperatureSection(props: BenchProps) {
             ((celsius) => change({ type: "set_temperature", celsius }))
           }
         />
+        {isSwept && <p className="text-muted-foreground">{sweptText}</p>}
         <Choice pending={pending} draft={draft} />
       </Field>
     </PanelSection>
