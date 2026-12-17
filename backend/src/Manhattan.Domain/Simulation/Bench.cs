@@ -31,6 +31,9 @@ public sealed record Bench
     public ImmutableSortedDictionary<string, SpiceModel> Models { get; private init; } =
         ImmutableSortedDictionary.Create<string, SpiceModel>(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>How the parameter sweep is set. Null when nobody set it.</summary>
+    public Sweep? Sweep { get; private init; }
+
     private Bench()
     {
     }
@@ -71,10 +74,15 @@ public sealed record Bench
         return this with { Models = model is null ? others : others.Add(value, model) };
     }
 
-    internal Bench RenameTrimmer(string reference, string newReference) =>
-        Trimmers.TryGetValue(reference, out var percent)
-            ? this with { Trimmers = Trimmers.Remove(reference).Add(newReference, percent) }
-            : this;
+    public Bench WithSweep(Sweep? sweep) => this with { Sweep = sweep };
+
+    internal Bench RenamePart(string reference, string newReference) => this with
+    {
+        Trimmers = Trimmers.TryGetValue(reference, out var percent)
+            ? Trimmers.Remove(reference).Add(newReference, percent)
+            : Trimmers,
+        Sweep = Sweep?.RenamePart(reference, newReference),
+    };
 
     internal Bench WhereTrimmers(Func<string, bool> keep) => Trimmers.Keys.All(keep)
         ? this

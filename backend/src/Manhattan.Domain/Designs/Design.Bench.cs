@@ -40,6 +40,13 @@ public sealed partial record Design
         ? this with { Bench = Bench.WithModel(value, model) }
         : throw new DomainException($"There is no model for \"{value}\".");
 
+    /// <param name="sweep">Null takes it away.</param>
+    public Design SetSweep(Sweep? sweep)
+    {
+        sweep?.Check(this);
+        return this with { Bench = Bench.WithSweep(sweep) };
+    }
+
     private bool IsTrimmer(string reference) =>
         Parts.TryGetValue(reference, out var part) && part.Definition.Behavior == Behavior.Trimmer;
 }

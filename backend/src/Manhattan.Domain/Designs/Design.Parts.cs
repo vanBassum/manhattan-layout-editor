@@ -67,7 +67,7 @@ public sealed partial record Design
         return others.With(part.Rename(newReference)) with
         {
             Board = Board.RenamePart(reference, newReference),
-            Bench = Bench.RenameTrimmer(reference, newReference),
+            Bench = Bench.RenamePart(reference, newReference),
         };
     }
 
