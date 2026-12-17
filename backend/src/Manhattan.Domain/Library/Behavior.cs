@@ -25,4 +25,5 @@ public enum Behavior
 
     /// <summary>It drives its current out of its second pin.</summary>
     CurrentSource,
+    Inductor,
 }

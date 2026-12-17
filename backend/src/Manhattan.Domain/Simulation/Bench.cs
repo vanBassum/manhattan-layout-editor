@@ -38,6 +38,12 @@ public sealed record Bench
     /// <summary>What to look at in a graph. Null when nobody chose; without any there is nothing to see.</summary>
     public ImmutableArray<Channel>? Channels { get; private init; }
 
+    /// <summary>How the answer to small signals is measured. Null when nobody set it.</summary>
+    public AcSetup? Ac { get; private init; }
+
+    /// <summary>What to look at in a graph over the frequency. Null when nobody chose.</summary>
+    public ImmutableArray<AcChannel>? AcChannels { get; private init; }
+
     private Bench()
     {
     }
@@ -80,20 +86,38 @@ public sealed record Bench
 
     public Bench WithSweep(Sweep? sweep) => this with { Sweep = sweep };
 
+    public Bench WithAc(AcSetup? ac) => this with { Ac = ac };
+
     /// <param name="channels">Null when nobody chose.</param>
     public Bench WithChannels(IReadOnlyCollection<Channel>? channels)
     {
-        if (channels?.Count > MaxChannels)
+        RequireReadings(channels?.Select(channel => channel.Reading).ToList() ?? []);
+        return this with { Channels = channels is null ? null : [.. channels] };
+    }
+
+    /// <param name="channels">Null when nobody chose.</param>
+    public Bench WithAcChannels(IReadOnlyCollection<AcChannel>? channels)
+    {
+        RequireReadings(channels?.Select(channel => channel.Reading).ToList() ?? []);
+        if (channels?.FirstOrDefault(channel => channel is { Quantity: AcQuantity.Gain, Reference: null }) is { } loose)
+        {
+            throw new DomainException($"The gain of {loose.Reading} needs a reference: the reading that it is divided by.");
+        }
+
+        return this with { AcChannels = channels is null ? null : [.. channels] };
+    }
+
+    private static void RequireReadings(List<string> readings)
+    {
+        if (readings.Count > MaxChannels)
         {
             throw new DomainException($"There are at most {MaxChannels} channels.");
         }
 
-        if (channels?.Any(channel => string.IsNullOrWhiteSpace(channel.Reading)) == true)
+        if (readings.Exists(string.IsNullOrWhiteSpace))
         {
             throw new DomainException("A channel needs a reading, such as \"Ic(Q2)\".");
         }
-
-        return this with { Channels = channels is null ? null : [.. channels] };
     }
 
     internal Bench RenamePart(string reference, string newReference) => this with
@@ -103,6 +127,8 @@ public sealed record Bench
             : Trimmers,
         Sweep = Sweep?.RenamePart(reference, newReference),
         Channels = Channels is { } channels ? [.. channels.Select(channel => channel.RenamePart(reference, newReference))] : null,
+        Ac = Ac?.RenamePart(reference, newReference),
+        AcChannels = AcChannels is { } acChannels ? [.. acChannels.Select(channel => channel.RenamePart(reference, newReference))] : null,
     };
 
     internal Bench WhereTrimmers(Func<string, bool> keep) => Trimmers.Keys.All(keep)

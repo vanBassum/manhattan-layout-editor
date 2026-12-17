@@ -31,6 +31,24 @@ public sealed record SweepAxis(SweepParameter Parameter, decimal From, decimal T
         }
     }
 
+    /// <summary>Refuses values that this design cannot have, and more of them than there can be traces.</summary>
+    internal void Check(Design design)
+    {
+        if (Count > Sweep.MaxTraces)
+        {
+            throw new DomainException($"{Parameter.Name} has {Count} values. There are at most {Sweep.MaxTraces} traces.");
+        }
+
+        CheckEnds(design);
+    }
+
+    /// <summary>What is between two values that are allowed, is allowed too.</summary>
+    internal void CheckEnds(Design design)
+    {
+        Parameter.Set(design, From);
+        Parameter.Set(design, From + ((Count - 1) * Step));
+    }
+
     public override string ToString() =>
         string.Create(CultureInfo.InvariantCulture, $"{Parameter.Name} from {From} to {To} {Parameter.Unit} by {Step}");
 
@@ -45,7 +63,7 @@ public sealed record SweepAxis(SweepParameter Parameter, decimal From, decimal T
 public sealed record Sweep(SweepAxis X, SweepAxis? Traces, bool IsEnabled = true)
 {
     public const int MaxPoints = 5000;
-    private const int MaxTraces = 50;
+    internal const int MaxTraces = 50;
 
     public int Count => X.Count * (Traces?.Count ?? 1);
 
@@ -63,9 +81,10 @@ public sealed record Sweep(SweepAxis X, SweepAxis? Traces, bool IsEnabled = true
             throw new DomainException($"{X.Parameter.Name} needs at least two values.");
         }
 
-        if (Traces is { Count: > MaxTraces })
+        Traces?.Check(design);
+        if (new[] { X, Traces }.FirstOrDefault(axis => axis?.Parameter.Kind == SweepKind.Capacitance) is { } capacitance)
         {
-            throw new DomainException($"{Traces.Parameter.Name} has {Traces.Count} values. A sweep has at most {MaxTraces} traces.");
+            throw new DomainException($"{capacitance.Parameter.Name} does nothing in a circuit at rest. Change it in the frequency response.");
         }
 
         if (Traces is not null && Traces.Parameter.Overlaps(X.Parameter))
@@ -78,12 +97,7 @@ public sealed record Sweep(SweepAxis X, SweepAxis? Traces, bool IsEnabled = true
             throw TooMany($"This one has {Count}");
         }
 
-        // What is between two values that are allowed, is allowed too.
-        foreach (var axis in new[] { X, Traces }.OfType<SweepAxis>())
-        {
-            axis.Parameter.Set(design, axis.From);
-            axis.Parameter.Set(design, axis.From + ((axis.Count - 1) * axis.Step));
-        }
+        X.CheckEnds(design);
     }
 
     /// <summary>The design at one point. Refused when the sweep does not come there.</summary>

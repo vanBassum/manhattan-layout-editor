@@ -111,6 +111,27 @@ public sealed class StoredDesignTests
         Assert.Equal(["X2"], design.Parts.Values.Where(part => part.IsKeptOffBoard).Select(part => part.Reference));
     }
 
+    [Fact]
+    public async Task The_seventh_format_says_how_small_signals_are_measured()
+    {
+        var design = StoredDesign.Read(await ReadFileAsync(7));
+
+        AssertAc(design);
+        AssertAc(StoredDesign.Read(StoredDesign.Write(design)));
+
+        static void AssertAc(Design design)
+        {
+            Assert.Equal(
+                new AcSetup(
+                    new(10, 1e6, 50),
+                    new(ExcitationKind.Voltage, "V+", 0.5, 30),
+                    new(new(SweepKind.Capacitance, "C1"), 0.000001m, 0.000003m, 0.000001m),
+                    HasTraces: false),
+                design.Bench.Ac);
+            Assert.Equal([new("VOUT", "VIN", AcQuantity.Gain), new AcChannel("Ic(Q2)", null, AcQuantity.UnwrappedPhase)], design.Bench.AcChannels!.Value);
+        }
+    }
+
     [Theory]
     [InlineData("isolation", "20")]
     [InlineData("wires", null)]
@@ -133,13 +154,15 @@ public sealed class StoredDesignTests
     [Fact]
     public void The_names_in_stored_designs_stay_as_they_are()
     {
-        Assert.Equal("Unknown None Resistor Trimmer Capacitor Diode Npn Pnp CurrentSource", NamesOf<Behavior>());
+        Assert.Equal("Unknown None Resistor Trimmer Capacitor Diode Npn Pnp CurrentSource Inductor", NamesOf<Behavior>());
         Assert.Equal("Axial Can Box Chip To92 PowerTab Trimmer Dip Row", NamesOf<PackageShape>());
         Assert.Equal("None Solid Open Body", NamesOf<Fill>());
         Assert.Equal("Start Middle End", NamesOf<TextAnchor>());
         Assert.Equal("Name Flag Ground Power Terminal", NamesOf<LabelStyle>());
         Assert.Equal("Npn Pnp Diode", NamesOf<ModelKind>());
-        Assert.Equal("Voltage Supply Current Resistance Trimmer Temperature", NamesOf<SweepKind>());
+        Assert.Equal("Voltage Supply Current Resistance Trimmer Temperature Capacitance", NamesOf<SweepKind>());
+        Assert.Equal("Voltage Current", NamesOf<ExcitationKind>());
+        Assert.Equal("Gain Magnitude Phase UnwrappedPhase GroupDelay", NamesOf<AcQuantity>());
         Assert.Equal(
             "CollectorEmitterVoltage CollectorBaseVoltage EmitterBaseVoltage CollectorCurrent BaseCurrent ReverseVoltage ForwardCurrent Voltage WiperCurrent Power",
             NamesOf<LimitKind>());

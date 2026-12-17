@@ -1616,7 +1616,8 @@
           "diode",
           "npn",
           "pnp",
-          "currentSource"
+          "currentSource",
+          "inductor"
         ]
       },
       "BenchModel": {
@@ -5910,7 +5911,8 @@
           "current",
           "resistance",
           "trimmer",
-          "temperature"
+          "temperature",
+          "capacitance"
         ]
       },
       "SweepLimits": {

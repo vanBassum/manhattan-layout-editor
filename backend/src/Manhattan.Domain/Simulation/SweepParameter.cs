@@ -22,6 +22,9 @@ public enum SweepKind
 
     /// <summary>Of all parts.</summary>
     Temperature,
+
+    /// <summary>The value of a capacitor. It only does something for an analysis in which voltages change.</summary>
+    Capacitance,
 }
 
 /// <param name="Subject">The net or the part. Null for the temperature.</param>
@@ -41,6 +44,7 @@ public sealed record SweepParameter(SweepKind Kind, string? Subject = null, stri
         SweepKind.Current => "A",
         SweepKind.Resistance => "Ω",
         SweepKind.Trimmer => "%",
+        SweepKind.Capacitance => "F",
         _ => "°C",
     };
 
@@ -62,6 +66,8 @@ public sealed record SweepParameter(SweepKind Kind, string? Subject = null, stri
                 return SetValue(design, value, Behavior.Resistor, "resistor");
             case SweepKind.Current:
                 return SetValue(design, value, Behavior.CurrentSource, "current source");
+            case SweepKind.Capacitance:
+                return SetValue(design, value, Behavior.Capacitor, "capacitor");
             default:
                 throw new DomainException($"There is no sweep of {Kind}.");
         }
@@ -72,7 +78,7 @@ public sealed record SweepParameter(SweepKind Kind, string? Subject = null, stri
         Kind == SweepKind.Temperature ? other.Kind == SweepKind.Temperature : Subjects.Intersect(other.Subjects).Any();
 
     internal SweepParameter RenamePart(string reference, string newReference) =>
-        Kind is SweepKind.Trimmer or SweepKind.Resistance or SweepKind.Current && Subject == reference
+        Kind is SweepKind.Trimmer or SweepKind.Resistance or SweepKind.Current or SweepKind.Capacitance && Subject == reference
             ? this with { Subject = newReference }
             : this;
 

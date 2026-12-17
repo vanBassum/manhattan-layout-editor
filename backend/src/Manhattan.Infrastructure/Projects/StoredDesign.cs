@@ -20,6 +20,7 @@ namespace Manhattan.Infrastructure.Projects;
 /// <param name="Bench">Null in format 1, which also does not say what a component does. Format 2 has no sweep in it, and
 /// format 3 has the channels in the sweep.</param>
 /// <param name="Limits">Null before format 5.</param>
+/// <remarks>From format 7 the bench has an analysis of small signals.</remarks>
 internal sealed record StoredDesign(
     int Format,
     ImmutableArray<ComponentDefinition> Library,
@@ -32,6 +33,9 @@ internal sealed record StoredDesign(
     ImmutableArray<StoredLimitSet>? Limits = null)
 {
     private const int CurrentFormat = 6;
+
+    /// <summary>It says how the answer to small signals is measured. A version after this one writes it.</summary>
+    private const int NextFormat = 7;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -54,7 +58,7 @@ internal sealed record StoredDesign(
         try
         {
             var stored = JsonSerializer.Deserialize<StoredDesign>(json, Json)!;
-            return stored.Format is 1 or 2 or 3 or 4 or 5 or CurrentFormat
+            return stored.Format is 1 or 2 or 3 or 4 or 5 or CurrentFormat or NextFormat
                 ? stored.ToDesign()
                 : throw new NotSupportedException($"This design was stored in format {stored.Format}, which this version cannot read.");
         }
@@ -205,7 +209,9 @@ internal sealed record StoredBench(
     double Temperature,
     IReadOnlyDictionary<string, StoredModel> Models,
     StoredSweep? Sweep = null,
-    ImmutableArray<Channel>? Channels = null)
+    ImmutableArray<Channel>? Channels = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] StoredAc? Ac = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<AcChannel>? AcChannels = null)
 {
     public static StoredBench From(Bench bench) => new(
         bench.Sources,
@@ -213,14 +219,17 @@ internal sealed record StoredBench(
         bench.Temperature,
         bench.Models.ToDictionary(model => model.Key, model => StoredModel.From(model.Value)),
         bench.Sweep is { } sweep ? StoredSweep.From(sweep) : null,
-        bench.Channels);
+        bench.Channels,
+        bench.Ac is { } ac ? StoredAc.From(ac) : null,
+        bench.AcChannels);
 
     public Bench ToBench()
     {
         var bench = Bench.Empty.WithTemperature(Temperature);
         bench = Sources.Aggregate(bench, (bench, source) => bench.WithSource(source.Key, source.Value));
         bench = Trimmers.Aggregate(bench, (bench, trimmer) => bench.WithTrimmer(trimmer.Key, trimmer.Value))
-            .WithSweep(Sweep?.ToSweep()).WithChannels(Channels ?? Sweep?.Channels);
+            .WithSweep(Sweep?.ToSweep()).WithChannels(Channels ?? Sweep?.Channels)
+            .WithAc(Ac?.ToAc()).WithAcChannels(AcChannels);
         return Models.Aggregate(bench, (bench, model) => bench.WithModel(model.Key, model.Value.ToModel()));
     }
 }
@@ -244,6 +253,21 @@ internal sealed record StoredAxis(SweepKind Kind, string? Subject, string? Oppos
         new(axis.Parameter.Kind, axis.Parameter.Subject, axis.Parameter.Opposite, axis.From, axis.To, axis.Step);
 
     public SweepAxis ToAxis() => new(new(Kind, Subject, Opposite), From, To, Step);
+}
+
+internal sealed record StoredAc(StoredFrequencies Frequencies, Excitation? Excitation, StoredAxis? Traces, bool HasTraces)
+{
+    public static StoredAc From(AcSetup ac) =>
+        new(StoredFrequencies.From(ac.Frequencies), ac.Excitation, ac.Traces is null ? null : StoredAxis.Of(ac.Traces), ac.HasTraces);
+
+    public AcSetup ToAc() => new(Frequencies.ToRange(), Excitation, Traces?.ToAxis(), HasTraces);
+}
+
+internal sealed record StoredFrequencies(double Lowest, double Highest, int Points, bool IsLogarithmic)
+{
+    public static StoredFrequencies From(FrequencyRange range) => new(range.From, range.To, range.Points, range.IsLogarithmic);
+
+    public FrequencyRange ToRange() => new(Lowest, Highest, Points, IsLogarithmic);
 }
 
 internal sealed record StoredModel(

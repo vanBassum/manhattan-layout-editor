@@ -51,6 +51,16 @@ public sealed partial record Design
     /// <param name="channels">Null when nobody chose.</param>
     public Design SetChannels(IReadOnlyCollection<Channel>? channels) => this with { Bench = Bench.WithChannels(channels) };
 
+    /// <param name="ac">Null takes it away.</param>
+    public Design SetAc(AcSetup? ac)
+    {
+        ac?.Check(this);
+        return this with { Bench = Bench.WithAc(ac) };
+    }
+
+    /// <inheritdoc cref="SetChannels"/>
+    public Design SetAcChannels(IReadOnlyCollection<AcChannel>? channels) => this with { Bench = Bench.WithAcChannels(channels) };
+
     private bool IsTrimmer(string reference) =>
         Parts.TryGetValue(reference, out var part) && part.Definition.Behavior == Behavior.Trimmer;
 }

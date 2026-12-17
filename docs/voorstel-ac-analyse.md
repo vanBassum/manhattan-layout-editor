@@ -248,7 +248,7 @@ De oplossing bij de tweede rij is een voorstel. Dat kies je bij stap 5.
 
 ### Opslag
 
-Formaat 6 voegt `AcSetup` en de spoel toe. Formaat 5 is voor de Component Limits. Oudere formaten blijven leesbaar; daar is AC niet ingesteld. Net als de vorige keer gaat er eerst een versie online die formaat 6 alleen leest.
+Formaat 7 voegt `AcSetup` en de spoel toe. Formaat 5 is voor de Component Limits en formaat 6 voor onderdelen zonder footprint. Oudere formaten blijven leesbaar; daar is AC niet ingesteld. Net als de vorige keer gaat er eerst een versie online die formaat 7 alleen leest.
 
 ### De spoel
 
@@ -297,7 +297,7 @@ En wat er fout kan gaan:
 
 | Stap | Resultaat | Zichtbaar |
 |---|---|---|
-| 1 | Formaat 6 lezen | Nee |
+| 1 | Formaat 7 lezen | Nee |
 | 2 | Spoel, en capaciteit als parameter | Ja, in de bibliotheek |
 | 3 | AC in de backend, met alle referenties uit de tabel | Nee |
 | 4 | REST, MCP en opslag | De AI kan meten |
