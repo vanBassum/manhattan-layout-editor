@@ -64,29 +64,47 @@ internal static class SpectrumMeasurement
                 MaxStep: asked.UpTo is null ? SpectrumSetup.StepFor(top) : null);
         }
 
+        Spectrum?[] spectra = [.. curves.Select(curve => curve.Unit is "V" or "A" && !Array.Exists(curve.Values, value => value is null)
+            ? SpectrumOf(stretch, seconds, Known(curve.Values), stretch.From, stretch.To)
+            : null)];
+        var places = PlacesOf([.. spectra.OfType<Spectrum>().Select(spectrum => spectrum.Rms)]);
         return new(
             stretch,
             problem,
+            [.. places.Select(place => Short(place * stretch.Spacing))],
             [
-                .. curves.Index().Select(curve => curve.Item.Unit is "V" or "A" && !Array.Exists(curve.Item.Values, value => value is null)
-                    ? Of(
+                .. spectra.Index().Select(spectrum => spectrum.Item is null
+                    ? null
+                    : Of(
                         stretch,
+                        spectrum.Item,
+                        places,
                         time.MaxStep,
-                        curve.Item.Unit,
+                        curves[spectrum.Index].Unit,
                         seconds,
-                        Array.ConvertAll(curve.Item.Values, value => value!.Value),
-                        stricter is { } other ? (other.Seconds, Array.ConvertAll(other.Curves[curve.Index], value => value!.Value)) : null)
-                    : null),
+                        Known(curves[spectrum.Index].Values),
+                        stricter is { } other ? (other.Seconds, Known(other.Curves[spectrum.Index])) : null)),
             ],
             warnings);
+
+        static double[] Known(double?[] values) => Array.ConvertAll(values, value => value!.Value);
     }
 
+    private static Spectrum SpectrumOf(SpectrumStretch stretch, double[] seconds, double[] values, double from, double to) =>
+        Spectrum.Of(seconds, values, from, Math.Min(to, seconds[^1]), stretch.UpTo, stretch.Window);
+
     private static CurveSpectrum Of(
-        SpectrumStretch stretch, double maxStep, string unit, double[] seconds, double[] values, (double[] Seconds, double[] Values)? stricter)
+        SpectrumStretch stretch,
+        Spectrum spectrum,
+        int[] places,
+        double maxStep,
+        string unit,
+        double[] seconds,
+        double[] values,
+        (double[] Seconds, double[] Values)? stricter)
     {
-        var spectrum = SpectrumOf(seconds, values, stretch.From, stretch.To);
         var tones = stretch.Tones.Select(PlaceOf).Where(place => place < spectrum.Rms.Length).ToList();
-        var limit = stricter is { } other ? LimitOf(spectrum, SpectrumOf(other.Seconds, other.Values, stretch.From, stretch.To), tones, stretch.Window) : (double?)null;
+        var limit = stricter is { } other ? LimitOf(spectrum, SpectrumOf(stretch, other.Seconds, other.Values, stretch.From, stretch.To), tones, stretch.Window) : (double?)null;
         var least = Math.Max(limit ?? 0, spectrum.Rms.Max() * Digits);
         var reference = ReferenceOf(spectrum, tones, least);
 
@@ -105,9 +123,7 @@ internal static class SpectrumMeasurement
             warnings.Add($"There is {Quantity.Text(spectrum.Beyond, unit)} RMS above {Quantity.Text(stretch.UpTo, "Hz")}, which is not in sight. The circuit can be oscillating.");
         }
 
-        var places = PlacesOf(spectrum.Rms);
         return new(
-            [.. places.Select(place => Short(place * spectrum.Spacing))],
             [.. places.Select(place => Short(spectrum.Rms[place]))],
             Short(spectrum.Direct),
             reference,
@@ -123,9 +139,6 @@ internal static class SpectrumMeasurement
             isSettled,
             PeaksOf(spectrum, tones, least, reference),
             warnings);
-
-        Spectrum SpectrumOf(double[] at, double[] curve, double from, double to) =>
-            Spectrum.Of(at, curve, from, Math.Min(to, at[^1]), stretch.UpTo, stretch.Window);
 
         int PlaceOf(double hertz) => (int)Math.Round(hertz / stretch.Spacing);
 
@@ -146,7 +159,7 @@ internal static class SpectrumMeasurement
                 : (false, $"Not settled: THD still goes from {Percent(before)} to {Percent(after)}. Use a later Stop to see where it ends.");
 
             double In(double from, double to) =>
-                HarmonicSet.Of(SpectrumOf(seconds, values, from, to), half * tones[0] / stretch.Periods.Value, SpectrumSetup.HighestHarmonic).Distortion;
+                HarmonicSet.Of(SpectrumOf(stretch, seconds, values, from, to), half * tones[0] / stretch.Periods.Value, SpectrumSetup.HighestHarmonic).Distortion;
         }
     }
 
@@ -199,13 +212,17 @@ internal static class SpectrumMeasurement
                         tones.Count == 1 && place % tones[0] == 0 ? place / tones[0] : null)),
             ];
 
-    /// <summary>All but the first, which is the direct value. Of too many the highest of every few.</summary>
-    private static int[] PlacesOf(double[] values) =>
-    [
-        .. Enumerable.Range(1, values.Length - 1)
-            .Chunk(((values.Length - 2) / MostValues) + 1)
-            .Select(places => places.MaxBy(place => values[place])),
-    ];
+    /// <summary>All but the first, which is the direct value. Of too many the highest of every few, of each curve.</summary>
+    private static int[] PlacesOf(double[][] curves)
+    {
+        var count = curves.Length == 0 ? 0 : curves.Min(values => values.Length) - 1;
+        return
+        [
+            .. Enumerable.Range(1, count)
+                .Chunk(Math.Max(1, (int)Math.Ceiling((double)count / MostValues)))
+                .SelectMany(places => curves.Select(values => places.MaxBy(place => values[place])).Distinct().Order()),
+        ];
+    }
 
     private static double Decibels(double value, double reference) => Math.Round(20 * Math.Log10(value / reference), 3);
 

@@ -1000,7 +1000,6 @@ export interface components {
             watts: number;
         };
         CurveSpectrum: {
-            hertz: number[];
             values: number[];
             /**
              * Format: double
@@ -2346,6 +2345,7 @@ export interface components {
         TraceSpectrum: {
             stretch: null | components["schemas"]["SpectrumStretch"];
             problem: null | components["schemas"]["SpectrumProblem"];
+            hertz: number[];
             /** @description One for every reading, in order. Null for a power and a current gain, which have no spectrum. */
             curves: components["schemas"]["CurveSpectrum"][];
             warnings: string[];

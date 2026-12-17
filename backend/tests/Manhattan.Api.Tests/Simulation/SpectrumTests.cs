@@ -68,6 +68,23 @@ public sealed class SpectrumTests
     }
 
     [Fact]
+    public void Of_too_many_frequencies_the_peaks_of_every_curve_are_kept()
+    {
+        double[] seconds = [.. Enumerable.Range(0, 200_001).Select(k => k * 5e-6)];
+        var setup = new TransientSetup([new(ExcitationKind.Voltage, "IN", new SineWave(0, 1, 50))], Stop: 1, MaxStep: 5e-6);
+        var driven = new DrivenCircuit(new(Circuits.Of("R1 resistor 1k IN GND").SetSource("IN", 0)), setup.Signals, StartPoint.Rest);
+        (string, double?[]) Curve(double hertz) => ("V", [.. seconds.Select(t => (double?)(SineAt(50, t) + (1e-3 * SineAt(hertz, t))))]);
+
+        var trace = SpectrumMeasurement.Of(new(Periods: 50, UpTo: 10e3), driven, setup, new(0, 1, 5e-6), [Curve(4321), Curve(4322), ("W", [])], seconds, null);
+
+        Assert.InRange(trace.Hertz.Count, 5000, 10_000);
+        Assert.Equal(trace.Hertz.Count, trace.Curves[0]!.Values.Count);
+        Assert.Equal(1e-3 / Math.Sqrt(2), trace.Curves[0]!.Values[trace.Hertz.ToList().IndexOf(4321)], 1e-6);
+        Assert.Equal(1e-3 / Math.Sqrt(2), trace.Curves[1]!.Values[trace.Hertz.ToList().IndexOf(4322)], 1e-6);
+        Assert.Null(trace.Curves[2]);
+    }
+
+    [Fact]
     public void What_is_too_fast_to_see_is_told()
     {
         // 1 kHz with an oscillation of 11 MHz on it, followed by the simulator with the steps that it needs.
@@ -79,6 +96,7 @@ public sealed class SpectrumTests
 
         var curve = Assert.Single(SpectrumMeasurement.Of(new(), driven, setup, new(0, 2e-3, 250e-9), [("V", values)], seconds, null).Curves)!;
 
+        Assert.Equal(20, curve.Reference!.Hertz / 1000, 6);
         Assert.Contains("35 mV RMS above 200 kHz", Assert.Single(curve.Warnings), StringComparison.Ordinal);
         Assert.Null(curve.Limit);
     }

@@ -52,28 +52,28 @@ public sealed record SpectrumReport(
                 ? spectrum
                 : spectrum with
                 {
-                    Traces = [.. spectrum.Traces.Select(trace => trace with { Curves = [.. trace.Curves.Select(curve => curve is null ? null : curve with { Hertz = [], Values = [] })] })],
+                    Traces = [.. spectrum.Traces.Select(trace => trace with { Hertz = [], Curves = [.. trace.Curves.Select(curve => curve is null ? null : curve with { Values = [] })] })],
                 },
             result.Failed);
     }
 }
 
 /// <param name="Stretch">What part of the trace it is of. Null when there is no spectrum.</param>
+/// <param name="Hertz">The frequencies that the curves have values for. Of too many only the highest of every few is there, of each curve.</param>
 /// <param name="Problem">Why there is none, or why there is no distortion in it.</param>
 public sealed record TraceSpectrum(
     SpectrumStretch? Stretch,
     SpectrumProblem? Problem,
+    IReadOnlyList<double> Hertz,
     [property: Description("One for every reading, in order. Null for a power and a current gain, which have no spectrum.")] IReadOnlyList<CurveSpectrum?> Curves,
     IReadOnlyList<string> Warnings)
 {
-    internal static TraceSpectrum Without(SpectrumProblem problem) => new(null, problem, [], []);
+    internal static TraceSpectrum Without(SpectrumProblem problem) => new(null, problem, [], [], []);
 }
 
-/// <param name="Hertz">The frequencies of the values. Of too many only the highest of every few is there.</param>
 /// <param name="Values">In the unit of the reading, RMS.</param>
 /// <param name="Reference">What dBc is counted from, such as the fundamental. Null when there is nothing but the direct value.</param>
 public sealed record CurveSpectrum(
-    IReadOnlyList<double> Hertz,
     IReadOnlyList<double> Values,
     [property: Description("The direct voltage or current. It is not in the values.")] double Direct,
     [property: Description("What dBc is counted from. Null when there is nothing but a direct value.")] SpectrumReference? Reference,

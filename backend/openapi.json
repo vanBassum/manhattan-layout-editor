@@ -3712,7 +3712,6 @@
       },
       "CurveSpectrum": {
         "required": [
-          "hertz",
           "values",
           "direct",
           "reference",
@@ -3725,13 +3724,6 @@
         ],
         "type": "object",
         "properties": {
-          "hertz": {
-            "type": "array",
-            "items": {
-              "type": "number",
-              "format": "double"
-            }
-          },
           "values": {
             "type": "array",
             "items": {
@@ -8614,6 +8606,7 @@
         "required": [
           "stretch",
           "problem",
+          "hertz",
           "curves",
           "warnings"
         ],
@@ -8638,6 +8631,13 @@
                 "$ref": "#/components/schemas/SpectrumProblem"
               }
             ]
+          },
+          "hertz": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
           },
           "curves": {
             "type": "array",
