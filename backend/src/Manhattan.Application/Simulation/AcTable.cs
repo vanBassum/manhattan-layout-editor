@@ -8,7 +8,7 @@ internal sealed class AcTable(PreparedAc prepared, CutoffReference? cutoff)
     private readonly List<(string Reading, string? Reference)> _ratios =
         [.. prepared.Channels.Select(channel => (channel.Reading, channel.Reference)).Distinct()];
 
-    private readonly List<AcCurves?[]> _traces = [];
+    private readonly List<AcCurves[]> _traces = [];
     private readonly List<FailedTrace> _failed = [];
     private readonly List<TraceNote> _notes = [];
     private readonly IReadOnlyList<double> _hertz = prepared.Setup.Frequencies.Values;
@@ -75,7 +75,7 @@ internal sealed class AcTable(PreparedAc prepared, CutoffReference? cutoff)
                {
                    Traces =
                    [
-                       .. response.Traces.Select(curves => curves is null ? null : curves with
+                       .. response.Traces.Select(curves => curves with
                        {
                            Gain = asked.Contains(AcQuantity.Gain) ? curves.Gain : null,
                            Magnitude = asked.Contains(AcQuantity.Magnitude) ? curves.Magnitude : null,
@@ -91,7 +91,7 @@ internal sealed class AcTable(PreparedAc prepared, CutoffReference? cutoff)
     private void Skip(string reason)
     {
         _failed.Add(new(Count, reason));
-        _traces.Add(new AcCurves?[_ratios.Count]);
+        _traces.Add([.. Enumerable.Repeat(AcCurves.None, _ratios.Count)]);
     }
 
     private AcCurves CurvesOf(AcResponse response)

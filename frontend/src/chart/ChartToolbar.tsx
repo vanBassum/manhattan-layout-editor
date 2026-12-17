@@ -61,7 +61,8 @@ export function ChartToolbar({
 }: Props) {
   const change = (update: Partial<ChartStyle>) =>
     onStyleChange((current) => ({ ...current, ...update }))
-  const scales = data?.scales.map(({ id }) => id) ?? []
+  const scales =
+    data?.scales.filter(({ isLinear }) => !isLinear).map(({ id }) => id) ?? []
   const isLogY =
     scales.length > 0 && scales.every((id) => style.logScales.includes(id))
   return (

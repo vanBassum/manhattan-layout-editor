@@ -38,8 +38,8 @@ export function sightOf(
       isUsable(all, isLogX) ? all : rangeOf(x.values, isLogX)
     ),
     y: Object.fromEntries(
-      scales.map(({ id, range }) => {
-        const isLog = style.logScales.includes(id)
+      scales.map(({ id, range, isLinear, least }) => {
+        const isLog = style.logScales.includes(id) && !isLinear
         return [
           id,
           chosen(view.y?.[id], isLog, () =>
@@ -49,7 +49,8 @@ export function sightOf(
                   curves
                     .filter(({ scale }) => scale === id)
                     .flatMap(({ values }) => values.filter((v) => v !== null)),
-                  isLog
+                  isLog,
+                  least
                 )
           ),
         ]

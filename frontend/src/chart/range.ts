@@ -43,8 +43,15 @@ export const isUsable = ([from, to]: Range, isLog: boolean) =>
   to - from > 1e-9 * Math.max(Math.abs(from), Math.abs(to)) &&
   (!isLog || from > 0)
 
-/** A range that shows all of the values with some room around them. */
-export function rangeOf(values: Iterable<number>, isLog: boolean): Range {
+/**
+ * A range that shows all of the values with some room around them.
+ * @param least What a difference has to be to fill it.
+ */
+export function rangeOf(
+  values: Iterable<number>,
+  isLog: boolean,
+  least = 1e-15
+): Range {
   let low = Infinity
   let high = -Infinity
   for (const value of values) {
@@ -60,9 +67,9 @@ export function rangeOf(values: Iterable<number>, isLog: boolean): Range {
     return [low / 1.5, high * 1.5]
   }
   // Small next to what does not change, such as the noise on a constant voltage, is no reason to fill the screen with it.
-  const length = Math.max(high - low, 1e-6 * Math.abs(high), 1e-15)
+  const length = Math.max(high - low, 1e-6 * Math.abs(high), least)
   // A current or a distance that starts at 0 is easier to judge with that 0 in sight.
-  const room = length * 0.05
+  const room = length * 0.05 + (length - (high - low)) / 2
   return [
     low >= 0 && low < length ? 0 : low - room,
     high <= 0 && -high < length ? 0 : high + room,

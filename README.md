@@ -71,6 +71,7 @@ Keep the project open at http://localhost:5178 while the assistant works: change
 | Choose which readings are in the schematic | View: voltages, currents and powers. Zoom in for those that had no room |
 | See which parts get more than they can take | Simulation > Limits. Give them limits there, or ask the assistant to fill them in from the datasheets |
 | See how the circuit changes with a parameter | Simulation > switch Sweep on, choose what changes, then Run, or Ctrl+Enter |
+| See the gain and phase over the frequency | Simulation > Analysis > Frequency response (AC), choose the source of the signal, then Run |
 | See one point of a graph in the schematic | Click the curve > Show in schematic |
 | Zoom and move in a graph | Wheel and drag; the wheel over an axis zooms that one |
 | Set the range of an axis, or make it logarithmic | Right-click it |

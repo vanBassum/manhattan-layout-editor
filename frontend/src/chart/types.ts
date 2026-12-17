@@ -16,8 +16,12 @@ export interface ChartScale {
   color?: string
   /** Left out: so that every curve on it fits. Not for a logarithmic axis. */
   range?: Range
-  /** The distance between two lines. Left out: what reads easily. */
-  step?: number
+  /** The distance between two lines. Left out: what reads easily. With more, the first that gives few enough lines. */
+  step?: number | number[]
+  /** When it cannot be logarithmic, as it already is or as it goes through 0. */
+  isLinear?: boolean
+  /** Curves that differ less than this are flat, and do not fill the height. */
+  least?: number
 }
 
 export interface ChartCurve {

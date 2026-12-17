@@ -1,5 +1,5 @@
 import { halosOf, haloWidth } from "@/chart/halo"
-import { ticksOf } from "@/chart/layout"
+import { minorTicksOf, ticksOf } from "@/chart/layout"
 import { positionOf } from "@/chart/range"
 import type { Axis, Sight } from "@/chart/sight"
 import { axisTitle, tickText } from "@/chart/ticks"
@@ -36,6 +36,7 @@ export const pictureSize = { width: 1200, height: 675 }
 const box = { left: 80, right: 80, top: 84, bottom: 60 }
 const ink = "#1f2328"
 const faint = "#e3e7eb"
+const fainter = "#f1f3f5"
 
 /** What is in sight, as a picture that can be made larger without loss. The data has to be in the colours for light. */
 export function svgOf(
@@ -62,6 +63,12 @@ export function svgOf(
     `<text x="${round(left)}" y="${round(top)}" text-anchor="${anchor}" fill="${fill}" ${more}>${escaped(content)}</text>`
 
   const parts: string[] = []
+  if (hasGrid) {
+    for (const tick of minorTicksOf(sight.x.range, sight.x.isLog)) {
+      const left = leftOf(tick)
+      parts.push(line([left, box.top], [left, bottom], fainter))
+    }
+  }
   for (const tick of ticksOf(sight.x.range, sight.x.isLog, 10)) {
     const left = leftOf(tick)
     if (hasGrid) {

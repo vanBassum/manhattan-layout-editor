@@ -41,6 +41,13 @@ export function AxisMenu({
   }
   const { label, unit } = about
   const { range, isLog } = shown
+  const whyNotLog = isX
+    ? canBeLogX(data)
+      ? null
+      : "It starts at 0 or below, and that has no place on a logarithmic axis."
+    : data.scales.find(({ id }) => id === axis)?.isLinear
+      ? "Its values are logarithmic already, or go through 0."
+      : null
 
   const setRange = (next: Range | undefined) =>
     onViewChange((view) =>
@@ -109,12 +116,8 @@ export function AxisMenu({
           <ToggleGroupItem
             value="log"
             className="flex-1"
-            disabled={isX && !canBeLogX(data)}
-            title={
-              isX && !canBeLogX(data)
-                ? "It starts at 0 or below, and that has no place on a logarithmic axis."
-                : undefined
-            }
+            disabled={whyNotLog !== null}
+            title={whyNotLog ?? undefined}
           >
             Logarithmic
           </ToggleGroupItem>

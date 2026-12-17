@@ -10,7 +10,7 @@ import {
 } from "@/chart/types"
 import type { Sight } from "@/chart/sight"
 import { axisTitle, tickText } from "@/chart/ticks"
-import { ticksOf, type PlotBox } from "@/chart/layout"
+import { minorTicksOf, ticksOf, type PlotBox } from "@/chart/layout"
 import { halosOf, haloWidth } from "@/chart/halo"
 
 interface Props {
@@ -67,6 +67,7 @@ export function CurveCanvas({
     const isLog = JSON.parse(logs) as { x: boolean; y: string[] }
     const ink = isDark ? "#9aa3ad" : "#626b75"
     const line = isDark ? "#272b32" : "#e9ecf0"
+    const faintLine = isDark ? "#1f2328" : "#f3f5f7"
     const axis = (
       scale: string,
       {
@@ -114,6 +115,16 @@ export function CurveCanvas({
           ),
         },
         axes: [
+          // Under the others: only lines, that take no room.
+          {
+            scale: "x",
+            side: 2,
+            size: 0,
+            grid: { show: hasGrid, stroke: faintLine, width: 1 },
+            ticks: { show: false },
+            splits: (_, __, from, to) => minorTicksOf([from, to], isLog.x),
+            values: (_, splits) => splits.map(() => ""),
+          },
           axis("x", x, isLog.x, 2, box.bottom),
           ...scales
             .slice(0, 2)

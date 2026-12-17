@@ -23,6 +23,8 @@ import { useShortcuts } from "@/components/useShortcuts"
 export type Standing = "current" | "unknown" | "old"
 
 interface Props {
+  /** How it is drawn as long as nobody chose. It has to be stable. */
+  style?: Partial<ChartStyle>
   /** Under this name the browser remembers how somebody looks at it: one for each project and analysis. */
   storageKey: string
   label: string
@@ -71,6 +73,7 @@ const nothing: ChartView = {}
  * An analysis only says which curves there are.
  */
 export function ChartPanel({
+  style: initialStyle,
   storageKey,
   label,
   title,
@@ -90,7 +93,11 @@ export function ChartPanel({
 }: Props) {
   const isDark = useIsDark()
   const canRead = standing === "current"
-  const [style, changeStyle] = useStored(`${storageKey}.style`, plain)
+  const startStyle = useMemo(
+    () => ({ ...plain, ...initialStyle }),
+    [initialStyle]
+  )
+  const [style, changeStyle] = useStored(`${storageKey}.style`, startStyle)
   const [stored, changeStored] = useStored<StoredView | null>(
     `${storageKey}.view`,
     null
@@ -124,7 +131,7 @@ export function ChartPanel({
     data &&
     data.curves.some(
       ({ scale, values }) =>
-        style.logScales.includes(scale) &&
+        sight?.y[scale]?.isLog &&
         values.some((value) => value !== null && value <= 0)
     )
 

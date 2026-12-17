@@ -53,6 +53,8 @@ export class FakeBackend {
   failedPoints: number[] = []
   /** The parts whose footprint is still to be chosen. The others are a 1206. */
   partsWithoutFootprint: string[] = []
+  /** The traces of a frequency response that have no answer. */
+  failedTraces: number[] = []
   /** Why the simulator has no answer. */
   simulatorProblem: string | null = null
   /** Why nothing is told about the sweep. */
@@ -218,6 +220,12 @@ export class FakeBackend {
     if (path === "measurements/operating-point/sweep") {
       return this.sweep(await request.json())
     }
+    if (path === "measurements/ac/setup") {
+      return Response.json(acSetup(this.withChanges(await request.json())))
+    }
+    if (path === "measurements/ac") {
+      return this.ac(await request.json())
+    }
     if (path.startsWith("draft")) {
       return this.draft(path, await request.json())
     }
@@ -226,13 +234,31 @@ export class FakeBackend {
       : this.change(path, await request.json())
   }
 
-  /** The events of a sweep. While measurements are held, the result waits. */
   private sweep(request: Schemas["DraftRequest"]): Response {
     this.measurements.push(request)
     const result = sweepResult(this.withChanges(request), this.failedPoints)
-    const total = result.columns[0].values.length
-    const event = (progress: Schemas["SweepProgress"]) =>
-      new TextEncoder().encode(`data: ${JSON.stringify(progress)}\n\n`)
+    return this.stream(result.columns[0].values.length, result)
+  }
+
+  private ac(request: Schemas["AcRequest"]): Response {
+    this.measurements.push(request)
+    const shown = this.withChanges(request)
+    const { problem } = acSetup(shown)
+    if (problem) {
+      return refuse(400, problem)
+    }
+    const result = acResult(shown, this.failedTraces)
+    const traces = result.traces?.values.length ?? 1
+    return this.stream(result.frequencies.length * traces, result)
+  }
+
+  /** The events of an analysis. While measurements are held, the result waits. */
+  private stream(total: number, result: object): Response {
+    const event = (progress: {
+      done: number
+      total: number
+      result: object | null
+    }) => new TextEncoder().encode(`data: ${JSON.stringify(progress)}\n\n`)
     const { held } = this
     return new Response(
       new ReadableStream({
@@ -806,6 +832,109 @@ function sweepResult(
       tolerances: { relative: 1e-6, volts: 1e-9, amps: 1e-12 },
       balance: { net: "OUT", rest: 0, allowed: 1e-9 },
     },
+  }
+}
+
+function acSetup(version: Version): Schemas["AcSetupView"] {
+  const { bench, limits, options } = sweepSetup(version)
+  const ac = version.bench.ac ?? {
+    from: 10,
+    to: 1e5,
+    points: 10,
+    isLogarithmic: true,
+    excitation: null,
+    traces: null,
+    hasTraces: true,
+  }
+  const hasTraces = ac.traces && ac.hasTraces !== false
+  return {
+    bench,
+    limits,
+    ac,
+    problem: ac.excitation
+      ? null
+      : "Choose where the signal comes in. There are IN.",
+    missing: [],
+    inputs: JSON.stringify([version.values, version.bench.sources, ac]),
+    frequencies: frequenciesOf(ac).length,
+    traces: hasTraces ? valuesOf(ac.traces!) : null,
+    options,
+    excitations: [{ kind: "voltage", subject: "IN" }],
+    readings: [
+      { group: "nets", name: "IN", label: "Voltage", unit: "V" },
+      { group: "nets", name: "OUT", label: "Voltage", unit: "V" },
+      { group: "resistors", name: "I(R1)", label: "Current", unit: "A" },
+    ],
+    channels:
+      version.bench.acChannels ??
+      (ac.excitation
+        ? [
+            { reading: "OUT", reference: "IN", quantity: "gain" },
+            { reading: "OUT", reference: "IN", quantity: "phase" },
+          ]
+        : []),
+  }
+}
+
+const frequenciesOf = ({ from, to, points }: Schemas["AcData"]) =>
+  Array.from(
+    { length: Math.round(Math.log10(to / from) * points) + 1 },
+    (_, k) => from * 10 ** (k / points)
+  )
+
+/** A low-pass at 1 kHz, whatever it is a ratio of. The gain falls 1 dB for every degree. */
+function acResult(version: Version, failed: number[]): Schemas["AcResult"] {
+  const { ac, channels, inputs, traces } = acSetup(version)
+  const frequencies = frequenciesOf(ac)
+  const ratios = new Map(
+    channels.map(({ reading, reference }) => [
+      `${reading} ${reference}`,
+      { reading, reference: reference ?? null },
+    ])
+  )
+  return {
+    version: version.number,
+    ac,
+    inputs,
+    frequencies,
+    traces,
+    responses: [...ratios.values()].map((ratio) => ({
+      ...ratio,
+      unit: "",
+      traces: (traces?.values ?? [0]).map((degrees, k) => {
+        if (failed.includes(k)) {
+          return {
+            gain: null,
+            magnitude: null,
+            phase: null,
+            unwrappedPhase: null,
+            groupDelay: null,
+            cutoff: null,
+            warnings: [],
+          }
+        }
+        const phase = frequencies.map(
+          (hertz) => (-Math.atan(hertz / 1000) * 180) / Math.PI
+        )
+        const gain = frequencies.map(
+          (hertz) => -10 * Math.log10(1 + (hertz / 1000) ** 2) - degrees
+        )
+        return {
+          gain,
+          magnitude: gain.map((level) => 10 ** (level / 20)),
+          phase,
+          unwrappedPhase: phase,
+          groupDelay: frequencies.map(
+            (hertz) => 1 / (2000 * Math.PI) / (1 + (hertz / 1000) ** 2)
+          ),
+          cutoff: null,
+          warnings: [],
+        }
+      }),
+    })),
+    failed: failed.map((trace) => ({ trace, reason: "It does not add up." })),
+    notes: [],
+    method: null,
   }
 }
 

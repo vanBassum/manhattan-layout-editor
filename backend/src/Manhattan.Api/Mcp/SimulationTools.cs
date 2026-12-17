@@ -72,7 +72,7 @@ internal sealed class SimulationTools(ProjectCatalog catalog, DesignReader desig
         + "unwrapped phase and group delay. It uses the setup and the channels of the design, as get_bench gives them in ac and acChannels. Somebody "
         + "has to choose the source where the signal comes in (the excitation of set_ac): ask the user when it is not clear. To try something "
         + "else, give set_ac and set_ac_channels as temporary edits. Every curve has a number for each frequency, so for a short answer ask for "
-        + "10 points per decade; look for a −3 dB point or a resonance with more. A trace without an answer that can be trusted is null, and "
+        + "10 points per decade; look for a −3 dB point or a resonance with more. A trace without an answer that can be trusted has no curves, and "
         + "failed says why. Warnings and notes say what to look out for. The measurement is linear: it does not see clipping, distortion or "
         + "whether the circuit oscillates, and an amplitude is never held against what a part can take.")]
     public async Task<AcResult> MeasureFrequencyResponse(

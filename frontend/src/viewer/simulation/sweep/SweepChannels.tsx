@@ -1,0 +1,124 @@
+import { cn } from "cn"
+
+import { SelectMenu } from "@/components/SelectMenu"
+import { Button } from "@/components/ui/button"
+import {
+  isWaiting,
+  unitsWithAxis,
+  waitingText,
+  type ShownChannel,
+} from "@/viewer/simulation/channels/channelChart"
+import {
+  ChannelCard,
+  readingOptions,
+} from "@/viewer/simulation/channels/ChannelCard"
+import { ChannelsPanel } from "@/viewer/simulation/channels/ChannelsPanel"
+import type { Look } from "@/viewer/simulation/channels/looks"
+import {
+  isCollector,
+  type SweepChannel,
+  type SweepSetup,
+} from "@/viewer/simulation/sweep/sweep"
+
+interface Props {
+  channels: SweepChannel[]
+  shown: ShownChannel[]
+  readings: SweepSetup["readings"]
+  /** The largest value of each channel, to offer scales that fit. */
+  sizes: (number | null)[]
+  isDark: boolean
+  /** Null when nothing can be changed. */
+  onChange: ((channels: SweepChannel[]) => void) | null
+  onLook: (key: string, update: Partial<Look>) => void
+}
+
+const channelOf = (reading: string): SweepChannel => ({
+  reading,
+  isAbsolute: isCollector(reading),
+})
+
+/** The channels of a sweep: each is one reading. */
+export function SweepChannels({
+  channels,
+  shown,
+  readings,
+  sizes,
+  isDark,
+  onChange,
+  onLook,
+}: Props) {
+  const units = unitsWithAxis(shown)
+  const isUsed = (name: string) =>
+    channels.some(({ reading }) => reading === name)
+  const free = readings.find(({ name }) => !isUsed(name))
+  const changeAt = (index: number, next: SweepChannel[]) =>
+    onChange?.(channels.flatMap((c, k) => (k === index ? next : [c])))
+
+  return (
+    <ChannelsPanel
+      count={channels.length}
+      onAdd={
+        free &&
+        onChange &&
+        (() => onChange([...channels, channelOf(free.name)]))
+      }
+      card={(k, isOpen) => {
+        const channel = channels[k]
+        const { reading, isAbsolute } = channel
+        const { key, unit, look } = shown[k]
+        const name = `CH${k + 1}`
+        return (
+          <ChannelCard
+            key={key}
+            name={name}
+            unit={unit}
+            look={look}
+            size={sizes[k]}
+            isOpen={isOpen}
+            isDark={isDark}
+            problem={
+              unit === undefined
+                ? `${reading} is not in the circuit.`
+                : undefined
+            }
+            waiting={isWaiting(shown[k], units) ? waitingText(units) : null}
+            subject={
+              <SelectMenu
+                label={`Reading of ${name}`}
+                value={reading}
+                options={readingOptions(
+                  readings.filter(
+                    ({ name }) => name === reading || !isUsed(name)
+                  )
+                )}
+                onChange={
+                  onChange && ((next) => changeAt(k, [channelOf(next)]))
+                }
+              />
+            }
+            settings={
+              <Button
+                variant="outline"
+                aria-label={`Absolute value of ${name}`}
+                aria-pressed={isAbsolute}
+                title="Without its sign"
+                disabled={!onChange}
+                className={cn(
+                  "px-2",
+                  isAbsolute && "border-primary text-primary"
+                )}
+                onClick={() =>
+                  changeAt(k, [{ ...channel, isAbsolute: !isAbsolute }])
+                }
+              >
+                |x|
+              </Button>
+            }
+            onRemove={onChange && (() => changeAt(k, []))}
+            onLook={(update) => onLook(key, update)}
+          />
+        )
+      }}
+    />
+  )
+}

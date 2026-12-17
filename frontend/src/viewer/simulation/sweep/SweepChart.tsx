@@ -1,28 +1,33 @@
-import { Redo2, Undo2, X } from "lucide-react"
+import { X } from "lucide-react"
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 
 import { ChartPanel, type Standing } from "@/chart/ChartPanel"
 import { IconButton } from "@/components/IconButton"
-import { ToolButton } from "@/components/ToolButton"
 import { Button } from "@/components/ui/button"
 import { useIsDark } from "@/settings/useIsDark"
 import { useStored } from "@/settings/useStored"
 import { ErrorBar } from "@/viewer/ErrorBar"
 import { VersionMessages } from "@/viewer/ProjectLayout"
-import { ChannelsPanel } from "@/viewer/simulation/sweep/ChannelsPanel"
+import {
+  rowOf,
+  type ShownChannel,
+} from "@/viewer/simulation/channels/channelChart"
+import { useLooks } from "@/viewer/simulation/channels/looks"
+import { SweepChannels } from "@/viewer/simulation/sweep/SweepChannels"
 import {
   chartOf,
   describePoint,
-  rowOf,
   sizesOf,
   traceOf,
 } from "@/viewer/simulation/sweep/curves"
+import { HistoryTools } from "@/viewer/simulation/HistoryTools"
+import { noHidden } from "@/viewer/simulation/sweep/hiddenTraces"
 import type { PickedPoint } from "@/viewer/simulation/sweep/miniCurves"
-import { useLooks } from "@/viewer/simulation/sweep/looks"
-import type {
-  SweepChannel,
-  SweepResult,
-  SweepSetup,
+import {
+  titleOf,
+  type SweepChannel,
+  type SweepResult,
+  type SweepSetup,
 } from "@/viewer/simulation/sweep/sweep"
 import { TracesList } from "@/viewer/simulation/sweep/TracesList"
 import type { Project } from "@/viewer/useProject"
@@ -46,14 +51,6 @@ interface Props {
   lead: ReactNode
 }
 
-/** The values of the second parameter of which the curves are hidden. Of another parameter they would mean something else. */
-interface Hidden {
-  of: string
-  values: number[]
-}
-
-const noHidden: Hidden = { of: "", values: [] }
-
 /** The curves of a sweep, with its traces and channels. How those look is remembered by the browser. */
 export function SweepChart({
   project,
@@ -71,29 +68,36 @@ export function SweepChart({
 }: Props) {
   const { id, history, undo, redo } = project
   const isDark = useIsDark()
-  const { looks, changeLook, keepHues } = useLooks(id, channels)
+  const { looks, changeLook, keepHues } = useLooks(
+    `sweep.looks.${id}`,
+    channels.map(({ reading }) => reading)
+  )
   const [hidden, changeHidden] = useStored(`sweep.hiddenTraces.${id}`, noHidden)
   const parameter = result?.traces?.name ?? ""
-  const [first, setFirst] = useState<string | null>(null)
   const [pointedAt, setPointedAt] = useState<number | null>(null)
   const hiddenTraces = useMemo(
     () => new Set(hidden.of === parameter ? hidden.values : []),
     [hidden, parameter]
   )
 
+  const shown = channels.map((channel, k): ShownChannel => ({
+    key: channel.reading,
+    title: titleOf(channel),
+    unit: readings.find(({ name }) => name === channel.reading)?.unit,
+    look: looks[k],
+  }))
   // New objects come with every render; only what is in them counts.
-  const looksText = JSON.stringify(looks)
+  const shownText = JSON.stringify(shown)
   const dataFor = useCallback(
     (isDark: boolean) =>
       chartOf({
         result: result!,
         channels,
-        looks: JSON.parse(looksText) as typeof looks,
+        shown: JSON.parse(shownText) as ShownChannel[],
         hiddenTraces,
-        first,
         isDark,
       }),
-    [result, channels, looksText, hiddenTraces, first]
+    [result, channels, shownText, hiddenTraces]
   )
 
   return (
@@ -163,45 +167,22 @@ export function SweepChart({
       lead={lead}
       undo={undo.take}
       redo={redo.take}
-      tools={
-        <>
-          <ToolButton
-            name="Undo"
-            title={undo.summary && `Undo: ${undo.summary}`}
-            disabled={!undo.take}
-            onClick={undo.take}
-          >
-            <Undo2 />
-          </ToolButton>
-          <ToolButton
-            name="Redo"
-            title={redo.summary && `Redo: ${redo.summary}`}
-            disabled={!redo.take}
-            onClick={redo.take}
-          >
-            <Redo2 />
-          </ToolButton>
-        </>
-      }
+      tools={<HistoryTools undo={undo} redo={redo} />}
     >
-      <ChannelsPanel
+      <SweepChannels
         channels={channels}
-        looks={looks}
+        shown={shown}
         readings={readings}
         sizes={sizesOf(result, channels)}
-        first={first}
         isDark={isDark}
         onChange={
           onChannels &&
           ((next) => {
-            keepHues(next)
+            keepHues(next.map(({ reading }) => reading))
             onChannels(next)
           })
         }
         onLook={changeLook}
-        onFirst={(reading) =>
-          setFirst((current) => (current === reading ? null : reading))
-        }
       />
     </ChartPanel>
   )

@@ -1,0 +1,217 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { MemoryRouter } from "react-router"
+import { beforeEach, expect, test } from "vitest"
+
+import { App } from "@/App"
+import { AppProviders } from "@/AppProviders"
+import { FakeBackend } from "@/test/FakeBackend"
+
+let backend: FakeBackend
+let user: ReturnType<typeof userEvent.setup>
+
+beforeEach(() => {
+  backend = new FakeBackend()
+  user = userEvent.setup()
+})
+
+async function openPage() {
+  render(
+    <AppProviders>
+      <MemoryRouter initialEntries={["/projects/p1/simulation"]}>
+        <App />
+      </MemoryRouter>
+    </AppProviders>
+  )
+  await screen.findByRole("combobox", { name: /^Analysis/ })
+}
+
+const button = (name: string | RegExp) => screen.getByRole("button", { name })
+const chart = () => screen.getByRole("group", { name: "Frequency response" })
+const channel = (name: string) => screen.getByRole("group", { name })
+
+async function choose(menu: RegExp, option: string) {
+  await user.click(screen.getByRole("combobox", { name: menu }))
+  await user.click(await screen.findByRole("option", { name: option }))
+}
+
+/** With the signal on IN, that nobody chose before. */
+async function open() {
+  await openPage()
+  await choose(/^Analysis/, "Frequency response (AC)")
+  await choose(/^Source of the signal/, "IN")
+  await screen.findByRole("group", { name: "CH2" })
+}
+
+async function run() {
+  await user.click(button("Run"))
+  await screen.findByRole("button", { name: "Measurement: Valid" })
+}
+
+/** The chart is 800 wide with two axes, so the curves are from 68 to 732. */
+const pointAt = (part: number) =>
+  fireEvent.pointerMove(chart(), { clientX: 68 + part * 664, clientY: 100 })
+
+test("nothing is measured until somebody chooses where the signal comes in", async () => {
+  await openPage()
+  await choose(/^Analysis/, "Frequency response (AC)")
+
+  expect(
+    await screen.findAllByText(
+      "Choose where the signal comes in. There are IN."
+    )
+  ).not.toHaveLength(0)
+  expect(button("Run")).toBeDisabled()
+
+  await choose(/^Source of the signal/, "IN")
+  await waitFor(() => expect(button("Run")).toBeEnabled())
+  expect(screen.getByText("41 frequencies, 10 per decade")).toBeVisible()
+})
+
+test("the gain and the phase are read at a frequency, with round numbers", async () => {
+  await open()
+  await run()
+
+  // Half of four decades from 10 Hz.
+  pointAt(0.5)
+  const table = screen.getByRole("tooltip")
+  expect(table).toHaveTextContent("Frequency 1 kHz")
+  expect(table).toHaveTextContent("Gain OUT / IN-3.01 dB")
+  expect(table).toHaveTextContent("Phase OUT / IN-45 °")
+
+  pointAt(0.525)
+  expect(screen.getByRole("tooltip")).toHaveTextContent("Frequency 1.259 kHz")
+  expect(screen.getByRole("button", { name: "Axis Gain" })).toBeVisible()
+  expect(screen.getByRole("button", { name: "Axis Phase" })).toBeVisible()
+})
+
+test("a third unit waits until an axis is free, and then comes by itself", async () => {
+  await open()
+  await run()
+  backend.measurements.length = 0
+  await user.click(button("Add a channel"))
+  await choose(/^Quantity of CH3/, "Group delay")
+
+  expect(within(channel("CH3")).getByRole("status")).toHaveTextContent(
+    "Hidden for now: both axes are in use, for gain and phase."
+  )
+  pointAt(0.5)
+  expect(screen.getByRole("tooltip")).not.toHaveTextContent("Group delay")
+
+  await user.click(button("Hide CH2"))
+  expect(within(channel("CH3")).queryByRole("status")).toBeNull()
+  pointAt(0.5)
+  expect(screen.getByRole("tooltip")).toHaveTextContent(
+    "Group delay OUT / IN79.58 µs"
+  )
+  // Every quantity of a ratio comes with the first measurement.
+  expect(
+    backend.measurements.filter((request) => "cutoff" in request)
+  ).toHaveLength(0)
+})
+
+test("another ratio is measured by itself, once the circuit was", async () => {
+  await open()
+  await run()
+  await choose(/^Reading of CH1/, "I(R1)")
+
+  // A current divided by a voltage has no gain in dB.
+  expect(
+    screen.getByRole("combobox", { name: "Quantity of CH1: Magnitude" })
+  ).toBeVisible()
+  await waitFor(() => {
+    pointAt(0.5)
+    expect(screen.getByRole("tooltip")).toHaveTextContent(
+      "Magnitude I(R1) / IN"
+    )
+  })
+})
+
+test("a change of the circuit makes the curves old, and they are not measured again by themselves", async () => {
+  await open()
+  await run()
+  const asked = () =>
+    backend.measurements.filter((request) => "cutoff" in request).length
+  const before = asked()
+
+  const field = screen.getByRole("textbox", { name: "Highest frequency" })
+  await user.clear(field)
+  await user.type(field, "1000000{Enter}")
+
+  expect(
+    await screen.findByText(/The circuit or the settings changed/)
+  ).toBeVisible()
+  expect(asked()).toBe(before)
+})
+
+test("a trace that failed is told, with the others still there", async () => {
+  backend.failedTraces = [1]
+  await open()
+  await choose(/^Traces parameter/, "Temperature")
+  await screen.findByText(
+    "41 frequencies × 4 traces = 164 points, 10 per decade"
+  )
+  await user.click(button("Run"))
+
+  await screen.findByRole("button", { name: "Measurement: 1 of 4 failed" })
+  expect(screen.getByRole("list", { name: "Notes" })).toHaveTextContent(
+    "25 °C: It does not add up."
+  )
+  pointAt(0.5)
+  expect(screen.getByRole("tooltip")).toHaveTextContent("50 °C-53.01 dB-45 °")
+  expect(screen.getByText("Set by the traces")).toBeInTheDocument()
+})
+
+test("the settings and the channels are saved with the project, and the analysis is remembered", async () => {
+  await open()
+  await user.click(button("Remove CH2"))
+  await user.click(button("Save"))
+  await waitFor(() => expect(button("Save")).toBeDisabled())
+
+  expect(backend.changes).toEqual([
+    {
+      path: "edits",
+      body: {
+        version: 1,
+        summary:
+          "Measure from 10 to 100000 Hz, choose the channels of the frequency response",
+        edits: [
+          {
+            type: "set_ac",
+            ac: expect.objectContaining({
+              from: 10,
+              excitation: { kind: "voltage", subject: "IN" },
+            }),
+          },
+          {
+            type: "set_ac_channels",
+            channels: [{ reading: "OUT", reference: "IN", quantity: "gain" }],
+          },
+        ],
+      },
+    },
+  ])
+
+  cleanup()
+  await openPage()
+  expect(
+    screen.getByRole("combobox", { name: "Analysis: Frequency response (AC)" })
+  ).toBeVisible()
+  expect(await screen.findByRole("group", { name: "CH1" })).toBeVisible()
+})
+
+test("the schematic shows the operating point that the signals are around", async () => {
+  await open()
+  await user.click(button("Schematic"))
+
+  expect(
+    await screen.findByText(/The operating point that the small signals/)
+  ).toBeVisible()
+})

@@ -1697,7 +1697,7 @@
               ],
               "format": "double"
             },
-            "description": "In dB. Null when it is no ratio of the same units."
+            "description": "In dB. Null when it is no ratio of the same units. All curves are null for a trace that failed."
           },
           "magnitude": {
             "type": [
@@ -2013,7 +2013,7 @@
             "items": {
               "$ref": "#/components/schemas/FailedTrace"
             },
-            "description": "The traces without an answer that can be trusted. They are null in every response."
+            "description": "The traces without an answer that can be trusted. They have no curves in any response."
           },
           "notes": {
             "type": "array",

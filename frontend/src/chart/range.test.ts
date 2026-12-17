@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 
-import { stepOf, ticksOf } from "@/chart/layout"
+import { minorTicksOf, stepOf, ticksOf } from "@/chart/layout"
 import {
   isUsable,
   nearestIndex,
@@ -73,4 +73,22 @@ test("a step that somebody chose gives way when it is too large or too small for
   const lines = ticksOf([-1, 1], false, 8, 0.005)
   expect(lines.length).toBeLessThan(12)
   expect(lines.at(-1)).toBe(1)
+})
+
+test("degrees have lines at parts of a circle, and the decades of a frequency have lines between them", () => {
+  const degrees = [1, 5, 15, 30, 45, 90, 180]
+  expect(ticksOf([-190, 10], false, 8, degrees)).toEqual([
+    -180, -150, -120, -90, -60, -30, 0,
+  ])
+  expect(ticksOf([-370, 10], false, 8, degrees)).toEqual([
+    -360, -270, -180, -90, 0,
+  ])
+  expect(minorTicksOf([10, 1000], true)).toHaveLength(16)
+  expect(minorTicksOf([10, 1000], false)).toEqual([])
+})
+
+test("a flat curve does not fill the height with its rounding", () => {
+  const [low, high] = rangeOf([-12.0412, -12.04119], false, 1)
+  expect(high - low).toBeGreaterThan(1)
+  expect((high + low) / 2).toBeCloseTo(-12.0412, 3)
 })

@@ -2,7 +2,7 @@
 
 Het derde meetinstrument meet hoe een schakeling kleine signalen doorgeeft, per frequentie en rond het DC-werkpunt. Dit voorstel beschrijft de meting, wat we hergebruiken, wat erbij moet, en welke keuzes er gemaakt zijn.
 
-**Status:** goedgekeurd op 17 december 2026, met [alle vijf de keuzes](#besloten). Stap 1 tot en met 4 zijn gebouwd; de viewer, stap 5 tot en met 7, volgt nog.
+**Status:** goedgekeurd op 17 december 2026, met [alle vijf de keuzes](#besloten). Stap 1 tot en met 5 zijn gebouwd, met de traces van stap 6. De −3 dB-markers en stap 7 volgen nog.
 
 ## Het voorstel in het kort
 
@@ -241,10 +241,10 @@ Zoom, kleuren per trace en `RunButton` veranderen niet.
 | Punt | Nu | Bij AC |
 |---|---|---|
 | Frequentie aflezen | De hovertabel, de cursors en `describePoint` tonen de ruwe waarde: `1258.925411794167 Hz` | Afgerond met voorvoegsel: `1.259 kHz`. **Show in schematic** en de CSV gebruiken de exacte waarde. |
-| Meer dan twee eenheden | Alleen de eerste twee schalen krijgen een as. Bij Gain, Phase en Group delay samen heeft er één geen as, zonder dat dit ergens staat. | Twee assen blijft het maximum. Het kanaal zonder as zegt dat zelf, en je kiest zoals nu welk kanaal de eerste as krijgt. |
+| Meer dan twee eenheden | Alleen de eerste twee schalen krijgen een as. Bij Gain, Phase en Group delay samen heeft er één geen as, zonder dat dit ergens staat. | Twee assen blijft het maximum, en de verdeling gaat vanzelf: de eerste eenheid links, de tweede rechts, en kanalen met dezelfde eenheid delen een as. Een derde eenheid is tijdelijk verborgen, met een melding op de kaart. Komt er een as vrij, dan verschijnt ze vanzelf. |
 | Logaritmische y-as | De schakelaar geldt voor alle schalen tegelijk. Waarden van 0 en lager worden gaten, dus bijna elke dB- en fasecurve verdwijnt. | Niet voor dB, ° en s: die schalen blijven altijd lineair. Voor V, A en verhoudingen blijft de keuze. |
 
-De oplossing bij de tweede rij is een voorstel. Dat kies je bij stap 5.
+De oplossing bij de tweede rij is gekozen bij stap 5, en geldt ook voor de DC-sweep.
 
 ### Opslag
 

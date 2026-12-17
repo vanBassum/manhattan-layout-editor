@@ -40,7 +40,7 @@ public sealed record AcResult(
     [property: Description("In Hz. Every curve has a value for each.")] IReadOnlyList<double> Frequencies,
     [property: Description("The parameter of the traces. Null when there is only one.")] SweepAxisValues? Traces,
     [property: Description("One for every reading or ratio that a channel looks at.")] IReadOnlyList<AcResponseView> Responses,
-    [property: Description("The traces without an answer that can be trusted. They are null in every response.")] IReadOnlyList<FailedTrace> Failed,
+    [property: Description("The traces without an answer that can be trusted. They have no curves in any response.")] IReadOnlyList<FailedTrace> Failed,
     [property: Description("What to know about the operating point of a trace: with transistors that are off, the measurement is right and says little.")]
     IReadOnlyList<TraceNote> Notes,
     [property: Description("With the balance where the currents add up the least well. Null when nothing was measured.")] AcMethod? Method);
@@ -58,14 +58,17 @@ public sealed record AcResponseView(
     string Reading,
     string? Reference,
     [property: Description("Of the magnitude. Empty for a ratio of the same units.")] string Unit,
-    [property: Description("One for every trace, in order.")] IReadOnlyList<AcCurves?> Traces);
+    [property: Description("One for every trace, in order.")] IReadOnlyList<AcCurves> Traces);
 
 /// <summary>A value for every frequency, or null where there is none: something without a signal has no phase.</summary>
 public sealed record AcCurves(
-    [property: Description("In dB. Null when it is no ratio of the same units.")] IReadOnlyList<double?>? Gain,
+    [property: Description("In dB. Null when it is no ratio of the same units. All curves are null for a trace that failed.")] IReadOnlyList<double?>? Gain,
     IReadOnlyList<double?>? Magnitude,
     [property: Description("In degrees, like the unwrapped phase.")] IReadOnlyList<double?>? Phase,
     IReadOnlyList<double?>? UnwrappedPhase,
     [property: Description("In s.")] IReadOnlyList<double?>? GroupDelay,
     [property: Description("Where the gain is 3 dB less than at the reference that was asked for. Null when none was.")] Cutoff? Cutoff,
-    [property: Description("What can be wrong with the curves, such as too few points.")] IReadOnlyList<string> Warnings);
+    [property: Description("What can be wrong with the curves, such as too few points.")] IReadOnlyList<string> Warnings)
+{
+    internal static AcCurves None { get; } = new(null, null, null, null, null, null, []);
+}

@@ -17,14 +17,15 @@ export const boxOf = (scales: number): PlotBox => ({
 
 /**
  * Where the lines of an axis come: at 1, 2 or 5 times a power of ten, or at the step that was asked for as long as that gives
- * lines to read: not when somebody looks much closer, or from much further away. On a logarithmic
+ * lines to read: not when somebody looks much closer, or from much further away. Of several steps it is the first that gives
+ * few enough. On a logarithmic
  * axis at every power of ten, and between them when there are only a few.
  */
 export function ticksOf(
   [from, to]: Range,
   isLog: boolean,
   about: number,
-  step?: number
+  asked?: number | number[]
 ): number[] {
   if (isLog && to / from > 20) {
     const first = Math.ceil(Math.log10(from) - 1e-9)
@@ -37,6 +38,9 @@ export function ticksOf(
     }
     return ticks.filter((tick) => tick >= from && tick <= to)
   }
+  const step = Array.isArray(asked)
+    ? asked.find((each) => (to - from) / each <= about)
+    : asked
   const steps = step ? (to - from) / step : 0
   const fits = steps >= 2 && steps <= 3 * about
   const size = step && fits ? step : stepOf((to - from) / about)
@@ -49,6 +53,20 @@ export function ticksOf(
     ticks.push(Number((k * size).toPrecision(12)))
   }
   return ticks
+}
+
+/** The lines between the powers of ten of a logarithmic axis, at 2 to 9 times each. None when they would lie too close. */
+export function minorTicksOf([from, to]: Range, isLog: boolean): number[] {
+  const decades = Math.log10(to / from)
+  if (!isLog || !(decades > 1.3 && decades < 12)) {
+    return []
+  }
+  const first = Math.floor(Math.log10(from))
+  return Array.from({ length: Math.ceil(decades) + 1 }, (_, k) =>
+    [2, 3, 4, 5, 6, 7, 8, 9].map((digit) => Number(`${digit}e${first + k}`))
+  )
+    .flat()
+    .filter((tick) => tick >= from && tick <= to)
 }
 
 /** The first of 1, 2 and 5 times a power of ten that is large enough. */

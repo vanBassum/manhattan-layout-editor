@@ -65,3 +65,30 @@ export const sweepHelp: Help = {
   title: "Sweep",
   text: "Does the analysis again and again while one or two values change. Without it there is one measurement, of what is set below. Switching it off keeps these settings.",
 }
+
+export const frequencyHelp = {
+  range: {
+    title: "Frequencies",
+    text: "From the lowest to the highest frequency that is measured. At 0 Hz there is only the operating point.",
+    facts: [
+      ["Lowest", "0.001 Hz"],
+      ["Highest", "1 THz"],
+    ],
+  },
+  points: {
+    title: "Points",
+    text: "How close the frequencies are. A sharp resonance between two of them does not show; where the phase turns fast, the measurement warns.",
+    facts: [["At most", "2000 frequencies"]],
+  },
+} satisfies Record<"range" | "points", Help>
+
+export const excitationHelp: Help = {
+  title: "Signal",
+  text: "The source that gets a small signal on top of its direct voltage. All others have none. A ratio such as the gain does not depend on the amplitude, and nothing clips: the measurement is linear.",
+}
+
+export const acTracesHelp: Help = {
+  title: "Traces",
+  text: "A parameter that changes between the curves, such as a capacitor. Everything is measured again for each of its values. Your design keeps the value it has.",
+  facts: [["At most", "50 traces"]],
+}

@@ -1,4 +1,5 @@
 const prefixes: [number, string][] = [
+  [1e9, "G"],
   [1e6, "M"],
   [1e3, "k"],
   [1, ""],
@@ -8,13 +9,28 @@ const prefixes: [number, string][] = [
   [1e-12, "p"],
 ]
 
+/** A level, an angle, a percentage or a ratio is never written with a prefix, as "-600 mdB" or "20 m%". */
+export const hasPrefix = (unit: string) =>
+  ["V", "A", "W", "Ω", "S", "Hz", "s"].includes(unit)
+
 /** Four digits with the prefix that fits, such as "438.3 µA": the same as in the drawing. */
 export function quantity(value: number, unit: string): string {
   const rounded = Number(value.toPrecision(4))
+  if (!hasPrefix(unit)) {
+    return `${rounded} ${unit}`.trim()
+  }
   const prefix = prefixes.find(([scale]) => Math.abs(rounded) >= scale)
   return prefix
     ? `${Number((rounded / prefix[0]).toPrecision(4))} ${prefix[1]}${unit}`.trim()
     : `0 ${unit}`.trim()
+}
+
+/** All of its digits, with the prefix that makes it short: to change it, and not only to read it. */
+export function exactQuantity(value: number, unit: string): string {
+  const prefix = prefixes.find(([scale]) => Math.abs(value) >= scale)
+  return prefix
+    ? `${Number((value / prefix[0]).toPrecision(12))} ${prefix[1]}${unit}`
+    : `${value} ${unit}`
 }
 
 /** A part of a whole, with a decimal where it matters on which side of 100 % it is. */

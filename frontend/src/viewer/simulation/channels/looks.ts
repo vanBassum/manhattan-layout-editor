@@ -1,6 +1,5 @@
 import { hues } from "@/chart/palette"
 import { useStored } from "@/settings/useStored"
-import type { SweepChannel } from "@/viewer/simulation/sweep/sweep"
 
 /** How a channel looks. That is up to each browser; what is measured is in the project. */
 export interface Look {
@@ -13,55 +12,53 @@ export interface Look {
   offset: number
 }
 
-/** By reading. */
+/** By the key of a channel: what it looks at. */
 type Looks = Record<string, Partial<Look>>
 
 const noLooks: Looks = {}
 
-export function useLooks(projectId: string, channels: SweepChannel[]) {
-  const [stored, change] = useStored(`sweep.looks.${projectId}`, noLooks)
-  const looks = looksOf(stored, channels)
+/** @param storageKey One for each project and analysis. */
+export function useLooks(storageKey: string, keys: string[]) {
+  const [stored, change] = useStored(storageKey, noLooks)
+  const looks = looksOf(stored, keys)
   // A channel that comes or goes does not change the hue of another one, so once something changes they are kept.
   const withHues = (current: Looks): Looks => ({
     ...current,
     ...Object.fromEntries(
-      channels.map(({ reading }, k) => [
-        reading,
-        { ...current[reading], hue: looks[k].hue },
-      ])
+      keys.map((key, k) => [key, { ...current[key], hue: looks[k].hue }])
     ),
   })
   return {
     looks,
-    /** Before the channels become others. One with another reading still is the same channel, so it keeps its hue. */
-    keepHues: (next: SweepChannel[]) =>
+    /** Before the channels become others. One that looks at something else still is the same channel, so it keeps its hue. */
+    keepHues: (next: string[]) =>
       change((current) => {
         const kept = withHues(current)
-        const isReplaced = next.length === channels.length
+        const isReplaced = next.length === keys.length
         const taken = new Set(looks.map(({ hue }) => hue))
-        next.forEach(({ reading }, k) => {
-          if (channels.some((channel) => channel.reading === reading)) {
+        next.forEach((key, k) => {
+          if (keys.includes(key)) {
             return
           }
           const hue = isReplaced ? looks[k].hue : freeHue(taken)
           taken.add(hue)
-          kept[reading] = { hue }
+          kept[key] = { hue }
         })
         return kept
       }),
-    changeLook: (reading: string, update: Partial<Look>) =>
+    changeLook: (key: string, update: Partial<Look>) =>
       change((current) => {
         const all = withHues(current)
-        return { ...all, [reading]: { ...all[reading], ...update } }
+        return { ...all, [key]: { ...all[key], ...update } }
       }),
   }
 }
 
 /** Who has no hue yet gets the first that nobody has. */
-function looksOf(stored: Looks, channels: SweepChannel[]): Look[] {
-  const taken = new Set(channels.map(({ reading }) => stored[reading]?.hue))
-  return channels.map(({ reading }) => {
-    const look = stored[reading]
+function looksOf(stored: Looks, keys: string[]): Look[] {
+  const taken = new Set(keys.map((key) => stored[key]?.hue))
+  return keys.map((key) => {
+    const look = stored[key]
     const hue = look?.hue ?? freeHue(taken)
     taken.add(hue)
     return { isHidden: false, perDivision: null, offset: 0, ...look, hue }

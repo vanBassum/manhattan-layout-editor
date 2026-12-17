@@ -76,6 +76,9 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
         Assert.Equal(setup.GetProperty("inputs").GetString(), result.GetProperty("inputs").GetString());
         Assert.Equal(0.5, result.GetProperty("responses")[0].GetProperty("traces")[2].GetProperty("magnitude")[1500].GetDouble());
 
+        var unset = await project.SendAsync("/measurements/ac/setup", new { version = (int?)null, changes = Array.Empty<object>() });
+        Assert.Equal("Choose where the signal comes in. There are IN.", unset.GetProperty("problem").GetString());
+        Assert.Equal(801, unset.GetProperty("frequencies").GetInt32());
         var refused = await project.PostAsync("/measurements/ac", new { version = (int?)null, changes = Array.Empty<object>() });
         Assert.StartsWith("Choose where the signal comes in", await ProjectClient.ProblemAsync(refused), StringComparison.Ordinal);
         Assert.Equal(2, (await project.GetAsync("/versions")).GetProperty("version").GetInt32());

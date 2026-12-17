@@ -32,6 +32,7 @@ import {
   type Range,
 } from "@/chart/range"
 import type { Sight } from "@/chart/sight"
+import { xText } from "@/chart/ticks"
 import { useWheel } from "@/chart/useWheel"
 import { ValueTable } from "@/chart/ValueTable"
 import { placeNear, type ScreenPoint } from "@/components/cardPlace"
@@ -440,7 +441,7 @@ export function Chart({
             {index !== null && shown && pointer && curves.length > 0 && (
               <Reading at={pointer} space={size}>
                 <ValueTable
-                  title={`${x.label} ${x.values[index]} ${x.unit}`}
+                  title={`${x.label} ${xText(x, x.values[index])}`}
                   curves={curves}
                   index={index}
                   nearestRow={nearest?.curve.row ?? null}
@@ -560,7 +561,7 @@ function Cursor({
       tabIndex={0}
       aria-label={`Cursor ${name}`}
       aria-valuenow={x.values[index]}
-      aria-valuetext={`${x.values[index]} ${x.unit}`}
+      aria-valuetext={xText(x, x.values[index])}
       aria-valuemin={x.values[0]}
       aria-valuemax={x.values.at(-1)}
       className="group absolute z-[5] w-3 -translate-x-1/2 cursor-ew-resize outline-none"

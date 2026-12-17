@@ -1,29 +1,18 @@
-import type {
-  ChartCurve,
-  ChartData,
-  ChartMark,
-  ChartScale,
-} from "@/chart/types"
-import { colorOf, shadeOf } from "@/chart/palette"
+import type { ChartCurve, ChartData, ChartMark } from "@/chart/types"
 import { tooMuch } from "@/viewer/simulation/limits/limits"
-import type { PickedPoint } from "@/viewer/simulation/sweep/miniCurves"
-import type { Look } from "@/viewer/simulation/sweep/looks"
 import {
-  titleOf,
-  type SweepChannel,
-  type SweepResult,
-} from "@/viewer/simulation/sweep/sweep"
-
-/** The lines from the bottom to the top of a scale that somebody sets. */
-const divisions = 8
+  chartOfChannels,
+  rowOf,
+  type ShownChannel,
+} from "@/viewer/simulation/channels/channelChart"
+import type { PickedPoint } from "@/viewer/simulation/sweep/miniCurves"
+import type { SweepChannel, SweepResult } from "@/viewer/simulation/sweep/sweep"
 
 interface Options {
   result: SweepResult
   channels: SweepChannel[]
-  looks: Look[]
+  shown: ShownChannel[]
   hiddenTraces: ReadonlySet<number>
-  /** The reading of the channel whose axis comes first. */
-  first: string | null
   isDark: boolean
 }
 
@@ -31,93 +20,43 @@ interface Options {
 export function chartOf({
   result,
   channels,
-  looks,
+  shown,
   hiddenTraces,
-  first,
   isDark,
 }: Options): ChartData {
   const length = result.x.values.length
-  const traces = result.traces?.values ?? [null]
-  const isFirst = (channel: SweepChannel) => Number(channel.reading === first)
-  const shown = channels
-    .map((channel, k) => ({
-      channel,
-      look: looks[k],
-      column: result.columns.find(({ name }) => name === channel.reading),
-    }))
-    .filter(({ look, column }) => column && !look.isHidden)
-    .sort((a, b) => isFirst(b.channel) - isFirst(a.channel))
-
-  const warnedOf = (reading: string, trace: number) =>
-    result.limits.exceeded
-      .filter((limit) => limit.reading === reading)
-      .flatMap(({ ranges }) => ranges)
-      .filter(({ from }) => Math.floor(from / length) === trace)
-      .map(({ from, to }): [number, number] => [from % length, to % length])
-
-  const scales = new Map<string, ChartScale>()
-  const curves: ChartCurve[] = []
-  for (const { channel, look, column } of shown) {
-    const { unit, values } = column!
-    const color = colorOf(look.hue, isDark)
-    const isOwn = look.perDivision !== null
-    const scale = isOwn ? `own ${channel.reading}` : `auto ${unit}`
-    if (isOwn) {
-      const step = look.perDivision!
-      scales.set(scale, {
-        id: scale,
-        label: titleOf(channel),
-        unit,
-        color,
-        step,
-        range: [look.offset, look.offset + divisions * step],
-      })
-    } else if (!scales.has(scale)) {
-      scales.set(scale, {
-        id: scale,
-        label: kinds[unit] ?? "Value",
-        unit,
-      })
+  const measured = channels.map(({ reading, isAbsolute }, k) => {
+    const column = result.columns.find(({ name }) => name === reading)
+    return {
+      ...shown[k],
+      valuesOf: (trace: number) => {
+        const own = column?.values.slice(trace * length, (trace + 1) * length)
+        return own
+          ? isAbsolute
+            ? own.map((value) => value && Math.abs(value))
+            : own
+          : null
+      },
+      warnedOf: (trace: number) =>
+        result.limits.exceeded
+          .filter((limit) => limit.reading === reading)
+          .flatMap(({ ranges }) => ranges)
+          .filter(({ from }) => Math.floor(from / length) === trace)
+          .map(({ from, to }): [number, number] => [
+            from % length,
+            to % length,
+          ]),
     }
-    traces.forEach((trace, k) => {
-      if (trace !== null && hiddenTraces.has(trace)) {
-        return
-      }
-      const own = values.slice(k * length, (k + 1) * length)
-      curves.push({
-        id: `${channel.reading} ${k}`,
-        scale,
-        color: shadeOf(look.hue, k, traces.length, isDark),
-        unit,
-        values: channel.isAbsolute
-          ? own.map((value) => value && Math.abs(value))
-          : own,
-        column: titleOf(channel),
-        columnColor: color,
-        row: trace === null ? null : rowOf(trace, result.traces!.unit),
-        warned: warnedOf(channel.reading, k),
-      })
-    })
-  }
+  })
   return {
     x: {
       label: result.x.name,
       unit: result.x.unit,
       values: result.x.values,
     },
-    scales: [...scales.values()],
-    curves,
+    ...chartOfChannels(measured, result.traces, hiddenTraces, isDark),
     marks: [...marksOf(result), ...warningsOf(result, hiddenTraces)],
   }
-}
-
-/** How a trace is called in the table. */
-export const rowOf = (value: number, unit: string) => `${value} ${unit}`
-
-const kinds: Record<string, string> = {
-  A: "Current",
-  V: "Voltage",
-  W: "Power",
 }
 
 /** The values of x without an answer, with the reasons. */

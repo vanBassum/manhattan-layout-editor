@@ -42,10 +42,12 @@ export const axisOf = (
   step: use === "x" ? step : traceStep,
 })
 
-/** The settings of the bench that the sweep sets, as the targets of their edits. */
-export const sweptBy = ({ x, traces }: SweepData): ReadonlySet<string> =>
+/** The settings of the bench that these parameters set, as the targets of their edits. */
+export const sweptBy = (
+  ...axes: (SweepAxis | null | undefined)[]
+): ReadonlySet<string> =>
   new Set(
-    [x, traces].flatMap((axis) => {
+    axes.flatMap((axis) => {
       switch (axis?.kind) {
         case "temperature":
           return ["set_temperature"]

@@ -38,11 +38,12 @@ public sealed class AcAnalysis(IProjectRepository projects, ICircuitSimulator si
 
         var circuit = new Circuit(start);
         var readings = AcReadings.AvailableIn(circuit);
+        var channels = AcSuggestion.ChannelsOf(design, setup, readings);
         return new(
             BenchView.Of(draft.Version.Number, design),
             LimitsView.Of(draft.Version.Number, design),
             AcData.Of(setup),
-            problem ?? AvailableReading.NameProblemIn(readings),
+            problem ?? (setup.Excitation is null ? PreparedAc.WithoutExcitation(design) : PreparedAc.ProblemIn(channels, readings)),
             circuit.Gaps,
             PreparedAc.InputsOf(circuit, setup),
             frequencies,
@@ -50,7 +51,7 @@ public sealed class AcAnalysis(IProjectRepository projects, ICircuitSimulator si
             SweepOption.OfSmallSignals(design),
             [.. Excitation.ChoicesIn(design).Select(choice => new ExcitationOption(choice.Kind, choice.Subject))],
             readings,
-            [.. AcSuggestion.ChannelsOf(design, setup, readings).Select(AcChannelData.Of)]);
+            [.. channels.Select(AcChannelData.Of)]);
     }
 
     /// <inheritdoc cref="GetSetupAsync"/>

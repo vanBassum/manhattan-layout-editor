@@ -268,7 +268,7 @@ flowchart LR
 
 ### Kleine signalen (AC)
 
-Hoe een schakeling kleine signalen doorgeeft, per frequentie en rond het werkpunt. Het waarom staat in [het voorstel](voorstel-ac-analyse.md). De backend meet dit; de viewer toont het nog niet.
+Hoe een schakeling kleine signalen doorgeeft, per frequentie en rond het werkpunt. Het waarom staat in [het voorstel](voorstel-ac-analyse.md). In de viewer is het de analyse **Frequency response (AC)**, met een Bode-plot.
 
 ```mermaid
 flowchart LR
@@ -398,6 +398,8 @@ flowchart LR
 | [src/viewer/panel](../frontend/src/viewer/panel) | De panelen naast de tekening: onderdelen links, eigenschappen, controles en geschiedenis rechts |
 | [src/viewer/simulation/sweep](../frontend/src/viewer/simulation/sweep) | De sweep: instellingen, traces en kanalen. `curves.ts` maakt van een resultaat wat de grafiek toont. |
 | [src/viewer/simulation/limits](../frontend/src/viewer/simulation/limits) | De limieten: de sectie, het venster en wat er op een kaartje staat. Welke limiet bij welk onderdeel hoort, zegt de backend. |
+| [src/viewer/simulation/ac](../frontend/src/viewer/simulation/ac) | De frequentiekarakteristiek: instellingen, kanalen en curves. |
+| [src/viewer/simulation/channels](../frontend/src/viewer/simulation/channels) | Wat kanalen van elke analyse delen: de kaart, de kleuren, en welke eenheid een as krijgt (`channelChart.ts`). |
 | [src/chart](../frontend/src/chart) | De grafiek voor alle analyses: assen, zoomen, aflezen en cursors. Ze weet niet waar de curves over gaan. |
 | [src/components](../frontend/src/components) | Bouwstenen, met die van shadcn/ui in `ui` |
 
@@ -413,7 +415,7 @@ flowchart LR
 - **Elke keuzelijst is een [`SelectMenu`](../frontend/src/components/SelectMenu.tsx)**, zodat je er altijd in kunt zoeken door te typen. Alleen een menu met acties, zoals Export, is een `DropdownMenu`.
 - **Zet iets anders een instelling**, zoals de sweep, dan komt er een [`Overridden`](../frontend/src/components/Overridden.tsx) omheen. Die legt over het veld waardoor het komt. De eigen waarde blijft staan.
 - **Uitleg bij een instelling** is een `Help` in [`help.tsx`](../frontend/src/viewer/simulation/help.tsx): één of twee zinnen, met eventueel een figuur. `Field` en `PanelSection` zetten er een `i` voor neer.
-- **Een analyse die even duurt** gebruikt [`RunButton`](../frontend/src/viewer/simulation/RunButton.tsx). Die staat naast Save, werkt met Ctrl+Enter en toont de voortgang.
+- **Een analyse die even duurt** gebruikt [`useRun`](../frontend/src/viewer/simulation/useRun.ts) en [`RunButton`](../frontend/src/viewer/simulation/RunButton.tsx). Die staat naast Save, werkt met Ctrl+Enter en toont de voortgang.
 - **Een nieuwe weergave** is een regel in [`views.ts`](../frontend/src/shell/views.ts) en een route in `App.tsx`. Tabs en balk werken dan vanzelf.
 - **Licht en donker** staan samen in elke kleur (`light-dark()` in `index.css` en `inks.ts`). Alleen `data-theme` op de pagina kiest.
 - **Zoomen verandert alleen de `transform`** van de tekening. De lijst zelf wordt dan niet opnieuw getekend.
@@ -436,6 +438,8 @@ flowchart LR
 | Export | PNG, SVG of CSV van wat er te zien is |
 
 - **De browser onthoudt** zoom, assen en cursors per project en analyse (`storageKey`).
+- **Er zijn hoogstens twee y-assen**, en de verdeling gaat vanzelf. De eerste eenheid staat links, de tweede rechts. Een derde wacht, met een melding op de kaart van het kanaal, tot een as vrijkomt. Dat volgt steeds uit wat er nu te zien is; er wordt niets van bewaard.
+- **dB, graden en seconden blijven lineair**, want op een logaritmische as vallen waarden van 0 en lager weg.
 - **Er staat geen legenda**, zodat de grafiek alle ruimte krijgt. De tabel bij de muis zegt welke curve welke is; een geëxporteerd plaatje heeft wel een legenda.
 - **Een plaatje is altijd licht en even groot**, zodat je twee metingen naast elkaar kunt leggen.
 - **Alleen [`CurveCanvas`](../frontend/src/chart/CurveCanvas.tsx) kent uPlot.** Wat eroverheen ligt, zoals cursors en de tabel, is gewone React. Een SVG tekenen we zelf, want uPlot kan alleen pixels.
@@ -452,6 +456,7 @@ flowchart LR
 
 ### Backlog
 
+- **Grafieken onder elkaar**, met een gedeelde frequentie-as. Handig voor gain, fase en groepsvertraging samen, die nu met drie eenheden om twee assen vragen.
 - **Grafieken via MCP.** De AI krijgt van een sweep nu alleen getallen. Met een plaatje kan ze de vorm van een curve ook zien, zoals `screenshot` dat voor het schema doet. De grafiek wordt nu in de viewer getekend, dus de backend moet dat dan ook kunnen.
 - **Subcircuits** (`.SUBCKT`). Nodig voor opamps en complexere modellen. `SpiceModel` leest nu alleen een `.model` met getallen. Ook bij een subcircuit mag geen tekst van buiten rechtstreeks naar ngspice. Een onvoltooide poging uit de oude editor staat in de branch `archive/subcircuit-simulation`.
 - **Zelfopwarming**, als los vraagstuk voor later. Alle onderdelen hebben nu dezelfde temperatuur, dus thermisch weglopen is niet te zien.

@@ -1,3 +1,4 @@
+import { xText } from "@/chart/ticks"
 import type { ChartCurve, ChartX } from "@/chart/types"
 import { Key } from "@/chart/ValueTable"
 import { quantity } from "@/components/quantity"
@@ -38,7 +39,7 @@ export function CursorTable({ x, curves, at: [a, b] }: Props) {
           {[x.values[a], x.values[b], x.values[b] - x.values[a]].map(
             (value, k) => (
               <td key={k} className="pl-3 text-right whitespace-nowrap">
-                {Number(value.toPrecision(6))} {x.unit}
+                {xText(x, Number(value.toPrecision(6)))}
               </td>
             )
           )}

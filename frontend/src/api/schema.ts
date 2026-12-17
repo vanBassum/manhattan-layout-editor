@@ -484,7 +484,7 @@ export interface components {
             quantity: components["schemas"]["AcQuantity"];
         };
         AcCurves: {
-            /** @description In dB. Null when it is no ratio of the same units. */
+            /** @description In dB. Null when it is no ratio of the same units. All curves are null for a trace that failed. */
             gain: null | (null | number)[];
             magnitude: null | (null | number)[];
             /** @description In degrees, like the unwrapped phase. */
@@ -559,7 +559,7 @@ export interface components {
             traces: null | components["schemas"]["SweepAxisValues"];
             /** @description One for every reading or ratio that a channel looks at. */
             responses: components["schemas"]["AcResponseView"][];
-            /** @description The traces without an answer that can be trusted. They are null in every response. */
+            /** @description The traces without an answer that can be trusted. They have no curves in any response. */
             failed: components["schemas"]["FailedTrace"][];
             /** @description What to know about the operating point of a trace: with transistors that are off, the measurement is right and says little. */
             notes: components["schemas"]["TraceNote"][];

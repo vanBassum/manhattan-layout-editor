@@ -30,6 +30,10 @@ import {
   findingsOfPoint,
   findingsOfSweep,
 } from "@/viewer/simulation/limits/limits"
+import { AcChart } from "@/viewer/simulation/ac/AcChart"
+import { AcSections } from "@/viewer/simulation/ac/AcSections"
+import { AcStatus } from "@/viewer/simulation/ac/AcStatus"
+import { useAcState } from "@/viewer/simulation/ac/useAcState"
 import { LimitNotes } from "@/viewer/simulation/limits/LimitNotes"
 import { LimitsSection } from "@/viewer/simulation/limits/LimitsSection"
 import { PartLimitsField } from "@/viewer/simulation/limits/PartLimitsField"
@@ -61,11 +65,10 @@ import { useDesign } from "@/viewer/useDesign"
 import { useProject } from "@/viewer/useProject"
 
 const noCards: OpenCard[] = []
-const analysis: Analysis = "operating-point"
 
 /**
  * A project on its bench: what an analysis gives, in the schematic or as a graph. A single measurement is done by itself,
- * as soon as anything changes; a sweep when somebody asks for it.
+ * as soon as anything changes; a sweep or a frequency response when somebody asks for it.
  */
 export function SimulationPage() {
   const project = useProject()
@@ -75,16 +78,24 @@ export function SimulationPage() {
 
 function Bench({ project }: { project: ReturnType<typeof useProject> }) {
   const { id, history, version, changes, draft } = project
+  const [analysis, chooseAnalysis] = useStored<Analysis>(
+    `analysis.${id}`,
+    "operating-point"
+  )
+  const isAc = analysis === "ac"
+  const ac = useAcState(project, isAc)
   const state = useSweepState(project)
-  const { setup, sweep, isEnabled, standing, run } = state
+  const { setup, sweep, standing, run } = state
+  const isSwept = state.isEnabled && !isAc
   // An old result says nothing about what is set now. Without a sweep there is none to speak of.
-  const result = isEnabled && standing === "current" ? run.result : null
+  const result = isSwept && standing === "current" ? run.result : null
 
   const [chosenView, chooseView] = useStored<ResultView | null>(
-    `view.${id}`,
+    isAc ? `view.ac.${id}` : `view.${id}`,
     null
   )
-  const view: ResultView = isEnabled ? (chosenView ?? "graph") : "schematic"
+  const hasGraph = isSwept || isAc
+  const view: ResultView = hasGraph ? (chosenView ?? "graph") : "schematic"
   const [picked, setPicked] = useState<
     (PickedPoint & { curve: string; inputs: string }) | null
   >(null)
@@ -239,16 +250,20 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
   const bench = setup && {
     bench: setup.bench,
     draft,
-    overrides:
-      isEnabled && sweep
-        ? { targets: sweptBy(sweep), by: "Set by the sweep" }
+    overrides: isAc
+      ? ac.ac && ac.ac.hasTraces !== false
+        ? { targets: sweptBy(ac.ac.traces), by: "Set by the traces" }
+        : undefined
+      : isSwept && sweep
+        ? { targets: sweptBy(sweep.x, sweep.traces), by: "Set by the sweep" }
         : undefined,
   }
+  const shown = isAc ? ac : state
   const viewButtons = (
     <ViewButtons
       view={view}
       noGraph={
-        isEnabled
+        hasGraph
           ? null
           : "An operating point is one point. Switch the sweep on for a graph."
       }
@@ -260,7 +275,10 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
       side="right"
       title="Simulation"
       badge={
-        view === "graph" ? (
+        view === "graph" && isAc ? (
+          ac.run.result &&
+          ac.standing === "current" && <AcStatus result={ac.run.result} />
+        ) : view === "graph" ? (
           result && <SweepStatus result={result} />
         ) : (
           <MeasurementStatus
@@ -280,7 +298,7 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
             value,
             name,
           }))}
-          onChange={() => {}}
+          onChange={(next) => chooseAnalysis(() => next as Analysis)}
         />
       </div>
       {view === "schematic" &&
@@ -288,10 +306,14 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
         measured.measurement.status !== "valid" && (
           <Problems measurement={measured.measurement} onShow={showPart} />
         )}
-      <SweepSection state={state} draft={draft} onToggle={toggleSweep} />
-      {state.pendingChannels && isBlocked(state.pendingChannels) && (
+      {isAc ? (
+        <AcSections state={ac} draft={draft} />
+      ) : (
+        <SweepSection state={state} draft={draft} onToggle={toggleSweep} />
+      )}
+      {shown.pendingChannels && isBlocked(shown.pendingChannels) && (
         <div className="border-b px-3.5 py-2 text-[13px]">
-          <Choice pending={state.pendingChannels} draft={draft} />
+          <Choice pending={shown.pendingChannels} draft={draft} />
         </div>
       )}
       {bench && (
@@ -322,21 +344,30 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
       )}
     </SidePanel>
   )
-  const errors = [state.error?.message, run.error].filter(
+  const errors = [shown.error?.message, shown.run.error].filter(
     (text) => text != null
   )
 
   return (
     <>
-      {isEnabled && (
+      {hasGraph && (
         <RunButton
-          progress={run.progress}
-          canRun={state.start !== null}
-          onRun={() => state.start?.()}
-          onCancel={run.cancel}
+          progress={shown.run.progress}
+          canRun={shown.start !== null}
+          onRun={() => shown.start?.()}
+          onCancel={shown.run.cancel}
         />
       )}
-      {view === "graph" ? (
+      {view === "graph" && isAc ? (
+        <ProjectLayout project={project} right={panel}>
+          <AcChart
+            project={project}
+            state={ac}
+            errors={errors}
+            lead={viewButtons}
+          />
+        </ProjectLayout>
+      ) : view === "graph" ? (
         <ProjectLayout project={project} right={panel}>
           <SweepChart
             project={project}
@@ -377,7 +408,7 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
               {errors.map((message) => (
                 <ErrorBar key={message} message={message} />
               ))}
-              {isEnabled && (
+              {hasGraph && (
                 <p
                   role="status"
                   className="flex min-h-8 items-center gap-2 border-b px-3 text-[13px] text-muted-foreground"
@@ -396,6 +427,8 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
                         <X />
                       </IconButton>
                     </>
+                  ) : isAc ? (
+                    "The operating point that the small signals are around, with what is set on the bench."
                   ) : (
                     "With what is set on the bench, and not by the sweep. Click a curve in the graph to see that point here."
                   )}

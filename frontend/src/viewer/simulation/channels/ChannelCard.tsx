@@ -9,32 +9,41 @@ import { quantity } from "@/components/quantity"
 import { Button } from "@/components/ui/button"
 import { NumberField } from "@/viewer/simulation/NumberField"
 import { SelectMenu } from "@/components/SelectMenu"
-import type { Look } from "@/viewer/simulation/sweep/looks"
-import {
-  isCollector,
-  type SweepChannel,
-  type SweepSetup,
-} from "@/viewer/simulation/sweep/sweep"
+import type { Schemas } from "@/api/client"
+import type { Look } from "@/viewer/simulation/channels/looks"
 
-type Reading = SweepSetup["readings"][number]
+type Reading = Schemas["AvailableReading"]
 
 interface Props {
   name: string
-  channel: SweepChannel
+  unit: string | undefined
   look: Look
-  /** Those it can have. */
-  readings: Reading[]
+  /** What it looks at, to choose: one menu or more, beside each other. */
+  subject: ReactNode
+  /** With more menus than one it needs more room. */
+  isWide?: boolean
+  /** More to set, beside the scale. */
+  settings?: ReactNode
+  /** What is wrong with it. */
+  problem?: string
+  /** Why it is not in the chart now, though nobody hid it. */
+  waiting: string | null
   /** Its largest value, when that is known. */
   size: number | null
-  /** Whether its axis is on the left. */
-  isFirst: boolean
   isOpen: boolean
   isDark: boolean
-  /** With null the channel goes. Null when nothing can be changed. */
-  onChange: ((channel: SweepChannel | null) => void) | null
+  /** Null when nothing can be changed. */
+  onRemove: (() => void) | null
   onLook: (update: Partial<Look>) => void
-  onFirst: () => void
 }
+
+/** Readings as a list to choose from. */
+export const readingOptions = (readings: Reading[]) =>
+  readings.map(({ name, group }) => ({
+    value: name,
+    name,
+    group: groups[group],
+  }))
 
 const groups: Record<Reading["group"], string> = {
   sources: "Sources",
@@ -47,27 +56,31 @@ const groups: Record<Reading["group"], string> = {
   currentSources: "Current sources",
 }
 
+/** One channel: what it looks at, and how that looks. The same for every analysis. */
 export function ChannelCard({
   name,
-  channel,
+  unit,
   look,
-  readings,
+  subject,
+  isWide = false,
+  settings,
+  problem,
+  waiting,
   size,
-  isFirst,
   isOpen,
   isDark,
-  onChange,
+  onRemove,
   onLook,
-  onFirst,
 }: Props) {
-  const { reading, isAbsolute } = channel
-  const unit = readings.find((r) => r.name === reading)?.unit
   const isOwnScale = look.perDivision !== null
   return (
     <div
       role="group"
       aria-label={name}
-      className="w-96 max-w-full rounded-lg border border-t-[3px] p-2 text-[13px]"
+      className={cn(
+        "max-w-full rounded-lg border border-t-[3px] p-2 text-[13px]",
+        isWide ? "w-[32rem]" : "w-96"
+      )}
       style={{ borderTopColor: colorOf(look.hue, isDark) }}
     >
       <div className="flex items-center gap-1">
@@ -78,44 +91,21 @@ export function ChannelCard({
         >
           {look.isHidden ? <EyeOff /> : <Eye />}
         </IconButton>
-        <Button
-          variant="ghost"
-          size="sm"
-          title="Put its axis on the left"
-          aria-pressed={isFirst}
-          className={cn("px-1 font-semibold", isFirst && "text-primary")}
-          onClick={onFirst}
-        >
-          {name}
-        </Button>
-        <div className="min-w-0 flex-1">
-          <SelectMenu
-            label={`Reading of ${name}`}
-            value={reading}
-            options={readings.map(({ name, group }) => ({
-              value: name,
-              name,
-              group: groups[group],
-            }))}
-            onChange={
-              onChange &&
-              ((next) =>
-                onChange({ reading: next, isAbsolute: isCollector(next) }))
-            }
-          />
-        </div>
+        <span className="px-1 text-xs font-semibold">{name}</span>
+        <div className="flex min-w-0 flex-1 items-center gap-1">{subject}</div>
         <IconButton
           label={`Remove ${name}`}
-          disabled={!onChange}
+          disabled={!onRemove}
           className="text-muted-foreground"
-          onClick={() => onChange?.(null)}
+          onClick={() => onRemove?.()}
         >
           <Trash2 />
         </IconButton>
       </div>
-      {unit === undefined && (
-        <p className="px-1 pt-1 text-destructive">
-          {reading} is not in the circuit.
+      {problem && <p className="px-1 pt-1 text-destructive">{problem}</p>}
+      {waiting && (
+        <p role="status" className="px-1 pt-1 text-xs text-warning">
+          {waiting}
         </p>
       )}
       {isOpen && (
@@ -145,17 +135,7 @@ export function ChannelCard({
               onSet={isOwnScale ? (offset) => onLook({ offset }) : null}
             />
           </Labelled>
-          <Button
-            variant="outline"
-            aria-label={`Absolute value of ${name}`}
-            aria-pressed={isAbsolute}
-            title="Without its sign"
-            disabled={!onChange}
-            className={cn("px-2", isAbsolute && "border-primary text-primary")}
-            onClick={() => onChange?.({ ...channel, isAbsolute: !isAbsolute })}
-          >
-            |x|
-          </Button>
+          {settings}
           <HueMenu
             label={`Colour of ${name}`}
             hue={look.hue}

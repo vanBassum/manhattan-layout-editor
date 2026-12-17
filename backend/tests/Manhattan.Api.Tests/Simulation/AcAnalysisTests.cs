@@ -238,8 +238,8 @@ public sealed class AcAnalysisTests(NgspiceFixture ngspice)
         foreach (var (k, value) in new[] { "1uF", "2uF", "3uF" }.Index())
         {
             var alone = await MeasureAsync(Set(Circuits.OutputStage, value));
-            Assert.Equal(alone.Responses.Select(response => response.Traces[0]!.Magnitude), together.Responses.Select(response => response.Traces[k]!.Magnitude));
-            Assert.Equal(alone.Responses[0].Traces[0]!.GroupDelay, together.Responses[0].Traces[k]!.GroupDelay);
+            Assert.Equal(alone.Responses.Select(response => response.Traces[0].Magnitude), together.Responses.Select(response => response.Traces[k].Magnitude));
+            Assert.Equal(alone.Responses[0].Traces[0].GroupDelay, together.Responses[0].Traces[k].GroupDelay);
         }
     }
 
@@ -252,8 +252,8 @@ public sealed class AcAnalysisTests(NgspiceFixture ngspice)
         var result = await MeasureAsync(design);
 
         Assert.Contains("gave no number", Assert.Single(result.Failed, failed => failed.Trace == 1).Reason, StringComparison.Ordinal);
-        Assert.NotNull(result.Responses[0].Traces[0]);
-        Assert.Null(result.Responses[0].Traces[1]);
+        Assert.NotNull(result.Responses[0].Traces[0].Magnitude);
+        Assert.Null(result.Responses[0].Traces[1].Magnitude);
     }
 
     [Fact]
@@ -269,13 +269,13 @@ public sealed class AcAnalysisTests(NgspiceFixture ngspice)
     {
         var design = LowPass.SetAc(new(new(10, 1e6, 100), In));
 
-        var curves = (await MeasureAsync(design, new() { Hertz = 10 })).Responses[0].Traces[0]!;
+        var curves = (await MeasureAsync(design, new() { Hertz = 10 })).Responses[0].Traces[0];
 
         Assert.Equal(LowPassHertz, Assert.Single(curves.Cutoff!.Points), LowPassHertz * 2e-4);
         Assert.Equal(["No −3 dB point below 10 Hz: at 10 Hz the gain is only 0 dB lower."], curves.Cutoff.Notes);
         Assert.Empty(curves.Warnings);
-        Assert.Null((await MeasureAsync(design)).Responses[0].Traces[0]!.Cutoff);
-        Assert.Contains("1 Hz was not measured", (await MeasureAsync(design, new() { Hertz = 1 })).Responses[0].Traces[0]!.Warnings[0], StringComparison.Ordinal);
+        Assert.Null((await MeasureAsync(design)).Responses[0].Traces[0].Cutoff);
+        Assert.Contains("1 Hz was not measured", (await MeasureAsync(design, new() { Hertz = 1 })).Responses[0].Traces[0].Warnings[0], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -310,7 +310,7 @@ public sealed class AcAnalysisTests(NgspiceFixture ngspice)
         var result = await MeasureAsync(LowPass.SetAc(new(new(10, 1e6, 10), In)), simulator: simulator);
 
         Assert.Contains(problem, Assert.Single(result.Failed).Reason, StringComparison.Ordinal);
-        Assert.Null(result.Responses[0].Traces[0]);
+        Assert.Null(result.Responses[0].Traces[0].Magnitude);
 
         // Only at one frequency.
         static AcWaves With(AcWaves waves, string net, double factor) => waves with

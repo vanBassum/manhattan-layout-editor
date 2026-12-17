@@ -30,9 +30,7 @@ public sealed record PreparedAc
         setup.Check(design);
         if (setup.Excitation is not { } excitation)
         {
-            var choices = Excitation.ChoicesIn(design).Select(choice => choice.Subject).ToList();
-            throw new DomainException("Choose where the signal comes in. "
-                + (choices.Count > 0 ? $"There are {string.Join(", ", choices)}." : "Put a source on the input first, such as 0 V."));
+            throw new DomainException(WithoutExcitation(design));
         }
 
         // The values of a parameter do not change what is missing: where they could, they are refused before.
@@ -44,7 +42,7 @@ public sealed record PreparedAc
 
         var readings = AcReadings.AvailableIn(first);
         var channels = AcSuggestion.ChannelsOf(design, setup, readings);
-        return (AvailableReading.NameProblemIn(readings) ?? ProblemIn(channels, readings)) is { } problem
+        return ProblemIn(channels, readings) is { } problem
             ? throw new DomainException(problem)
             : new(version, design, setup, excitation, channels, InputsOf(first, setup));
     }
@@ -57,8 +55,21 @@ public sealed record PreparedAc
             $"{setup.ActiveTraces}",
         ]);
 
-    private static string? ProblemIn(IReadOnlyList<AcChannel> channels, IReadOnlyList<AvailableReading> readings)
+    internal static string WithoutExcitation(Design design)
     {
+        var choices = Excitation.ChoicesIn(design).Select(choice => choice.Subject).ToList();
+        return "Choose where the signal comes in. "
+            + (choices.Count > 0 ? $"There are {string.Join(", ", choices)}." : "Put a source on the input first, such as 0 V.");
+    }
+
+    /// <summary>Why these cannot be looked at. Null when they can.</summary>
+    internal static string? ProblemIn(IReadOnlyList<AcChannel> channels, IReadOnlyList<AvailableReading> readings)
+    {
+        if (AvailableReading.NameProblemIn(readings) is { } twice)
+        {
+            return twice;
+        }
+
         var units = readings.ToDictionary(reading => reading.Name, reading => reading.Unit);
         if (channels.SelectMany(channel => new[] { channel.Reading, channel.Reference }).OfType<string>()
             .FirstOrDefault(name => !units.ContainsKey(name)) is { } unknown)

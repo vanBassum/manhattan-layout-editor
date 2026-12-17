@@ -1,6 +1,11 @@
 import { expect, test } from "vitest"
 
-import { parseNumber, parseQuantity, quantity } from "@/components/quantity"
+import {
+  exactQuantity,
+  parseNumber,
+  parseQuantity,
+  quantity,
+} from "@/components/quantity"
 
 test.each([
   [0.0004383359, "A", "438.3 µA"],
@@ -30,4 +35,19 @@ test("a value is read with a prefix and a unit, or without", () => {
       parseQuantity(text, "A")
     )
   ).toEqual([0.06, 0.06, 0.06, -2.2e-6, 5e-6, 1, null, null])
+})
+
+test("a frequency gets the prefix that fits, and a level, an angle or a ratio none", () => {
+  expect(quantity(1258.925411794167, "Hz")).toBe("1.259 kHz")
+  expect(quantity(2.4e9, "Hz")).toBe("2.4 GHz")
+  expect(quantity(-0.6, "dB")).toBe("-0.6 dB")
+  expect(quantity(0.02, "%")).toBe("0.02 %")
+  expect(quantity(0.5, "")).toBe("0.5")
+})
+
+test("a value to change keeps all of its digits", () => {
+  expect(
+    [1, 1e8, 12345.678, 0.05, 0].map((value) => exactQuantity(value, "Hz"))
+  ).toEqual(["1 Hz", "100 MHz", "12.345678 kHz", "50 mHz", "0 Hz"])
+  expect(parseQuantity(exactQuantity(12345.678, "Hz"), "Hz")).toBe(12345.678)
 })
