@@ -7,6 +7,7 @@ using Manhattan.Domain.Boards;
 using Manhattan.Domain.Designs;
 using Manhattan.Domain.Geometry;
 using Manhattan.Domain.Library;
+using Manhattan.Domain.Limits;
 using Manhattan.Domain.Schematics;
 using Manhattan.Domain.Simulation;
 
@@ -18,6 +19,7 @@ namespace Manhattan.Infrastructure.Projects;
 /// </summary>
 /// <param name="Bench">Null in format 1, which also does not say what a component does. Format 2 has no sweep in it, and
 /// format 3 has the channels in the sweep.</param>
+/// <param name="Limits">Null before format 5.</param>
 internal sealed record StoredDesign(
     int Format,
     ImmutableArray<ComponentDefinition> Library,
@@ -26,9 +28,13 @@ internal sealed record StoredDesign(
     ImmutableArray<StoredLabel> Labels,
     double Isolation,
     ImmutableArray<StoredIsland> Islands,
-    StoredBench? Bench = null)
+    StoredBench? Bench = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<StoredLimitSet>? Limits = null)
 {
     private const int CurrentFormat = 4;
+
+    /// <summary>It has limits for the parts. A version after this one writes it.</summary>
+    private const int NextFormat = 5;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -49,7 +55,7 @@ internal sealed record StoredDesign(
     public static Design Read(string json)
     {
         var stored = JsonSerializer.Deserialize<StoredDesign>(json, Json)!;
-        return stored.Format is 1 or 2 or 3 or CurrentFormat
+        return stored.Format is 1 or 2 or 3 or CurrentFormat or NextFormat
             ? stored.ToDesign()
             : throw new NotSupportedException($"This design was stored in format {stored.Format}, which this version cannot read.");
     }
@@ -80,7 +86,8 @@ internal sealed record StoredDesign(
                 [.. Labels.Select(label => new NetLabel(label.Position, label.Name, label.Style, (Turn)label.Rotation))]),
             Board.Restore(
                 Isolation, new(connections), Islands.Select(island => new Island(island.Net, island.Rects, island.Plane))),
-            Bench?.ToBench() ?? Domain.Simulation.Bench.Empty);
+            Bench?.ToBench() ?? Domain.Simulation.Bench.Empty,
+            Limits?.Select(set => set.ToSet()) ?? []);
     }
 
     /// <summary>What a component does, when it still is the one from the built-in library.</summary>
@@ -137,7 +144,8 @@ internal sealed record StoredPart(
     bool Mirrored,
     Point? TextOffset,
     ImmutableArray<string> NoConnects,
-    StoredMounting? Board)
+    StoredMounting? Board,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Limits = null)
 {
     public static StoredPart From(Part part) => new(
         part.Reference,
@@ -163,7 +171,8 @@ internal sealed record StoredPart(
             {
                 BentLeads = Board.BentLeads.ToImmutableSortedDictionary(NaturalOrder.Comparer),
             },
-        NoConnects);
+        NoConnects,
+        Limits);
 }
 
 /// <param name="BentLeads">By pin number, in the footprint's own coordinates.</param>
@@ -231,4 +240,24 @@ internal sealed record StoredModel(
     public static StoredModel From(SpiceModel model) => new(model.Name, model.Kind, model.Parameters, model.Unused, model.Origin);
 
     public SpiceModel ToModel() => new(Name, Kind, Parameters, Unused, Origin);
+}
+
+/// <param name="Value">The value of the parts that it is for by itself.</param>
+internal sealed record StoredLimitSet(
+    string Name, string? Value, string? Manufacturer, ImmutableArray<string> Packages, StoredLimitSource Source, ImmutableArray<StoredLimit> Limits)
+{
+    public static StoredLimitSet From(LimitSet set) => new(
+        set.Name, set.Value, set.Manufacturer, set.Packages, new(set.Source.Title, set.Source.Url), [.. set.Limits.Select(StoredLimit.From)]);
+
+    public LimitSet ToSet() => new(
+        Name, Value, Manufacturer, Packages, new(Source.Title, Source.Url), Limits.Select(limit => limit.ToLimit()));
+}
+
+internal sealed record StoredLimitSource(string Title, string? Url);
+
+internal sealed record StoredLimit(LimitKind Kind, double Max, PowerCondition? At, string? Condition, int? Page)
+{
+    public static StoredLimit From(Limit limit) => new(limit.Kind, limit.Max, limit.At, limit.Condition, limit.Page);
+
+    public Limit ToLimit() => new(Kind, Max, At, Condition, Page);
 }

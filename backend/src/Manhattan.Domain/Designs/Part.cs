@@ -25,6 +25,9 @@ public sealed partial record Part
     /// <summary>The numbers of the pins that are left unconnected on purpose.</summary>
     public ImmutableSortedSet<string> NoConnects { get; internal init; } = ImmutableSortedSet.Create<string>(NaturalOrder.Comparer);
 
+    /// <summary>The name of the limits that somebody chose for it. Null leaves it to its value and package.</summary>
+    public string? ChosenLimits { get; internal init; }
+
     internal Part(string reference, ComponentDefinition definition, SymbolPlacement symbolPlacement)
     {
         if (!ReferencePattern().IsMatch(reference))
@@ -43,9 +46,10 @@ public sealed partial record Part
         string value,
         SymbolPlacement symbolPlacement,
         BoardPlacement? boardPlacement,
-        IEnumerable<string> noConnects)
+        IEnumerable<string> noConnects,
+        string? chosenLimits)
     {
-        var part = new Part(reference, definition, symbolPlacement) { Value = value, BoardPlacement = boardPlacement };
+        var part = new Part(reference, definition, symbolPlacement) { Value = value, BoardPlacement = boardPlacement, ChosenLimits = chosenLimits };
         part = part with { NoConnects = part.NoConnects.Union(noConnects) };
         foreach (var pin in part.NoConnects.Concat(boardPlacement?.BentLeads.Keys ?? []))
         {
@@ -71,6 +75,7 @@ public sealed partial record Part
         Value = Value,
         BoardPlacement = BoardPlacement,
         NoConnects = NoConnects,
+        ChosenLimits = ChosenLimits,
     };
 
     /// <summary>

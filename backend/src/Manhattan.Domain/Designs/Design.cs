@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Manhattan.Domain.Boards;
 using Manhattan.Domain.Library;
+using Manhattan.Domain.Limits;
 using Manhattan.Domain.Schematics;
 using Manhattan.Domain.Simulation;
 
@@ -31,15 +32,24 @@ public sealed partial record Design
 
     public Bench Bench { get; private init; } = Bench.Empty;
 
+    /// <summary>What kinds of parts can take, by name, whatever its case.</summary>
+    public ImmutableSortedDictionary<string, LimitSet> LimitSets { get; private init; } =
+        ImmutableSortedDictionary.Create<string, LimitSet>(StringComparer.OrdinalIgnoreCase);
+
     private Design()
     {
     }
 
     /// <summary>Puts a saved design together again. Refused when its pieces do not belong together.</summary>
     public static Design Restore(
-        IEnumerable<ComponentDefinition> library, IEnumerable<Part> parts, Wiring wiring, Board board, Bench bench)
+        IEnumerable<ComponentDefinition> library,
+        IEnumerable<Part> parts,
+        Wiring wiring,
+        Board board,
+        Bench bench,
+        IEnumerable<LimitSet> limitSets)
     {
-        var design = Empty with { Wiring = wiring, Board = board, Bench = bench };
+        var design = limitSets.Aggregate(Empty, (design, set) => design.SetLimits(set.Name, set)) with { Wiring = wiring, Board = board, Bench = bench };
         foreach (var definition in library)
         {
             design = design with { Library = design.Library.Add(definition.Id, definition) };

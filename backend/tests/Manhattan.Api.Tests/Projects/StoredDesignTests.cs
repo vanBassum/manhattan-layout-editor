@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Manhattan.Domain.Designs;
 using Manhattan.Domain.Library;
+using Manhattan.Domain.Limits;
 using Manhattan.Infrastructure.Projects;
 
 namespace Manhattan.Api.Tests.Projects;
@@ -69,6 +70,17 @@ public sealed class StoredDesignTests
         var third = StoredDesign.Write(StoredDesign.Read(await ReadFileAsync(3)));
 
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(await ReadFileAsync(4)), JsonNode.Parse(third)), third);
+    }
+
+    [Fact]
+    public async Task The_fifth_format_has_limits_and_which_parts_they_were_chosen_for()
+    {
+        var design = StoredDesign.Read(await ReadFileAsync(5));
+
+        Assert.Equal(["BC546B", "Can"], design.LimitSets.Keys);
+        Assert.Equal("Can", design.Parts["X1"].ChosenLimits);
+        var power = design.LimitSets["BC546B"].Limits[1];
+        Assert.Equal((0.625, new PowerCondition(25, ThermalReference.Ambient, 150)), (power.Max, power.At));
     }
 
     private static Task<string> ReadFileAsync(int format) => File.ReadAllTextAsync(

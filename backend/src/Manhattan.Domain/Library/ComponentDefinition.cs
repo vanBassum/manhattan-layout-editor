@@ -89,6 +89,9 @@ public sealed partial class ComponentDefinition
         (Id, Name, Pins, Symbol, Footprints, Behavior) = (id, name.Trim(), pins, symbol, footprints, behavior);
     }
 
+    /// <summary>Whether it matters which way around a voltage is on it, as it has a plus and a minus.</summary>
+    internal bool IsPolarized => Pins.Any(pin => pin.Name == "+") && Pins.Any(pin => pin.Name == "-");
+
     public bool HasPin(string number) => Pins.Any(pin => pin.Number == number);
 
     public Footprint Footprint(string name) =>
