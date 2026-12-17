@@ -16,7 +16,9 @@ public sealed record BenchView(
     [property: Description("What has to be known or done before anything can be measured.")] IReadOnlyList<CircuitGap> Missing,
     [property: Description("The nets that have no source and can get one.")] IReadOnlyList<string> FreeNets,
     [property: Description("How the parameters change in a sweep. Null when nobody set it; then measure_sweep makes a choice.")] SweepData? Sweep,
-    [property: Description("What to look at in a graph. Null when nobody chose.")] IReadOnlyList<ChannelData>? Channels)
+    [property: Description("What to look at in a graph. Null when nobody chose.")] IReadOnlyList<ChannelData>? Channels,
+    [property: Description("How the answer to small signals is measured. Null when nobody set it.")] AcData? Ac,
+    [property: Description("What to look at over the frequency. Null when nobody chose.")] IReadOnlyList<AcChannelData>? AcChannels)
 {
     internal static BenchView Of(int version, Design design)
     {
@@ -48,7 +50,9 @@ public sealed record BenchView(
                     .Order(Domain.NaturalOrder.Comparer),
             ],
             bench.Sweep is { } sweep ? SweepData.Of(sweep) : null,
-            bench.Channels is { } channels ? [.. channels.Select(ChannelData.Of)] : null);
+            bench.Channels is { } channels ? [.. channels.Select(ChannelData.Of)] : null,
+            bench.Ac is { } ac ? AcData.Of(ac) : null,
+            bench.AcChannels is { } acChannels ? [.. acChannels.Select(AcChannelData.Of)] : null);
     }
 
     private static IEnumerable<string> UsersOf(string value, Design design) => design.Parts.Values

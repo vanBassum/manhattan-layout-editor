@@ -173,7 +173,7 @@ flowchart LR
 | Oude versie terugzetten | Nieuwe versie met die inhoud, dus ook weer ongedaan te maken |
 | Project verwijderen | Het gaat in de prullenbak, met alle versies |
 
-In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 6 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
+In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 7 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
 
 ## De MCP-server
 
@@ -184,7 +184,7 @@ Staat op `/api/mcp`. De tools staan in [Mcp](../backend/src/Manhattan.Api/Mcp) e
 | Projecten | `list_projects`, `create_project`, `duplicate_project`, `rename_project`, `delete_project`, `undelete_project` |
 | Lezen | `get_schematic`, `get_board`, `get_bench`, `get_limits`, `screenshot`, `list_components`, `get_component` |
 | Wijzigen | `edit_design`, met alle soorten bewerkingen |
-| Meten | `measure_operating_point`, `measure_sweep` |
+| Meten | `measure_operating_point`, `measure_sweep`, `measure_frequency_response` |
 | Geschiedenis | `undo`, `redo`, `list_versions`, `restore_version` |
 
 - **Een project** is zijn naam of zijn id. Een naam die twee keer voorkomt, geeft een fout met de id's.
@@ -265,6 +265,26 @@ flowchart LR
 - **`inputs` is een code van alles waar het resultaat van afhangt.** Verschilt die van de huidige opstelling, dan is het resultaat oud: vervaagd en niet af te lezen. Zolang de backend nog niet gezegd heeft of het klopt, is het ook niet af te lezen.
 - **Elke meetwaarde heeft één naam per resultaat.** Heten een net met een bron en een onderdeel hetzelfde, dan zijn er twee stromen `I(V1)`, en wordt de sweep vooraf geweigerd.
 - **Een nieuw soort element** moet in `Netlist` en `PinCurrents` staan. Ontbreekt het daar, dan is dat een fout, want stil weglaten zou een geldige meting van een andere schakeling geven.
+
+### Kleine signalen (AC)
+
+Hoe een schakeling kleine signalen doorgeeft, per frequentie en rond het werkpunt. Het waarom staat in [het voorstel](voorstel-ac-analyse.md). De backend meet dit; de viewer toont het nog niet.
+
+```mermaid
+flowchart LR
+  setup["AcSetup<br/>frequenties, bron, traces"] --> engine["NgspiceEngine<br/>AcNetlist"]
+  engine --> measurement["AcMeasurement<br/>vier controles per trace"]
+  measurement --> response["AcResponse<br/>dB, fase, vertraging"]
+  response --> result["AcResult"]
+```
+
+- **[`AcMeasurement`](../backend/src/Manhattan.Application/Simulation/AcMeasurement.cs) beslist of een trace geldig is**, nooit ngspice. Het werkpunt klopt, alle frequenties zijn er, elk getal is eindig, de bronnen hebben hun eigen signaal, en de stromen kloppen op elke frequentie. Anders vervalt de hele trace, met de reden.
+- **Stroom door een transistor of diode loopt via een meter van 0 V.** ngspice geeft voor `@q[ic]` bij AC namelijk de gelijkstroom.
+- **De excitatiebron wordt nooit geraden.** Zonder keuze wordt meten geweigerd.
+- **Elke trace wordt twee keer gemeten**: op de frequenties en vlak ernaast. Uit het faseverschil volgt de groepsvertraging.
+- **Complexe getallen blijven in de backend.** Een resultaat bevat per kanaal alle vijf de grootheden, dus een andere kiezen vraagt geen nieuwe meting.
+- **Een amplitude telt nooit als belasting.** `LimitChecker` krijgt ze niet.
+- **[`TimeBudget`](../backend/src/Manhattan.Application/Simulation/TimeBudget.cs) en [`CircuitInputs`](../backend/src/Manhattan.Application/Simulation/CircuitInputs.cs)** deelt deze meting met de sweep.
 
 ### Component limits
 

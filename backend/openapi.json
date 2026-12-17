@@ -1490,10 +1490,637 @@
           }
         }
       }
+    },
+    "/api/projects/{id}/measurements/ac/setup": {
+      "post": {
+        "tags": [
+          "Simulation"
+        ],
+        "summary": "Everything to set the measurement of small signals with, and what would be measured.",
+        "operationId": "GetAcSetup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcSetupView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/measurements/ac": {
+      "post": {
+        "tags": [
+          "Simulation"
+        ],
+        "summary": "Measures how the design answers small signals. Says how far it is, and gives the result with the last event. Leaving stops it.",
+        "operationId": "MeasureAc",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SseItemOfAcProgress"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AcBalance": {
+        "required": [
+          "net",
+          "hertz",
+          "rest",
+          "allowed"
+        ],
+        "type": "object",
+        "properties": {
+          "net": {
+            "type": "string"
+          },
+          "hertz": {
+            "type": "number",
+            "format": "double"
+          },
+          "rest": {
+            "type": "number",
+            "format": "double"
+          },
+          "allowed": {
+            "type": "number",
+            "format": "double"
+          },
+          "isRight": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AcChannelData": {
+        "required": [
+          "reading",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "reading": {
+            "type": "string",
+            "description": "The name of a reading: a net such as VOUT for its voltage, V(R1), I(R1), Ic(Q2), Ib(Q2), Vce(Q2) or Vbe(Q2)."
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The reading it is divided by, such as VIN. Null to look at it by itself. A voltage divided by a current is an impedance in Ω."
+          },
+          "quantity": {
+            "description": "gain: in dB, only with a reference of the same unit. magnitude: the ratio itself. phase: from -180 to 180°. unwrappedPhase: without jumps. groupDelay: in s.",
+            "$ref": "#/components/schemas/AcQuantity"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AcCurves": {
+        "required": [
+          "gain",
+          "magnitude",
+          "phase",
+          "unwrappedPhase",
+          "groupDelay",
+          "cutoff",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "gain": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": [
+                "null",
+                "number"
+              ],
+              "format": "double"
+            },
+            "description": "In dB. Null when it is no ratio of the same units."
+          },
+          "magnitude": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": [
+                "null",
+                "number"
+              ],
+              "format": "double"
+            }
+          },
+          "phase": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": [
+                "null",
+                "number"
+              ],
+              "format": "double"
+            },
+            "description": "In degrees, like the unwrapped phase."
+          },
+          "unwrappedPhase": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": [
+                "null",
+                "number"
+              ],
+              "format": "double"
+            }
+          },
+          "groupDelay": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": [
+                "null",
+                "number"
+              ],
+              "format": "double"
+            },
+            "description": "In s."
+          },
+          "cutoff": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Where the gain is 3 dB less than at the reference that was asked for. Null when none was.",
+                "$ref": "#/components/schemas/Cutoff"
+              }
+            ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What can be wrong with the curves, such as too few points."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AcData": {
+        "required": [
+          "from",
+          "to",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "number",
+            "description": "The lowest frequency in Hz, above 0.",
+            "format": "double"
+          },
+          "to": {
+            "type": "number",
+            "description": "The highest frequency in Hz.",
+            "format": "double"
+          },
+          "points": {
+            "type": "integer",
+            "description": "Points per decade, or in all when it is not logarithmic. At most 2000 frequencies. 100 per decade is fine for most; a sharp resonance needs more.",
+            "format": "int32"
+          },
+          "isLogarithmic": {
+            "type": "boolean",
+            "description": "Whether every decade gets the same number of points."
+          },
+          "excitation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Where the signal comes in. Null as long as nobody chose; nothing can be measured then.",
+                "$ref": "#/components/schemas/ExcitationData"
+              }
+            ]
+          },
+          "traces": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "A parameter: everything is measured for each of its values. Null for none.",
+                "$ref": "#/components/schemas/SweepAxisData"
+              }
+            ]
+          },
+          "hasTraces": {
+            "type": "boolean",
+            "description": "Whether the traces are measured. When it is off they only remember how they were set."
+          }
+        },
+        "additionalProperties": false,
+        "description": "How the answer of a circuit to small signals is measured, over a range of frequencies. It never changes the design."
+      },
+      "AcMethod": {
+        "required": [
+          "simulator",
+          "tolerances",
+          "atRest",
+          "balance"
+        ],
+        "type": "object",
+        "properties": {
+          "simulator": {
+            "type": "string"
+          },
+          "tolerances": {
+            "$ref": "#/components/schemas/Tolerances"
+          },
+          "atRest": {
+            "$ref": "#/components/schemas/CurrentBalance"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/AcBalance"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AcProgress": {
+        "required": [
+          "done",
+          "total",
+          "result"
+        ],
+        "type": "object",
+        "properties": {
+          "done": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "result": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AcResult"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AcQuantity": {
+        "enum": [
+          "gain",
+          "magnitude",
+          "phase",
+          "unwrappedPhase",
+          "groupDelay"
+        ]
+      },
+      "AcRequest": {
+        "required": [
+          "version",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftChange"
+            }
+          },
+          "cutoff": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CutoffReference"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AcResponseView": {
+        "required": [
+          "reading",
+          "reference",
+          "unit",
+          "traces"
+        ],
+        "type": "object",
+        "properties": {
+          "reading": {
+            "type": "string"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "description": "Of the magnitude. Empty for a ratio of the same units."
+          },
+          "traces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AcCurves"
+            },
+            "description": "One for every trace, in order."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AcResult": {
+        "required": [
+          "version",
+          "ac",
+          "inputs",
+          "frequencies",
+          "traces",
+          "responses",
+          "failed",
+          "notes",
+          "method"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ac": {
+            "$ref": "#/components/schemas/AcData"
+          },
+          "inputs": {
+            "type": "string"
+          },
+          "frequencies": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "In Hz. Every curve has a value for each."
+          },
+          "traces": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The parameter of the traces. Null when there is only one.",
+                "$ref": "#/components/schemas/SweepAxisValues"
+              }
+            ]
+          },
+          "responses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AcResponseView"
+            },
+            "description": "One for every reading or ratio that a channel looks at."
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FailedTrace"
+            },
+            "description": "The traces without an answer that can be trusted. They are null in every response."
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TraceNote"
+            },
+            "description": "What to know about the operating point of a trace: with transistors that are off, the measurement is right and says little."
+          },
+          "method": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "With the balance where the currents add up the least well. Null when nothing was measured.",
+                "$ref": "#/components/schemas/AcMethod"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AcSetupView": {
+        "required": [
+          "bench",
+          "limits",
+          "ac",
+          "problem",
+          "missing",
+          "inputs",
+          "frequencies",
+          "traces",
+          "options",
+          "excitations",
+          "readings",
+          "channels"
+        ],
+        "type": "object",
+        "properties": {
+          "bench": {
+            "$ref": "#/components/schemas/BenchView"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/LimitsView"
+          },
+          "ac": {
+            "$ref": "#/components/schemas/AcData"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CircuitGap"
+            }
+          },
+          "inputs": {
+            "type": "string"
+          },
+          "frequencies": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "traces": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SweepAxisValues"
+              }
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SweepOption"
+            }
+          },
+          "excitations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExcitationOption"
+            }
+          },
+          "readings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvailableReading"
+            }
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AcChannelData"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "AiClientAllowed": {
         "required": [
           "continueAt"
@@ -1720,7 +2347,9 @@
           "missing",
           "freeNets",
           "sweep",
-          "channels"
+          "channels",
+          "ac",
+          "acChannels"
         ],
         "type": "object",
         "properties": {
@@ -1786,6 +2415,27 @@
               "$ref": "#/components/schemas/ChannelData"
             },
             "description": "What to look at in a graph. Null when nobody chose."
+          },
+          "ac": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "How the answer to small signals is measured. Null when nobody set it.",
+                "$ref": "#/components/schemas/AcData"
+              }
+            ]
+          },
+          "acChannels": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AcChannelData"
+            },
+            "description": "What to look at over the frequency. Null when nobody chose."
           }
         },
         "additionalProperties": false
@@ -2059,6 +2709,12 @@
             "$ref": "#/components/schemas/CircuitEditSetChannels"
           },
           {
+            "$ref": "#/components/schemas/CircuitEditSetAc"
+          },
+          {
+            "$ref": "#/components/schemas/CircuitEditSetAcChannels"
+          },
+          {
             "$ref": "#/components/schemas/CircuitEditSetLimits"
           },
           {
@@ -2075,10 +2731,65 @@
             "set_model": "#/components/schemas/CircuitEditSetModel",
             "set_sweep": "#/components/schemas/CircuitEditSetSweep",
             "set_channels": "#/components/schemas/CircuitEditSetChannels",
+            "set_ac": "#/components/schemas/CircuitEditSetAc",
+            "set_ac_channels": "#/components/schemas/CircuitEditSetAcChannels",
             "set_limits": "#/components/schemas/CircuitEditSetLimits",
             "use_limits": "#/components/schemas/CircuitEditUseLimits"
           }
         }
+      },
+      "CircuitEditSetAc": {
+        "required": [
+          "ac",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_ac"
+            ],
+            "type": "string"
+          },
+          "ac": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "All of it: what is left out is gone. Null takes it away.",
+                "$ref": "#/components/schemas/AcData"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says how the answer to small signals is measured, for measure_frequency_response and the viewer: the frequencies, where the signal comes in, and a parameter for traces. It changes nothing about the circuit. What to look at is set with set_ac_channels."
+      },
+      "CircuitEditSetAcChannels": {
+        "required": [
+          "channels",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_ac_channels"
+            ],
+            "type": "string"
+          },
+          "channels": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AcChannelData"
+            },
+            "description": "All of them, in order. Null leaves the choice to the viewer."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says what to look at over the frequency: at most 8 readings or ratios. It changes nothing about the circuit."
       },
       "CircuitEditSetChannels": {
         "required": [
@@ -2501,6 +3212,58 @@
         },
         "additionalProperties": false
       },
+      "Cutoff": {
+        "required": [
+          "gain",
+          "hertz",
+          "level",
+          "points",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "gain": {
+            "type": "number",
+            "format": "double"
+          },
+          "hertz": {
+            "type": "number",
+            "format": "double"
+          },
+          "level": {
+            "type": "number",
+            "format": "double"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "CutoffReference": {
+        "type": "object",
+        "properties": {
+          "hertz": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The frequency in Hz at which the gain is the reference. Null: the highest gain.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
       "DesignEdit": {
         "required": [
           "type"
@@ -2598,6 +3361,12 @@
             "$ref": "#/components/schemas/DesignEditSetChannels"
           },
           {
+            "$ref": "#/components/schemas/DesignEditSetAc"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditSetAcChannels"
+          },
+          {
             "$ref": "#/components/schemas/DesignEditSetLimits"
           },
           {
@@ -2637,6 +3406,8 @@
             "set_model": "#/components/schemas/DesignEditSetModel",
             "set_sweep": "#/components/schemas/DesignEditSetSweep",
             "set_channels": "#/components/schemas/DesignEditSetChannels",
+            "set_ac": "#/components/schemas/DesignEditSetAc",
+            "set_ac_channels": "#/components/schemas/DesignEditSetAcChannels",
             "set_limits": "#/components/schemas/DesignEditSetLimits",
             "use_limits": "#/components/schemas/DesignEditUseLimits"
           }
@@ -3047,6 +3818,59 @@
         },
         "additionalProperties": false,
         "description": "Gives a part another reference. Everything else about it stays."
+      },
+      "DesignEditSetAc": {
+        "required": [
+          "ac",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_ac"
+            ],
+            "type": "string"
+          },
+          "ac": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "All of it: what is left out is gone. Null takes it away.",
+                "$ref": "#/components/schemas/AcData"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says how the answer to small signals is measured, for measure_frequency_response and the viewer: the frequencies, where the signal comes in, and a parameter for traces. It changes nothing about the circuit. What to look at is set with set_ac_channels."
+      },
+      "DesignEditSetAcChannels": {
+        "required": [
+          "channels",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_ac_channels"
+            ],
+            "type": "string"
+          },
+          "channels": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AcChannelData"
+            },
+            "description": "All of them, in order. Null leaves the choice to the viewer."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says what to look at over the frequency: at most 8 readings or ratios. It changes nothing about the circuit."
       },
       "DesignEditSetChannels": {
         "required": [
@@ -4117,6 +4941,57 @@
         },
         "additionalProperties": false
       },
+      "ExcitationData": {
+        "required": [
+          "kind",
+          "subject"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "voltage: the source on a net. current: a current source in the schematic.",
+            "$ref": "#/components/schemas/ExcitationKind"
+          },
+          "subject": {
+            "type": "string",
+            "description": "The net or the part, such as \"VIN\"."
+          },
+          "amplitude": {
+            "type": "number",
+            "description": "In V or A. It does not change a ratio, and nothing clips however large it is: the measurement is linear.",
+            "format": "double"
+          },
+          "phase": {
+            "type": "number",
+            "description": "In degrees. It does not change a ratio.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false,
+        "description": "The small signal, on top of the direct voltage or current of one source. All other sources have none."
+      },
+      "ExcitationKind": {
+        "enum": [
+          "voltage",
+          "current"
+        ]
+      },
+      "ExcitationOption": {
+        "required": [
+          "kind",
+          "subject"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ExcitationKind"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "FailedPoint": {
         "required": [
           "point",
@@ -4125,6 +5000,23 @@
         "type": "object",
         "properties": {
           "point": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "FailedTrace": {
+        "required": [
+          "trace",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "trace": {
             "type": "integer",
             "format": "int32"
           },
@@ -5724,6 +6616,34 @@
         },
         "additionalProperties": false
       },
+      "SseItemOfAcProgress": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AcProgress"
+          },
+          "eventType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "eventId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reconnectionInterval": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "SseItemOfProjectChanged": {
         "type": "object",
         "properties": {
@@ -6308,6 +7228,23 @@
           "amps": {
             "type": "number",
             "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TraceNote": {
+        "required": [
+          "trace",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "trace": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "text": {
+            "type": "string"
           }
         },
         "additionalProperties": false

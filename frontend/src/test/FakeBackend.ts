@@ -11,6 +11,8 @@ interface Bench {
   temperature: number
   sweep: Schemas["SweepData"] | null
   channels: Schemas["ChannelData"][] | null
+  ac: Schemas["AcData"] | null
+  acChannels: Schemas["AcChannelData"][] | null
   limitSets: Record<string, Schemas["LimitSetData"]>
   /** By part. */
   chosenLimits: Record<string, string | null>
@@ -73,6 +75,8 @@ export class FakeBackend {
         temperature: 25,
         sweep: null,
         channels: null,
+        ac: null,
+        acChannels: null,
         limitSets: {},
         chosenLimits: {},
       },
@@ -457,6 +461,10 @@ function edited(circuit: Circuit, edit: Schemas["CircuitEdit"]): Circuit {
       return { values, bench: { ...bench, sweep: edit.sweep } }
     case "set_channels":
       return { values, bench: { ...bench, channels: edit.channels } }
+    case "set_ac":
+      return { values, bench: { ...bench, ac: edit.ac } }
+    case "set_ac_channels":
+      return { values, bench: { ...bench, acChannels: edit.channels } }
     case "set_limits": {
       const limitSets = { ...bench.limitSets }
       delete limitSets[edit.name]
@@ -496,6 +504,10 @@ function settingOf(
       return JSON.stringify(bench.sweep)
     case "set_channels":
       return JSON.stringify(bench.channels)
+    case "set_ac":
+      return JSON.stringify(bench.ac)
+    case "set_ac_channels":
+      return JSON.stringify(bench.acChannels)
     case "set_limits":
       return JSON.stringify(bench.limitSets[edit.name] ?? null)
     case "use_limits":
@@ -586,6 +598,8 @@ function measured(
       freeNets: ["IN", "OUT"].filter((net) => !(net in bench.sources)),
       sweep: bench.sweep,
       channels: bench.channels,
+      ac: bench.ac,
+      acChannels: bench.acChannels,
     },
     things: isValid
       ? [

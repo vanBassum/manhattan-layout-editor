@@ -43,6 +43,45 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
             .Select(net => $"{net.GetProperty("net")}={net.GetProperty("volts")}"));
 
     [Fact]
+    public async Task Measures_small_signals_with_what_is_not_saved_and_says_how_far_it_is()
+    {
+        var (api, project) = await StartAsync(Divider);
+        await using var _ = api;
+        var ac = new
+        {
+            type = "set_ac",
+            ac = new
+            {
+                from = 1,
+                to = 1e6,
+                points = 250,
+                excitation = new { kind = "voltage", subject = "IN" },
+                traces = new { kind = "resistance", subject = "R2", from = 1000, to = 5000, step = 1000 },
+            },
+        };
+
+        var changes = new[] { new { edit = ac, madeOn = 2 } };
+
+        var setup = await project.SendAsync("/measurements/ac/setup", new { version = (int?)null, changes });
+        Assert.Equal(1501, setup.GetProperty("frequencies").GetInt32());
+        Assert.Equal("[1000,2000,3000,4000,5000]", setup.GetProperty("traces").GetProperty("values").GetRawText());
+        Assert.Equal("IN", Assert.Single(setup.GetProperty("excitations").EnumerateArray()).GetProperty("subject").GetString());
+        Assert.Equal("OUT", setup.GetProperty("channels")[0].GetProperty("reading").GetString());
+
+        var answer = await project.PostAsync("/measurements/ac", new { version = (int?)null, changes, cutoff = new { hertz = (double?)null } });
+        var events = (await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Split('\n').Where(line => line.StartsWith("data: ", StringComparison.Ordinal))
+            .Select(line => JsonDocument.Parse(line[6..]).RootElement).ToList();
+        Assert.Equal([0, 3002, 6004, 7505], events.Select(progress => progress.GetProperty("done").GetInt32()));
+        var result = events[^1].GetProperty("result");
+        Assert.Equal(setup.GetProperty("inputs").GetString(), result.GetProperty("inputs").GetString());
+        Assert.Equal(0.5, result.GetProperty("responses")[0].GetProperty("traces")[2].GetProperty("magnitude")[1500].GetDouble());
+
+        var refused = await project.PostAsync("/measurements/ac", new { version = (int?)null, changes = Array.Empty<object>() });
+        Assert.StartsWith("Choose where the signal comes in", await ProjectClient.ProblemAsync(refused), StringComparison.Ordinal);
+        Assert.Equal(2, (await project.GetAsync("/versions")).GetProperty("version").GetInt32());
+    }
+
+    [Fact]
     public async Task Measures_a_version_and_draws_what_it_measured()
     {
         var (api, project) = await StartAsync(Divider);

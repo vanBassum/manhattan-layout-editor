@@ -2,7 +2,7 @@
 
 Het derde meetinstrument meet hoe een schakeling kleine signalen doorgeeft, per frequentie en rond het DC-werkpunt. Dit voorstel beschrijft de meting, wat we hergebruiken, wat erbij moet, en welke keuzes er gemaakt zijn.
 
-**Status:** goedgekeurd op 17 december 2026, met [alle vijf de keuzes](#besloten). Nog niet gebouwd: eerst komen de [Component Limits](voorstel-component-limits.md).
+**Status:** goedgekeurd op 17 december 2026, met [alle vijf de keuzes](#besloten). Stap 1 tot en met 4 zijn gebouwd; de viewer, stap 5 tot en met 7, volgt nog.
 
 ## Het voorstel in het kort
 

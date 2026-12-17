@@ -18,6 +18,10 @@ internal static class SimulationEndpoints
             .WithSummary("How the sweep is set, what else it can be set to, and what it would measure.");
         simulation.MapPost("/measurements/operating-point/sweep", MeasureSweepAsync).WithName("MeasureSweep")
             .WithSummary("Measures the sweep of the design. Says how far it is, and gives the result with the last event. Leaving stops it.");
+        simulation.MapPost("/measurements/ac/setup", GetAcSetupAsync).WithName("GetAcSetup")
+            .WithSummary("Everything to set the measurement of small signals with, and what would be measured.");
+        simulation.MapPost("/measurements/ac", MeasureAcAsync).WithName("MeasureAc")
+            .WithSummary("Measures how the design answers small signals. Says how far it is, and gives the result with the last event. Leaving stops it.");
     }
 
     private static async Task<Ok<DrawnOperatingPoint>> MeasureOperatingPointAsync(
@@ -35,7 +39,22 @@ internal static class SimulationEndpoints
         var prepared = await sweep.PrepareAsync(id, request.Version, request.Changes, cancellationToken);
         return TypedResults.ServerSentEvents(sweep.MeasureAsync(prepared, cancellationToken));
     }
+
+    private static async Task<Ok<AcSetupView>> GetAcSetupAsync(
+        Guid id, DraftRequest request, AcAnalysis ac, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await ac.GetSetupAsync(id, request.Version, request.Changes, cancellationToken));
+
+    private static async Task<ServerSentEventsResult<AcProgress>> MeasureAcAsync(
+        Guid id, AcRequest request, AcAnalysis ac, CancellationToken cancellationToken)
+    {
+        // What cannot be measured is refused here, before the stream starts.
+        var prepared = await ac.PrepareAsync(id, request.Version, request.Changes, cancellationToken);
+        return TypedResults.ServerSentEvents(ac.MeasureAsync(prepared, request.Cutoff, cancellationToken));
+    }
 }
+
+/// <param name="Cutoff">What to look for −3 dB points with. Null to look for none.</param>
+internal sealed record AcRequest(int? Version, IReadOnlyList<DraftChange> Changes, CutoffReference? Cutoff = null);
 
 /// <param name="At">A point of a sweep that was measured, to look at in place of what is on the bench.</param>
 internal sealed record OperatingPointRequest(int? Version, IReadOnlyList<DraftChange> Changes, SweepPoint? At = null);

@@ -427,10 +427,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/measurements/ac/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Everything to set the measurement of small signals with, and what would be measured. */
+        post: operations["GetAcSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/measurements/ac": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Measures how the design answers small signals. Says how far it is, and gives the result with the last event. Leaving stops it. */
+        post: operations["MeasureAc"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcBalance: {
+            net: string;
+            /** Format: double */
+            hertz: number;
+            /** Format: double */
+            rest: number;
+            /** Format: double */
+            allowed: number;
+            isRight?: boolean;
+        };
+        AcChannelData: {
+            /** @description The name of a reading: a net such as VOUT for its voltage, V(R1), I(R1), Ic(Q2), Ib(Q2), Vce(Q2) or Vbe(Q2). */
+            reading: string;
+            /** @description The reading it is divided by, such as VIN. Null to look at it by itself. A voltage divided by a current is an impedance in Ω. */
+            reference?: null | string;
+            /** @description gain: in dB, only with a reference of the same unit. magnitude: the ratio itself. phase: from -180 to 180°. unwrappedPhase: without jumps. groupDelay: in s. */
+            quantity: components["schemas"]["AcQuantity"];
+        };
+        AcCurves: {
+            /** @description In dB. Null when it is no ratio of the same units. */
+            gain: null | (null | number)[];
+            magnitude: null | (null | number)[];
+            /** @description In degrees, like the unwrapped phase. */
+            phase: null | (null | number)[];
+            unwrappedPhase: null | (null | number)[];
+            /** @description In s. */
+            groupDelay: null | (null | number)[];
+            cutoff: null | components["schemas"]["Cutoff"];
+            /** @description What can be wrong with the curves, such as too few points. */
+            warnings: string[];
+        };
+        /** @description How the answer of a circuit to small signals is measured, over a range of frequencies. It never changes the design. */
+        AcData: {
+            /**
+             * Format: double
+             * @description The lowest frequency in Hz, above 0.
+             */
+            from: number;
+            /**
+             * Format: double
+             * @description The highest frequency in Hz.
+             */
+            to: number;
+            /**
+             * Format: int32
+             * @description Points per decade, or in all when it is not logarithmic. At most 2000 frequencies. 100 per decade is fine for most; a sharp resonance needs more.
+             */
+            points: number;
+            /** @description Whether every decade gets the same number of points. */
+            isLogarithmic?: boolean;
+            excitation?: null | components["schemas"]["ExcitationData"];
+            traces?: null | components["schemas"]["SweepAxisData"];
+            /** @description Whether the traces are measured. When it is off they only remember how they were set. */
+            hasTraces?: boolean;
+        };
+        AcMethod: {
+            simulator: string;
+            tolerances: components["schemas"]["Tolerances"];
+            atRest: components["schemas"]["CurrentBalance"];
+            balance: components["schemas"]["AcBalance"];
+        };
+        AcProgress: {
+            /** Format: int32 */
+            done: number;
+            /** Format: int32 */
+            total: number;
+            result: null | components["schemas"]["AcResult"];
+        };
+        /** @enum {unknown} */
+        AcQuantity: "gain" | "magnitude" | "phase" | "unwrappedPhase" | "groupDelay";
+        AcRequest: {
+            /** Format: int32 */
+            version: null | number;
+            changes: components["schemas"]["DraftChange"][];
+            cutoff?: null | components["schemas"]["CutoffReference"];
+        };
+        AcResponseView: {
+            reading: string;
+            reference: null | string;
+            /** @description Of the magnitude. Empty for a ratio of the same units. */
+            unit: string;
+            /** @description One for every trace, in order. */
+            traces: components["schemas"]["AcCurves"][];
+        };
+        AcResult: {
+            /** Format: int32 */
+            version: number;
+            ac: components["schemas"]["AcData"];
+            inputs: string;
+            /** @description In Hz. Every curve has a value for each. */
+            frequencies: number[];
+            traces: null | components["schemas"]["SweepAxisValues"];
+            /** @description One for every reading or ratio that a channel looks at. */
+            responses: components["schemas"]["AcResponseView"][];
+            /** @description The traces without an answer that can be trusted. They are null in every response. */
+            failed: components["schemas"]["FailedTrace"][];
+            /** @description What to know about the operating point of a trace: with transistors that are off, the measurement is right and says little. */
+            notes: components["schemas"]["TraceNote"][];
+            method: null | components["schemas"]["AcMethod"];
+        };
+        AcSetupView: {
+            bench: components["schemas"]["BenchView"];
+            limits: components["schemas"]["LimitsView"];
+            ac: components["schemas"]["AcData"];
+            problem: null | string;
+            missing: components["schemas"]["CircuitGap"][];
+            inputs: string;
+            /** Format: int32 */
+            frequencies: null | number;
+            traces: null | components["schemas"]["SweepAxisValues"];
+            options: components["schemas"]["SweepOption"][];
+            excitations: components["schemas"]["ExcitationOption"][];
+            readings: components["schemas"]["AvailableReading"][];
+            channels: components["schemas"]["AcChannelData"][];
+        };
         AiClientAllowed: {
             continueAt: string;
         };
@@ -508,6 +657,9 @@ export interface components {
             sweep: null | components["schemas"]["SweepData"];
             /** @description What to look at in a graph. Null when nobody chose. */
             channels: null | components["schemas"]["ChannelData"][];
+            ac: null | components["schemas"]["AcData"];
+            /** @description What to look at over the frequency. Null when nobody chose. */
+            acChannels: null | components["schemas"]["AcChannelData"][];
         };
         BoardIsland: {
             net: string;
@@ -579,7 +731,20 @@ export interface components {
             /** @description Without its sign, to compare an NPN with a PNP. */
             isAbsolute?: boolean;
         };
-        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetSweep"] | components["schemas"]["CircuitEditSetChannels"] | components["schemas"]["CircuitEditSetLimits"] | components["schemas"]["CircuitEditUseLimits"];
+        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetSweep"] | components["schemas"]["CircuitEditSetChannels"] | components["schemas"]["CircuitEditSetAc"] | components["schemas"]["CircuitEditSetAcChannels"] | components["schemas"]["CircuitEditSetLimits"] | components["schemas"]["CircuitEditUseLimits"];
+        /** @description Says how the answer to small signals is measured, for measure_frequency_response and the viewer: the frequencies, where the signal comes in, and a parameter for traces. It changes nothing about the circuit. What to look at is set with set_ac_channels. */
+        CircuitEditSetAc: {
+            /** @enum {string} */
+            type: "set_ac";
+            ac: null | components["schemas"]["AcData"];
+        };
+        /** @description Says what to look at over the frequency: at most 8 readings or ratios. It changes nothing about the circuit. */
+        CircuitEditSetAcChannels: {
+            /** @enum {string} */
+            type: "set_ac_channels";
+            /** @description All of them, in order. Null leaves the choice to the viewer. */
+            channels: null | components["schemas"]["AcChannelData"][];
+        };
         /** @description Says what to look at in a graph: at most 8 readings. It changes nothing about the circuit. */
         CircuitEditSetChannels: {
             /** @enum {string} */
@@ -715,7 +880,24 @@ export interface components {
              */
             watts: number;
         };
-        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditKeepOffBoard"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
+        Cutoff: {
+            /** Format: double */
+            gain: number;
+            /** Format: double */
+            hertz: number;
+            /** Format: double */
+            level: number;
+            points: number[];
+            notes: string[];
+        };
+        CutoffReference: {
+            /**
+             * Format: double
+             * @description The frequency in Hz at which the gain is the reference. Null: the highest gain.
+             */
+            hertz?: null | number;
+        };
+        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditKeepOffBoard"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"] | components["schemas"]["DesignEditSetAc"] | components["schemas"]["DesignEditSetAcChannels"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
         /** @description Puts more net labels in the schematic. */
         DesignEditAddLabels: {
             /** @enum {string} */
@@ -864,6 +1046,19 @@ export interface components {
             type: "rename_part";
             reference: string;
             newReference: string;
+        };
+        /** @description Says how the answer to small signals is measured, for measure_frequency_response and the viewer: the frequencies, where the signal comes in, and a parameter for traces. It changes nothing about the circuit. What to look at is set with set_ac_channels. */
+        DesignEditSetAc: {
+            /** @enum {string} */
+            type: "set_ac";
+            ac: null | components["schemas"]["AcData"];
+        };
+        /** @description Says what to look at over the frequency: at most 8 readings or ratios. It changes nothing about the circuit. */
+        DesignEditSetAcChannels: {
+            /** @enum {string} */
+            type: "set_ac_channels";
+            /** @description All of them, in order. Null leaves the choice to the viewer. */
+            channels: null | components["schemas"]["AcChannelData"][];
         };
         /** @description Says what to look at in a graph: at most 8 readings. It changes nothing about the circuit. */
         DesignEditSetChannels: {
@@ -1168,9 +1363,37 @@ export interface components {
             /** Format: double */
             allowed: number;
         };
+        /** @description The small signal, on top of the direct voltage or current of one source. All other sources have none. */
+        ExcitationData: {
+            /** @description voltage: the source on a net. current: a current source in the schematic. */
+            kind: components["schemas"]["ExcitationKind"];
+            /** @description The net or the part, such as "VIN". */
+            subject: string;
+            /**
+             * Format: double
+             * @description In V or A. It does not change a ratio, and nothing clips however large it is: the measurement is linear.
+             */
+            amplitude?: number;
+            /**
+             * Format: double
+             * @description In degrees. It does not change a ratio.
+             */
+            phase?: number;
+        };
+        /** @enum {unknown} */
+        ExcitationKind: "voltage" | "current";
+        ExcitationOption: {
+            kind: components["schemas"]["ExcitationKind"];
+            subject: string;
+        };
         FailedPoint: {
             /** Format: int32 */
             point: number;
+            reason: string;
+        };
+        FailedTrace: {
+            /** Format: int32 */
+            trace: number;
             reason: string;
         };
         /** @enum {unknown} */
@@ -1616,6 +1839,12 @@ export interface components {
             /** Format: double */
             watts: number;
         };
+        SseItemOfAcProgress: {
+            data?: components["schemas"]["AcProgress"];
+            eventType?: null | string;
+            eventId?: null | string;
+            reconnectionInterval?: null | string;
+        };
         SseItemOfProjectChanged: {
             data?: components["schemas"]["ProjectChanged"];
             eventType?: null | string;
@@ -1761,6 +1990,11 @@ export interface components {
             volts: number;
             /** Format: double */
             amps: number;
+        };
+        TraceNote: {
+            /** Format: int32 */
+            trace: number;
+            text: string;
         };
         TransistorReading: {
             reference: string;
@@ -2911,6 +3145,94 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["SseItemOfSweepProgress"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAcSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcSetupView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MeasureAc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["SseItemOfAcProgress"];
                 };
             };
             /** @description Bad Request */

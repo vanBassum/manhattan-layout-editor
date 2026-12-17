@@ -120,3 +120,45 @@ public sealed record SetChannels : CircuitEdit
     private static Setting Of(IEnumerable<Channel>? channels) => new(
         channels is null ? "no choice" : string.Join(", ", channels.Select(channel => channel.IsAbsolute ? $"|{channel.Reading}|" : channel.Reading)));
 }
+
+[Description("Says how the answer to small signals is measured, for measure_frequency_response and the viewer: the frequencies, where the signal comes in, and a parameter for traces. It changes nothing about the circuit. What to look at is set with set_ac_channels.")]
+public sealed record SetAc : CircuitEdit
+{
+    [Description("All of it: what is left out is gone. Null takes it away.")]
+    public required AcData? Ac { get; init; }
+
+    public override Design Apply(Design design) => design.SetAc(Ac?.ToSetup());
+
+    internal override Setting Setting => Of(Ac?.ToSetup());
+
+    internal override Setting SettingIn(Design design) => Of(design.Bench.Ac);
+
+    private static Setting Of(AcSetup? ac) => ac is null
+        ? new("no frequencies")
+        : new(
+            $"{InText(ac.Frequencies.From)} Hz to {InText(ac.Frequencies.To)} Hz, {(ac.Excitation is { } excitation ? $"signal on {excitation.Subject}" : "no signal")}"
+            + (ac.ActiveTraces is { } traces ? $", {traces}" : ""),
+            $"{ac.Frequencies.Points} {ac.Frequencies.IsLogarithmic} {ac.Excitation?.Kind} {InText(ac.Excitation?.Amplitude ?? 0)} {InText(ac.Excitation?.Phase ?? 0)} "
+            + $"{ac.Traces} {ac.Traces?.Parameter} {ac.HasTraces}");
+}
+
+[Description("Says what to look at over the frequency: at most 8 readings or ratios. It changes nothing about the circuit.")]
+public sealed record SetAcChannels : CircuitEdit
+{
+    [Description("All of them, in order. Null leaves the choice to the viewer.")]
+    public required IReadOnlyList<AcChannelData>? Channels { get; init; }
+
+    public override Design Apply(Design design) => design.SetAcChannels(Chosen);
+
+    internal override Setting Setting => Of(Chosen);
+
+    internal override Setting SettingIn(Design design) => Of(design.Bench.AcChannels);
+
+    private List<AcChannel>? Chosen => Channels?.Select(channel => channel.ToChannel()).ToList();
+
+    private static Setting Of(IEnumerable<AcChannel>? channels) => new(
+        channels is null
+            ? "no choice"
+            : string.Join(", ", channels.Select(channel =>
+                $"{channel.Quantity} of {channel.Reading}{(channel.Reference is null ? "" : $" / {channel.Reference}")}")));
+}

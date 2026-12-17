@@ -10,7 +10,7 @@ namespace Manhattan.Api.Mcp;
 
 /// <summary>What a design is measured with, and a tool for every instrument.</summary>
 [McpServerToolType]
-internal sealed class SimulationTools(ProjectCatalog catalog, DesignReader designs, OperatingPoint operatingPoint, SweepRunner sweep)
+internal sealed class SimulationTools(ProjectCatalog catalog, DesignReader designs, OperatingPoint operatingPoint, SweepRunner sweep, AcAnalysis ac)
 {
     private const string Project = ProjectTools.ProjectParameter;
     private const string OldVersion = "The version to look at. Left out: the current one.";
@@ -18,7 +18,7 @@ internal sealed class SimulationTools(ProjectCatalog catalog, DesignReader desig
     [McpServerTool(Name = "get_bench", ReadOnly = true, OpenWorld = false)]
     [Description("What a design is measured with: the sources, how the trimmers are set, the temperature and the SPICE models, and what is "
         + "still missing before anything can be measured. It belongs to the design: change it with the edits set_source, set_trimmer, "
-        + "set_temperature, set_model, set_sweep and set_channels of edit_design. What the parts can take is in get_limits.")]
+        + "set_temperature, set_model, set_sweep, set_channels, set_ac and set_ac_channels of edit_design. What the parts can take is in get_limits.")]
     public async Task<BenchView> GetBench(
         [Description(Project)] string project,
         CancellationToken cancellationToken,
@@ -66,6 +66,24 @@ internal sealed class SimulationTools(ProjectCatalog catalog, DesignReader desig
         [Description("The readings to give, such as \"Ic(Q2)\" or \"VOUT\". Left out: the channels of the design. Every one adds a number for each point.")]
         IReadOnlyList<string>? readings = null) =>
         await sweep.MeasureAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], readings, cancellationToken);
+
+    [McpServerTool(Name = "measure_frequency_response", ReadOnly = true, OpenWorld = false)]
+    [Description("Measures how the circuit answers small signals around its operating point, over a range of frequencies: gain, magnitude, phase, "
+        + "unwrapped phase and group delay. It uses the setup and the channels of the design, as get_bench gives them in ac and acChannels. Somebody "
+        + "has to choose the source where the signal comes in (the excitation of set_ac): ask the user when it is not clear. To try something "
+        + "else, give set_ac and set_ac_channels as temporary edits. Every curve has a number for each frequency, so for a short answer ask for "
+        + "10 points per decade; look for a −3 dB point or a resonance with more. A trace without an answer that can be trusted is null, and "
+        + "failed says why. Warnings and notes say what to look out for. The measurement is linear: it does not see clipping, distortion or "
+        + "whether the circuit oscillates, and an amplitude is never held against what a part can take.")]
+    public async Task<AcResult> MeasureFrequencyResponse(
+        [Description(Project)] string project,
+        CancellationToken cancellationToken,
+        [Description(OldVersion)] int? version = null,
+        [Description("Edits as edit_design takes them, for this measurement only: nothing is saved.")]
+        IReadOnlyList<CircuitEdit>? temporary = null,
+        [Description("Give it to find where the gain is 3 dB less than at a reference. Left out: no −3 dB points.")]
+        CutoffReference? cutoff = null) =>
+        await ac.MeasureAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], cutoff, cancellationToken);
 
     private Task<Guid> FindAsync(string project, CancellationToken cancellationToken) =>
         catalog.FindAsync(project, deleted: false, cancellationToken);

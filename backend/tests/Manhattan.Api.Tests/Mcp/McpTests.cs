@@ -263,6 +263,58 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
     }
 
     [Fact]
+    public async Task Measures_a_frequency_response_once_somebody_chose_where_the_signal_comes_in()
+    {
+        await using var api = new ApiFactory(postgres, settings: await ngspice.SettingsAsync());
+        await using var mcp = await api.ConnectAssistantAsync();
+        await CallAsync(mcp, "create_project", new { name = "Test" });
+        await EditAsync(
+            mcp,
+            1,
+            new { type = "add_part", reference = "R1", component = "resistor", value = "1k", nets = new[] { new { pin = "1", net = "IN" }, new { pin = "2", net = "OUT" } } },
+            new { type = "add_part", reference = "C1", component = "capacitor", value = "159nF", nets = new[] { new { pin = "1", net = "OUT" }, new { pin = "2", net = "GND" } } },
+            new { type = "set_source", net = "IN", volts = 0 });
+
+        Assert.Contains("Choose where the signal comes in. There are IN.", TextOf(await TryAsync(mcp, "measure_frequency_response", new { project = "Test" })), StringComparison.Ordinal);
+
+        var setup = new { type = "set_ac", ac = new { from = 10, to = 1e6, points = 100, excitation = new { kind = "voltage", subject = "IN" } } };
+        await EditAsync(mcp, 2, setup, new { type = "set_ac_channels", channels = new[] { new { reading = "OUT", reference = "IN", quantity = "gain" } } });
+        var bench = await CallAsync(mcp, "get_bench", new { project = "Test" });
+        Assert.Equal("IN", bench.GetProperty("ac").GetProperty("excitation").GetProperty("subject").GetString());
+        Assert.Equal("gain", bench.GetProperty("acChannels")[0].GetProperty("quantity").GetString());
+
+        var measured = await CallAsync(mcp, "measure_frequency_response", new { project = "Test", cutoff = new { hertz = 10 } });
+
+        Assert.Equal(501, measured.GetProperty("frequencies").GetArrayLength());
+        var curves = Assert.Single(measured.GetProperty("responses").EnumerateArray()).GetProperty("traces")[0];
+        Assert.Equal(501, curves.GetProperty("gain").GetArrayLength());
+        Assert.False(curves.TryGetProperty("phase", out _));
+        Assert.Equal(1001, Assert.Single(curves.GetProperty("cutoff").GetProperty("points").EnumerateArray()).GetDouble(), 0.5);
+
+        var tried = await CallAsync(mcp, "measure_frequency_response", new
+        {
+            project = "Test",
+            temporary = new object[]
+            {
+                new
+                {
+                    type = "set_ac",
+                    ac = new
+                    {
+                        from = 1e3,
+                        to = 1e4,
+                        points = 1,
+                        excitation = new { kind = "voltage", subject = "IN" },
+                        traces = new { kind = "capacitance", subject = "C1", from = 1e-7, to = 2e-7, step = 1e-7 },
+                    },
+                },
+            },
+        });
+        Assert.Equal("[1E-07,2E-07]", tried.GetProperty("traces").GetProperty("values").GetRawText().Replace("0.0000001", "1E-07", StringComparison.Ordinal).Replace("0.0000002", "2E-07", StringComparison.Ordinal));
+        Assert.Equal(2, tried.GetProperty("responses")[0].GetProperty("traces").GetArrayLength());
+    }
+
+    [Fact]
     public async Task Fills_in_what_parts_can_take_and_hears_which_get_too_much()
     {
         await using var api = new ApiFactory(postgres, settings: await ngspice.SettingsAsync());

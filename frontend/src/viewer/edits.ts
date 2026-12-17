@@ -20,6 +20,8 @@ export function targetOf(edit: CircuitEdit): string {
     case "set_temperature":
     case "set_sweep":
     case "set_channels":
+    case "set_ac":
+    case "set_ac_channels":
       return edit.type
   }
 }
@@ -47,6 +49,13 @@ export function partsOf(edit: CircuitEdit): [setting: string, text: string] {
       return ["The sweep", edit.sweep ? "this one" : "no sweep"]
     case "set_channels":
       return ["The channels", "these"]
+    case "set_ac":
+      return [
+        "The frequency response",
+        edit.ac ? `${edit.ac.from} to ${edit.ac.to} Hz` : "not set",
+      ]
+    case "set_ac_channels":
+      return ["The channels of the frequency response", "these"]
     case "set_limits":
       return [`Limits ${edit.name}`, edit.set ? "these" : "no limits"]
     case "use_limits":
@@ -101,6 +110,12 @@ function phraseOf(edit: CircuitEdit): string {
           : `sweep ${edit.sweep.x.subject ?? "the temperature"}`
     case "set_channels":
       return "choose the channels"
+    case "set_ac":
+      return edit.ac
+        ? `measure from ${edit.ac.from} to ${edit.ac.to} Hz`
+        : "remove the frequency response"
+    case "set_ac_channels":
+      return "choose the channels of the frequency response"
     case "set_limits":
       return edit.set
         ? `set the limits ${edit.name}`
