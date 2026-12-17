@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, type ReactNode } from "react"
 
-import { Chart } from "@/chart/Chart"
+import { Chart, type ChartPlaces } from "@/chart/Chart"
 import { ChartToolbar } from "@/chart/ChartToolbar"
 import { csvOf, download, pngOf, svgOf } from "@/chart/export"
 import { nearestIndex, valueAt, zoomed, type Range } from "@/chart/range"
@@ -21,6 +21,15 @@ import { useShortcuts } from "@/components/useShortcuts"
  * not be read.
  */
 export type Standing = "current" | "unknown" | "old"
+
+/** What sets the part of x that is in sight, when that is not the chart by itself: the knobs of an oscilloscope. */
+export interface Frame {
+  range: Range
+  /** Somebody turned the wheel or moved the curves. */
+  change: (update: (range: Range) => Range) => void
+  /** Everything in sight. */
+  fit: () => void
+}
 
 interface Props {
   /** How it is drawn as long as nobody chose. It has to be stable. */
@@ -45,6 +54,9 @@ interface Props {
   pointedAt?: string | null
   picked?: { point: ChartPoint; about: ReactNode } | null
   onPick?: (point: ChartPoint, curve: ChartCurve) => void
+  frame?: Frame
+  /** More to see over the curves. */
+  overlay?: (places: ChartPlaces) => ReactNode
   /** Told what part of x is in sight, once that stays the same for a moment. */
   onSight?: (range: Range) => void
   /** What it is getting more of, over the curves. */
@@ -95,6 +107,8 @@ export function ChartPanel({
   pointedAt,
   picked,
   onPick,
+  frame,
+  overlay,
   onSight,
   busy,
   everything,
@@ -117,12 +131,22 @@ export function ChartPanel({
   const data = useMemo(() => dataFor?.(isDark) ?? null, [dataFor, isDark])
 
   const subject = data ? subjectOf(data) : ""
-  const view: ChartView = stored?.of === subject ? stored : nothing
-  const changeView = (update: (view: ChartView) => ChartView) =>
+  const [framedFrom, framedTo] = frame?.range ?? []
+  const view = useMemo(
+    (): ChartView => ({
+      ...(stored?.of === subject ? stored : nothing),
+      ...(framedFrom !== undefined &&
+        framedTo !== undefined && { x: [framedFrom, framedTo] }),
+    }),
+    [stored, subject, framedFrom, framedTo]
+  )
+  const changeView = (update: (view: ChartView) => ChartView) => {
+    frame?.change((range) => update({ x: range }).x ?? range)
     changeStored((current) => ({
       ...update(current?.of === subject ? current : nothing),
       of: subject,
     }))
+  }
   const sight = useMemo(
     () => data && sightOf(data, view, style),
     [data, view, style]
@@ -140,7 +164,8 @@ export function ChartPanel({
     return () => clearTimeout(timer)
   }, [data, from, to])
 
-  const fit = () => changeView(({ cursors }) => ({ cursors }))
+  const fit = () =>
+    frame ? frame.fit() : changeView(({ cursors }) => ({ cursors }))
   useShortcuts({ undo, redo, escape: () => {}, fit })
 
   const svg = () => {
@@ -209,7 +234,7 @@ export function ChartPanel({
         lead={lead}
         tools={tools}
       />
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
+      <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto rounded-lg border bg-card">
         {messages}
         {standing === "old" && (
           <p
@@ -220,7 +245,7 @@ export function ChartPanel({
             curves.
           </p>
         )}
-        <div className="relative min-h-40 flex-1">
+        <div className="relative min-h-64 flex-1">
           {data && sight ? (
             <Chart
               label={label}
@@ -234,6 +259,7 @@ export function ChartPanel({
               picked={picked}
               onPick={onPick}
               isOld={!canRead}
+              overlay={overlay}
             />
           ) : (
             <p className="absolute inset-0 grid place-items-center text-[13px] text-muted-foreground">

@@ -2,7 +2,7 @@
 export const analyses = {
   "operating-point": "DC operating point",
   ac: "Frequency response (AC)",
-  transient: "Over time (transient)",
+  transient: "Transient",
 }
 
 export type Analysis = keyof typeof analyses

@@ -63,14 +63,19 @@ internal static class TransientSuggestion
         };
         var period = now?.Cycle ?? Math.Max(1 / Hertz, 10 * (now?.ShortestEdge ?? 0));
         var (hertz, delay) = (Short(1 / period), now?.Delay ?? 0);
-        var edge = Short(Math.Min(now?.ShortestEdge ?? (Edge * period), period / 4));
+        var (rise, fall) = now switch
+        {
+            PulseWave or SquareWave when ((EdgedWave)now).Shape is var shape => (shape.Rise, shape.Fall),
+            _ => (now?.ShortestEdge ?? (Edge * period), now?.ShortestEdge ?? (Edge * period)),
+        };
+        (rise, fall) = (Short(Math.Min(rise, period / 4)), Short(Math.Min(fall, period / 4)));
         Waveform[] waves =
         [
             new SineWave(Short((low + high) / 2), low == high ? 1 : Short(Math.Abs(high - low) / 2), hertz, 0, delay),
-            new PulseWave(low, high, edge, edge, Short((period / 2) - edge), Short(period), delay),
-            new SquareWave(low, high, hertz, edge, 50, delay),
+            new PulseWave(low, high, rise, fall, Short((period / 2) - ((rise + fall) / 2)), Short(period), delay),
+            new SquareWave(low, high, hertz, rise, fall, 50, delay),
             new TriangleWave(low, high, hertz, 50, delay),
-            new StepWave(low, high, edge, delay),
+            new StepWave(low, high, rise, delay),
         ];
         return [.. waves.Select(wave => wave.GetType() == now?.GetType() ? now : wave)];
     }

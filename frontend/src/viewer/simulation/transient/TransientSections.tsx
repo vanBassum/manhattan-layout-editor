@@ -12,17 +12,17 @@ import type { ProjectDraft } from "@/drafts/useDraft"
 import { Field } from "@/viewer/panel/Field"
 import { PanelSection } from "@/viewer/panel/PanelSection"
 import {
-  acTracesHelp,
+  parameterSweepHelp,
   signalsHelp,
   startFromHelp,
   timeHelp,
 } from "@/viewer/simulation/help"
-import { AxisFields } from "@/viewer/simulation/sweep/AxisFields"
+import { ParameterSweep } from "@/viewer/simulation/sweep/ParameterSweep"
 import { SignalFields } from "@/viewer/simulation/transient/SignalFields"
 import {
   fieldsSweptBy,
   keyOfSource,
-  noteOnTraces,
+  noteOnSweep,
   type Signal,
   type TransientSetup,
 } from "@/viewer/simulation/transient/transient"
@@ -42,7 +42,6 @@ export function TransientSections({ state, draft }: Props) {
   const isUnsaved = pending !== undefined
   const { signals, traces } = transient
   const activeTraces = transient.hasTraces === false ? null : traces
-  const traceNote = noteOnTraces(activeTraces, signals)
   const isVerified = transient.isVerified !== false
   const { time } = setup
   /** Null is what fits the signals by itself. */
@@ -68,11 +67,11 @@ export function TransientSections({ state, draft }: Props) {
             onSet={change && ((text) => onSet(parseQuantity(text, "s")))}
           />
         </div>
-        <div className="w-7 shrink-0">
+        <div className="w-5 shrink-0">
           {value !== null && automatic !== undefined && (
             <IconButton
               label={`${name} by itself`}
-              size="icon-sm"
+              size="icon-xs"
               className="text-muted-foreground"
               disabled={!change}
               onClick={() => onSet(null)}
@@ -134,10 +133,9 @@ export function TransientSections({ state, draft }: Props) {
             }))}
             trigger={
               <Button
-                variant="ghost"
-                size="sm"
+                variant="outline"
                 disabled={!change}
-                className="-ml-2 text-muted-foreground"
+                className="my-1 w-full"
               >
                 <Plus />
                 Add a signal
@@ -185,12 +183,16 @@ export function TransientSections({ state, draft }: Props) {
           </Field>
         )}
       </PanelSection>
-      <PanelSection id="transient.time" title="Time" help={timeHelp.range}>
-        {seconds("Stop", transient.stop ?? null, time?.stop, (stop) =>
-          change?.({ stop })
-        )}
+      <PanelSection
+        id="transient.time"
+        title="Simulation time"
+        help={timeHelp.range}
+      >
         {seconds("Start", transient.start ?? 0, undefined, (start) =>
           change?.({ start: start ?? 0 })
+        )}
+        {seconds("Stop", transient.stop ?? null, time?.stop, (stop) =>
+          change?.({ stop })
         )}
         {seconds(
           "Max step",
@@ -198,11 +200,35 @@ export function TransientSections({ state, draft }: Props) {
           time?.maxStep,
           (maxStep) => change?.({ maxStep })
         )}
+        <Choice pending={pending} draft={draft} />
+        {!state.isStuck &&
+          state.problems.map((problem) => (
+            <p key={problem} className="text-destructive">
+              {problem}
+            </p>
+          ))}
+        {isFresh && !state.isStuck && time && (
+          <p className="pt-1.5 text-xs text-muted-foreground">
+            {sizeOf(time.steps ?? 0, setup.traces?.values.length ?? 1)}
+          </p>
+        )}
+      </PanelSection>
+      <PanelSection
+        id="transient.advanced"
+        title="Advanced"
+        isOpenAtFirst={false}
+        badge={
+          // What is not as usual has to be seen when it is closed.
+          [transient.method === "gear" && "Gear", !isVerified && "Not checked"]
+            .filter(Boolean)
+            .join(" · ") || undefined
+        }
+      >
         <Field name="Method" help={timeHelp.method}>
           <ToggleGroup
             aria-label="Method"
             variant="outline"
-            className="w-full py-1 pr-8"
+            className="w-full py-1"
             disabled={!change}
             value={[transient.method ?? "trapezoidal"]}
             onValueChange={([method]) =>
@@ -233,47 +259,18 @@ export function TransientSections({ state, draft }: Props) {
             </span>
           </div>
         </Field>
-        <Choice pending={pending} draft={draft} />
-        {!state.isStuck &&
-          state.problems.map((problem) => (
-            <p key={problem} className="text-destructive">
-              {problem}
-            </p>
-          ))}
-        {isFresh && !state.isStuck && time && (
-          <p className="pt-1.5 text-xs text-muted-foreground">
-            {sizeOf(time.steps ?? 0, setup.traces?.values.length ?? 1)}
-          </p>
-        )}
       </PanelSection>
-      <PanelSection
-        id="transient.traces"
-        title="Traces"
-        help={acTracesHelp}
-        action={
-          <Switch
-            aria-label="Traces"
-            className="mr-1.5"
-            checked={transient.hasTraces !== false && traces != null}
-            disabled={!change || !traces}
-            onCheckedChange={(next) => change?.({ hasTraces: next })}
-          />
-        }
-      >
-        <AxisFields
-          label="Traces"
-          use="traces"
-          axis={traces ?? null}
-          options={setup.options}
-          isUnsaved={isUnsaved}
-          stepBefore={null}
-          values={isFresh ? setup.traces?.values : undefined}
-          onChange={change && ((traces) => change({ traces, hasTraces: true }))}
-        />
-        {traceNote && (
-          <p className="pt-1 text-xs text-muted-foreground">{traceNote}</p>
-        )}
-      </PanelSection>
+      <ParameterSweep
+        id="transient.sweep"
+        help={parameterSweepHelp}
+        axis={traces ?? null}
+        isEnabled={transient.hasTraces !== false}
+        options={setup.options}
+        isUnsaved={isUnsaved}
+        values={isFresh ? setup.traces?.values : undefined}
+        note={noteOnSweep(activeTraces, signals)}
+        onChange={change}
+      />
     </>
   )
 }

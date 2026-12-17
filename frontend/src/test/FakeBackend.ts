@@ -1025,7 +1025,8 @@ const square: Schemas["WaveformData"] = {
   low: 0,
   high: 10,
   hertz: 1000,
-  edge: 1e-6,
+  rise: 1e-6,
+  fall: 1e-6,
   dutyCycle: 50,
   delay: 0,
 }
@@ -1175,6 +1176,20 @@ function transientResult(
                   isPoor: false,
                 }
               : null,
+            measurements: {
+              from: 0.002,
+              to: 0.003,
+              peakToPeak: Math.max(...values) - Math.min(...values),
+              mean: 5 + trace,
+              rms: 7,
+              hertz: 1000,
+              period: 0.001,
+              dutyCycle: 50,
+              rise: 8.2e-7 * (trace + 1),
+              fall: 8.15e-7,
+              overshoot: 0.04,
+              undershoot: null,
+            },
             warnings: [],
           }
         }),

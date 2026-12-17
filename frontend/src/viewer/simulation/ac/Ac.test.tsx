@@ -42,6 +42,11 @@ async function choose(menu: RegExp, option: string) {
   await user.click(await screen.findByRole("option", { name: option }))
 }
 
+async function sweep(parameter: string) {
+  await user.click(screen.getByRole("switch", { name: "Sweep" }))
+  await choose(/^Sweep parameter/, parameter)
+}
+
 /** With the signal on IN, that nobody chose before. */
 async function open() {
   await openPage()
@@ -173,7 +178,7 @@ test("a change of the circuit makes the curves old, and they are not measured ag
 test("a trace that failed is told, with the others still there", async () => {
   backend.failedTraces = [1]
   await open()
-  await choose(/^Traces parameter/, "Temperature")
+  await sweep("Temperature")
   await screen.findByText(
     "41 frequencies × 4 traces = 164 points, 10 per decade"
   )
@@ -185,7 +190,7 @@ test("a trace that failed is told, with the others still there", async () => {
   )
   pointAt(0.5)
   expect(screen.getByRole("tooltip")).toHaveTextContent("50 °C-53.01 dB-45 °")
-  expect(screen.getByText("Set by the traces")).toBeInTheDocument()
+  expect(screen.getByText("Set by the sweep")).toBeInTheDocument()
 })
 
 const callouts = () =>
@@ -320,7 +325,7 @@ const drawing = async () =>
 
 test("a point of the graph shows in the schematic, at exactly that frequency and trace", async () => {
   await open()
-  await choose(/^Traces parameter/, "Temperature")
+  await sweep("Temperature")
   await screen.findByText(/× 4 traces/)
   await run()
   await user.click(await pickHalfway())

@@ -105,7 +105,7 @@ public sealed class TransientReferenceTests(NgspiceFixture ngspice)
     [
         new SineWave(1, 2, 1e5, Phase: 40, Delay: 3e-6),
         new PulseWave(-5, 5, 200e-9, 300e-9, 9e-6, 20e-6, 5e-6),
-        new SquareWave(0, 5, 1e5, Edge: 50e-9, DutyCycle: 20),
+        new SquareWave(0, 5, 1e5, Rise: 50e-9, Fall: 80e-9, DutyCycle: 20),
         new TriangleWave(-1, 3, 1e5, Symmetry: 30),
         new TriangleWave(-1, 3, 1e5, Symmetry: 99),
         new StepWave(4, 1, 1e-7, 1e-6),
@@ -413,7 +413,7 @@ public sealed class TransientReferenceTests(NgspiceFixture ngspice)
     {
         var design = With(
             Circuits.Of("R1 resistor 1k IN OUT", "C1 capacitor 1nF OUT GND", "L1 inductor 1mH OUT A", "R2 resistor 1k A GND").SetSource("IN", 1),
-            new SquareWave(0, 5, 1e5, Edge: 1e-6));
+            new SquareWave(0, 5, 1e5, 1e-6, 1e-6));
         var (driven, request) = (DrivenCircuit.Of(design), RequestOf(design));
         var right = Assert.Single(await (await NgspiceAsync()).SolveTransientAsync([driven], request, Token)).Solution!;
         Assert.Null(TransientMeasurement.Of(driven, request, new(right)).Problem);

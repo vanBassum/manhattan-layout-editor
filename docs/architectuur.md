@@ -295,7 +295,7 @@ flowchart LR
 
 ### Over de tijd (transient)
 
-Wat een schakeling doet met een signaal op een of meer bronnen. Het waarom staat in [het voorstel](voorstel-transient.md). In de viewer is het de analyse **Over time (transient)**.
+Wat een schakeling doet met een signaal op een of meer bronnen. Het waarom staat in [het voorstel](voorstel-transient.md). In de viewer is het de analyse **Transient**.
 
 ```mermaid
 flowchart LR
@@ -312,7 +312,9 @@ flowchart LR
 - **Elk punt is een echte rekenstap, en elke trace houdt zijn eigen stappen.** Zijn het er te veel, dan houdt [`TransientSummary`](../backend/src/Manhattan.Application/Simulation/TransientSummary.cs) van elk stukje tijd per kanaal de eerste, laagste, hoogste en laatste. Een korte piek valt dus nooit weg.
 - **Inzoomen meet alleen opnieuw** als er in beeld een samenvatting staat ([`detail.ts`](../frontend/src/viewer/simulation/transient/detail.ts)). Het verzoek heeft dan een `window`. Een CSV vraagt met `isComplete` alle stappen.
 - **Een moment in het schema is een film** ([`TransientFilm`](../backend/src/Manhattan.Application/Simulation/TransientFilm.cs)): die trace opnieuw gemeten, met hoogstens circa 500 rekenstappen uit wat in beeld was. Slepen vraagt dus niets aan de backend. De tekening heeft plek voor de langste tekst van elke waarde, zodat er niets verspringt; de viewer vult de teksten in.
-- **Traces over een signaal** veranderen dat signaal in de meetopstelling van die trace. De tijd is voor alle traces dezelfde.
+- **Een sweep over een signaal** verandert dat signaal in de meetopstelling van elke trace. De tijd is voor alle traces dezelfde.
+- **De automatische metingen** (Vpp, frequentie, stijgtijd, overshoot) komen uit de backend, van alle rekenstappen ([`WaveMeasurements`](../backend/src/Manhattan.Application/Simulation/WaveMeasurements.cs)). Ze staan in elk antwoord, ook via MCP, en hangen niet af van wat er in beeld is.
+- **De oscilloscoop is alleen een manier van kijken** ([`scope.ts`](../frontend/src/viewer/simulation/transient/scope.ts)). Tijdbasis, positie, trigger, V/div, offset en koppeling staan in de browser en nooit in het ontwerp. Draaien aan een knop verandert de meting dus niet, en maakt het project niet "niet bewaard".
 
 ### Component limits
 
@@ -431,10 +433,10 @@ flowchart LR
 | [src/viewer/simulation](../frontend/src/viewer/simulation) | De weergave Simulation. `SimulationPage` heeft één rechterkolom voor Schematic en Graph. |
 | [src/viewer/canvas](../frontend/src/viewer/canvas) | De tekening met raster en linialen, zoomen, schuiven en aanklikken |
 | [src/viewer/panel](../frontend/src/viewer/panel) | De panelen naast de tekening: onderdelen links, eigenschappen, controles en geschiedenis rechts |
-| [src/viewer/simulation/sweep](../frontend/src/viewer/simulation/sweep) | De sweep: instellingen, traces en kanalen. `curves.ts` maakt van een resultaat wat de grafiek toont. |
+| [src/viewer/simulation/sweep](../frontend/src/viewer/simulation/sweep) | De sweep: instellingen, traces en kanalen. `curves.ts` maakt van een resultaat wat de grafiek toont. `ParameterSweep` is de sweep van AC en Transient. |
 | [src/viewer/simulation/limits](../frontend/src/viewer/simulation/limits) | De limieten: de sectie, het venster en wat er op een kaartje staat. Welke limiet bij welk onderdeel hoort, zegt de backend. |
 | [src/viewer/simulation/ac](../frontend/src/viewer/simulation/ac) | De frequentiekarakteristiek: instellingen, kanalen en curves. |
-| [src/viewer/simulation/transient](../frontend/src/viewer/simulation/transient) | Metingen over de tijd: signalen, tijd, curves, en het doorlopen van momenten in het schema (`film.ts`, `TimeStrip`). |
+| [src/viewer/simulation/transient](../frontend/src/viewer/simulation/transient) | Metingen over de tijd: signalen, tijd, de oscilloscoop (`scope.ts`, `ScopeBar`), de automatische metingen, en het doorlopen van momenten in het schema (`film.ts`, `TimeStrip`). |
 | [src/viewer/simulation/channels](../frontend/src/viewer/simulation/channels) | Wat kanalen van elke analyse delen: de kaart, de kleuren, en welke eenheid een as krijgt (`channelChart.ts`). |
 | [src/chart](../frontend/src/chart) | De grafiek voor alle analyses: assen, zoomen, aflezen en cursors. Ze weet niet waar de curves over gaan. |
 | [src/components](../frontend/src/components) | Bouwstenen, met die van shadcn/ui in `ui` |
@@ -475,6 +477,7 @@ flowchart LR
 | Export | PNG, SVG of CSV van wat er te zien is |
 
 - **De browser onthoudt** zoom, assen en cursors per project en analyse (`storageKey`).
+- **Een vast raster** (`ChartData.raster`) verdeelt het scherm in 10 × 8 vakken. De assen volgen dan de divisies, en het bereik komt van buiten (`frame`). Alleen Transient gebruikt het.
 - **Een curve kan eigen x-waarden hebben** (`ChartCurve.x`), zoals de rekenstappen van een trace. De x-as heeft ze dan allemaal ([`ownX.ts`](../frontend/src/chart/ownX.ts)). Aflezen gebeurt altijd op een punt dat er echt is.
 - **Er zijn hoogstens twee y-assen**, en de verdeling gaat vanzelf. De eerste eenheid staat links, de tweede rechts. Een derde wacht, met een melding op de kaart van het kanaal, tot een as vrijkomt. Dat volgt steeds uit wat er nu te zien is; er wordt niets van bewaard.
 - **dB, graden en seconden blijven lineair**, want op een logaritmische as vallen waarden van 0 en lager weg.

@@ -357,7 +357,7 @@
         {
           "kind": "voltage",
           "subject": "VA",
-          "waveform": { "type": "square", "low": 0, "high": 5, "hertz": 1000, "edge": 1e-6, "dutyCycle": 30, "delay": 0 }
+          "waveform": { "type": "square", "low": 0, "high": 5, "hertz": 1000, "rise": 1e-6, "fall": 2e-6, "dutyCycle": 30, "delay": 0 }
         },
         {
           "kind": "voltage",

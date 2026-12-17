@@ -8235,6 +8235,7 @@
           "min",
           "max",
           "accuracy",
+          "measurements",
           "warnings"
         ],
         "type": "object",
@@ -8278,6 +8279,17 @@
               {
                 "description": "About how large the error is: an indication, and no guarantee. Null when it was not checked.",
                 "$ref": "#/components/schemas/TransientAccuracy"
+              }
+            ]
+          },
+          "measurements": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What an oscilloscope would measure of it. Null when it has no value all of the time.",
+                "$ref": "#/components/schemas/WaveMeasurements"
               }
             ]
           },
@@ -9260,7 +9272,8 @@
           "low",
           "high",
           "hertz",
-          "edge",
+          "rise",
+          "fall",
           "type"
         ],
         "properties": {
@@ -9282,9 +9295,12 @@
             "type": "number",
             "format": "double"
           },
-          "edge": {
+          "rise": {
             "type": "number",
-            "description": "How long it takes to go up, and to go down.",
+            "format": "double"
+          },
+          "fall": {
+            "type": "number",
             "format": "double"
           },
           "dutyCycle": {
@@ -9369,6 +9385,103 @@
           "delay": {
             "type": "number",
             "description": "How long it stays at its first level, in s.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "WaveMeasurements": {
+        "required": [
+          "from",
+          "to",
+          "peakToPeak",
+          "mean",
+          "rms",
+          "hertz",
+          "period",
+          "dutyCycle",
+          "rise",
+          "fall",
+          "overshoot",
+          "undershoot"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "number",
+            "format": "double"
+          },
+          "to": {
+            "type": "number",
+            "format": "double"
+          },
+          "peakToPeak": {
+            "type": "number",
+            "description": "From the lowest to the highest of everything that was measured.",
+            "format": "double"
+          },
+          "mean": {
+            "type": "number",
+            "format": "double"
+          },
+          "rms": {
+            "type": "number",
+            "format": "double"
+          },
+          "hertz": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Of the curve itself, in Hz. Null when it does not repeat evenly.",
+            "format": "double"
+          },
+          "period": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "In s.",
+            "format": "double"
+          },
+          "dutyCycle": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The part of a period that it is above the middle, in percent.",
+            "format": "double"
+          },
+          "rise": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "From 10% to 90% of the way between its levels, in s. Of the last edge that is all there.",
+            "format": "double"
+          },
+          "fall": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "From 90% to 10%, in s.",
+            "format": "double"
+          },
+          "overshoot": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "How far it goes above its high level, in percent of the distance between its levels. Null when it does not stay at a level.",
+            "format": "double"
+          },
+          "undershoot": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "How far it goes below its low level.",
             "format": "double"
           }
         },

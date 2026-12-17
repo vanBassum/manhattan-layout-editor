@@ -1,4 +1,5 @@
 import { cn } from "cn"
+import { ChevronDown } from "lucide-react"
 
 import { SelectMenu } from "@/components/SelectMenu"
 import { Button } from "@/components/ui/button"
@@ -27,6 +28,8 @@ interface Props {
   /** The largest value of each channel, to offer scales that fit. */
   sizes: (number | null)[]
   isDark: boolean
+  /** On an oscilloscope: what fits by itself, for each channel. Then there is a coupling too. */
+  autos?: ({ perDivision: number; offset: number } | null)[]
   /** Null when nothing can be changed. */
   onChange: ((channels: SweepChannel[]) => void) | null
   onLook: (key: string, update: Partial<Look>) => void
@@ -37,6 +40,12 @@ const channelOf = (reading: string): SweepChannel => ({
   isAbsolute: isCollector(reading),
 })
 
+const couplings = {
+  dc: "DC",
+  ac: "AC",
+  absolute: "|x|",
+}
+
 /** The channels of a sweep: each is one reading. */
 export function SweepChannels({
   channels,
@@ -44,6 +53,7 @@ export function SweepChannels({
   readings,
   sizes,
   isDark,
+  autos,
   onChange,
   onLook,
 }: Props) {
@@ -74,6 +84,7 @@ export function SweepChannels({
             unit={unit}
             look={look}
             size={sizes[k]}
+            auto={autos?.[k]}
             isOpen={isOpen}
             isDark={isDark}
             problem={
@@ -97,22 +108,54 @@ export function SweepChannels({
               />
             }
             settings={
-              <Button
-                variant="outline"
-                aria-label={`Absolute value of ${name}`}
-                aria-pressed={isAbsolute}
-                title="Without its sign"
-                disabled={!onChange}
-                className={cn(
-                  "px-2",
-                  isAbsolute && "border-primary text-primary"
-                )}
-                onClick={() =>
-                  changeAt(k, [{ ...channel, isAbsolute: !isAbsolute }])
-                }
-              >
-                |x|
-              </Button>
+              autos ? (
+                <SelectMenu
+                  label={`Coupling of ${name}`}
+                  value={isAbsolute ? "absolute" : look.isAc ? "ac" : "dc"}
+                  options={Object.entries(couplings).map(([value, name]) => ({
+                    value,
+                    name,
+                  }))}
+                  trigger={
+                    <Button
+                      variant="outline"
+                      title="DC: all of it. AC: without its mean. |x|: without its sign."
+                      className="px-1.5"
+                    >
+                      {
+                        couplings[
+                          isAbsolute ? "absolute" : look.isAc ? "ac" : "dc"
+                        ]
+                      }
+                      <ChevronDown className="text-muted-foreground" />
+                    </Button>
+                  }
+                  onChange={(next) => {
+                    onLook(key, { isAc: next === "ac" })
+                    // Without its sign it is another channel of the design. The others are only another way to look.
+                    if ((next === "absolute") !== isAbsolute) {
+                      changeAt(k, [{ ...channel, isAbsolute: !isAbsolute }])
+                    }
+                  }}
+                />
+              ) : (
+                <Button
+                  variant="outline"
+                  aria-label={`Absolute value of ${name}`}
+                  aria-pressed={isAbsolute}
+                  title="Without its sign"
+                  disabled={!onChange}
+                  className={cn(
+                    "px-2",
+                    isAbsolute && "border-primary text-primary"
+                  )}
+                  onClick={() =>
+                    changeAt(k, [{ ...channel, isAbsolute: !isAbsolute }])
+                  }
+                >
+                  |x|
+                </Button>
+              )
             }
             onRemove={onChange && (() => changeAt(k, []))}
             onLook={(update) => onLook(key, update)}

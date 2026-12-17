@@ -364,13 +364,13 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
     draft,
     overrides: isAc
       ? ac.ac && ac.ac.hasTraces !== false
-        ? { targets: sweptBy(ac.ac.traces), by: "Set by the traces" }
+        ? { targets: sweptBy(ac.ac.traces), by: "Set by the sweep" }
         : undefined
       : isTransient
         ? transient.transient && transient.transient.hasTraces !== false
           ? {
               targets: sweptBy(transient.transient.traces),
-              by: "Set by the traces",
+              by: "Set by the sweep",
             }
           : undefined
         : isSwept && sweep

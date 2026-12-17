@@ -26,6 +26,7 @@ import { CurveCanvas } from "@/chart/CurveCanvas"
 import { boxOf, type PlotBox } from "@/chart/layout"
 import { limitsOf, placesOfLimits } from "@/chart/limitPlaces"
 import { xOf } from "@/chart/ownX"
+import { Raster } from "@/chart/Raster"
 import { LimitAreas, LimitFlags, LimitTable } from "@/chart/Limits"
 import {
   isUsable,
@@ -41,6 +42,7 @@ import { xText } from "@/chart/ticks"
 import { useWheel } from "@/chart/useWheel"
 import { ValueTable } from "@/chart/ValueTable"
 import { placeNear, type ScreenPoint } from "@/components/cardPlace"
+import { preciseQuantity } from "@/components/quantity"
 import { useElementSize } from "@/components/useElementSize"
 import { useIsDark } from "@/settings/useIsDark"
 
@@ -60,6 +62,17 @@ interface Props {
   onPick?: (point: ChartPoint, curve: ChartCurve) => void
   /** It is there to look at, but it cannot be read any more. */
   isOld?: boolean
+  /** More to see over the curves. */
+  overlay?: (places: ChartPlaces) => ReactNode
+}
+
+/** Where things are, in pixels. */
+export interface ChartPlaces {
+  box: PlotBox
+  plot: { width: number; height: number }
+  leftOf: (x: number) => number
+  /** On the scale with this id. */
+  topOf: (scale: string, value: number) => number
 }
 
 const noLimits: ChartLimit[] = []
@@ -83,8 +96,9 @@ export function Chart({
   picked = null,
   onPick,
   isOld = false,
+  overlay,
 }: Props) {
-  const { x, scales, curves, marks, limits = noLimits } = data
+  const { x, scales, curves, raster, marks, limits = noLimits } = data
   const element = useRef<HTMLDivElement>(null)
   const size = useElementSize(element)
   const isDark = useIsDark()
@@ -137,7 +151,11 @@ export function Chart({
     }
     const factor = Math.exp(turned * 0.0015)
     const height = 1 - (at.y - box.top) / plot.height
-    if (at.x < box.left && scales[0]) {
+    if (raster) {
+      changeX((range) =>
+        zoomed(range, (at.x - box.left) / plot.width, factor, false)
+      )
+    } else if (at.x < box.left && scales[0]) {
       changeY([scales[0]], (range, isLog) =>
         zoomed(range, height, factor, isLog)
       )
@@ -172,9 +190,11 @@ export function Chart({
     changeX((range) =>
       shifted(range, (from.x - at.x) / plot.width, sight.x.isLog)
     )
-    changeY(scales, (range, isLog) =>
-      shifted(range, (at.y - from.y) / plot.height, isLog)
-    )
+    if (!raster) {
+      changeY(scales, (range, isLog) =>
+        shifted(range, (at.y - from.y) / plot.height, isLog)
+      )
+    }
   }
 
   const leftOf = (value: number) =>
@@ -297,6 +317,9 @@ export function Chart({
         {size && plot && limitProps && (
           <>
             <LimitAreas {...limitProps} />
+            {raster && style.hasGrid && (
+              <Raster {...raster} box={box} plot={plot} />
+            )}
             <CurveCanvas
               x={x}
               scales={scales}
@@ -305,37 +328,40 @@ export function Chart({
               width={size.width}
               height={size.height}
               box={box}
+              raster={raster}
               hasGrid={style.hasGrid}
               hasPoints={style.hasPoints}
               isDark={isDark}
               lit={lit}
               taken={placedLimits.said}
             />
-            {axisAreas(data, box, plot).map(({ id, name, ...place }) => (
-              <button
-                key={id}
-                type="button"
-                aria-label={`Axis ${name}`}
-                title="Right-click to set this axis"
-                className="absolute rounded outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                style={place}
-                onContextMenu={(event) => {
-                  event.preventDefault()
-                  setMenu({
-                    axis: id,
-                    at: { x: event.clientX, y: event.clientY },
-                  })
-                }}
-                onClick={(event) => {
-                  // With the keyboard there is no right button.
-                  if (event.detail === 0) {
-                    const { left, top } =
-                      event.currentTarget.getBoundingClientRect()
-                    setMenu({ axis: id, at: { x: left, y: top } })
-                  }
-                }}
-              />
-            ))}
+            {(raster ? [] : axisAreas(data, box, plot)).map(
+              ({ id, name, ...place }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-label={`Axis ${name}`}
+                  title="Right-click to set this axis"
+                  className="absolute rounded outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  style={place}
+                  onContextMenu={(event) => {
+                    event.preventDefault()
+                    setMenu({
+                      axis: id,
+                      at: { x: event.clientX, y: event.clientY },
+                    })
+                  }}
+                  onClick={(event) => {
+                    // With the keyboard there is no right button.
+                    if (event.detail === 0) {
+                      const { left, top } =
+                        event.currentTarget.getBoundingClientRect()
+                      setMenu({ axis: id, at: { x: left, y: top } })
+                    }
+                  }}
+                />
+              )
+            )}
             <LimitFlags {...limitProps} />
             {marks
               .filter(({ index }) => isInside(leftOf(x.values[index])))
@@ -361,6 +387,15 @@ export function Chart({
                 lit={lit}
               />
             )}
+            {overlay?.({
+              box,
+              plot,
+              leftOf,
+              topOf: (scale, value) =>
+                box.top +
+                (1 - positionOf(value, sight.y[scale].range, false)) *
+                  plot.height,
+            })}
             {readX !== null && shown && (
               <div
                 className="pointer-events-none absolute w-px bg-muted-foreground/60"
@@ -450,7 +485,17 @@ export function Chart({
             {index !== null && shown && pointer && curves.length > 0 && (
               <Reading at={pointer} space={size}>
                 <ValueTable
-                  title={`${x.label} ${xText(x, readX!)}`}
+                  title={
+                    <>
+                      {x.label} {xText(x, readX!)}
+                      {x.zero !== undefined && (
+                        <span className="font-normal text-muted-foreground">
+                          {" "}
+                          ({preciseQuantity(readX!, x.unit)})
+                        </span>
+                      )}
+                    </>
+                  }
                   curves={curves}
                   indexOf={indexOf}
                   nearestRow={nearest?.curve.row ?? null}

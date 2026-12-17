@@ -2253,6 +2253,7 @@ export interface components {
             min: null | components["schemas"]["TransientExtreme"];
             max: null | components["schemas"]["TransientExtreme"];
             accuracy: null | components["schemas"]["TransientAccuracy"];
+            measurements: null | components["schemas"]["WaveMeasurements"];
             /** @description What can be wrong with the curve. */
             warnings: string[];
         };
@@ -2567,11 +2568,10 @@ export interface components {
             high: number;
             /** Format: double */
             hertz: number;
-            /**
-             * Format: double
-             * @description How long it takes to go up, and to go down.
-             */
-            edge: number;
+            /** Format: double */
+            rise: number;
+            /** Format: double */
+            fall: number;
             /**
              * Format: double
              * @description The part of a period that it is above the middle, in percent.
@@ -2618,6 +2618,56 @@ export interface components {
              * @description How long it stays at its first level, in s.
              */
             delay?: number;
+        };
+        WaveMeasurements: {
+            /** Format: double */
+            from: number;
+            /** Format: double */
+            to: number;
+            /**
+             * Format: double
+             * @description From the lowest to the highest of everything that was measured.
+             */
+            peakToPeak: number;
+            /** Format: double */
+            mean: number;
+            /** Format: double */
+            rms: number;
+            /**
+             * Format: double
+             * @description Of the curve itself, in Hz. Null when it does not repeat evenly.
+             */
+            hertz: null | number;
+            /**
+             * Format: double
+             * @description In s.
+             */
+            period: null | number;
+            /**
+             * Format: double
+             * @description The part of a period that it is above the middle, in percent.
+             */
+            dutyCycle: null | number;
+            /**
+             * Format: double
+             * @description From 10% to 90% of the way between its levels, in s. Of the last edge that is all there.
+             */
+            rise: null | number;
+            /**
+             * Format: double
+             * @description From 90% to 10%, in s.
+             */
+            fall: null | number;
+            /**
+             * Format: double
+             * @description How far it goes above its high level, in percent of the distance between its levels. Null when it does not stay at a level.
+             */
+            overshoot: null | number;
+            /**
+             * Format: double
+             * @description How far it goes below its low level.
+             */
+            undershoot: null | number;
         };
     };
     responses: never;

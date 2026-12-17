@@ -18,10 +18,7 @@ export function Field({
 }) {
   return (
     <div className="flex min-h-7 items-center gap-2 has-[input]:py-1">
-      <span className="flex w-[68px] shrink-0 items-center gap-0.5 text-muted-foreground">
-        {name}
-        {help && <HelpHint {...help} />}
-      </span>
+      <span className="w-[68px] shrink-0 text-muted-foreground">{name}</span>
       <div
         className={cn(
           "min-w-0 flex-1 wrap-break-word",
@@ -30,6 +27,11 @@ export function Field({
       >
         {children}
       </div>
+      {help && (
+        <span className="-ml-1">
+          <HelpHint {...help} />
+        </span>
+      )}
     </div>
   )
 }

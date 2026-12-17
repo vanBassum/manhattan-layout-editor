@@ -320,7 +320,20 @@ Na fase 4 is het instrument bruikbaar. Fase 8 en 9 kunnen wachten als je eerst a
 | Elke wisseling telt als numerieke oscillatie | Pas vanaf 0,1% van de uitslag | Kleiner is in een grafiek niet te zien |
 | Binnen een piekstroom alleen bij pulsen binnen de voorwaarden | Ook als de stroom onder de continue limiet blijft | Dan is er geen puls om te beoordelen |
 
-**Online zetten gaat in twee stappen**: eerst alleen de commit die formaat 8 leest (`417af42`), daarna de rest. Anders kan een vorige versie de nieuwe ontwerpen niet lezen.
+Na je eerste beoordeling is de weergave een oscilloscoop geworden:
+
+| Voorstel | Gebouwd |
+|---|---|
+| De gewone grafiek | Een vast raster van 10 × 8 divisies, met tijdbasis, positie en trigger erboven |
+| Meten is voor later | Automatische metingen onder de grafiek, berekend in de backend uit alle rekenstappen |
+| Eén schaal per as | Per kanaal V/div, offset en AC/DC-koppeling |
+| Eén `Edge` | `Rise` en `Fall`, gekoppeld met een kettinkje |
+| `Over time (transient)`, `Traces` | `Transient`, `Sweep` |
+| Method en Check in het zicht | Onder `Advanced`, dat dichtgeklapt begint |
+
+De rechterkolom bevat alleen wat de simulatie bepaalt. Alles boven en onder de grafiek bepaalt alleen hoe je kijkt.
+
+**Online zetten gaat in twee stappen**: eerst een versie die formaat 8 alleen leest, daarna de rest. Anders kan een vorige versie de nieuwe ontwerpen niet lezen.
 
 ## Later
 
@@ -328,7 +341,7 @@ De instrumenten die je noemt, bouwen we nu niet. Ze hebben dit nodig, en dat is 
 
 | Instrument | Gebruikt |
 |---|---|
-| Rise/fall, slew rate, overshoot, settling, clipping | Alle rekenstappen, het exacte signaal en de nauwkeurigheid |
+| Slew rate, settling, clipping | Alle rekenstappen, het exacte signaal en de nauwkeurigheid |
 | FFT en vervorming | Hele perioden na inslingeren. Vraagt een vast tijdraster, dat de FFT **zelf** met een kleinere stap meet. |
 | Vermogen en rendement | Het gemiddelde over hele perioden |
 | Oscillatieonderzoek | De vergelijking tussen twee stapgroottes |

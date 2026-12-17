@@ -1,10 +1,10 @@
 import { areAllNamed, placesOf } from "@/chart/calloutPlaces"
-import { minorTicksOf, ticksOf } from "@/chart/layout"
+import { minorTicksOf, rasterLines, ticksOf } from "@/chart/layout"
 import { flag as flagSize, hasRoom, placesOfLimits } from "@/chart/limitPlaces"
 import { xOf } from "@/chart/ownX"
 import { positionOf } from "@/chart/range"
 import type { Axis, Sight } from "@/chart/sight"
-import { axisTitle, tickText } from "@/chart/ticks"
+import { axisTitle, tickText, xTickText } from "@/chart/ticks"
 import type { ChartCurve, ChartData } from "@/chart/types"
 
 /**
@@ -75,7 +75,7 @@ const warning = "#e08a00"
 
 /** What is in sight, as a picture that can be made larger without loss. The data has to be in the colours for light. */
 export function svgOf(
-  { x, scales, curves, callouts = [], limits = [] }: ChartData,
+  { x, scales, curves, raster, callouts = [], limits = [] }: ChartData,
   sight: Sight,
   { title, hasGrid }: { title: string; hasGrid: boolean }
 ): string {
@@ -110,12 +110,14 @@ export function svgOf(
       parts.push(line([left, box.top], [left, bottom], fainter))
     }
   }
-  for (const tick of ticksOf(sight.x.range, sight.x.isLog, 10)) {
+  for (const tick of raster
+    ? rasterLines(sight.x.range, raster.across)
+    : ticksOf(sight.x.range, sight.x.isLog, 10)) {
     const left = leftOf(tick)
     if (hasGrid) {
       parts.push(line([left, box.top], [left, bottom], faint))
     }
-    const value = tickText(tick, x.unit)
+    const value = xTickText(x, tick)
     if (hasRoom(value, left - box.left, said)) {
       parts.push(text(value, left, bottom + 20))
     }
@@ -129,7 +131,9 @@ export function svgOf(
     const axis = sight.y[scale.id]
     const isLeft = k === 0
     const fill = scale.color ?? ink
-    for (const tick of ticksOf(axis.range, axis.isLog, 8, scale.step)) {
+    for (const tick of raster
+      ? rasterLines(axis.range, raster.down)
+      : ticksOf(axis.range, axis.isLog, 8, scale.step)) {
       const top = topOf(tick, axis)
       if (hasGrid && isLeft) {
         parts.push(line([box.left, top], [right, top], faint))

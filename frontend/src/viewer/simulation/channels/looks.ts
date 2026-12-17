@@ -8,8 +8,10 @@ export interface Look {
   isHidden: boolean
   /** The distance between two lines. Null: so that it fits, together with the others of its unit. */
   perDivision: number | null
-  /** The value at the bottom, when the scale is its own. */
+  /** The value at the bottom, when the scale is its own. On an oscilloscope that in the middle. */
   offset: number
+  /** On an oscilloscope, whether what is always there is left out: then it goes around 0. */
+  isAc?: boolean
 }
 
 /** By the key of a channel: what it looks at. */

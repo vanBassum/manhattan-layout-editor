@@ -13,7 +13,7 @@ import {
 } from "@/viewer/simulation/sweep/sweep"
 
 interface Props {
-  /** "X-axis" or "Traces". */
+  /** Such as "X-axis". */
   label: string
   use: "x" | "traces"
   axis: SweepAxis | null
@@ -69,7 +69,7 @@ export function AxisFields({
   return (
     <>
       <Field name="Parameter">
-        {/* As wide as the fields under it, which have a unit behind them. */}
+        {/* As wide as the fields under it, which have help behind them. */}
         <div className="mr-6 py-1">
           <SelectMenu
             label={`${label} parameter`}
@@ -144,15 +144,12 @@ function AxisValue(props: {
 }) {
   const { value, unit, onSet, ...field } = props
   return hasPrefix(unit) && unit !== "V" ? (
-    // As wide as the fields that have their unit behind them.
-    <div className="mr-6">
-      <ValueField
-        {...field}
-        value={exactQuantity(value, unit)}
-        accepts={(text) => parseQuantity(text, unit) !== null}
-        onSet={onSet && ((text) => onSet(parseQuantity(text, unit)!))}
-      />
-    </div>
+    <ValueField
+      {...field}
+      value={exactQuantity(value, unit)}
+      accepts={(text) => parseQuantity(text, unit) !== null}
+      onSet={onSet && ((text) => onSet(parseQuantity(text, unit)!))}
+    />
   ) : (
     <NumberField {...props} />
   )

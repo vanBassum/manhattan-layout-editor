@@ -116,35 +116,41 @@ export function ChartToolbar({
           render={<ToolButton name="View">{<Eye />}</ToolButton>}
         />
         <PopoverContent align="end" className="w-60 gap-1">
-          <Check
-            text="Logarithmic y-axis"
-            isOn={isLogY}
-            isPossible={scales.length > 0}
-            onToggle={() =>
-              onStyleChange((current) => ({
-                ...current,
-                logScales: [
-                  ...current.logScales.filter((id) => !scales.includes(id)),
-                  ...(isLogY ? [] : scales),
-                ],
-              }))
-            }
-          />
-          <Check
-            text="Logarithmic x-axis"
-            isOn={style.isLogX}
-            isPossible={data !== null && canBeLogX(data)}
-            onToggle={() => change({ isLogX: !style.isLogX })}
-          />
+          {!data?.raster && (
+            <>
+              <Check
+                text="Logarithmic y-axis"
+                isOn={isLogY}
+                isPossible={scales.length > 0}
+                onToggle={() =>
+                  onStyleChange((current) => ({
+                    ...current,
+                    logScales: [
+                      ...current.logScales.filter((id) => !scales.includes(id)),
+                      ...(isLogY ? [] : scales),
+                    ],
+                  }))
+                }
+              />
+              <Check
+                text="Logarithmic x-axis"
+                isOn={style.isLogX}
+                isPossible={data !== null && canBeLogX(data)}
+                onToggle={() => change({ isLogX: !style.isLogX })}
+              />
+            </>
+          )}
           <Check
             text="A dot on every point"
             isOn={style.hasPoints}
             isPossible
             onToggle={() => change({ hasPoints: !style.hasPoints })}
           />
-          <p className="pb-1 text-muted-foreground">
-            Right-click an axis to set its range.
-          </p>
+          {!data?.raster && (
+            <p className="pb-1 text-muted-foreground">
+              Right-click an axis to set its range.
+            </p>
+          )}
           {viewMenu}
         </PopoverContent>
       </Popover>

@@ -64,6 +64,10 @@ export const unitsWithAxis = (channels: ShownChannel[]): string[] =>
 export const isWaiting = ({ look, unit }: ShownChannel, units: string[]) =>
   !look.isHidden && unit !== undefined && !units.includes(unit)
 
+/** The id of the scale that a channel is on. */
+export const scaleOf = ({ key, unit, look }: ShownChannel) =>
+  look.perDivision === null ? `auto ${unit}` : `own ${key}`
+
 /** How a trace is called. All digits count: two traces never have one name. */
 export const rowOf = exactQuantity
 
@@ -88,7 +92,7 @@ export function chartOfChannels(
     const unit = channel.unit!
     const color = colorOf(look.hue, isDark)
     const isOwn = look.perDivision !== null
-    const scale = isOwn ? `own ${key}` : `auto ${unit}`
+    const scale = scaleOf(channel)
     const values = traces?.values ?? [null]
     const own = values.flatMap((trace, k): ChartCurve[] => {
       const measured =

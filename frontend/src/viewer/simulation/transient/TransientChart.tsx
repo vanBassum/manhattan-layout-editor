@@ -1,13 +1,17 @@
+import { cn } from "cn"
+import { Ruler } from "lucide-react"
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react"
 
 import { ChartPanel } from "@/chart/ChartPanel"
 import { nearestIndex, type Range } from "@/chart/range"
+import { ToolButton } from "@/components/ToolButton"
 import { useIsDark } from "@/settings/useIsDark"
 import { useStored } from "@/settings/useStored"
 import { ErrorBar } from "@/viewer/ErrorBar"
 import { VersionMessages } from "@/viewer/ProjectLayout"
 import {
   rowOf,
+  scaleOf,
   type ShownChannel,
 } from "@/viewer/simulation/channels/channelChart"
 import { useLooks } from "@/viewer/simulation/channels/looks"
@@ -18,6 +22,13 @@ import { noHidden } from "@/viewer/simulation/sweep/hiddenTraces"
 import { titleOf } from "@/viewer/simulation/sweep/sweep"
 import { SweepChannels } from "@/viewer/simulation/sweep/SweepChannels"
 import { TracesList } from "@/viewer/simulation/sweep/TracesList"
+import { MeasurementBar } from "@/viewer/simulation/transient/MeasurementBar"
+import {
+  usual,
+  type ChosenMeasurement,
+} from "@/viewer/simulation/transient/measurements"
+import { ScopeBar } from "@/viewer/simulation/transient/ScopeBar"
+import { ScopeMarkers } from "@/viewer/simulation/transient/ScopeMarkers"
 import {
   chartOf,
   describeMoment,
@@ -25,7 +36,11 @@ import {
   sizesOf,
 } from "@/viewer/simulation/transient/transientCurves"
 import type { Moment } from "@/viewer/simulation/transient/useFilm"
-import type { TransientResult } from "@/viewer/simulation/transient/transient"
+import { useScope } from "@/viewer/simulation/transient/useScope"
+import {
+  curveOf,
+  type TransientResult,
+} from "@/viewer/simulation/transient/transient"
 import type { TransientState } from "@/viewer/simulation/transient/useTransientState"
 import type { Project } from "@/viewer/useProject"
 
@@ -40,6 +55,11 @@ interface Props {
   onShowInSchematic: () => void
   /** Buttons before the others in the toolbar. */
   lead: ReactNode
+}
+
+const notChosen: { chosen: ChosenMeasurement[] | null; isHidden: boolean } = {
+  chosen: null,
+  isHidden: false,
 }
 
 export const looksKeyOf = (projectId: string) => `transient.looks.${projectId}`
@@ -75,6 +95,21 @@ export function TransientChart({
     [hidden, parameter]
   )
 
+  const isShown = (trace: number) =>
+    !result?.traces || !hiddenTraces.has(result.traces.values[trace])
+  const tracesInSight = (result?.curves ?? []).flatMap((curve, trace) =>
+    curve.steps > 0 && isShown(trace) ? [trace] : []
+  )
+  const scope = useScope({
+    projectId: id,
+    result: run.result,
+    detailed: result,
+    channels,
+    looks,
+    trace: tracesInSight[0] ?? 0,
+  })
+  const { zero } = scope
+
   const readings = setup?.readings ?? []
   const shown = channels.map((channel, k): ShownChannel => ({
     key: channel.reading,
@@ -90,16 +125,32 @@ export function TransientChart({
         result,
         channels,
         shown: JSON.parse(shownText) as ShownChannel[],
+        zero,
         hiddenTraces,
         isDark,
         limits,
       }),
-    [channels, shownText, hiddenTraces, limits]
+    [channels, shownText, zero, hiddenTraces, limits]
+  )
+  const chart = useMemo(
+    () => result && chartFor(result, isDark),
+    [result, chartFor, isDark]
   )
   const dataFor = useCallback(
-    (isDark: boolean) => chartFor(result!, isDark),
-    [result, chartFor]
+    (dark: boolean) => (dark === isDark ? chart! : chartFor(result!, dark)),
+    [result, chart, chartFor, isDark]
   )
+  const [measured, changeMeasured] = useStored(
+    `transient.measurements.${id}`,
+    notChosen
+  )
+  // What comes out is the last voltage.
+  const output = (
+    channels.filter((_, k) => shown[k].unit === "V").at(-1) ?? channels.at(-1)
+  )?.reading
+  const chosen =
+    measured.chosen ??
+    (output ? usual.map((kind) => ({ reading: output, kind })) : [])
 
   const [isWriting, setIsWriting] = useState(false)
   const [writeError, setWriteError] = useState<string | null>(null)
@@ -107,7 +158,17 @@ export function TransientChart({
     setIsWriting(true)
     setWriteError(null)
     try {
-      return chartFor(await detail.everyStep(), false)
+      // The values as they were measured, whatever the coupling.
+      return chartOf({
+        result: await detail.everyStep(),
+        channels,
+        shown: shown.map((each) => ({
+          ...each,
+          look: { ...each.look, isAc: false },
+        })),
+        hiddenTraces,
+        isDark: false,
+      })
     } catch (problem) {
       setWriteError(`No file was made. ${(problem as Error).message}`)
       return null
@@ -118,14 +179,12 @@ export function TransientChart({
   // Only to know it when somebody picks a moment, so nothing has to be drawn for it.
   const sight = useRef<Range>([-Infinity, Infinity])
   const times = moment && result?.curves[moment.trace]?.seconds
-  const isShown = (trace: number) =>
-    !result?.traces || !hiddenTraces.has(result.traces.values[trace])
 
   return (
     <ChartPanel
       storageKey={`transient.chart.${id}`}
-      label="Over time"
-      title={`${history?.project ?? ""} - over time`}
+      label="Transient"
+      title={`${history?.project ?? ""} - transient`}
       dataFor={result && dataFor}
       standing={standing}
       placeholder={
@@ -147,6 +206,9 @@ export function TransientChart({
           ))}
           {result && standing === "current" && (
             <NoteList notes={notesOf(result)} />
+          )}
+          {result && (
+            <ScopeBar scope={scope} channels={shown} isDark={isDark} />
           )}
         </>
       }
@@ -171,6 +233,17 @@ export function TransientChart({
           />
         )
       }
+      frame={result ? scope.frame : undefined}
+      overlay={(places) => (
+        <ScopeMarkers
+          places={places}
+          scales={chart?.scales ?? []}
+          channels={shown}
+          scope={scope}
+          isDark={isDark}
+          onLook={changeLook}
+        />
+      )}
       onSight={(range) => {
         sight.current = range
         detail.look(range, isShown)
@@ -219,14 +292,59 @@ export function TransientChart({
       lead={lead}
       undo={undo.take}
       redo={redo.take}
-      tools={<HistoryTools undo={undo} redo={redo} />}
+      tools={
+        <>
+          <ToolButton
+            name="Measurements"
+            aria-pressed={!measured.isHidden}
+            className={cn(
+              !measured.isHidden && "bg-accent text-accent-foreground"
+            )}
+            onClick={() =>
+              changeMeasured((current) => ({
+                ...current,
+                isHidden: !current.isHidden,
+              }))
+            }
+          >
+            <Ruler />
+          </ToolButton>
+          <HistoryTools undo={undo} redo={redo} />
+        </>
+      }
     >
+      {!measured.isHidden && run.result && (
+        <MeasurementBar
+          chosen={chosen}
+          channels={shown}
+          curvesOf={(reading) =>
+            standing === "current"
+              ? tracesInSight.map((trace) =>
+                  curveOf(run.result!, reading, trace)
+                )
+              : []
+          }
+          isDark={isDark}
+          onChange={(next) =>
+            changeMeasured((current) => ({ ...current, chosen: next }))
+          }
+        />
+      )}
       <SweepChannels
         channels={channels}
         shown={shown}
         readings={readings}
         sizes={sizesOf(result, channels)}
         isDark={isDark}
+        autos={shown.map((channel) => {
+          const scale = chart?.scales.find(({ id }) => id === scaleOf(channel))
+          return scale?.range
+            ? {
+                perDivision: Number(scale.step),
+                offset: (scale.range[0] + scale.range[1]) / 2,
+              }
+            : null
+        })}
         onChange={
           state.changeChannels &&
           ((next) => {

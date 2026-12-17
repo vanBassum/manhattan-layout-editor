@@ -5,6 +5,8 @@ export interface ChartX {
   label: string
   unit: string
   values: number[]
+  /** The value that is called 0: the others are said from there, with their sign. Left out: they are said as they are. */
+  zero?: number
 }
 
 /** A vertical scale. Curves with the same one can be compared by how high they are. */
@@ -49,9 +51,19 @@ export interface ChartData {
   /** The first two have an axis, on the left and on the right. */
   scales: ChartScale[]
   curves: ChartCurve[]
+  /**
+   * As on an oscilloscope: so many divisions of the same size, whatever is in sight. Every scale needs a range, and what
+   * sets those is outside the chart. Left out: lines where they read easily, and every axis can be set in the chart.
+   */
+  raster?: ChartRaster
   marks: ChartMark[]
   limits?: ChartLimit[]
   callouts?: ChartCallout[]
+}
+
+export interface ChartRaster {
+  across: number
+  down: number
 }
 
 /** Something to know about a value of x. */

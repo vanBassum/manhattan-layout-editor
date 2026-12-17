@@ -77,7 +77,7 @@ public sealed class TransientAnalysisTests(NgspiceFixture ngspice)
         var like = (await SetupOfAsync(design)).Sources[0].Waveforms;
         Assert.Equal(new SineData { Offset = 0, Amplitude = 5, Hertz = 50_000, Delay = 5e-6 }, like[0]);
         Assert.Equal(WaveformData.Of(Pulse), like[1]);
-        Assert.Equal(new SquareData { Low = -5, High = 5, Hertz = 50_000, Edge = 200e-9, Delay = 5e-6 }, like[2]);
+        Assert.Equal(new SquareData { Low = -5, High = 5, Hertz = 50_000, Rise = 200e-9, Fall = 200e-9, Delay = 5e-6 }, like[2]);
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public sealed class TransientAnalysisTests(NgspiceFixture ngspice)
             .SetTransient(new(
                 [
                     On("A", new SineWave(0, 2, 1e3)),
-                    On("B", new SquareWave(0, 4, 2e3, 1e-6)),
+                    On("B", new SquareWave(0, 4, 2e3, 1e-6, 1e-6)),
                     new(ExcitationKind.Current, "I1", new TriangleWave(0, 0.002, 1e3)),
                 ],
                 From: StartPoint.FirstLevel));
@@ -202,6 +202,24 @@ public sealed class TransientAnalysisTests(NgspiceFixture ngspice)
         Assert.NotNull(all.Curves[0].Curves[1].Accuracy);
         Assert.False(part.Curves[0].IsSummary);
         Assert.InRange(part.Curves[0].Seconds[^1], 5.5e-6, 5.52e-6);
+    }
+
+    [Fact]
+    public async Task Every_curve_is_measured_as_on_an_oscilloscope_from_every_step()
+    {
+        var analysis = await AnalysisOfAsync(Filter.SetTransient(With(On("IN", Pulse))));
+
+        var few = (await analysis.MeasureAsync(Guid.Empty, null, [], null, null, Token)).Curves[0].Curves;
+        var all = (await MeasureAsync(Filter.SetTransient(With(On("IN", Pulse))))).Curves[0].Curves;
+
+        Assert.Equal(all.Select(curve => curve.Measurements), few.Select(curve => curve.Measurements));
+        var (source, output) = (all[0].Measurements!, all[1].Measurements!);
+        Assert.Equal(160e-9, source.Rise!.Value, 1e-12);
+        Assert.Equal(50_000, output.Hertz!.Value, 1);
+
+        // Of 1k and 1 nF, from 10% to 90%.
+        Assert.Equal(Math.Log(9) * 1e-6, output.Rise!.Value, 10e-9);
+        Assert.Equal((45e-6, 65e-6), (Math.Round(output.From, 9), Math.Round(output.To, 9)));
     }
 
     [Fact]

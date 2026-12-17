@@ -6,6 +6,7 @@ export type TransientData = Schemas["TransientData"]
 export type TransientSetup = Schemas["TransientSetupView"]
 export type TransientResult = Schemas["TransientResult"]
 export type TransientTrace = Schemas["TransientTrace"]
+export type TransientCurve = Schemas["TransientCurve"]
 export type Signal = Schemas["SignalData"]
 export type Waveform = Schemas["WaveformData"]
 export type SignalOption = Schemas["SignalOption"]
@@ -61,7 +62,8 @@ export const fieldsOf: Record<WaveformType, WaveformField[]> = {
     ...levels,
     frequency,
     field("dutyCycle", "Duty", "%", "Duty cycle"),
-    field("edge", "Edge", "s", "Rise and fall time"),
+    field("rise", "Rise", "s"),
+    field("fall", "Fall", "s"),
     delay,
   ],
   triangle: [
@@ -83,7 +85,7 @@ const fieldsSetBy: Partial<Record<SweepAxis["kind"], string[]>> = {
   signalVoltage: ["amplitude", "low", "high", "to"],
   signalCurrent: ["amplitude", "low", "high", "to"],
   signalFrequency: ["hertz", "period"],
-  signalEdge: ["rise", "fall", "edge"],
+  signalEdge: ["rise", "fall"],
   signalWidth: ["width"],
   signalDelay: ["delay"],
 }
@@ -96,7 +98,7 @@ export const fieldsSweptBy = (
   traces?.subject === subject ? (fieldsSetBy[traces.kind] ?? []) : []
 
 /** A sweep of a source with a signal changes less than somebody may think. Null when there is nothing to say. */
-export function noteOnTraces(
+export function noteOnSweep(
   traces: SweepAxis | null | undefined,
   signals: Signal[]
 ): string | null {

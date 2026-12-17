@@ -41,7 +41,7 @@ public sealed class TransientSetupTests
         Assert.Equal([3, 3, 1, -1], new[] { 0, 1e-3, 1.25e-3, 1.5e-3 }.Select(t => Math.Round(sine.At(t), 9)));
 
         // Above the middle for 30% of a period, from halfway one edge to halfway the other.
-        var square = new SquareWave(0, 4, 1000, Edge: 1e-5, DutyCycle: 30);
+        var square = new SquareWave(0, 4, 1000, Rise: 1e-5, Fall: 2e-5, DutyCycle: 30);
         Assert.Equal([0, 2, 4, 2, 0, 2], new[] { 0, 5e-6, 1e-4, 3.05e-4, 9e-4, 1.005e-3 }.Select(t => Math.Round(square.At(t), 9)));
 
         var triangle = new TriangleWave(-1, 1, 1000, Symmetry: 25);
@@ -76,7 +76,7 @@ public sealed class TransientSetupTests
 
     [Fact]
     public void Short_edges_in_a_long_time_do_not_make_more_steps_than_is_reasonable() =>
-        Assert.Equal(50_000, TimeOf(On(new SquareWave(0, 5, 50, Edge: 10e-9))).Steps);
+        Assert.Equal(50_000, TimeOf(On(new SquareWave(0, 5, 50, 10e-9, 10e-9))).Steps);
 
     [Fact]
     public void The_closest_look_that_a_trace_needs_is_that_of_all()
@@ -118,9 +118,10 @@ public sealed class TransientSetupTests
         Wrong("fall time", Pulse with { Fall = 0 });
         Wrong("width", Pulse with { Width = 0 });
         Wrong("does not fit in its period", Pulse with { Period = 5e-6 });
-        Wrong("edge time", new SquareWave(0, 1, 1000, Edge: 0));
-        Wrong("do not fit", new SquareWave(0, 1, 1000, Edge: 200e-6, DutyCycle: 10));
-        Wrong("duty cycle", new SquareWave(0, 1, 1000, Edge: 1e-6, DutyCycle: 100));
+        Wrong("rise time", new SquareWave(0, 1, 1000, 0, 1e-6));
+        Wrong("fall time", new SquareWave(0, 1, 1000, 1e-6, 0));
+        Wrong("do not fit", new SquareWave(0, 1, 1000, Rise: 50e-6, Fall: 160e-6, DutyCycle: 10));
+        Wrong("duty cycle", new SquareWave(0, 1, 1000, 1e-6, 1e-6, DutyCycle: 100));
         Wrong("symmetry", new TriangleWave(0, 1, 1000, Symmetry: 0));
         Wrong("frequency", new SineWave(0, 1, 0));
         Wrong("amplitude", new SineWave(0, 0, 1000));

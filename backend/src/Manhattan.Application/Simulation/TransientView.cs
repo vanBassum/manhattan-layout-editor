@@ -73,6 +73,7 @@ public sealed record TransientCurve(
     [property: Description("The lowest of all steps, also of those that were left out.")] TransientExtreme? Min,
     TransientExtreme? Max,
     [property: Description("About how large the error is: an indication, and no guarantee. Null when it was not checked.")] TransientAccuracy? Accuracy,
+    [property: Description("What an oscilloscope would measure of it. Null when it has no value all of the time.")] WaveMeasurements? Measurements,
     [property: Description("What can be wrong with the curve.")] IReadOnlyList<string> Warnings);
 
 public sealed record TransientExtreme(double Value, double Seconds);

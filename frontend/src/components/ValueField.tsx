@@ -52,7 +52,7 @@ export function ValueField({
   }
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="relative">
       <Input
         aria-label={label}
         value={typed.text}
@@ -63,10 +63,16 @@ export function ValueField({
         onBlur={leave}
         aria-invalid={!isAccepted}
         title={isUnsaved ? "Not saved" : undefined}
-        className={cn("read-only:opacity-60", isUnsaved && "border-primary")}
+        className={cn(
+          "read-only:opacity-60",
+          unit && (unit.length > 1 ? "pr-7" : "pr-5"),
+          isUnsaved && "border-primary"
+        )}
       />
       {unit && (
-        <span className="w-5 shrink-0 text-muted-foreground">{unit}</span>
+        <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-muted-foreground">
+          {unit}
+        </span>
       )}
     </div>
   )

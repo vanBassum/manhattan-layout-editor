@@ -1,4 +1,5 @@
 import { quantity } from "@/components/quantity"
+import { xText } from "@/chart/ticks"
 import type { ChartLimit, ChartX } from "@/chart/types"
 
 /** The size of a flag, in pixels. */
@@ -131,7 +132,7 @@ export function placesOfLimits(
     const start = Math.min(Math.max(0, left - wide / 2), width - wide)
     const free = ends.findIndex((end) => end + 4 <= start)
     const lane = free >= 0 ? free : ends.length
-    const value = quantity(valueAt(place), x.unit)
+    const value = xText(x, valueAt(place), 3)
     const half = (value.length * 7) / 2 + 4
     const isSaid = left - half > (said.at(-1)?.[1] ?? -Infinity)
     if (lane < maxLanes) {

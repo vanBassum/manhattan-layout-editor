@@ -36,6 +36,7 @@ internal sealed class TransientTable(PreparedTransient prepared, int mostPoints)
         var (stricter, why) = StricterOf(verification);
         var others = stricter is null ? null : CurvesOf(stricter);
         var places = TransientSummary.Of(seconds, curves, mostPoints);
+        var cycle = measured.Driven.CycleIn(prepared.Time.Stop);
         _limits?.Add(Count, solution.Seconds, first, prepared.Limits.Check(measured.Driven, solution, first));
         _traces.Add(new(
             seconds.Length,
@@ -47,6 +48,7 @@ internal sealed class TransientTable(PreparedTransient prepared, int mostPoints)
                     seconds,
                     curves[reading.Index],
                     places,
+                    cycle,
                     stricter is null ? null : AccuracyOf(reading.Item.Unit, seconds, curves[reading.Index], stricter.Seconds, others![reading.Index]))),
             ],
             why));
@@ -115,7 +117,7 @@ internal sealed class TransientTable(PreparedTransient prepared, int mostPoints)
     private static TransientAccuracy? AccuracyOf(string unit, double[] seconds, double?[] curve, double[] stricterSeconds, double?[] stricter) =>
         unit == "" ? null : TransientAccuracy.Of(seconds, curve, stricterSeconds, stricter, LeastOf(unit));
 
-    private static TransientCurve CurveOf(string unit, double[] seconds, double?[] curve, IReadOnlyList<int> places, TransientAccuracy? accuracy)
+    private static TransientCurve CurveOf(string unit, double[] seconds, double?[] curve, IReadOnlyList<int> places, double? cycle, TransientAccuracy? accuracy)
     {
         var known = Enumerable.Range(0, curve.Length).Where(k => curve[k] is not null).ToList();
         List<string> warnings = [];
@@ -135,6 +137,7 @@ internal sealed class TransientTable(PreparedTransient prepared, int mostPoints)
             known.Count == 0 ? null : At(known.MinBy(k => curve[k])),
             known.Count == 0 ? null : At(known.MaxBy(k => curve[k])),
             accuracy,
+            WaveMeasurements.Of(seconds, curve, cycle, Math.Max(LeastOf(unit), accuracy?.Within ?? 0)),
             warnings);
 
         TransientExtreme At(int k) => new(OperatingPointReadings.Short(curve[k]!.Value), seconds[k]);

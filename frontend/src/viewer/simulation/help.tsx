@@ -113,15 +113,15 @@ export const momentHelp: Help = {
   ],
 }
 
-export const acTracesHelp: Help = {
-  title: "Traces",
-  text: "A parameter that changes between the curves, such as a capacitor. Everything is measured again for each of its values. Your design keeps the value it has.",
+export const parameterSweepHelp: Help = {
+  title: "Sweep",
+  text: "A parameter that changes between the curves, such as a capacitor. Everything is measured again for each of its values, and each gives a trace. Your design keeps the value it has. Switching it off keeps these settings.",
   facts: [["At most", "50 traces"]],
 }
 
 export const timeHelp = {
   range: {
-    title: "Time",
+    title: "Simulation time",
     text: "How long the circuit is followed. It is always calculated from 0, so a later start only leaves out how the circuit settles. Max step is the longest time between two points: the simulator takes smaller ones where something changes fast. A smaller one is more accurate and takes longer.",
     facts: [
       ["Stop by itself", "3 periods of every signal"],
@@ -137,6 +137,21 @@ export const timeHelp = {
     text: "Trapezoidal is the most accurate. It can give an oscillation at every step that the circuit does not have: then the measurement warns, and Gear does not have it.",
   },
 } satisfies Record<string, Help>
+
+export const scopeHelp: Help = {
+  title: "Oscilloscope",
+  text: "How the measurement is shown. Nothing here changes the simulation. The trigger is the 0 of the time: the moment in the middle of the measurement at which a channel goes through the level. Scroll for more or less time, and drag the curves to move. A marker at the side is the 0 of its channel: drag it to move that curve. The offset of a channel is the value in the middle of the screen.",
+  facts: [
+    ["Screen", "10 × 8 divisions"],
+    ["Fit", "all of the simulation"],
+    ["In brackets", "the time from its start"],
+  ],
+}
+
+export const measurementsHelp: Help = {
+  title: "Measurements",
+  text: "Of every step of the simulation, whatever is on the screen and whatever the coupling. The highest, the lowest and peak to peak are of everything. The mean, RMS and the levels are of the last period in which all signals repeat, or of everything when there is none. An edge is from 10 to 90 % between the levels, and the last one counts. A dash is for what has no meaning, such as the overshoot of a sine.",
+}
 
 export const signalsHelp: Help = {
   title: "Signals",

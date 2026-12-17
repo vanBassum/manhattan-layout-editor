@@ -24,6 +24,7 @@ const traceOf = (
       min: { value: 0, seconds: 0 },
       max: { value: 1, seconds: 1 },
       accuracy: null,
+      measurements: null,
       warnings: [],
     },
   ],

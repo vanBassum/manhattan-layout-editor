@@ -1,6 +1,6 @@
 import { allX } from "@/chart/ownX"
 import type { ChartData, ChartLimit } from "@/chart/types"
-import { preciseQuantity, quantity } from "@/components/quantity"
+import { preciseQuantity } from "@/components/quantity"
 import {
   chartOfChannels,
   rowOf,
@@ -8,9 +8,12 @@ import {
 } from "@/viewer/simulation/channels/channelChart"
 import { nameOfLimit, tooMuchOverTime } from "@/viewer/simulation/limits/limits"
 import { gathered, type Note } from "@/viewer/simulation/notes"
+import type { Look } from "@/viewer/simulation/channels/looks"
 import type { SweepChannel } from "@/viewer/simulation/sweep/sweep"
+import { onRaster, raster } from "@/viewer/simulation/transient/scope"
 import {
   curveOf,
+  type TransientCurve,
   type TransientResult,
 } from "@/viewer/simulation/transient/transient"
 
@@ -18,10 +21,27 @@ interface Options {
   result: TransientResult
   channels: SweepChannel[]
   shown: ShownChannel[]
+  /** When the trigger is, in s: the time is said from there. Left out: from the start of the simulation. */
+  zero?: number
   hiddenTraces: ReadonlySet<number>
   isDark: boolean
   /** Those of the whole measurement: a part of it does not know them. */
   limits?: TransientResult["limits"]
+}
+
+/** What is seen of a curve: all of it, without its sign, or only what changes. */
+export function seen(
+  { values, measurements }: TransientCurve,
+  { isAbsolute }: Pick<SweepChannel, "isAbsolute">,
+  { isAc }: Pick<Look, "isAc">
+): (number | null)[] {
+  if (isAbsolute) {
+    return values.map((value) => value && Math.abs(value))
+  }
+  const mean = isAc ? (measurements?.mean ?? 0) : 0
+  return mean === 0
+    ? values
+    : values.map((value) => (value === null ? null : value - mean))
 }
 
 /** What a chart shows of a result: every channel and every trace that is in sight, each at the steps of its own trace. */
@@ -29,21 +49,18 @@ export function chartOf({
   result,
   channels,
   shown,
+  zero,
   hiddenTraces,
   isDark,
   limits = result.limits,
 }: Options): ChartData {
   const { curves, scales } = chartOfChannels(
-    channels.map(({ reading, isAbsolute }, k) => ({
+    channels.map((channel, k) => ({
       ...shown[k],
       xOf: (trace: number) => result.curves[trace].seconds,
       valuesOf: (trace: number) => {
-        const own = curveOf(result, reading, trace)?.values
-        return own
-          ? isAbsolute
-            ? own.map((value) => value && Math.abs(value))
-            : own
-          : null
+        const curve = curveOf(result, channel.reading, trace)
+        return curve ? seen(curve, channel, shown[k].look) : null
       },
     })),
     result.traces,
@@ -55,6 +72,7 @@ export function chartOf({
     x: {
       label: "Time",
       unit: "s",
+      zero,
       values: allX(
         curves.length > 0
           ? curves.flatMap(({ x }) => (x ? [x] : []))
@@ -62,7 +80,8 @@ export function chartOf({
       ),
     },
     curves,
-    scales,
+    scales: onRaster(scales, curves),
+    raster,
     marks: [],
     limits: limits ? limitsOf(limits, result, hiddenTraces) : [],
   }
@@ -158,10 +177,6 @@ export const errorsOf = ({
       return worst ? [{ reading, unit, ...worst }] : []
     })
     .sort((a, b) => b.part - a.part)
-
-/** Such as "VOUT ±15 mV". */
-export const describeError = ({ reading, unit, within }: ReadingError) =>
-  `${reading} ±${quantity(within, unit)}`
 
 /** Why a trace is missing, and what can be wrong with those that are there. */
 export function notesOf(result: TransientResult): Note[] {

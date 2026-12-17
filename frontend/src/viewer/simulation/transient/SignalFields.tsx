@@ -1,4 +1,6 @@
-import { X } from "lucide-react"
+import { cn } from "cn"
+import { Link, Unlink, X } from "lucide-react"
+import { useState } from "react"
 
 import { MiniChart } from "@/chart/MiniChart"
 import type { Schemas } from "@/api/client"
@@ -48,6 +50,22 @@ export function SignalFields({
   const option = sources.find(
     (source) => keyOfSource(source) === keyOfSource(signal)
   )
+  const [isLinked, setIsLinked] = useState(true)
+  const hasEdges = waveform?.type === "square" || waveform?.type === "pulse"
+  /** Whether what is filled in for one edge counts for the other one too. */
+  const areLinked = hasEdges && isLinked && waveform.rise === waveform.fall
+  const change = (key: string, value: number) => {
+    if (waveform) {
+      const changed = withValue(waveform, key, value)
+      onChange?.({
+        ...signal,
+        waveform:
+          areLinked && (key === "rise" || key === "fall")
+            ? withValue(changed, key === "rise" ? "fall" : "rise", value)
+            : changed,
+      })
+    }
+  }
   return (
     <section
       aria-label={`Signal on ${subject}`}
@@ -116,25 +134,34 @@ export function SignalFields({
       </div>
       {waveform ? (
         <>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1">
             {fieldsOf[waveform.type].map(({ key, name, label, unit }) => (
-              <QuantityField
-                key={key}
-                name={name}
-                label={`${label} of ${subject}`}
-                isSwept={swept.includes(key)}
-                value={valueOf(waveform, key)}
-                unit={unit === "level" ? unitOfSource(signal) : unit}
-                isUnsaved={isUnsaved}
-                onSet={
-                  onChange &&
-                  ((value) =>
-                    onChange({
-                      ...signal,
-                      waveform: withValue(waveform, key, value),
-                    }))
-                }
-              />
+              <div key={key} className="relative">
+                {hasEdges && key === "fall" && (
+                  <EdgeLink
+                    isLinked={areLinked}
+                    label={`Rise and fall of ${subject} are the same`}
+                    onToggle={
+                      onChange &&
+                      (() => {
+                        setIsLinked(!areLinked)
+                        if (!areLinked) {
+                          change("fall", waveform.rise)
+                        }
+                      })
+                    }
+                  />
+                )}
+                <QuantityField
+                  name={name}
+                  label={`${label} of ${subject}`}
+                  isSwept={swept.includes(key)}
+                  value={valueOf(waveform, key)}
+                  unit={unit === "level" ? unitOfSource(signal) : unit}
+                  isUnsaved={isUnsaved}
+                  onSet={onChange && ((value) => change(key, value))}
+                />
+              </div>
             ))}
           </div>
           {preview && (
@@ -154,6 +181,34 @@ export function SignalFields({
         )
       )}
     </section>
+  )
+}
+
+/** Between the two edges: whether they are one setting. */
+function EdgeLink({
+  isLinked,
+  label,
+  onToggle,
+}: {
+  isLinked: boolean
+  label: string
+  onToggle: (() => void) | null
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={isLinked}
+      title={isLinked ? "Rise and fall are the same" : "Each has its own"}
+      disabled={!onToggle}
+      className={cn(
+        "absolute top-1/2 -left-3.5 -translate-y-1/2 rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
+        isLinked ? "text-primary" : "text-muted-foreground"
+      )}
+      onClick={() => onToggle?.()}
+    >
+      {isLinked ? <Link className="size-3" /> : <Unlink className="size-3" />}
+    </button>
   )
 }
 
@@ -179,7 +234,7 @@ function QuantityField({
     <div className="flex items-center gap-1">
       <span className="w-10 shrink-0 text-muted-foreground">{name}</span>
       <div className="min-w-0 flex-1">
-        <Overridden by={isSwept ? "By traces" : null}>
+        <Overridden by={isSwept ? "By sweep" : null}>
           <ValueField
             label={label}
             value={exactQuantity(value, unit)}

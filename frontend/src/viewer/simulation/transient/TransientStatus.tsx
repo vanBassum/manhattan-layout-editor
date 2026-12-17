@@ -10,10 +10,7 @@ import {
 } from "@/components/ui/popover"
 import { Field } from "@/viewer/panel/Field"
 import type { TransientResult } from "@/viewer/simulation/transient/transient"
-import {
-  describeError,
-  errorsOf,
-} from "@/viewer/simulation/transient/transientCurves"
+import { errorsOf } from "@/viewer/simulation/transient/transientCurves"
 
 /** More do not read at a glance. */
 const maxErrors = 5
@@ -36,12 +33,14 @@ export function TransientStatus({ result }: { result: TransientResult }) {
         ? `${failed.length} of ${total} failed`
         : transient.isVerified === false
           ? "Accuracy not checked"
-          : errors.length > 0
-            ? `Valid · ${describeError(errors[0])}`
+          : isUnverified
+            ? "Accuracy not known"
             : "Valid"
   return (
     <Popover>
       <PopoverTrigger
+        openOnHover
+        delay={250}
         render={
           <Button
             variant="ghost"
@@ -64,7 +63,7 @@ export function TransientStatus({ result }: { result: TransientResult }) {
         }
       />
       <PopoverContent align="start" className="gap-2">
-        <PopoverTitle>Over time</PopoverTitle>
+        <PopoverTitle>{name}</PopoverTitle>
         <p>
           The circuit was followed to the end, the sources did what was asked,
           and the currents on every net add up, for {total - failed.length} of{" "}
@@ -77,10 +76,14 @@ export function TransientStatus({ result }: { result: TransientResult }) {
         ) : (
           errors.length > 0 && (
             <div>
-              <p>With half the steps every value is the same, within:</p>
+              <p className="font-medium">How far the calculation can be off</p>
+              <p className="pb-1 text-muted-foreground">
+                Everything was calculated once more with half the steps. This is
+                the largest difference of any value, at any moment:
+              </p>
               {errors.slice(0, maxErrors).map(({ reading, unit, within }) => (
                 <Field key={reading} name={reading} isRight>
-                  {quantity(within, unit)}
+                  ±{quantity(within, unit)}
                 </Field>
               ))}
               {errors.length > maxErrors && (
@@ -90,7 +93,11 @@ export function TransientStatus({ result }: { result: TransientResult }) {
                 </p>
               )}
               <p className="text-muted-foreground">
-                That is about how large the error is. It is no guarantee.
+                {isPoor
+                  ? "For some that is more than 1 % of the curve. A smaller Max step helps."
+                  : "That is less than 1 % of each curve."}{" "}
+                It is an estimate of the calculation and no guarantee. How well
+                the models fit your parts is not in it.
               </p>
             </div>
           )

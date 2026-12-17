@@ -334,7 +334,7 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
             new
             {
                 type = "set_transient",
-                transient = new { signals = new[] { new { kind = "voltage", subject = "IN", waveform = new { type = "square", low = 0, high = 5, hertz = 1e5, edge = 1e-8 } } } },
+                transient = new { signals = new[] { new { kind = "voltage", subject = "IN", waveform = new { type = "square", low = 0, high = 5, hertz = 1e5, rise = 1e-8, fall = 1e-8 } } } },
             },
             new { type = "set_transient_channels", channels = new[] { new { reading = "I(C1)" } } });
         var bench = await CallAsync(mcp, "get_bench", new { project = "Test" });
@@ -343,7 +343,10 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
         var measured = await CallAsync(mcp, "measure_transient", new { project = "Test" });
         var trace = measured.GetProperty("curves")[0];
         Assert.InRange(trace.GetProperty("seconds").GetArrayLength(), 50, 220);
-        Assert.Equal(0.005, Assert.Single(trace.GetProperty("curves").EnumerateArray()).GetProperty("max").GetProperty("value").GetDouble(), 1e-4);
+        var current = Assert.Single(trace.GetProperty("curves").EnumerateArray());
+        Assert.Equal(0.005, current.GetProperty("max").GetProperty("value").GetDouble(), 1e-4);
+        Assert.Equal(0.01, current.GetProperty("measurements").GetProperty("peakToPeak").GetDouble(), 2e-4);
+        Assert.Equal(1e5, current.GetProperty("measurements").GetProperty("hertz").GetDouble(), 10);
 
         var part = await CallAsync(mcp, "measure_transient", new { project = "Test", from = 5e-6, to = 5.2e-6 });
         Assert.InRange(part.GetProperty("curves")[0].GetProperty("seconds")[1].GetDouble(), 5e-6, 5.1e-6);

@@ -4,7 +4,6 @@ import type { Schemas } from "@/api/client"
 import { SelectMenu } from "@/components/SelectMenu"
 import { exactQuantity, parseQuantity, quantity } from "@/components/quantity"
 import { ValueField } from "@/components/ValueField"
-import { Switch } from "@/components/ui/switch"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Choice } from "@/drafts/Choice"
 import type { ProjectDraft } from "@/drafts/useDraft"
@@ -12,12 +11,12 @@ import { Field } from "@/viewer/panel/Field"
 import { PanelSection } from "@/viewer/panel/PanelSection"
 import type { AcState } from "@/viewer/simulation/ac/useAcState"
 import {
-  acTracesHelp,
+  parameterSweepHelp,
   excitationHelp,
   frequencyHelp,
 } from "@/viewer/simulation/help"
 import { NumberField } from "@/viewer/simulation/NumberField"
-import { AxisFields } from "@/viewer/simulation/sweep/AxisFields"
+import { ParameterSweep } from "@/viewer/simulation/sweep/ParameterSweep"
 
 interface Props {
   state: AcState
@@ -56,7 +55,7 @@ export function AcSections({ state, draft }: Props) {
     value: number,
     onSet: (value: number) => void
   ): ReactNode => (
-    // As wide as the fields that have their unit behind them.
+    // As wide as the fields that have help behind them.
     <div className="mr-6">
       <ValueField
         label={label}
@@ -100,9 +99,7 @@ export function AcSections({ state, draft }: Props) {
           </ToggleGroup>
         </Field>
         <Field name="Points" help={frequencyHelp.points}>
-          <div className="mr-6">
-            {number("Points", ac.points, "", (points) => change?.({ points }))}
-          </div>
+          {number("Points", ac.points, "", (points) => change?.({ points }))}
         </Field>
         <Choice pending={pending} draft={draft} />
         {!state.isStuck &&
@@ -150,18 +147,22 @@ export function AcSections({ state, draft }: Props) {
         {excitation && (
           <>
             <Field name="Amplitude">
-              {number(
-                "AC amplitude",
-                excitation.amplitude ?? 1,
-                excitation.kind === "voltage" ? "V" : "A",
-                (amplitude) =>
-                  change?.({ excitation: { ...excitation, amplitude } })
-              )}
+              <div className="mr-6">
+                {number(
+                  "AC amplitude",
+                  excitation.amplitude ?? 1,
+                  excitation.kind === "voltage" ? "V" : "A",
+                  (amplitude) =>
+                    change?.({ excitation: { ...excitation, amplitude } })
+                )}
+              </div>
             </Field>
             <Field name="Phase">
-              {number("AC phase", excitation.phase ?? 0, "°", (phase) =>
-                change?.({ excitation: { ...excitation, phase } })
-              )}
+              <div className="mr-6">
+                {number("AC phase", excitation.phase ?? 0, "°", (phase) =>
+                  change?.({ excitation: { ...excitation, phase } })
+                )}
+              </div>
             </Field>
             <p className="pt-1.5 text-xs text-muted-foreground">
               {biasOf(excitation, setup.bench)}
@@ -169,31 +170,16 @@ export function AcSections({ state, draft }: Props) {
           </>
         )}
       </PanelSection>
-      <PanelSection
-        id="ac.traces"
-        title="Traces"
-        help={acTracesHelp}
-        action={
-          <Switch
-            aria-label="Traces"
-            className="mr-1.5"
-            checked={ac.hasTraces !== false && traces != null}
-            disabled={!change || !traces}
-            onCheckedChange={(next) => change?.({ hasTraces: next })}
-          />
-        }
-      >
-        <AxisFields
-          label="Traces"
-          use="traces"
-          axis={traces ?? null}
-          options={setup.options}
-          isUnsaved={isUnsaved}
-          stepBefore={null}
-          values={isFresh ? setup.traces?.values : undefined}
-          onChange={change && ((traces) => change({ traces, hasTraces: true }))}
-        />
-      </PanelSection>
+      <ParameterSweep
+        id="ac.sweep"
+        help={parameterSweepHelp}
+        axis={traces ?? null}
+        isEnabled={ac.hasTraces !== false}
+        options={setup.options}
+        isUnsaved={isUnsaved}
+        values={isFresh ? setup.traces?.values : undefined}
+        onChange={change}
+      />
     </>
   )
 }

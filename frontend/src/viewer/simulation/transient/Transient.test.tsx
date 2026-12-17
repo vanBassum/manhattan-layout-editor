@@ -46,7 +46,7 @@ async function open() {
     </AppProviders>
   )
   await screen.findByRole("combobox", { name: /^Analysis/ })
-  await choose(/^Analysis/, "Over time (transient)")
+  await choose(/^Analysis/, "Transient")
   await screen.findByRole("region", { name: "Signals" })
 }
 
@@ -60,6 +60,13 @@ async function run() {
   await waitFor(() => expect(button("Run")).toBeEnabled())
   await user.click(button("Run"))
   await screen.findByRole("button", { name: /^Measurement: / })
+  // Then all of it is in sight, and not only what is around the trigger.
+  await user.click(button("Fit"))
+}
+
+async function sweep(parameter: string) {
+  await user.click(screen.getByRole("switch", { name: "Sweep" }))
+  await choose(/^Sweep parameter/, parameter)
 }
 
 /** The last measurement over the time that was asked for, as it was set. */
@@ -70,11 +77,17 @@ const lastSettings = () => {
 }
 
 /** The chart is 800 wide with one axis, so the curves are from 68 to 780. */
-const pointAt = (part: number) =>
-  fireEvent.pointerMove(screen.getByRole("group", { name: "Over time" }), {
+const pointAtScreen = (part: number) =>
+  fireEvent.pointerMove(screen.getByRole("group", { name: "Transient" }), {
     clientX: 68 + part * 712,
     clientY: 100,
   })
+
+/**
+ * At a part of the 3 ms, with all of it in sight: 400 µs for a division, and the trigger of 1 ms on the line before the
+ * middle.
+ */
+const pointAt = (part: number) => pointAtScreen((3 * part + 0.6) / 4)
 
 test("it can be measured once a source has a signal", async () => {
   await open()
@@ -85,7 +98,7 @@ test("it can be measured once a source has a signal", async () => {
   await run()
 
   expect(lastSettings().signals).toHaveLength(1)
-  expect(button("Measurement: Valid · OUT ±15 mV")).toBeVisible()
+  expect(button("Measurement: Valid")).toBeVisible()
   // The sources say it too, as that is where its direct voltage is.
   expect(
     section("DC sources").getByText("From t = 0: Sine, 10 V to 12 V")
@@ -98,7 +111,8 @@ test("a short peak is in sight and can be read at its own time", async () => {
 
   pointAt(2.05 / 3)
   const table = screen.getByRole("tooltip")
-  expect(table).toHaveTextContent("Time 2.05 ms")
+  // It goes up at 1 ms: that is the trigger.
+  expect(table).toHaveTextContent("Time +1.05 ms (2.05 ms)")
   expect(table).toHaveTextContent("IN20 V")
 })
 
@@ -108,12 +122,15 @@ test("several sources have a signal at the same time, each with its own", async 
   await choose(/^Signal on IN/, "Square")
   await screen.findByRole("textbox", { name: "Duty cycle of IN" })
   await fill("High of IN", "5")
-  await fill("Rise and fall time of IN", "200n")
+  await fill("Rise of IN", "200n")
   await fill("Frequency of I1", "20k")
   await run()
 
   expect(lastSettings().signals).toMatchObject([
-    { subject: "IN", waveform: { type: "square", high: 5, edge: 2e-7 } },
+    {
+      subject: "IN",
+      waveform: { type: "square", high: 5, rise: 2e-7, fall: 2e-7 },
+    },
     { subject: "I1", waveform: { type: "sine", hertz: 20000 } },
   ])
 
@@ -154,6 +171,7 @@ test("stop and max step fit the signals by themselves until somebody fills them 
 
 test("without the accuracy check that is told where the result is", async () => {
   await openWithSignal()
+  await user.click(button("Advanced"))
   await user.click(screen.getByRole("switch", { name: "Accuracy check" }))
   expect(screen.getByText("Off: no error is known")).toBeVisible()
   await run()
@@ -166,9 +184,9 @@ test("without the accuracy check that is told where the result is", async () => 
 
 test("every trace is read at its own times", async () => {
   await openWithSignal()
-  await choose(/^Traces parameter/, "Temperature")
-  await fill("Traces to", "50")
-  await fill("Traces step", "50")
+  await sweep("Temperature")
+  await fill("Sweep to", "50")
+  await fill("Sweep step", "50")
   await run()
 
   // The second trace has a point every 20 µs.
@@ -182,7 +200,7 @@ test("every trace is read at its own times", async () => {
 test("one trace that fails leaves the others, and says why", async () => {
   backend.failedTraces = [1]
   await openWithSignal()
-  await choose(/^Traces parameter/, "Temperature")
+  await sweep("Temperature")
   await run()
 
   expect(button("Measurement: 1 of 4 failed")).toBeVisible()
@@ -286,17 +304,17 @@ test("a file with values has every step, and not the summary", async () => {
 
 test("a field of a signal that the traces set says so, and keeps its value", async () => {
   await openWithSignal()
-  await choose(/^Traces parameter/, "IN · Amplitude")
+  await sweep("IN · Amplitude")
   const signals = section("Signals")
-  expect(await signals.findByText("By traces")).toBeVisible()
+  expect(await signals.findByText("By sweep")).toBeVisible()
   await run()
   expect(lastSettings()).toMatchObject({
     signals: [{ waveform: { amplitude: 1 } }],
     traces: { kind: "signalVoltage", subject: "IN" },
   })
 
-  await user.click(screen.getByRole("switch", { name: "Traces" }))
-  await waitFor(() => expect(signals.queryByText("By traces")).toBeNull())
+  await user.click(screen.getByRole("switch", { name: "Sweep" }))
+  await waitFor(() => expect(signals.queryByText("By sweep")).toBeNull())
   expect(screen.getByRole("textbox", { name: "Amplitude of IN" })).toHaveValue(
     "1 V"
   )
@@ -304,13 +322,164 @@ test("a field of a signal that the traces set says so, and keeps its value", asy
 
 test("a sweep of a source with a signal tells that the signal stays", async () => {
   await openWithSignal()
-  await choose(/^Traces parameter/, "IN · Voltage")
+  await sweep("IN · Voltage")
 
   expect(
-    await section("Traces").findByText(
+    await section("Sweep").findByText(
       /^This changes IN before t = 0 only: its signal stays as it is/
     )
   ).toBeVisible()
+})
+
+test("without a parameter the sweep only shows its switch", async () => {
+  await openWithSignal()
+  const parameter = () =>
+    screen.queryByRole("combobox", { name: /^Sweep parameter/ })
+  expect(parameter()).toBeNull()
+
+  await sweep("Temperature")
+  expect(parameter()).toBeVisible()
+
+  await user.click(screen.getByRole("switch", { name: "Sweep" }))
+  await waitFor(() => expect(parameter()).toBeNull())
+  await user.click(screen.getByRole("switch", { name: "Sweep" }))
+  expect(
+    await screen.findByRole("combobox", { name: /^Sweep parameter/ })
+  ).toHaveTextContent("Temperature")
+})
+
+test("rise and fall are one setting until somebody takes them apart", async () => {
+  await openWithSignal()
+  await choose(/^Signal on IN/, "Square")
+  const value = (name: string) => screen.getByRole("textbox", { name })
+  await waitFor(() => expect(value("Rise of IN")).toHaveValue("1 µs"))
+
+  await fill("Rise of IN", "200n")
+  expect(value("Fall of IN")).toHaveValue("200 ns")
+
+  const link = button("Rise and fall of IN are the same")
+  await user.click(link)
+  await fill("Fall of IN", "300n")
+  expect(value("Rise of IN")).toHaveValue("200 ns")
+  expect(link).toHaveAttribute("aria-pressed", "false")
+
+  await user.click(link)
+  expect(value("Fall of IN")).toHaveValue("200 ns")
+})
+
+test("the status says valid, and explains what is known of the error", async () => {
+  await openWithSignal()
+  await run()
+  await user.click(button("Measurement: Valid"))
+
+  const about = await screen.findByRole("dialog", { name: "Valid" })
+  expect(about).toHaveTextContent("How far the calculation can be off")
+  expect(about).toHaveTextContent("OUT±15 mV")
+})
+
+const timePerDivision = () =>
+  screen.getByRole("combobox", { name: /^Time per division/ })
+const position = () => screen.getByRole("textbox", { name: "Position" })
+const asIfNothingHappened = () => [
+  backend.measurements.length,
+  backend.changes.length,
+]
+
+test("the knobs of the oscilloscope change what is seen, and never the simulation", async () => {
+  await openWithSignal()
+  await run()
+  await settled()
+  const before = asIfNothingHappened()
+  expect(timePerDivision()).toHaveTextContent("400 µs/div")
+
+  await user.click(button("More time on the screen"))
+  expect(timePerDivision()).toHaveTextContent("500 µs/div")
+  await choose(/^Time per division/, "200 µs/div")
+  await fill("Position", "0")
+  // The trigger is at 1 ms, in the middle.
+  pointAtScreen(0.5)
+  expect(screen.getByRole("tooltip")).toHaveTextContent("Time 0 s (1 ms)")
+
+  await fill("Position", "300u")
+  pointAtScreen(0.5)
+  expect(screen.getByRole("tooltip")).toHaveTextContent("+300 µs (1.3 ms)")
+
+  await user.click(button("Falling"))
+  await choose(/^Coupling of CH1/, "AC")
+  await fill("Offset of CH1", "2")
+  expect(
+    screen.getByRole("combobox", { name: /^Scale of CH1/ })
+  ).toHaveTextContent("5 V/div")
+  expect(
+    screen.queryByText("The circuit or the settings changed", { exact: false })
+  ).toBeNull()
+  expect(asIfNothingHappened()).toEqual(before)
+})
+
+test("the trigger can look at another level, find nothing, and be off", async () => {
+  await openWithSignal()
+  await run()
+
+  await fill("Level of the trigger", "15")
+  await fill("Position", "0")
+  pointAtScreen(0.5)
+  expect(screen.getByRole("tooltip")).toHaveTextContent(/\(2\.0[45] ms\)/)
+
+  await fill("Level of the trigger", "50")
+  expect(
+    screen.getByText(
+      "It never goes through that level, so the time is from the start."
+    )
+  ).toBeVisible()
+
+  await choose(/^Trigger/, "Off")
+  await user.click(button("Fit"))
+  expect(position()).toHaveValue("1.5 ms")
+  pointAtScreen(0.5)
+  expect(screen.getByRole("tooltip")).toHaveTextContent(/^Time 1\.5 ms(?! \()/)
+})
+
+test("what is always there is left out with AC, and comes back in a file", async () => {
+  await openWithSignal()
+  await run()
+  await choose(/^Coupling of CH1/, "AC")
+
+  // Its mean is 5 V.
+  pointAt(2.5 / 3)
+  expect(screen.getByRole("tooltip")).toHaveTextContent("IN5 V")
+})
+
+const measurements = () => screen.getByRole("region", { name: "Measurements" })
+
+test("the measurements of the output are there, and others can be chosen", async () => {
+  await openWithSignal()
+  await run()
+  expect(measurements()).toHaveTextContent(
+    "CH2Vpp2 VFrequency1 kHzRise820 nsFall815 nsOvershoot0 %"
+  )
+
+  await user.click(button("Remove Overshoot of CH2"))
+  await user.click(
+    within(measurements()).getByRole("combobox", { name: "Add a measurement" })
+  )
+  // The first channel is first.
+  await user.click((await screen.findAllByRole("option", { name: "RMS" }))[0])
+  expect(measurements()).toHaveTextContent(
+    "CH1RMS7 VCH2Vpp2 VFrequency1 kHzRise820 nsFall815 ns"
+  )
+
+  await user.click(button("Measurements"))
+  expect(screen.queryByRole("region", { name: "Measurements" })).toBeNull()
+})
+
+test("with more traces a measurement is from the lowest to the highest of those in sight", async () => {
+  await openWithSignal()
+  await sweep("Temperature")
+  await fill("Sweep to", "50")
+  await fill("Sweep step", "50")
+  await run()
+
+  expect(measurements()).toHaveTextContent("Rise820 ns – 1.64 µs")
 })
 
 /** OUT is 1 V from the second millisecond on. With IN on the same axis up to 20 V, that is near the bottom. */
@@ -319,8 +488,13 @@ async function pickMoment() {
   await user.click(button("Hide CH1"))
   await run()
   for (let y = 20; y < 600; y += 10) {
-    const at = { clientX: 68 + 0.5 * 712, clientY: y, button: 0, pointerId: 1 }
-    const chart = screen.getByRole("group", { name: "Over time" })
+    const at = {
+      clientX: 68 + ((1.5 + 0.6) / 4) * 712,
+      clientY: y,
+      button: 0,
+      pointerId: 1,
+    }
+    const chart = screen.getByRole("group", { name: "Transient" })
     fireEvent.pointerMove(chart, at)
     fireEvent.pointerDown(chart, at)
     fireEvent.pointerUp(chart, at)
@@ -428,10 +602,10 @@ test("the graph shows when a part gets too much, and what is unknown is said", a
   await openWithSignal()
   await run()
 
-  const chart = screen.getByRole("group", { name: "Over time" })
+  const chart = screen.getByRole("group", { name: "Transient" })
   expect(chart.querySelectorAll("[data-limit-area]")).toHaveLength(2)
   expect(chart.querySelector("[data-limit]")).toHaveTextContent(
-    "R1 Vmax · 12 V1.5 ms"
+    "R1 Vmax · 12 V+500 µs"
   )
   const limits = screen.getByRole("region", { name: "Limits" })
   expect(limits).toHaveTextContent("1 exceeded")

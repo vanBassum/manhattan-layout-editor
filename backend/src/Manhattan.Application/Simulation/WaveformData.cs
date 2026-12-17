@@ -43,7 +43,8 @@ public abstract record WaveformData
             Low = square.Low,
             High = square.High,
             Hertz = square.Hertz,
-            Edge = square.Edge,
+            Rise = square.Rise,
+            Fall = square.Fall,
             DutyCycle = square.DutyCycle,
             Delay = square.Delay,
         },
@@ -102,13 +103,14 @@ public sealed record SquareData : WaveformData
 
     public required double Hertz { get; init; }
 
-    [Description("How long it takes to go up, and to go down.")]
-    public required double Edge { get; init; }
+    public required double Rise { get; init; }
+
+    public required double Fall { get; init; }
 
     [Description("The part of a period that it is above the middle, in percent.")]
     public double DutyCycle { get; init; } = 50;
 
-    internal override Waveform ToWaveform() => new SquareWave(Low, High, Hertz, Edge, DutyCycle, Delay);
+    internal override Waveform ToWaveform() => new SquareWave(Low, High, Hertz, Rise, Fall, DutyCycle, Delay);
 }
 
 public sealed record TriangleData : WaveformData

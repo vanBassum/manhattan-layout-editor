@@ -48,7 +48,7 @@ export function PanelSection({
         </Collapsible.Trigger>
         {action}
         {help && (
-          <span className="pr-3">
+          <span className="pr-3.5">
             <HelpHint {...help} />
           </span>
         )}

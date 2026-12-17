@@ -138,7 +138,7 @@ public sealed class StoredDesignTests
             [
                 new(ExcitationKind.Voltage, "V+", new SineWave(12, 0.5, 100, 90, 0.001)),
                 new(ExcitationKind.Voltage, "V-", new PulseWave(-5, 5, 2e-7, 3e-7, 9.8e-6, 2e-5, 5e-6)),
-                new(ExcitationKind.Voltage, "VA", new SquareWave(0, 5, 1000, 1e-6, 30)),
+                new(ExcitationKind.Voltage, "VA", new SquareWave(0, 5, 1000, 1e-6, 2e-6, 30)),
                 new(ExcitationKind.Voltage, "VB", new TriangleWave(-1, 1, 1000, 25)),
                 new(ExcitationKind.Current, "I1", new StepWave(0, 0.001, 1e-8, 1e-6)),
                 new Signal(ExcitationKind.Current, "I2", null),

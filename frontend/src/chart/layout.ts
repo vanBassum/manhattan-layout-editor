@@ -55,6 +55,14 @@ export function ticksOf(
   return ticks
 }
 
+/** The lines between the divisions of a raster, its sides too. */
+export const rasterLines = ([from, to]: Range, divisions: number): number[] =>
+  Array.from({ length: divisions + 1 }, (_, k) => {
+    const value = from + (k * (to - from)) / divisions
+    // What calculating adds next to nothing is nothing.
+    return Math.abs(value) < (to - from) * 1e-9 ? 0 : value
+  })
+
 /** The lines between the powers of ten of a logarithmic axis, at 2 to 9 times each. None when they would lie too close. */
 export function minorTicksOf([from, to]: Range, isLog: boolean): number[] {
   const decades = Math.log10(to / from)

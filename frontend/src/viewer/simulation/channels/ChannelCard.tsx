@@ -5,9 +5,9 @@ import type { ReactNode } from "react"
 import { stepOf } from "@/chart/layout"
 import { colorOf, hues } from "@/chart/palette"
 import { IconButton } from "@/components/IconButton"
-import { quantity } from "@/components/quantity"
+import { ValueField } from "@/components/ValueField"
+import { exactQuantity, parseQuantity, quantity } from "@/components/quantity"
 import { Button } from "@/components/ui/button"
-import { NumberField } from "@/viewer/simulation/NumberField"
 import { SelectMenu } from "@/components/SelectMenu"
 import type { Schemas } from "@/api/client"
 import type { Look } from "@/viewer/simulation/channels/looks"
@@ -30,6 +30,8 @@ interface Props {
   waiting: string | null
   /** Its largest value, when that is known. */
   size: number | null
+  /** What fits by itself, when that is known. Then an offset can be set on that. */
+  auto?: { perDivision: number; offset: number } | null
   isOpen: boolean
   isDark: boolean
   /** Null when nothing can be changed. */
@@ -67,6 +69,7 @@ export function ChannelCard({
   problem,
   waiting,
   size,
+  auto,
   isOpen,
   isDark,
   onRemove,
@@ -78,12 +81,12 @@ export function ChannelCard({
       role="group"
       aria-label={name}
       className={cn(
-        "max-w-full rounded-lg border border-t-[3px] p-2 text-[13px]",
-        isWide ? "w-[32rem]" : "w-96"
+        "max-w-full rounded-md border border-t-2 px-1.5 py-1 text-xs",
+        isWide ? "w-[28rem]" : "w-[25rem]"
       )}
       style={{ borderTopColor: colorOf(look.hue, isDark) }}
     >
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-0.5">
         <IconButton
           label={`${look.isHidden ? "Show" : "Hide"} ${name}`}
           className={cn(look.isHidden && "text-muted-foreground")}
@@ -91,7 +94,7 @@ export function ChannelCard({
         >
           {look.isHidden ? <EyeOff /> : <Eye />}
         </IconButton>
-        <span className="px-1 text-xs font-semibold">{name}</span>
+        <span className="pr-1 font-semibold">{name}</span>
         <div className="flex min-w-0 flex-1 items-center gap-1">{subject}</div>
         <IconButton
           label={`Remove ${name}`}
@@ -109,30 +112,54 @@ export function ChannelCard({
         </p>
       )}
       {isOpen && (
-        <div className="flex items-center gap-2 pt-2">
+        <div className="flex items-center gap-1.5 pt-1 pl-1.5">
           <Labelled text="Scale">
             <SelectMenu
               label={`Scale of ${name}`}
               value={isOwnScale ? `${look.perDivision}` : "auto"}
               options={[
-                { value: "auto", name: "Auto" },
+                {
+                  value: "auto",
+                  name: auto
+                    ? `Auto · ${quantity(auto.perDivision, unit ?? "")}`
+                    : "Auto",
+                },
                 ...stepsFor(size, look.perDivision).map((step) => ({
                   value: `${step}`,
                   name: `${quantity(step, unit ?? "")}/div`,
                 })),
               ]}
               onChange={(next) =>
-                onLook({ perDivision: next === "auto" ? null : Number(next) })
+                onLook(
+                  next === "auto"
+                    ? { perDivision: null }
+                    : {
+                        perDivision: Number(next),
+                        // It stays where it is.
+                        ...(!isOwnScale && auto && { offset: auto.offset }),
+                      }
+                )
               }
             />
           </Labelled>
-          <Labelled text="Offset">
-            <NumberField
+          <Labelled text="Offset" isNarrow>
+            <ValueField
               label={`Offset of ${name}`}
-              value={look.offset}
-              unit={unit ?? ""}
+              value={exactQuantity(
+                isOwnScale ? look.offset : (auto?.offset ?? look.offset),
+                unit ?? ""
+              )}
               isUnsaved={false}
-              onSet={isOwnScale ? (offset) => onLook({ offset }) : null}
+              accepts={(text) => parseQuantity(text, unit ?? "") !== null}
+              onSet={
+                isOwnScale || auto
+                  ? (text) =>
+                      onLook({
+                        perDivision: look.perDivision ?? auto!.perDivision,
+                        offset: parseQuantity(text, unit ?? "")!,
+                      })
+                  : null
+              }
             />
           </Labelled>
           {settings}
@@ -161,9 +188,22 @@ function stepsFor(size: number | null, current: number | null): number[] {
   return [...steps].sort((a, b) => a - b)
 }
 
-function Labelled({ text, children }: { text: string; children: ReactNode }) {
+function Labelled({
+  text,
+  isNarrow = false,
+  children,
+}: {
+  text: string
+  isNarrow?: boolean
+  children: ReactNode
+}) {
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-1.5">
+    <div
+      className={cn(
+        "flex min-w-0 items-center gap-1.5",
+        isNarrow ? "flex-1" : "flex-[1.5]"
+      )}
+    >
       <span className="text-muted-foreground">{text}</span>
       <div className="min-w-0 flex-1">{children}</div>
     </div>

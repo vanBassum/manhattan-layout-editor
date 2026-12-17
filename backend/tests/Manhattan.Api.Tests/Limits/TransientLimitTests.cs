@@ -65,7 +65,7 @@ public sealed class TransientLimitTests(NgspiceFixture ngspice)
     public async Task Says_when_a_voltage_is_too_much_in_which_trace()
     {
         // R1 has half of the source.
-        var design = Drive(Circuits.Of("R1 resistor 1k A GND", "R2 resistor 1k IN A").SetSource("IN", 0), "IN", new SquareWave(0, 10, 1000, 1e-6));
+        var design = Drive(Circuits.Of("R1 resistor 1k A GND", "R2 resistor 1k IN A").SetSource("IN", 0), "IN", new SquareWave(0, 10, 1000, 1e-6, 1e-6));
         design = Limit(design, "R1", Of(LimitKind.Voltage, 8));
         design = design.SetTransient(design.Bench.Transient! with { Traces = new(new(SweepKind.SignalVoltage, "IN"), 5, 15, 5) });
 

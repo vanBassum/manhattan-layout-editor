@@ -5,13 +5,19 @@ import "uplot/dist/uPlot.min.css"
 import {
   groupOf,
   type ChartCurve,
+  type ChartRaster,
   type ChartScale,
   type ChartX,
 } from "@/chart/types"
 import { placesIn, xOf } from "@/chart/ownX"
 import type { Sight } from "@/chart/sight"
-import { axisTitle, tickText } from "@/chart/ticks"
-import { minorTicksOf, ticksOf, type PlotBox } from "@/chart/layout"
+import { axisTitle, tickText, xTickText } from "@/chart/ticks"
+import {
+  minorTicksOf,
+  rasterLines,
+  ticksOf,
+  type PlotBox,
+} from "@/chart/layout"
 import { hasRoom, type PlacedLimits } from "@/chart/limitPlaces"
 
 interface Props {
@@ -22,6 +28,8 @@ interface Props {
   width: number
   height: number
   box: PlotBox
+  /** When something else draws the lines: only the values are written, at each of its divisions. */
+  raster: ChartRaster | undefined
   hasGrid: boolean
   hasPoints: boolean
   isDark: boolean
@@ -40,6 +48,7 @@ export function CurveCanvas({
   width,
   height,
   box,
+  raster,
   hasGrid,
   hasPoints,
   isDark,
@@ -69,6 +78,7 @@ export function CurveCanvas({
   // Anything but the sight makes a new one. That takes a few milliseconds, and leaves nothing to keep in step.
   useEffect(() => {
     const isLog = JSON.parse(logs) as { x: boolean; y: string[] }
+    const hasLines = hasGrid && !raster
     const ink = isDark ? "#9aa3ad" : "#626b75"
     const line = isDark ? "#272b32" : "#e9ecf0"
     const faintLine = isDark ? "#1f2328" : "#f3f5f7"
@@ -93,14 +103,19 @@ export function CurveCanvas({
       font: "11px Inter Variable, sans-serif",
       stroke: color ?? ink,
       // Only the first has lines: those of two scales do not meet.
-      grid: { show: hasGrid && side !== 1, stroke: line, width: 1 },
+      grid: { show: hasLines && side !== 1, stroke: line, width: 1 },
       ticks: { stroke: line, width: 1, size: 5 },
       border: { show: true, stroke: ink, width: 1 },
       splits: (_, __, from, to) =>
-        ticksOf([from, to], isLog, side === 2 ? 10 : 8, step),
+        raster
+          ? rasterLines([from, to], side === 2 ? raster.across : raster.down)
+          : ticksOf([from, to], isLog, side === 2 ? 10 : 8, step),
       values: (plot, splits) =>
-        splits.map((value) => {
-          const text = tickText(value, unit)
+        splits.map((value, k) => {
+          const text = side === 2 ? xTickText(x, value) : tickText(value, unit)
+          if (side === 2 && raster && k % 2 === 0 && isNarrow(raster)) {
+            return ""
+          }
           return side !== 2 ||
             hasRoom(text, plot.valToPos(value, scale), latest.current.taken)
             ? text
@@ -117,6 +132,9 @@ export function CurveCanvas({
       places[k].forEach((place, at) => (all[place] = values[at]))
       return all
     }
+    /** Whether the values of all divisions do not fit beside each other. The one in the middle always stays. */
+    const isNarrow = ({ across }: ChartRaster) =>
+      (width - box.left - box.right) / across < 56
     const own = new uPlot(
       {
         width,
@@ -136,7 +154,7 @@ export function CurveCanvas({
             scale: "x",
             side: 2,
             size: 0,
-            grid: { show: hasGrid, stroke: faintLine, width: 1 },
+            grid: { show: hasLines, stroke: faintLine, width: 1 },
             ticks: { show: false },
             splits: (_, __, from, to) => minorTicksOf([from, to], isLog.x),
             values: (_, splits) => splits.map(() => ""),
@@ -201,7 +219,19 @@ export function CurveCanvas({
       own.destroy()
       plot.current = null
     }
-  }, [logs, x, scales, curves, width, height, box, hasGrid, hasPoints, isDark])
+  }, [
+    logs,
+    x,
+    scales,
+    curves,
+    width,
+    height,
+    box,
+    raster,
+    hasGrid,
+    hasPoints,
+    isDark,
+  ])
 
   // Only another shade: the curves stay where they are, so this is fast enough to follow the mouse.
   useEffect(() => {

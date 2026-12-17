@@ -7,12 +7,21 @@ public static class TimeAverage
     /// <param name="value">At every step. In between it goes in a straight line.</param>
     /// <param name="from">Not before the first step. It can be between two of them.</param>
     /// <param name="to">Not after the last step.</param>
-    public static double Of(double[] seconds, Func<int, double> value, double from, double to)
+    public static double Of(double[] seconds, Func<int, double> value, double from, double to) =>
+        Of(seconds, value, from, to, (a, b) => (a + b) / 2);
+
+    /// <summary>Of the square of the value: a voltage or a current that changes is worth its root.</summary>
+    /// <inheritdoc cref="Of(double[], Func{int, double}, double, double)"/>
+    public static double OfSquare(double[] seconds, Func<int, double> value, double from, double to) =>
+        Of(seconds, value, from, to, (a, b) => ((a * a) + (a * b) + (b * b)) / 3);
+
+    /// <param name="between">The average of a straight line from one value to the next.</param>
+    private static double Of(double[] seconds, Func<int, double> value, double from, double to, Func<double, double, double> between)
     {
         var (time, last) = (from, ValueAt(from));
         if (!(from < to))
         {
-            return last;
+            return between(last, last);
         }
 
         var area = 0.0;
@@ -26,7 +35,7 @@ public static class TimeAverage
 
         void Add(double at, double next)
         {
-            area += (at - time) * (last + next) / 2;
+            area += (at - time) * between(last, next);
             (time, last) = (at, next);
         }
 

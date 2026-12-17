@@ -22,9 +22,9 @@ export function ChannelsPanel({ count, card, onAdd }: Props) {
   return (
     <section
       aria-label="Channels"
-      className="flex max-h-64 shrink-0 items-start gap-2 overflow-y-auto border-t p-2"
+      className="flex max-h-56 shrink-0 items-start gap-1.5 overflow-y-auto border-t p-1.5"
     >
-      <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+      <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
         {Array.from({ length: count }, (_, k) => card(k, isOpen))}
       </div>
       <div
