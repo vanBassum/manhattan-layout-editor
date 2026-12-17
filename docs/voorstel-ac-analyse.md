@@ -1,8 +1,8 @@
 # Voorstel: AC-analyse met Bode-plot
 
-Het derde meetinstrument meet hoe een schakeling kleine signalen doorgeeft, per frequentie en rond het DC-werkpunt. Dit voorstel beschrijft de meting, wat we hergebruiken, wat erbij moet, en de keuzes die ik vooraf van je nodig heb.
+Het derde meetinstrument meet hoe een schakeling kleine signalen doorgeeft, per frequentie en rond het DC-werkpunt. Dit voorstel beschrijft de meting, wat we hergebruiken, wat erbij moet, en welke keuzes er gemaakt zijn.
 
-**Status:** voorstel, nog niets gebouwd. Er zijn [vijf keuzes](#wat-ik-van-je-nodig-heb).
+**Status:** goedgekeurd op 17 december 2026, met [alle vijf de keuzes](#besloten). Nog niet gebouwd: eerst komen de [Component Limits](voorstel-component-limits.md).
 
 ## Het voorstel in het kort
 
@@ -238,7 +238,7 @@ Cursors, hover, zoom, export, kleuren per trace en `RunButton` veranderen niet.
 
 ### Opslag
 
-Formaat 5 voegt `AcSetup` en de spoel toe. Formaat 1 tot en met 4 blijven leesbaar; daar is AC niet ingesteld. Net als de vorige keer gaat er eerst een versie online die formaat 5 alleen leest.
+Formaat 6 voegt `AcSetup` en de spoel toe. Formaat 5 is voor de Component Limits. Oudere formaten blijven leesbaar; daar is AC niet ingesteld. Net als de vorige keer gaat er eerst een versie online die formaat 6 alleen leest.
 
 ### De spoel
 
@@ -287,7 +287,7 @@ En wat er fout kan gaan:
 
 | Stap | Resultaat | Zichtbaar |
 |---|---|---|
-| 1 | Formaat 5 lezen | Nee |
+| 1 | Formaat 6 lezen | Nee |
 | 2 | Spoel, en capaciteit als parameter | Ja, in de bibliotheek |
 | 3 | AC in de backend, met alle referenties uit de tabel | Nee |
 | 4 | REST, MCP en opslag | De AI kan meten |
@@ -297,10 +297,12 @@ En wat er fout kan gaan:
 
 Stap 5 begint pas als alle referenties van stap 3 slagen.
 
-## Wat ik van je nodig heb
+## Besloten
 
-1. **Een eigen sweep en eigen kanalen per analyse?** Voorstel: ja. Het alternatief is één gedeelde sweep, waarbij AC de X-as negeert.
-2. **De spoel nu toevoegen aan de bibliotheek?** Voorstel: ja. Anders kan de RLC-referentie alleen buiten het schema om.
-3. **De excitatiebron leeg laten tot je kiest?** Voorstel: ja. Het kost één klik per project.
-4. **−3 dB standaard uit, met de referentie als keuze onder View?** Voorstel: ja. Het alternatief is standaard 1 kHz, maar dat past alleen bij audio.
-5. **Geen pijlen in het schema bij AC?** Voorstel: ja, alleen amplitude, met de fase bij aanwijzen.
+1. **Een eigen sweep en eigen kanalen per analyse?** Ja.
+2. **De spoel nu toevoegen aan de bibliotheek?** Ja.
+3. **De excitatiebron leeg laten tot je kiest?** Ja.
+4. **−3 dB standaard uit, met de referentie als keuze onder View?** Ja.
+5. **Geen pijlen in het schema bij AC?** Ja, alleen amplitude, met de fase bij aanwijzen.
+
+Daarbij kwam één aanscherping: fysieke limieten, betrouwbaarheid van het model en geldigheid van de berekening blijven [drie aparte dingen](voorstel-component-limits.md#drie-soorten-waarschuwing). Een AC-amplitude telt nooit als belasting van een onderdeel.
