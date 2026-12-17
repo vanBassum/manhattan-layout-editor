@@ -35,6 +35,7 @@ const groups: Record<SweepAxis["kind"], string> = {
   voltage: "Sources",
   current: "Current sources",
   resistance: "Resistors",
+  capacitance: "Capacitors",
 }
 
 /** Which parameter changes, and over which values. */

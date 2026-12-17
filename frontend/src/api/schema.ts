@@ -461,7 +461,7 @@ export interface components {
             unit: string;
         };
         /** @enum {unknown} */
-        Behavior: "unknown" | "none" | "resistor" | "trimmer" | "capacitor" | "diode" | "npn" | "pnp" | "currentSource";
+        Behavior: "unknown" | "none" | "resistor" | "trimmer" | "capacitor" | "diode" | "npn" | "pnp" | "currentSource" | "inductor";
         BenchModel: {
             /** @description The value of the parts it is for. */
             value: string;
@@ -1654,7 +1654,7 @@ export interface components {
             ranges: components["schemas"]["ExceededRange"][];
         };
         /** @enum {unknown} */
-        SweepKind: "voltage" | "supply" | "current" | "resistance" | "trimmer" | "temperature";
+        SweepKind: "voltage" | "supply" | "current" | "resistance" | "trimmer" | "temperature" | "capacitance";
         SweepLimits: {
             /** @description The limits that are exceeded somewhere. */
             exceeded: components["schemas"]["SweepExceedance"][];
