@@ -478,6 +478,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/measurements/transient/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Everything to set the measurement over the time with, and what would be measured. */
+        post: operations["GetTransientSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/measurements/transient": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Measures what the design does over the time. Says how far it is, and gives the result with the last event. Leaving stops it. */
+        post: operations["MeasureTransient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -700,6 +734,9 @@ export interface components {
             ac: null | components["schemas"]["AcData"];
             /** @description What to look at over the frequency. Null when nobody chose. */
             acChannels: null | components["schemas"]["AcChannelData"][];
+            transient: null | components["schemas"]["TransientData"];
+            /** @description What to look at over the time. Null when nobody chose. */
+            transientChannels: null | components["schemas"]["ChannelData"][];
         };
         BoardIsland: {
             net: string;
@@ -762,6 +799,11 @@ export interface components {
              * @description From its first pin to its second.
              */
             volts: number;
+            /**
+             * Format: double
+             * @description From its first pin to its second. Null at rest: nothing flows through it then.
+             */
+            amps?: null | number;
         };
         /** @enum {unknown} */
         ChangeState: "unsaved" | "same" | "conflict" | "impossible";
@@ -771,7 +813,7 @@ export interface components {
             /** @description Without its sign, to compare an NPN with a PNP. */
             isAbsolute?: boolean;
         };
-        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetSweep"] | components["schemas"]["CircuitEditSetChannels"] | components["schemas"]["CircuitEditSetAc"] | components["schemas"]["CircuitEditSetAcChannels"] | components["schemas"]["CircuitEditSetLimits"] | components["schemas"]["CircuitEditUseLimits"];
+        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetSweep"] | components["schemas"]["CircuitEditSetChannels"] | components["schemas"]["CircuitEditSetAc"] | components["schemas"]["CircuitEditSetAcChannels"] | components["schemas"]["CircuitEditSetTransient"] | components["schemas"]["CircuitEditSetTransientChannels"] | components["schemas"]["CircuitEditSetLimits"] | components["schemas"]["CircuitEditUseLimits"];
         /** @description Says how the answer to small signals is measured, for measure_frequency_response and the viewer: the frequencies, where the signal comes in, and a parameter for traces. It changes nothing about the circuit. What to look at is set with set_ac_channels. */
         CircuitEditSetAc: {
             /** @enum {string} */
@@ -835,6 +877,19 @@ export interface components {
             type: "set_temperature";
             /** Format: double */
             celsius: number;
+        };
+        /** @description Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the sources, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: the direct voltages stay those of set_source. What to look at is set with set_transient_channels. */
+        CircuitEditSetTransient: {
+            /** @enum {string} */
+            type: "set_transient";
+            transient: null | components["schemas"]["TransientData"];
+        };
+        /** @description Says what to look at over the time: at most 8 readings. It changes nothing about the circuit. */
+        CircuitEditSetTransientChannels: {
+            /** @enum {string} */
+            type: "set_transient_channels";
+            /** @description All of them, in order. Null leaves the choice to the viewer. */
+            channels: null | components["schemas"]["ChannelData"][];
         };
         /** @description Says how a trimmer is set for measurements. */
         CircuitEditSetTrimmer: {
@@ -937,7 +992,7 @@ export interface components {
              */
             hertz?: null | number;
         };
-        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditKeepOffBoard"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"] | components["schemas"]["DesignEditSetAc"] | components["schemas"]["DesignEditSetAcChannels"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
+        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditKeepOffBoard"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"] | components["schemas"]["DesignEditSetAc"] | components["schemas"]["DesignEditSetAcChannels"] | components["schemas"]["DesignEditSetTransient"] | components["schemas"]["DesignEditSetTransientChannels"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
         /** @description Puts more net labels in the schematic. */
         DesignEditAddLabels: {
             /** @enum {string} */
@@ -1200,6 +1255,19 @@ export interface components {
             type: "set_temperature";
             /** Format: double */
             celsius: number;
+        };
+        /** @description Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the sources, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: the direct voltages stay those of set_source. What to look at is set with set_transient_channels. */
+        DesignEditSetTransient: {
+            /** @enum {string} */
+            type: "set_transient";
+            transient: null | components["schemas"]["TransientData"];
+        };
+        /** @description Says what to look at over the time: at most 8 readings. It changes nothing about the circuit. */
+        DesignEditSetTransientChannels: {
+            /** @enum {string} */
+            type: "set_transient_channels";
+            /** @description All of them, in order. Null leaves the choice to the viewer. */
+            channels: null | components["schemas"]["ChannelData"][];
         };
         /** @description Says how a trimmer is set for measurements. */
         DesignEditSetTrimmer: {
@@ -1534,6 +1602,8 @@ export interface components {
         };
         /** @enum {unknown} */
         Ink: "background" | "grid" | "ruler" | "rulerText" | "text" | "mutedText" | "symbol" | "symbolBody" | "wire" | "netName" | "copper" | "planeCopper" | "copperText" | "lead" | "lightBody" | "darkBody" | "blueBody" | "metal" | "bodyText" | "good" | "problem" | "unused" | "voltage" | "current" | "power" | "warning" | null;
+        /** @enum {unknown} */
+        IntegrationMethod: "trapezoidal" | "gear";
         /** @description Names the net at a point. Labels with the same name are one net, wherever they are. */
         LabelData: {
             name: string;
@@ -1894,6 +1964,27 @@ export interface components {
             net: null | string;
             points: number[][];
         };
+        /** @description What one source does from t = 0. */
+        SignalData: {
+            /** @description voltage: the source on a net. current: a current source in the schematic. */
+            kind: components["schemas"]["ExcitationKind"];
+            /** @description The net or the part, such as "VIN". */
+            subject: string;
+            waveform?: null | components["schemas"]["WaveformData"];
+        };
+        SignalOption: {
+            kind: components["schemas"]["ExcitationKind"];
+            subject: string;
+            /** Format: double */
+            rest: number;
+            waveforms: components["schemas"]["WaveformData"][];
+        };
+        SignalPreview: {
+            seconds: number[];
+            values: number[];
+            /** Format: double */
+            shortestEdge: null | number;
+        };
         SignedOut: {
             continueAt: null | string;
         };
@@ -1927,8 +2018,16 @@ export interface components {
             eventId?: null | string;
             reconnectionInterval?: null | string;
         };
+        SseItemOfTransientProgress: {
+            data?: components["schemas"]["TransientProgress"];
+            eventType?: null | string;
+            eventId?: null | string;
+            reconnectionInterval?: null | string;
+        };
+        /** @enum {unknown} */
+        StartPoint: "rest" | "firstLevel";
         SweepAxisData: {
-            /** @description voltage: the source on a net. supply: the sources on two nets, the value on subject and minus the value on opposite. current: a current source, in A. resistance: a resistor, in Ω. trimmer: its position in %. temperature: of all parts, in °C. */
+            /** @description voltage: the source on a net. supply: the sources on two nets, the value on subject and minus the value on opposite. current: a current source, in A. resistance: a resistor, in Ω. trimmer: its position in %. temperature: of all parts, in °C. capacitance: in F, not at rest. Only over the time: inductance, in H, and of the signal on subject signalVoltage or signalCurrent: its amplitude, half of what it goes up and down, or the size of a step; signalFrequency, in Hz; signalEdge, signalWidth and signalDelay, in s. */
             kind: components["schemas"]["SweepKind"];
             /** @description The net or the part, such as "V+" or "RV1". Null for the temperature. */
             subject?: null | string;
@@ -2061,6 +2160,155 @@ export interface components {
             /** Format: double */
             amps: number;
         };
+        TransientAccuracy: {
+            /**
+             * Format: double
+             * @description The largest difference anywhere, in the unit of the reading.
+             */
+            within: number;
+            /**
+             * Format: double
+             * @description Where that is, in s.
+             */
+            seconds: number;
+            /** @description Whether it is more than 1% of what the curve goes up and down. Then a smaller max step is needed. */
+            isPoor: boolean;
+        };
+        TransientBalance: {
+            net: string;
+            /** Format: double */
+            seconds: number;
+            /** Format: double */
+            rest: number;
+            /** Format: double */
+            allowed: number;
+            isRight?: boolean;
+        };
+        TransientChannel: {
+            reading: string;
+            unit: string;
+        };
+        TransientCurve: {
+            values: (null | number)[];
+            min: null | components["schemas"]["TransientExtreme"];
+            max: null | components["schemas"]["TransientExtreme"];
+            accuracy: null | components["schemas"]["TransientAccuracy"];
+            /** @description What can be wrong with the curve. */
+            warnings: string[];
+        };
+        /** @description How a circuit is measured over the time: the signals that come in, and how long and how closely it is followed. It never changes the design. At t = 0 the circuit is at rest, with every source at its direct voltage or current. */
+        TransientData: {
+            /** @description At most one for a source, and as many sources as are needed at the same time. A source without one keeps its direct value. */
+            signals: components["schemas"]["SignalData"][];
+            /**
+             * Format: double
+             * @description From where the result is given, in s. It is always calculated from 0, so use it to leave out how the circuit settles.
+             */
+            start?: number;
+            /**
+             * Format: double
+             * @description In s. Null for three periods of every signal; it has to be given when no signal repeats.
+             */
+            stop?: null | number;
+            /**
+             * Format: double
+             * @description The longest step, in s. The simulator takes smaller ones where it has to. Null for one that fits the signals.
+             */
+            maxStep?: null | number;
+            /** @description rest: every source is at its direct value before t = 0, and then goes to the first level of its signal in the time of an edge. firstLevel: as if every signal was at its first level forever, so that a coupling capacitor is already charged. */
+            startFrom?: components["schemas"]["StartPoint"];
+            /** @description trapezoidal: the most accurate. gear: less accurate, for when the result has an oscillation at every step that the circuit does not have. */
+            method?: components["schemas"]["IntegrationMethod"];
+            /** @description Whether all of it is calculated once more with half the steps, to tell about how large the error is. Leave it on unless it takes too long. */
+            isVerified?: boolean;
+            traces?: null | components["schemas"]["SweepAxisData"];
+            /** @description Whether the traces are measured. When it is off they only remember how they were set. */
+            hasTraces?: boolean;
+        };
+        TransientExtreme: {
+            /** Format: double */
+            value: number;
+            /** Format: double */
+            seconds: number;
+        };
+        TransientMethod: {
+            simulator: string;
+            tolerances: components["schemas"]["Tolerances"];
+            balance: components["schemas"]["TransientBalance"];
+        };
+        TransientProgress: {
+            /** Format: int32 */
+            done: number;
+            /** Format: int32 */
+            total: number;
+            result: null | components["schemas"]["TransientResult"];
+        };
+        TransientResult: {
+            /** Format: int32 */
+            version: number;
+            transient: components["schemas"]["TransientData"];
+            inputs: string;
+            /** @description What was measured, in s. The steps are never longer than maxStep. */
+            time: components["schemas"]["TransientTime"];
+            traces: null | components["schemas"]["SweepAxisValues"];
+            /** @description What the curves of every trace are of, in order. */
+            readings: components["schemas"]["TransientChannel"][];
+            /** @description One for every value of the parameter, in order. */
+            curves: components["schemas"]["TransientTrace"][];
+            /** @description The traces without an answer that can be trusted. They have no points. */
+            failed: components["schemas"]["FailedTrace"][];
+            method: null | components["schemas"]["TransientMethod"];
+        };
+        TransientRunRequest: {
+            /** Format: int32 */
+            version: null | number;
+            changes: components["schemas"]["DraftChange"][];
+            window?: null | components["schemas"]["TransientWindow"];
+        };
+        TransientSetupView: {
+            bench: components["schemas"]["BenchView"];
+            limits: components["schemas"]["LimitsView"];
+            transient: components["schemas"]["TransientData"];
+            problem: null | string;
+            missing: components["schemas"]["CircuitGap"][];
+            inputs: string;
+            time: null | components["schemas"]["TransientTime"];
+            traces: null | components["schemas"]["SweepAxisValues"];
+            options: components["schemas"]["SweepOption"][];
+            sources: components["schemas"]["SignalOption"][];
+            previews: components["schemas"]["SignalPreview"][];
+            readings: components["schemas"]["AvailableReading"][];
+            channels: components["schemas"]["ChannelData"][];
+        };
+        TransientTime: {
+            /** Format: double */
+            start: number;
+            /** Format: double */
+            stop: number;
+            /** Format: double */
+            maxStep: number;
+            /** Format: int32 */
+            steps?: number;
+        };
+        TransientTrace: {
+            /** Format: int32 */
+            steps: number;
+            /** @description Whether some steps were left out, because there are too many. The highest and the lowest of every stretch are always there. */
+            isSummary: boolean;
+            /** @description When every step is, in s. */
+            seconds: number[];
+            /** @description One for every reading, in order. Empty for a trace that failed. */
+            curves: components["schemas"]["TransientCurve"][];
+            /** @description Why nothing is known about the error, although that was asked for. Null when it is known, or when checking is off. */
+            notVerified: null | string;
+        };
+        TransientWindow: {
+            /** Format: double */
+            from: number;
+            /** Format: double */
+            to: number;
+            inputs: string;
+        };
         TransistorReading: {
             reference: string;
             /**
@@ -2110,6 +2358,116 @@ export interface components {
             summary: string;
             /** Format: date-time */
             createdAt: string;
+        };
+        WaveformData: components["schemas"]["WaveformDataSineData"] | components["schemas"]["WaveformDataPulseData"] | components["schemas"]["WaveformDataSquareData"] | components["schemas"]["WaveformDataTriangleData"] | components["schemas"]["WaveformDataStepData"];
+        /** @description From low to high and back, again and again. */
+        WaveformDataPulseData: {
+            /** @enum {string} */
+            type: "pulse";
+            /** Format: double */
+            low: number;
+            /** Format: double */
+            high: number;
+            /** Format: double */
+            rise: number;
+            /** Format: double */
+            fall: number;
+            /**
+             * Format: double
+             * @description How long it is high, without its edges.
+             */
+            width: number;
+            /** Format: double */
+            period: number;
+            /**
+             * Format: double
+             * @description How long it stays at its first level, in s.
+             */
+            delay?: number;
+        };
+        WaveformDataSineData: {
+            /** @enum {string} */
+            type: "sine";
+            /** Format: double */
+            offset: number;
+            /**
+             * Format: double
+             * @description From the middle to the top.
+             */
+            amplitude: number;
+            /** Format: double */
+            hertz: number;
+            /**
+             * Format: double
+             * @description How far it is in its period when the delay is over, in degrees.
+             */
+            phase?: number;
+            /**
+             * Format: double
+             * @description How long it stays at its first level, in s.
+             */
+            delay?: number;
+        };
+        WaveformDataSquareData: {
+            /** @enum {string} */
+            type: "square";
+            /** Format: double */
+            low: number;
+            /** Format: double */
+            high: number;
+            /** Format: double */
+            hertz: number;
+            /**
+             * Format: double
+             * @description How long it takes to go up, and to go down.
+             */
+            edge: number;
+            /**
+             * Format: double
+             * @description The part of a period that it is above the middle, in percent.
+             */
+            dutyCycle?: number;
+            /**
+             * Format: double
+             * @description How long it stays at its first level, in s.
+             */
+            delay?: number;
+        };
+        /** @description From one level to another, once. */
+        WaveformDataStepData: {
+            /** @enum {string} */
+            type: "step";
+            /** Format: double */
+            from: number;
+            /** Format: double */
+            to: number;
+            /** Format: double */
+            rise: number;
+            /**
+             * Format: double
+             * @description How long it stays at its first level, in s.
+             */
+            delay?: number;
+        };
+        WaveformDataTriangleData: {
+            /** @enum {string} */
+            type: "triangle";
+            /** Format: double */
+            low: number;
+            /** Format: double */
+            high: number;
+            /** Format: double */
+            hertz: number;
+            /**
+             * Format: double
+             * @description The part of a period that it goes up, in percent. Close to 0 or 100 it is a sawtooth.
+             */
+            symmetry?: number;
+            /**
+             * Format: double
+             * @description How long it stays at its first level, in s.
+             */
+            delay?: number;
         };
     };
     responses: never;
@@ -3338,6 +3696,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DrawnAcPoint"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetTransientSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransientSetupView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MeasureTransient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransientRunRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["SseItemOfTransientProgress"];
                 };
             };
             /** @description Bad Request */

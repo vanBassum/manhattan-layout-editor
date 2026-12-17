@@ -23,12 +23,12 @@ import { NumberField } from "@/viewer/simulation/NumberField"
 import { Overridden } from "@/components/Overridden"
 
 interface Props extends BenchProps {
-  /** The signal that one of them has too, in the analysis that shows. */
-  signal?: { net: string; text: string } | null
+  /** What else a source does in the analysis that shows, by its net. */
+  notes?: Record<string, string>
 }
 
 /** The direct voltages on the circuit, from outside. */
-export function SourcesSection({ signal, ...props }: Props) {
+export function SourcesSection({ notes = {}, ...props }: Props) {
   const { bench, draft } = props
   const change = setterOf(props)
   const set =
@@ -76,10 +76,8 @@ export function SourcesSection({ signal, ...props }: Props) {
                 </IconButton>
               </div>
             </Overridden>
-            {signal?.net === net && (
-              <p className="text-xs text-muted-foreground">
-                + {signal.text} AC, see AC signal
-              </p>
+            {notes[net] && (
+              <p className="text-xs text-muted-foreground">{notes[net]}</p>
             )}
             <Choice pending={pending} draft={draft} />
           </Field>

@@ -13,6 +13,8 @@ interface Bench {
   channels: Schemas["ChannelData"][] | null
   ac: Schemas["AcData"] | null
   acChannels: Schemas["AcChannelData"][] | null
+  transient: Schemas["TransientData"] | null
+  transientChannels: Schemas["ChannelData"][] | null
   limitSets: Record<string, Schemas["LimitSetData"]>
   /** By part. */
   chosenLimits: Record<string, string | null>
@@ -55,7 +57,7 @@ export class FakeBackend {
   failedPoints: number[] = []
   /** The parts whose footprint is still to be chosen. The others are a 1206. */
   partsWithoutFootprint: string[] = []
-  /** The traces of a frequency response that have no answer. */
+  /** The traces of a frequency response, or over the time, that have no answer. */
   failedTraces: number[] = []
   /** Why the simulator has no answer. */
   simulatorProblem: string | null = null
@@ -81,6 +83,8 @@ export class FakeBackend {
         channels: null,
         ac: null,
         acChannels: null,
+        transient: null,
+        transientChannels: null,
         limitSets: {},
         chosenLimits: {},
       },
@@ -228,6 +232,14 @@ export class FakeBackend {
     if (path === "measurements/ac/point") {
       return this.acPoint(await request.json())
     }
+    if (path === "measurements/transient/setup") {
+      return Response.json(
+        transientSetup(this.withChanges(await request.json()))
+      )
+    }
+    if (path === "measurements/transient") {
+      return this.transient(await request.json())
+    }
     if (path === "measurements/ac") {
       return this.ac(await request.json())
     }
@@ -263,6 +275,21 @@ export class FakeBackend {
     return request.at.inputs === acSetup(shown).inputs
       ? Response.json(acPoint(shown, request.at))
       : refuse(400, "The circuit changed after this was measured.")
+  }
+
+  private transient(request: Schemas["TransientRunRequest"]): Response {
+    this.measurements.push(request)
+    const shown = this.withChanges(request)
+    const { problem } = transientSetup(shown)
+    if (problem) {
+      return refuse(400, problem)
+    }
+    const result = transientResult(
+      shown,
+      this.failedTraces,
+      request.window ?? null
+    )
+    return this.stream(result.curves.length * 100, result)
   }
 
   /** The events of an analysis. While measurements are held, the result waits. */
@@ -504,6 +531,10 @@ function edited(circuit: Circuit, edit: Schemas["CircuitEdit"]): Circuit {
       return { values, bench: { ...bench, ac: edit.ac } }
     case "set_ac_channels":
       return { values, bench: { ...bench, acChannels: edit.channels } }
+    case "set_transient":
+      return { values, bench: { ...bench, transient: edit.transient } }
+    case "set_transient_channels":
+      return { values, bench: { ...bench, transientChannels: edit.channels } }
     case "set_limits": {
       const limitSets = { ...bench.limitSets }
       delete limitSets[edit.name]
@@ -547,6 +578,10 @@ function settingOf(
       return JSON.stringify(bench.ac)
     case "set_ac_channels":
       return JSON.stringify(bench.acChannels)
+    case "set_transient":
+      return JSON.stringify(bench.transient)
+    case "set_transient_channels":
+      return JSON.stringify(bench.transientChannels)
     case "set_limits":
       return JSON.stringify(bench.limitSets[edit.name] ?? null)
     case "use_limits":
@@ -639,6 +674,8 @@ function measured(
       channels: bench.channels,
       ac: bench.ac,
       acChannels: bench.acChannels,
+      transient: bench.transient,
+      transientChannels: bench.transientChannels,
     },
     things: isValid
       ? [
@@ -957,6 +994,158 @@ function acResult(
     })),
     failed: failed.map((trace) => ({ trace, reason: "It does not add up." })),
     cutoff,
+    method: null,
+  }
+}
+
+const square: Schemas["WaveformData"] = {
+  type: "square",
+  low: 0,
+  high: 10,
+  hertz: 1000,
+  edge: 1e-6,
+  dutyCycle: 50,
+  delay: 0,
+}
+
+function transientSetup(version: Version): Schemas["TransientSetupView"] {
+  const { bench, limits, options, readings } = sweepSetup(version)
+  const transient = version.bench.transient ?? { signals: [] }
+  const signals = transient.signals.filter(({ waveform }) => waveform)
+  const stop = transient.stop ?? (signals.length > 0 ? 0.003 : null)
+  const maxStep = transient.maxStep ?? 1e-6
+  const { traces, hasTraces } = transient
+  return {
+    bench,
+    limits,
+    transient,
+    problem: stop === null ? "Give a stop, or a source a signal." : null,
+    missing: [],
+    inputs: JSON.stringify([version.values, version.bench.sources, transient]),
+    time:
+      stop === null
+        ? null
+        : {
+            start: transient.start ?? 0,
+            stop,
+            maxStep,
+            steps: Math.round(stop / maxStep),
+          },
+    traces: traces && hasTraces !== false ? valuesOf(traces) : null,
+    options,
+    sources: [
+      {
+        kind: "voltage",
+        subject: "IN",
+        rest: 11,
+        waveforms: [
+          {
+            type: "sine",
+            offset: 11,
+            amplitude: 1,
+            hertz: 1000,
+            phase: 0,
+            delay: 0,
+          },
+          square,
+        ],
+      },
+      {
+        kind: "current",
+        subject: "I1",
+        rest: 0,
+        waveforms: [{ type: "sine", offset: 0, amplitude: 1e-3, hertz: 1000 }],
+      },
+    ],
+    previews: transient.signals.map(() => ({
+      seconds: [0, 1e-6, 0.0005, 0.000501, 0.003],
+      values: [0, 10, 10, 0, 0],
+      shortestEdge: 1e-6,
+    })),
+    readings: [
+      { group: "nets", name: "IN", label: "Voltage", unit: "V" },
+      ...readings,
+    ],
+    channels: version.bench.transientChannels ?? [
+      ...(signals.length > 0 ? [{ reading: "IN", isAbsolute: false }] : []),
+      { reading: "OUT", isAbsolute: false },
+    ],
+  }
+}
+
+/**
+ * IN goes from 0 to 10 V at 1 ms, and has a peak of 20 V that is in no summary but as its highest value. OUT is a tenth of
+ * that, and 1 V more for every 50 degrees. Every trace has its own times.
+ */
+function transientResult(
+  version: Version,
+  failed: number[],
+  window: Schemas["TransientWindow"] | null
+): Schemas["TransientResult"] {
+  const { transient, inputs, time, traces, channels } = transientSetup(version)
+  const isVerified = transient.isVerified !== false && window === null
+  return {
+    version: version.number,
+    transient,
+    inputs,
+    time: time!,
+    traces,
+    readings: channels.map(({ reading }) => ({
+      reading,
+      unit: reading.startsWith("I(") ? "A" : "V",
+    })),
+    curves: (traces?.values ?? [0]).map((degrees, trace) => {
+      if (failed.includes(trace)) {
+        return {
+          steps: 0,
+          isSummary: false,
+          seconds: [],
+          curves: [],
+          notVerified: null,
+        }
+      }
+      const step = window ? 1e-6 : 1e-5 * (trace + 1)
+      const [from, to] = window ? [window.from, window.to] : [0, time!.stop]
+      const seconds = [
+        ...new Set([
+          ...Array.from(
+            { length: Math.round((to - from) / step) + 1 },
+            (_, k) => Number((from + k * step).toPrecision(12))
+          ),
+          ...(from <= 0.00205 && to >= 0.00205 ? [0.00205] : []),
+        ]),
+      ].sort((a, b) => a - b)
+      const inAt = (at: number) => (at === 0.00205 ? 20 : at < 1e-3 ? 0 : 10)
+      return {
+        steps: 3000,
+        isSummary: window === null,
+        seconds,
+        curves: channels.map(({ reading }) => {
+          const values = seconds.map((at) =>
+            reading === "IN" ? inAt(at) : inAt(at) / 10 + degrees / 50
+          )
+          const extreme = (value: number) => ({
+            value,
+            seconds: seconds[values.indexOf(value)],
+          })
+          return {
+            values,
+            min: extreme(Math.min(...values)),
+            max: extreme(Math.max(...values)),
+            accuracy: isVerified
+              ? {
+                  within: reading === "IN" ? 1e-6 : 0.015,
+                  seconds: 1e-3,
+                  isPoor: false,
+                }
+              : null,
+            warnings: [],
+          }
+        }),
+        notVerified: null,
+      }
+    }),
+    failed: failed.map((trace) => ({ trace, reason: "It does not add up." })),
     method: null,
   }
 }

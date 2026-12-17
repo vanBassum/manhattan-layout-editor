@@ -1,6 +1,6 @@
 import type { Range } from "@/chart/range"
 
-/** The horizontal axis. Every curve has a value for each of its values, which go up. */
+/** The horizontal axis. Every curve has a value for each of its values, which go up, or has values of x of its own. */
 export interface ChartX {
   label: string
   unit: string
@@ -30,6 +30,8 @@ export interface ChartCurve {
   /** Anything that CSS takes for a colour. */
   color: string
   unit: string
+  /** Where it has values, when that is not the same for every curve. They go up, and the axis has all of them too. */
+  x?: number[]
   /** Null where there is nothing: then there is a gap in the curve. */
   values: (number | null)[]
   /** Where its values are in the table: curves with the same column differ in their row. */
@@ -67,6 +69,8 @@ export interface ChartLimit {
   row: string | null
   from: number
   to: number
+  /** The values of x that it counts in, when those are not the ones of the axis. */
+  x?: number[]
   /** For every value of x from the first to the last. */
   uses: { actual: number; allowed: number }[]
   /** All of it in a sentence. */
@@ -86,6 +90,7 @@ export interface ChartCallout {
 export interface ChartPoint {
   /** The id of the curve. */
   curve: string
+  /** In the values of the curve. */
   index: number
 }
 

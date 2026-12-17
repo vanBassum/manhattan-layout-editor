@@ -41,7 +41,7 @@ export const limitsOf = (limits: ChartLimit[], row: string | null) =>
   row === null ? limits : limits.filter((limit) => limit.row === row)
 
 /** The first and last of every run of values that one of the ranges is over. */
-function runsOf(ranges: Pick<ChartLimit, "from" | "to">[]) {
+function runsOf(ranges: { from: number; to: number }[]) {
   const runs: { from: number; to: number }[] = []
   for (const { from, to } of [...ranges].sort((a, b) => a.from - b.from)) {
     const last = runs.at(-1)

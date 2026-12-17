@@ -1,6 +1,7 @@
 import { areAllNamed, placesOf } from "@/chart/calloutPlaces"
 import { minorTicksOf, ticksOf } from "@/chart/layout"
 import { flag as flagSize, hasRoom, placesOfLimits } from "@/chart/limitPlaces"
+import { xOf } from "@/chart/ownX"
 import { positionOf } from "@/chart/range"
 import type { Axis, Sight } from "@/chart/sight"
 import { axisTitle, tickText } from "@/chart/ticks"
@@ -128,7 +129,7 @@ export function svgOf(
     const points = curve.values.map((value, k) =>
       value === null || (axis.isLog && value <= 0)
         ? null
-        : `${round(leftOf(x.values[k]))} ${round(topOf(value, axis))}`
+        : `${round(leftOf(xOf(curve, x)[k]))} ${round(topOf(value, axis))}`
     )
     const path = points
       .map((point, k) => point && `${points[k - 1] ? "L" : "M"}${point}`)

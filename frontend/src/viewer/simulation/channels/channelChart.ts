@@ -15,6 +15,8 @@ export interface ShownChannel {
 export interface MeasuredChannel extends ShownChannel {
   /** Of one trace. Null when it was not measured. */
   valuesOf: (trace: number) => (number | null)[] | null
+  /** Where those are, when every trace has values of x of its own. */
+  xOf?: (trace: number) => number[]
 }
 
 export interface TraceValues {
@@ -98,6 +100,7 @@ export function chartOfChannels(
               scale,
               color: shadeOf(look.hue, k, values.length, isDark),
               unit,
+              x: channel.xOf?.(k),
               values: measured,
               column: title,
               columnColor: color,

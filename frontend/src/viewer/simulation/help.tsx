@@ -5,7 +5,7 @@ import { StepFigure, TrimmerFigure } from "@/viewer/simulation/figures"
 
 export const sourcesHelp: Help = {
   title: "DC sources",
-  text: "A direct voltage between a net and ground, in place of your power supply. An input that only has a capacitor on it needs one too, of 0 V. The small signal of a frequency response is not set here: it comes on top, under AC signal.",
+  text: "A direct voltage between a net and ground, in place of your power supply. An input that only has a capacitor on it needs one too, of 0 V. The signal of a frequency response or of a measurement over the time is not set here, but under AC signal or Signals.",
 }
 
 export const trimmersHelp = (percent: number | null): Help => ({
@@ -107,4 +107,35 @@ export const acTracesHelp: Help = {
   title: "Traces",
   text: "A parameter that changes between the curves, such as a capacitor. Everything is measured again for each of its values. Your design keeps the value it has.",
   facts: [["At most", "50 traces"]],
+}
+
+export const timeHelp = {
+  range: {
+    title: "Time",
+    text: "How long the circuit is followed. It is always calculated from 0, so a later start only leaves out how the circuit settles.",
+    facts: [["Automatic", "3 periods of every signal"]],
+  },
+  step: {
+    title: "Max step",
+    text: "The longest time between two points. The simulator takes smaller ones by itself where something changes fast. A smaller one is more accurate and takes longer.",
+    facts: [["At most", "200,000 steps for a trace"]],
+  },
+  check: {
+    title: "Accuracy check",
+    text: "Calculates everything once more with half the steps. The largest difference anywhere says about how large the error is. It is an indication and no guarantee: an error that both have does not show. The measurement takes about three times as long.",
+  },
+  method: {
+    title: "Method",
+    text: "Trapezoidal is the most accurate. It can give an oscillation at every step that the circuit does not have: then the measurement warns, and Gear does not have it.",
+  },
+} satisfies Record<string, Help>
+
+export const signalsHelp: Help = {
+  title: "Signals",
+  text: "What the sources do from t = 0. Several can have one at the same time. A source without one keeps its direct value, and so does the design: nothing here changes it.",
+}
+
+export const startFromHelp: Help = {
+  title: "Before t = 0",
+  text: "Rest: every source is at its direct value, and goes to the first level of its signal in the time of an edge. First level: as if it was there forever, so that a coupling capacitor is already charged.",
 }

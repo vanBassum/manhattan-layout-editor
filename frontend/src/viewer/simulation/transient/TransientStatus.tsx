@@ -1,0 +1,124 @@
+import { cn } from "cn"
+
+import { quantity } from "@/components/quantity"
+import { Button } from "@/components/ui/button"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import { Field } from "@/viewer/panel/Field"
+import type { TransientResult } from "@/viewer/simulation/transient/transient"
+import {
+  describeError,
+  errorsOf,
+} from "@/viewer/simulation/transient/transientCurves"
+
+/** More do not read at a glance. */
+const maxErrors = 5
+
+/** Whether all traces can be trusted, about how large the error is, and how that was found out. */
+export function TransientStatus({ result }: { result: TransientResult }) {
+  const { failed, curves, method, transient, version } = result
+  const total = curves.length
+  const errors = errorsOf(result)
+  const isPoor = curves.some((trace) =>
+    trace.curves.some(({ accuracy }) => accuracy?.isPoor)
+  )
+  const isUnverified =
+    transient.isVerified === false ||
+    curves.some(({ notVerified }) => notVerified !== null)
+  const name =
+    failed.length === total
+      ? "Failed"
+      : failed.length > 0
+        ? `${failed.length} of ${total} failed`
+        : transient.isVerified === false
+          ? "Accuracy not checked"
+          : errors.length > 0
+            ? `Valid · ${describeError(errors[0])}`
+            : "Valid"
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`Measurement: ${name}`}
+            className="min-w-0 font-normal text-muted-foreground"
+          >
+            <span
+              className={cn(
+                "size-2 shrink-0 rounded-full",
+                failed.length > 0
+                  ? "bg-destructive"
+                  : isPoor || isUnverified
+                    ? "bg-warning"
+                    : "bg-good"
+              )}
+            />
+            <span className="truncate">{name}</span>
+          </Button>
+        }
+      />
+      <PopoverContent align="start" className="gap-2">
+        <PopoverTitle>Over time</PopoverTitle>
+        <p>
+          The circuit was followed to the end, the sources did what was asked,
+          and the currents on every net add up, for {total - failed.length} of{" "}
+          {total} {total === 1 ? "trace" : "traces"}.
+        </p>
+        {transient.isVerified === false ? (
+          <p className="text-warning">
+            The accuracy check is off, so nothing is known of the error.
+          </p>
+        ) : (
+          errors.length > 0 && (
+            <div>
+              <p>With half the steps every value is the same, within:</p>
+              {errors.slice(0, maxErrors).map(({ reading, unit, within }) => (
+                <Field key={reading} name={reading} isRight>
+                  {quantity(within, unit)}
+                </Field>
+              ))}
+              {errors.length > maxErrors && (
+                <p className="text-muted-foreground">
+                  And {errors.length - maxErrors} more, all a smaller part of
+                  their curve.
+                </p>
+              )}
+              <p className="text-muted-foreground">
+                That is about how large the error is. It is no guarantee.
+              </p>
+            </div>
+          )
+        )}
+        <div>
+          <Field name="Version">{version}</Field>
+          <Field name="Steps">{stepsOf(result)}</Field>
+          {method && (
+            <>
+              <Field name="Simulator">{method.simulator}</Field>
+              <Field name="Worst">
+                {quantity(method.balance.rest, "A")} left on{" "}
+                {method.balance.net} at {quantity(method.balance.seconds, "s")};{" "}
+                {quantity(method.balance.allowed, "A")} is allowed
+              </Field>
+            </>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** Such as "2,034" or "2,034 to 5,120", as every trace has its own. */
+function stepsOf({ curves }: TransientResult): string {
+  const counts = curves.map(({ steps }) => steps).filter((steps) => steps > 0)
+  const texts = [Math.min(...counts), Math.max(...counts)].map((count) =>
+    count.toLocaleString("en")
+  )
+  return counts.length === 0 ? "0" : [...new Set(texts)].join(" to ")
+}

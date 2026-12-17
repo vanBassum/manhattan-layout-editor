@@ -3,8 +3,8 @@ import { useMemo, type ReactNode } from "react"
 import { Chart } from "@/chart/Chart"
 import { ChartToolbar } from "@/chart/ChartToolbar"
 import { csvOf, download, pngOf, svgOf } from "@/chart/export"
-import { zoomed } from "@/chart/range"
-import { sightOf } from "@/chart/sight"
+import { nearestIndex, valueAt, zoomed } from "@/chart/range"
+import { sightOf, type Sight } from "@/chart/sight"
 import type {
   ChartCurve,
   ChartData,
@@ -144,14 +144,11 @@ export function ChartPanel({
         hasCursors={view.cursors !== undefined}
         onCursors={() =>
           changeView(({ cursors, ...current }) =>
-            cursors || !data
+            cursors || !data || !sight
               ? current
               : {
                   ...current,
-                  cursors: [
-                    valueAt(data.x.values, 1 / 3),
-                    valueAt(data.x.values, 2 / 3),
-                  ],
+                  cursors: [cursorAt(data, sight, 1), cursorAt(data, sight, 2)],
                 }
           )
         }
@@ -231,6 +228,9 @@ export function ChartPanel({
 const subjectOf = ({ x }: ChartData) =>
   [x.label, x.unit, x.values[0], x.values.at(-1)].join(" ")
 
-/** The value that is this part of the way. */
-const valueAt = (values: number[], part: number) =>
-  values[Math.round(part * (values.length - 1))]
+/** The value that is the nearest to a third or two thirds of what is in sight. */
+const cursorAt = (
+  { x }: ChartData,
+  { x: { range, isLog } }: Sight,
+  thirds: 1 | 2
+) => x.values[nearestIndex(x.values, valueAt(thirds / 3, range, isLog), isLog)]

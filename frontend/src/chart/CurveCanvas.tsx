@@ -8,6 +8,7 @@ import {
   type ChartScale,
   type ChartX,
 } from "@/chart/types"
+import { placesIn, xOf } from "@/chart/ownX"
 import type { Sight } from "@/chart/sight"
 import { axisTitle, tickText } from "@/chart/ticks"
 import { minorTicksOf, ticksOf, type PlotBox } from "@/chart/layout"
@@ -106,6 +107,16 @@ export function CurveCanvas({
             : ""
         }),
     })
+    // Of a curve with values of x of its own, the others have nothing there. That is no gap: the line goes on.
+    const places = curves.map((curve) => placesIn(x.values, xOf(curve, x)))
+    const spread = (values: (number | null)[], k: number) => {
+      if (!curves[k].x) {
+        return values
+      }
+      const all = new Array<number | null | undefined>(x.values.length)
+      places[k].forEach((place, at) => (all[place] = values[at]))
+      return all
+    }
     const own = new uPlot(
       {
         width,
@@ -145,7 +156,7 @@ export function CurveCanvas({
         ],
         series: [
           {},
-          ...curves.map(({ color, scale, values }): uPlot.Series => ({
+          ...curves.map(({ color, scale, values }, curve): uPlot.Series => ({
             scale,
             stroke: color,
             width: 2,
@@ -161,7 +172,7 @@ export function CurveCanvas({
                       value !== null &&
                       (hasPoints ||
                         (values[k - 1] == null && values[k + 1] == null))
-                        ? [k]
+                        ? [places[curve][k]]
                         : []
                     ),
             },
@@ -170,12 +181,15 @@ export function CurveCanvas({
       },
       [
         x.values,
-        ...curves.map(({ values, scale }) =>
-          isLog.y.includes(scale)
-            ? values.map((value) =>
-                value !== null && value > 0 ? value : null
-              )
-            : values
+        ...curves.map(({ values, scale }, k) =>
+          spread(
+            isLog.y.includes(scale)
+              ? values.map((value) =>
+                  value !== null && value > 0 ? value : null
+                )
+              : values,
+            k
+          )
         ),
       ] as uPlot.AlignedData,
       element.current!

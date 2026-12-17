@@ -22,6 +22,8 @@ export function targetOf(edit: CircuitEdit): string {
     case "set_channels":
     case "set_ac":
     case "set_ac_channels":
+    case "set_transient":
+    case "set_transient_channels":
       return edit.type
   }
 }
@@ -56,6 +58,13 @@ export function partsOf(edit: CircuitEdit): [setting: string, text: string] {
       ]
     case "set_ac_channels":
       return ["The channels of the frequency response", "these"]
+    case "set_transient":
+      return [
+        "The measurement over the time",
+        edit.transient ? "this one" : "not set",
+      ]
+    case "set_transient_channels":
+      return ["The channels over the time", "these"]
     case "set_limits":
       return [`Limits ${edit.name}`, edit.set ? "these" : "no limits"]
     case "use_limits":
@@ -116,6 +125,16 @@ function phraseOf(edit: CircuitEdit): string {
         : "remove the frequency response"
     case "set_ac_channels":
       return "choose the channels of the frequency response"
+    case "set_transient": {
+      const signals = (edit.transient?.signals ?? [])
+        .filter(({ waveform }) => waveform)
+        .map(({ subject, waveform }) => `a ${waveform!.type} on ${subject}`)
+      return edit.transient
+        ? `measure over the time with ${signals.join(" and ") || "no signals"}`
+        : "remove the measurement over the time"
+    }
+    case "set_transient_channels":
+      return "choose the channels over the time"
     case "set_limits":
       return edit.set
         ? `set the limits ${edit.name}`

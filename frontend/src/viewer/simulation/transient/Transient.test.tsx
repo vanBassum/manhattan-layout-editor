@@ -1,0 +1,218 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { MemoryRouter } from "react-router"
+import { beforeEach, expect, test } from "vitest"
+
+import type { Schemas } from "@/api/client"
+import { App } from "@/App"
+import { AppProviders } from "@/AppProviders"
+import { FakeBackend } from "@/test/FakeBackend"
+
+let backend: FakeBackend
+let user: ReturnType<typeof userEvent.setup>
+
+beforeEach(() => {
+  backend = new FakeBackend()
+  user = userEvent.setup()
+})
+
+const button = (name: string | RegExp) => screen.getByRole("button", { name })
+const section = (name: string) =>
+  within(screen.getByRole("region", { name, hidden: false }))
+
+async function choose(menu: RegExp | string, option: string) {
+  await user.click(screen.getByRole("combobox", { name: menu }))
+  await user.click(await screen.findByRole("option", { name: option }))
+}
+
+async function fill(name: string, text: string) {
+  const field = screen.getByRole("textbox", { name })
+  await user.clear(field)
+  await user.type(field, `${text}{Enter}`)
+}
+
+async function open() {
+  render(
+    <AppProviders>
+      <MemoryRouter initialEntries={["/projects/p1/simulation"]}>
+        <App />
+      </MemoryRouter>
+    </AppProviders>
+  )
+  await screen.findByRole("combobox", { name: /^Analysis/ })
+  await choose(/^Analysis/, "Over time (transient)")
+  await screen.findByRole("region", { name: "Signals" })
+}
+
+async function openWithSignal() {
+  await open()
+  await choose("Add a signal", "IN")
+  await screen.findByRole("group", { name: "CH2" })
+}
+
+async function run() {
+  await waitFor(() => expect(button("Run")).toBeEnabled())
+  await user.click(button("Run"))
+  await screen.findByRole("button", { name: /^Measurement: / })
+}
+
+/** The last measurement over the time that was asked for, as it was set. */
+const lastSettings = () => {
+  const edits = backend.measurements.at(-1)!.changes.map(({ edit }) => edit)
+  const edit = edits.find(({ type }) => type === "set_transient")
+  return (edit as { transient: Schemas["TransientData"] }).transient
+}
+
+/** The chart is 800 wide with one axis, so the curves are from 68 to 780. */
+const pointAt = (part: number) =>
+  fireEvent.pointerMove(screen.getByRole("group", { name: "Over time" }), {
+    clientX: 68 + part * 712,
+    clientY: 100,
+  })
+
+test("it can be measured once a source has a signal", async () => {
+  await open()
+  expect(button("Run")).toBeDisabled()
+  expect(screen.getByText("No source has a signal yet.")).toBeVisible()
+
+  await choose("Add a signal", "IN")
+  await run()
+
+  expect(lastSettings().signals).toHaveLength(1)
+  expect(button("Measurement: Valid · OUT within 15 mV")).toBeVisible()
+  // The sources say it too, as that is where its direct voltage is.
+  expect(
+    section("DC sources").getByText("From t = 0: Sine, 10 V to 12 V")
+  ).toBeVisible()
+})
+
+test("a short peak is in sight and can be read at its own time", async () => {
+  await openWithSignal()
+  await run()
+
+  pointAt(2.05 / 3)
+  const table = screen.getByRole("tooltip")
+  expect(table).toHaveTextContent("Time 2.05 ms")
+  expect(table).toHaveTextContent("IN20 V")
+})
+
+test("several sources have a signal at the same time, each with its own", async () => {
+  await openWithSignal()
+  await choose("Add a signal", "I1")
+  await choose(/^Signal on IN/, "Square")
+  await screen.findByRole("textbox", { name: "Duty cycle of IN" })
+  await fill("High of IN", "5")
+  await fill("Rise and fall time of IN", "200n")
+  await fill("Frequency of I1", "20k")
+  await run()
+
+  expect(lastSettings().signals).toMatchObject([
+    { subject: "IN", waveform: { type: "square", high: 5, edge: 2e-7 } },
+    { subject: "I1", waveform: { type: "sine", hertz: 20000 } },
+  ])
+
+  await user.click(button("Remove the signal on I1"))
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("textbox", { name: "Frequency of I1" })
+    ).toBeNull()
+  )
+})
+
+test("an edge that is too short to see is told and not drawn longer", async () => {
+  await openWithSignal()
+
+  expect(
+    await screen.findByText(
+      "To scale: an edge of 1 µs is too short to see here."
+    )
+  ).toBeVisible()
+})
+
+test("stop and max step fit the signals by themselves until somebody fills them in", async () => {
+  await openWithSignal()
+  const stop = screen.getByRole("textbox", { name: "Stop" })
+  expect(stop).toHaveValue("")
+  await waitFor(() =>
+    expect(stop).toHaveAttribute("placeholder", "Auto · 3 ms")
+  )
+  expect(screen.getByText("3,000 steps or more")).toBeVisible()
+
+  await fill("Stop", "5m")
+  expect(stop).toHaveValue("5 ms")
+  expect(await screen.findByText("5,000 steps or more")).toBeVisible()
+
+  await user.click(button("Stop by itself"))
+  expect(stop).toHaveValue("")
+})
+
+test("without the accuracy check that is told where the result is", async () => {
+  await openWithSignal()
+  await user.click(screen.getByRole("switch", { name: "Accuracy check" }))
+  expect(screen.getByText("Off: no error is known")).toBeVisible()
+  await run()
+
+  expect(button("Measurement: Accuracy not checked")).toBeVisible()
+  expect(screen.getByRole("list", { name: "Notes" })).toHaveTextContent(
+    "The accuracy check is off, so nothing is known of the error."
+  )
+})
+
+test("every trace is read at its own times", async () => {
+  await openWithSignal()
+  await choose(/^Traces parameter/, "Temperature")
+  await fill("Traces to", "50")
+  await fill("Traces step", "50")
+  await run()
+
+  // The second trace has a point every 20 µs.
+  pointAt(0.5 / 3)
+  const table = screen.getByRole("tooltip")
+  expect(table).toHaveTextContent("0 °C")
+  expect(table).toHaveTextContent("50 °C")
+  expect(table).toHaveTextContent("1 V")
+})
+
+test("one trace that fails leaves the others, and says why", async () => {
+  backend.failedTraces = [1]
+  await openWithSignal()
+  await choose(/^Traces parameter/, "Temperature")
+  await run()
+
+  expect(button("Measurement: 1 of 4 failed")).toBeVisible()
+  expect(screen.getByRole("list", { name: "Notes" })).toHaveTextContent(
+    "25 °C: It does not add up."
+  )
+})
+
+test("other settings make the curves old", async () => {
+  await openWithSignal()
+  await run()
+  await fill("Amplitude of IN", "2")
+
+  expect(
+    await screen.findByText(
+      "The circuit or the settings changed. Run it again to read the curves."
+    )
+  ).toBeVisible()
+})
+
+test("another channel is measured by itself", async () => {
+  await openWithSignal()
+  await run()
+  const asked = () =>
+    backend.measurements.filter(({ changes }) =>
+      changes.some(({ edit }) => edit.type === "set_transient")
+    ).length
+  const before = asked()
+  await user.click(button("Add a channel"))
+
+  await waitFor(() => expect(asked()).toBeGreaterThan(before))
+  await waitFor(() => expect(button("Run")).toBeEnabled())
+})

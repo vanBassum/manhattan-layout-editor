@@ -10,19 +10,20 @@ interface Props {
   title: ReactNode
   /** Those to list, at most one for each column in a row. */
   curves: ChartCurve[]
-  index: number
+  /** The place of the value to read of a curve. */
+  indexOf: (curve: ChartCurve) => number
   /** The row that the mouse is closest to: when there are too many, those around it are shown. */
   nearestRow: string | null
 }
 
 /** What every curve has at one value of x. */
-export function ValueTable({ title, curves, index, nearestRow }: Props) {
+export function ValueTable({ title, curves, indexOf, nearestRow }: Props) {
   const columns = [...new Map(curves.map((c) => [c.column, c])).values()]
   const allRows = [...new Set(curves.map((c) => c.row))]
   const rows = around(allRows, allRows.indexOf(nearestRow))
   const valueOf = (row: string | null, column: string) => {
     const curve = curves.find((c) => c.row === row && c.column === column)
-    const value = curve?.values[index]
+    const value = curve?.values[indexOf(curve)]
     return value == null ? "–" : preciseQuantity(value, curve!.unit)
   }
   const isGrid = allRows.some((row) => row !== null)

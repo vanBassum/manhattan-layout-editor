@@ -25,6 +25,7 @@ import { CursorTable } from "@/chart/CursorTable"
 import { CurveCanvas } from "@/chart/CurveCanvas"
 import { boxOf, type PlotBox } from "@/chart/layout"
 import { limitsOf, placesOfLimits } from "@/chart/limitPlaces"
+import { xOf } from "@/chart/ownX"
 import { LimitAreas, LimitFlags, LimitTable } from "@/chart/Limits"
 import {
   isUsable,
@@ -184,23 +185,20 @@ export function Chart({
 
   const isRead =
     !isOld && plot !== null && pointer !== null && isInside(pointer.x)
-  const index = isRead
-    ? nearestIndex(
-        x.values,
-        valueAt(
-          (pointer.x - box.left) / plot.width,
-          sight.x.range,
-          sight.x.isLog
-        ),
-        sight.x.isLog
-      )
+  const under = isRead
+    ? valueAt((pointer.x - box.left) / plot.width, sight.x.range, sight.x.isLog)
     : null
+  const index =
+    under === null ? null : nearestIndex(x.values, under, sight.x.isLog)
   const shown = index !== null && isInside(leftOf(x.values[index]))
+  /** The place of what is the nearest to the mouse, in values of x that are not those of the axis. */
+  const indexOf = ({ x: own }: { x?: number[] }) =>
+    own ? nearestIndex(own, under!, sight.x.isLog) : index!
   const dots =
     index !== null && shown && plot
       ? curves.flatMap((curve) => {
           const { range, isLog } = sight.y[curve.scale]
-          const value = curve.values[index]
+          const value = curve.values[indexOf(curve)]
           if (value == null || (isLog && value <= 0)) {
             return []
           }
@@ -221,6 +219,13 @@ export function Chart({
     )
   const isNear =
     nearest !== null && Math.abs(nearest.top - pointer!.y) < litWithin
+  /** The value of x that is read: of the curve that stands out, or else of the axis. */
+  const readX =
+    index === null
+      ? null
+      : nearest
+        ? xOf(nearest.curve, x)[indexOf(nearest.curve)]
+        : x.values[index]
   const lit = pointedAt ?? (isNear ? groupOf(nearest.curve) : null)
   const litRow = curves.some(({ row }) => row === lit) ? lit : null
   const placedLimits = useMemo(
@@ -243,7 +248,7 @@ export function Chart({
       return null
     }
     const { range, isLog } = sight.y[curve.scale]
-    const left = leftOf(x.values[index])
+    const left = leftOf(xOf(curve, x)[index])
     const height = isLog && value <= 0 ? -1 : positionOf(value, range, isLog)
     return isInside(left) && height >= 0 && height <= 1
       ? { curve, left, top: box.top + (1 - height) * plot.height }
@@ -279,8 +284,11 @@ export function Chart({
           const isClick = drag.current !== null && !drag.current.isMoving
           drag.current = null
           setPointer(pointOf(event))
-          if (isClick && isNear && nearest && index !== null) {
-            onPick?.({ curve: nearest.curve.id, index }, nearest.curve)
+          if (isClick && isNear && nearest) {
+            onPick?.(
+              { curve: nearest.curve.id, index: indexOf(nearest.curve) },
+              nearest.curve
+            )
           }
         }}
         onPointerCancel={() => (drag.current = null)}
@@ -353,11 +361,11 @@ export function Chart({
                 lit={lit}
               />
             )}
-            {index !== null && shown && (
+            {readX !== null && shown && (
               <div
                 className="pointer-events-none absolute w-px bg-muted-foreground/60"
                 style={{
-                  left: leftOf(x.values[index]),
+                  left: leftOf(readX),
                   top: box.top,
                   height: plot.height,
                 }}
@@ -367,7 +375,7 @@ export function Chart({
               <div
                 className="pointer-events-none absolute size-3 -translate-1/2 rounded-full border-2 bg-card"
                 style={{
-                  left: leftOf(x.values[index!]),
+                  left: leftOf(readX!),
                   top: nearest.top,
                   borderColor: nearest.curve.color,
                 }}
@@ -434,19 +442,17 @@ export function Chart({
                 <CursorTable
                   x={x}
                   curves={curves}
-                  at={[
-                    nearestIndex(x.values, cursors[0], sight.x.isLog),
-                    nearestIndex(x.values, cursors[1], sight.x.isLog),
-                  ]}
+                  at={cursors}
+                  isLog={sight.x.isLog}
                 />
               </div>
             )}
             {index !== null && shown && pointer && curves.length > 0 && (
               <Reading at={pointer} space={size}>
                 <ValueTable
-                  title={`${x.label} ${xText(x, x.values[index])}`}
+                  title={`${x.label} ${xText(x, readX!)}`}
                   curves={curves}
-                  index={index}
+                  indexOf={indexOf}
                   nearestRow={nearest?.curve.row ?? null}
                 />
                 {marks
@@ -458,7 +464,7 @@ export function Chart({
                   ))}
                 <LimitTable
                   limits={limitsOf(limits, nearest?.curve.row ?? null)}
-                  index={index}
+                  indexOf={indexOf}
                 />
               </Reading>
             )}

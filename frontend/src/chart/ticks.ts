@@ -7,7 +7,7 @@ export const axisTitle = ({ label, unit }: { label: string; unit: string }) =>
 
 /** With as many digits as it takes to tell one line from the next. */
 export const tickText = (value: number, unit: string) =>
-  hasPrefix(unit) ? quantity(value, unit, 6) : `${Number(value.toPrecision(6))}`
+  hasPrefix(unit) ? quantity(value, unit, 9) : `${Number(value.toPrecision(9))}`
 
 /** A value of x to read. */
 export const xText = ({ unit }: Pick<ChartX, "unit">, value: number) =>

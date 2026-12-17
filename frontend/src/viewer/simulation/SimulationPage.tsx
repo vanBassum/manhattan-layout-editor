@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
 
+import type { Schemas } from "@/api/client"
 import { MiniChart } from "@/chart/MiniChart"
 import { HelpHint } from "@/components/HelpHint"
 import { preciseQuantity } from "@/components/quantity"
@@ -61,6 +62,15 @@ import { SweepStatus } from "@/viewer/simulation/sweep/SweepStatus"
 import { useSweepState } from "@/viewer/simulation/sweep/useSweepState"
 import { TemperatureSection } from "@/viewer/simulation/TemperatureSection"
 import { TrimmersSection } from "@/viewer/simulation/TrimmersSection"
+import {
+  describe,
+  unitOfSource,
+  type Signal,
+} from "@/viewer/simulation/transient/transient"
+import { TransientChart } from "@/viewer/simulation/transient/TransientChart"
+import { TransientSections } from "@/viewer/simulation/transient/TransientSections"
+import { TransientStatus } from "@/viewer/simulation/transient/TransientStatus"
+import { useTransientState } from "@/viewer/simulation/transient/useTransientState"
 import { useOperatingPoint } from "@/viewer/simulation/useOperatingPoint"
 import { ViewButtons } from "@/viewer/simulation/ViewButtons"
 import { useDesign } from "@/viewer/useDesign"
@@ -70,7 +80,7 @@ const noCards: OpenCard[] = []
 
 /**
  * A project on its bench: what an analysis gives, in the schematic or as a graph. A single measurement is done by itself,
- * as soon as anything changes; a sweep or a frequency response when somebody asks for it.
+ * as soon as anything changes; all the others when somebody asks for them.
  */
 export function SimulationPage() {
   const project = useProject()
@@ -86,18 +96,24 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
   )
   const isAc = analysis === "ac"
   const ac = useAcState(project, isAc)
+  const isTransient = analysis === "transient"
+  const transient = useTransientState(project, isTransient)
   const state = useSweepState(project)
   const { setup, sweep, standing, run } = state
-  const isSwept = state.isEnabled && !isAc
+  const isSwept = state.isEnabled && analysis === "operating-point"
   // An old result says nothing about what is set now. Without a sweep there is none to speak of.
   const result = isSwept && standing === "current" ? run.result : null
   const acResult = isAc && ac.standing === "current" ? ac.run.result : null
+  const transientResult =
+    isTransient && transient.standing === "current"
+      ? transient.run.result
+      : null
 
   const [chosenView, chooseView] = useStored<ResultView | null>(
-    isAc ? `view.ac.${id}` : `view.${id}`,
+    analysis === "operating-point" ? `view.${id}` : `view.${analysis}.${id}`,
     null
   )
-  const hasGraph = isSwept || isAc
+  const hasGraph = isSwept || isAc || isTransient
   const view: ResultView = hasGraph ? (chosenView ?? "graph") : "schematic"
   const [picked, setPicked] = useState<
     (PickedPoint & { curve: string; inputs: string }) | null
@@ -285,12 +301,23 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
       ? ac.ac && ac.ac.hasTraces !== false
         ? { targets: sweptBy(ac.ac.traces), by: "Set by the traces" }
         : undefined
-      : isSwept && sweep
-        ? { targets: sweptBy(sweep.x, sweep.traces), by: "Set by the sweep" }
-        : undefined,
+      : isTransient
+        ? transient.transient && transient.transient.hasTraces !== false
+          ? {
+              targets: sweptBy(transient.transient.traces),
+              by: "Set by the traces",
+            }
+          : undefined
+        : isSwept && sweep
+          ? { targets: sweptBy(sweep.x, sweep.traces), by: "Set by the sweep" }
+          : undefined,
   }
-  const shown = isAc ? ac : state
-  const excitation = ac.ac?.excitation
+  const shown = isAc ? ac : isTransient ? transient : state
+  const sourceNotes = isAc
+    ? notesOfExcitation(ac.ac?.excitation)
+    : isTransient
+      ? notesOfSignals(transient.transient?.signals)
+      : undefined
   const viewButtons = (
     <ViewButtons
       view={view}
@@ -309,6 +336,8 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
       badge={
         isAc && (view === "graph" || (acAt && isFresh)) ? (
           acResult && <AcStatus result={acResult} />
+        ) : isTransient && view === "graph" ? (
+          transientResult && <TransientStatus result={transientResult} />
         ) : view === "graph" ? (
           result && <SweepStatus result={result} />
         ) : (
@@ -339,6 +368,8 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
         )}
       {isAc ? (
         <AcSections state={ac} draft={draft} />
+      ) : isTransient ? (
+        <TransientSections state={transient} draft={draft} />
       ) : (
         <SweepSection state={state} draft={draft} onToggle={toggleSweep} />
       )}
@@ -349,14 +380,7 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
       )}
       {bench && (
         <>
-          <SourcesSection
-            {...bench}
-            signal={
-              isAc && excitation?.kind === "voltage"
-                ? { net: excitation.subject, text: amplitudeOf(excitation) }
-                : null
-            }
-          />
+          <SourcesSection {...bench} notes={sourceNotes} />
           {bench.bench.trimmers.length > 0 && <TrimmersSection {...bench} />}
           <TemperatureSection {...bench} />
           <ModelsSection {...bench} />
@@ -409,6 +433,15 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
               )
             }
             onShowInSchematic={() => chooseView(() => "schematic")}
+            lead={viewButtons}
+          />
+        </ProjectLayout>
+      ) : view === "graph" && isTransient ? (
+        <ProjectLayout project={project} right={panel}>
+          <TransientChart
+            project={project}
+            state={transient}
+            errors={errors}
             lead={viewButtons}
           />
         </ProjectLayout>
@@ -483,6 +516,8 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
                     </PointStatus>
                   ) : isAc ? (
                     "The DC operating point that the small signals are around, with what is set on the bench. Click a curve in the graph to see the small signals at that frequency here."
+                  ) : isTransient ? (
+                    "The DC operating point, with what is set on the bench and without the signals."
                   ) : (
                     "With what is set on the bench, and not by the sweep. Click a curve in the graph to see that point here."
                   )}
@@ -512,3 +547,27 @@ const withReadings = (
         },
       }
     : design
+
+/** What a source does besides its direct voltage, by its net. */
+const notesOfExcitation = (
+  excitation: Schemas["ExcitationData"] | null | undefined
+): Record<string, string> =>
+  excitation?.kind === "voltage"
+    ? {
+        [excitation.subject]: `+ ${amplitudeOf(excitation)} AC, see AC signal`,
+      }
+    : {}
+
+const notesOfSignals = (signals: Signal[] = []): Record<string, string> =>
+  Object.fromEntries(
+    signals.flatMap((signal) =>
+      signal.waveform && signal.kind === "voltage"
+        ? [
+            [
+              signal.subject,
+              `From t = 0: ${describe(signal.waveform, unitOfSource(signal))}`,
+            ],
+          ]
+        : []
+    )
+  )

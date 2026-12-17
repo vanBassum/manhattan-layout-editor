@@ -7,6 +7,8 @@ interface Props {
   label: string
   value: string
   unit?: string
+  /** What counts as long as nothing is filled in. */
+  placeholder?: string
   /** Whether the value is not saved yet. */
   isUnsaved: boolean
   /** Whether this can be a value. */
@@ -20,6 +22,7 @@ export function ValueField({
   label,
   value,
   unit,
+  placeholder,
   isUnsaved,
   accepts = () => true,
   onSet,
@@ -53,6 +56,7 @@ export function ValueField({
       <Input
         aria-label={label}
         value={typed.text}
+        placeholder={placeholder}
         readOnly={!onSet}
         onChange={(event) => setTyped({ text: event.target.value, of: value })}
         onKeyDown={onKeyDown}

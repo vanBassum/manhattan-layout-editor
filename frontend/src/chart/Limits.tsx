@@ -70,12 +70,15 @@ const maxRead = 5
 /** What is too much at one value of x. */
 export function LimitTable({
   limits,
-  index,
+  indexOf,
 }: {
   limits: ChartLimit[]
-  index: number
+  /** The place of the value of x in those that a limit counts in. */
+  indexOf: (limit: ChartLimit) => number
 }) {
-  const here = limits.filter(({ from, to }) => from <= index && index <= to)
+  const here = limits
+    .map((limit) => ({ ...limit, index: indexOf(limit) }))
+    .filter(({ from, to, index }) => from <= index && index <= to)
   if (here.length === 0) {
     return null
   }
@@ -87,20 +90,22 @@ export function LimitTable({
       </p>
       <table className="w-full tabular-nums">
         <tbody>
-          {here.slice(0, maxRead).map(({ name, row, unit, from, uses }) => {
-            const { actual, allowed } = uses[index - from]
-            return (
-              <tr key={`${name} ${row}`}>
-                <th className="text-left font-normal">{name}</th>
-                <td className="pl-3 whitespace-nowrap">
-                  {usedOf(actual, allowed, unit)}
-                </td>
-                <td className="pl-3 text-right font-semibold whitespace-nowrap text-warning">
-                  {allowed > 0 && percentage(actual / allowed)}
-                </td>
-              </tr>
-            )
-          })}
+          {here
+            .slice(0, maxRead)
+            .map(({ name, row, unit, from, uses, index }) => {
+              const { actual, allowed } = uses[index - from]
+              return (
+                <tr key={`${name} ${row}`}>
+                  <th className="text-left font-normal">{name}</th>
+                  <td className="pl-3 whitespace-nowrap">
+                    {usedOf(actual, allowed, unit)}
+                  </td>
+                  <td className="pl-3 text-right font-semibold whitespace-nowrap text-warning">
+                    {allowed > 0 && percentage(actual / allowed)}
+                  </td>
+                </tr>
+              )
+            })}
         </tbody>
       </table>
       {here.length > maxRead && (
