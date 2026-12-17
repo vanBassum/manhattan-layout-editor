@@ -1,7 +1,8 @@
 import type { ReactNode } from "react"
 
+import type { Schemas } from "@/api/client"
 import { SelectMenu } from "@/components/SelectMenu"
-import { exactQuantity, parseQuantity } from "@/components/quantity"
+import { exactQuantity, parseQuantity, quantity } from "@/components/quantity"
 import { ValueField } from "@/components/ValueField"
 import { Switch } from "@/components/ui/switch"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -117,7 +118,7 @@ export function AcSections({ state, draft }: Props) {
           </p>
         )}
       </PanelSection>
-      <PanelSection id="ac.excitation" title="Signal" help={excitationHelp}>
+      <PanelSection id="ac.excitation" title="AC signal" help={excitationHelp}>
         <Field name="Source">
           <div className="mr-6 py-1">
             <SelectMenu
@@ -128,7 +129,9 @@ export function AcSections({ state, draft }: Props) {
                 value: keyOfSource(source),
                 name: source.subject,
                 group:
-                  source.kind === "voltage" ? "Sources" : "Current sources",
+                  source.kind === "voltage"
+                    ? "Voltage sources"
+                    : "Current sources",
               }))}
               onChange={
                 change &&
@@ -148,7 +151,7 @@ export function AcSections({ state, draft }: Props) {
           <>
             <Field name="Amplitude">
               {number(
-                "Amplitude",
+                "AC amplitude",
                 excitation.amplitude ?? 1,
                 excitation.kind === "voltage" ? "V" : "A",
                 (amplitude) =>
@@ -156,10 +159,13 @@ export function AcSections({ state, draft }: Props) {
               )}
             </Field>
             <Field name="Phase">
-              {number("Phase", excitation.phase ?? 0, "°", (phase) =>
+              {number("AC phase", excitation.phase ?? 0, "°", (phase) =>
                 change?.({ excitation: { ...excitation, phase } })
               )}
             </Field>
+            <p className="pt-1.5 text-xs text-muted-foreground">
+              {biasOf(excitation, setup.bench)}
+            </p>
           </>
         )}
       </PanelSection>
@@ -190,6 +196,17 @@ export function AcSections({ state, draft }: Props) {
       </PanelSection>
     </>
   )
+}
+
+/** What the signal comes on top of. It stays as it is. */
+function biasOf(
+  { kind, subject }: Schemas["ExcitationData"],
+  { sources }: Schemas["BenchView"]
+): string {
+  const source = sources.find(({ net }) => net === subject)
+  return kind === "voltage" && source
+    ? `On top of the ${quantity(source.volts, "V")} DC of ${subject}.`
+    : `On top of the direct current of ${subject}.`
 }
 
 const sizeOf = (frequencies: number, traces: number) =>

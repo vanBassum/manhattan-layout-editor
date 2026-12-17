@@ -79,16 +79,17 @@ export function withSubject(
     : { ...next, quantity: "magnitude" }
 }
 
-/** The signal that the amplitudes come from, such as "1 V on VIN". */
-export const signalOf = ({
+/** How large a signal is, such as "1 V". */
+export const amplitudeOf = ({
   kind,
-  subject,
   amplitude = 1,
   phase,
 }: Schemas["ExcitationData"]) =>
-  kind === "voltage"
-    ? `${withPhase(amplitude, "V", phase || null)} on ${subject}`
-    : `${withPhase(amplitude, "A", phase || null)} from ${subject}`
+  withPhase(amplitude, kind === "voltage" ? "V" : "A", phase || null)
+
+/** The signal that the amplitudes come from, such as "1 V on VIN". */
+export const signalOf = (excitation: Schemas["ExcitationData"]) =>
+  `${amplitudeOf(excitation)} ${excitation.kind === "voltage" ? "on" : "from"} ${excitation.subject}`
 
 const responseOf = (result: AcResult, { reading, reference }: AcChannel) =>
   result.responses.find(

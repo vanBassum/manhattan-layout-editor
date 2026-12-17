@@ -31,8 +31,8 @@ const names = { from: "From", to: "To", step: "Step" }
 const groups: Record<SweepAxis["kind"], string> = {
   trimmer: "Trimmers",
   temperature: "Circuit",
-  supply: "Sources",
-  voltage: "Sources",
+  supply: "DC sources",
+  voltage: "DC sources",
   current: "Current sources",
   resistance: "Resistors",
   capacitance: "Capacitors",

@@ -4,8 +4,8 @@ import { StepFigure, TrimmerFigure } from "@/viewer/simulation/figures"
 /** What there is to know about the settings beside the drawing. */
 
 export const sourcesHelp: Help = {
-  title: "Sources",
-  text: "A direct voltage between a net and ground, in place of your power supply. An input that only has a capacitor on it needs one too, of 0 V.",
+  title: "DC sources",
+  text: "A direct voltage between a net and ground, in place of your power supply. An input that only has a capacitor on it needs one too, of 0 V. The small signal of a frequency response is not set here: it comes on top, under AC signal.",
 }
 
 export const trimmersHelp = (percent: number | null): Help => ({
@@ -83,8 +83,8 @@ export const frequencyHelp = {
 } satisfies Record<"range" | "points", Help>
 
 export const excitationHelp: Help = {
-  title: "Signal",
-  text: "The source that gets a small signal on top of its direct voltage. All others have none. A ratio such as the gain does not depend on the amplitude, and nothing clips: the measurement is linear.",
+  title: "AC signal",
+  text: "The source that gets a small signal on top of its direct voltage, which is set under DC sources. All others have none. A ratio such as the gain does not depend on the amplitude, and nothing clips: the measurement is linear.",
 }
 
 export const cutoffHelp: Help = {

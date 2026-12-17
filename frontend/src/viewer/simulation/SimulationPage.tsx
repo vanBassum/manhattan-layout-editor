@@ -28,7 +28,7 @@ import {
   findingsOfPoint,
   findingsOfSweep,
 } from "@/viewer/simulation/limits/limits"
-import { signalOf } from "@/viewer/simulation/ac/ac"
+import { amplitudeOf, signalOf } from "@/viewer/simulation/ac/ac"
 import { AcChart } from "@/viewer/simulation/ac/AcChart"
 import { describePoint as describeAcPoint } from "@/viewer/simulation/ac/acCurves"
 import { AcSections } from "@/viewer/simulation/ac/AcSections"
@@ -289,6 +289,7 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
         : undefined,
   }
   const shown = isAc ? ac : state
+  const excitation = ac.ac?.excitation
   const viewButtons = (
     <ViewButtons
       view={view}
@@ -347,7 +348,14 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
       )}
       {bench && (
         <>
-          <SourcesSection {...bench} />
+          <SourcesSection
+            {...bench}
+            signal={
+              isAc && excitation?.kind === "voltage"
+                ? { net: excitation.subject, text: amplitudeOf(excitation) }
+                : null
+            }
+          />
           {bench.bench.trimmers.length > 0 && <TrimmersSection {...bench} />}
           <TemperatureSection {...bench} />
           <ModelsSection {...bench} />
@@ -461,13 +469,13 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
                     >
                       {acResult.ac.excitation && (
                         <span>
-                          Amplitudes, with {signalOf(acResult.ac.excitation)}
+                          AC amplitudes, with {signalOf(acResult.ac.excitation)}
                         </span>
                       )}
                       <HelpHint {...smallSignalsHelp} />
                     </PointStatus>
                   ) : isAc ? (
-                    "The operating point that the small signals are around, with what is set on the bench. Click a curve in the graph to see the small signals at that frequency here."
+                    "The DC operating point that the small signals are around, with what is set on the bench. Click a curve in the graph to see the small signals at that frequency here."
                   ) : (
                     "With what is set on the bench, and not by the sweep. Click a curve in the graph to see that point here."
                   )}

@@ -117,6 +117,25 @@ test("a third unit waits until an axis is free, and then comes by itself", async
   ).toHaveLength(0)
 })
 
+test("the direct voltage of the source and the signal on top of it are told apart", async () => {
+  await open()
+
+  const signal = within(screen.getByRole("region", { name: "AC signal" }))
+  const sources = within(screen.getByRole("region", { name: "DC sources" }))
+  expect(signal.getByText("On top of the 11 V DC of IN.")).toBeVisible()
+  expect(sources.getByText("+ 1 V AC, see AC signal")).toBeVisible()
+
+  const field = signal.getByRole("textbox", { name: "AC amplitude" })
+  await user.clear(field)
+  await user.type(field, "0.5{Enter}")
+  expect(await sources.findByText("+ 500 mV AC, see AC signal")).toBeVisible()
+  expect(sources.getByLabelText("Voltage of IN")).toHaveValue("11")
+
+  // At rest there is no signal.
+  await choose(/^Analysis/, "DC operating point")
+  await waitFor(() => expect(screen.queryByText(/V AC/)).toBeNull())
+})
+
 test("another ratio is measured by itself, once the circuit was", async () => {
   await open()
   await run()
@@ -277,7 +296,7 @@ test("the schematic shows the operating point that the signals are around", asyn
   await user.click(button("Schematic"))
 
   expect(
-    await screen.findByText(/The operating point that the small signals/)
+    await screen.findByText(/The DC operating point that the small signals/)
   ).toBeVisible()
 })
 
@@ -310,7 +329,7 @@ test("a point of the graph shows in the schematic, at exactly that frequency and
   expect(await (await drawing()).findByText("0.7071 V~")).toBeVisible()
   expect((await drawing()).queryByText("1 V")).toBeNull()
   expect(screen.getByText(/^1 kHz, Temperature \d+ °C$/)).toBeVisible()
-  expect(screen.getByText("Amplitudes, with 1 V on IN")).toBeVisible()
+  expect(screen.getByText("AC amplitudes, with 1 V on IN")).toBeVisible()
   expect(backend.acPoints).toEqual([
     {
       // As the result has it, and not as it reads.
@@ -374,7 +393,7 @@ test("a point of an old result is let go", async () => {
 
   expect(await (await drawing()).findByText("2 V")).toBeVisible()
   expect(
-    screen.getByText(/The operating point that the small signals/)
+    screen.getByText(/The DC operating point that the small signals/)
   ).toBeVisible()
   expect((await drawing()).queryByText("0.7071 V~")).toBeNull()
   expect(backend.acPoints).toHaveLength(1)

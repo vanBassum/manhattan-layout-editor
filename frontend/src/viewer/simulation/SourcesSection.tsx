@@ -22,8 +22,13 @@ import { sourcesHelp } from "@/viewer/simulation/help"
 import { NumberField } from "@/viewer/simulation/NumberField"
 import { Overridden } from "@/components/Overridden"
 
-/** The voltages on the circuit, from outside. */
-export function SourcesSection(props: BenchProps) {
+interface Props extends BenchProps {
+  /** The signal that one of them has too, in the analysis that shows. */
+  signal?: { net: string; text: string } | null
+}
+
+/** The direct voltages on the circuit, from outside. */
+export function SourcesSection({ signal, ...props }: Props) {
   const { bench, draft } = props
   const change = setterOf(props)
   const set =
@@ -43,7 +48,7 @@ export function SourcesSection(props: BenchProps) {
   })
 
   return (
-    <PanelSection id="sources" title="Sources" help={sourcesHelp}>
+    <PanelSection id="sources" title="DC sources" help={sourcesHelp}>
       {bench.sources.map(({ net, volts }) => {
         const pending = draft?.pendingOf({ type: "set_source", net, volts })
         const edit = pending?.change.edit
@@ -71,6 +76,11 @@ export function SourcesSection(props: BenchProps) {
                 </IconButton>
               </div>
             </Overridden>
+            {signal?.net === net && (
+              <p className="text-xs text-muted-foreground">
+                + {signal.text} AC, see AC signal
+              </p>
+            )}
             <Choice pending={pending} draft={draft} />
           </Field>
         )
