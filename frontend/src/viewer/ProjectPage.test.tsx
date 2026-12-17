@@ -446,16 +446,15 @@ test("a component can be found by any word about it", async () => {
   expect(outlined()).toEqual(["R2"])
 })
 
-test("the net names are hidden until somebody shows them", async () => {
+test("the net names show until somebody hides them", async () => {
   await open()
-  expect(within(canvas()).queryByText("OUT", { selector: "text" })).toBeNull()
+  const name = () => within(canvas()).queryByText("OUT", { selector: "text" })
+  await waitFor(() => expect(name()).toBeInTheDocument())
 
   await user.click(screen.getByRole("button", { name: "View" }))
   await user.click(await screen.findByRole("button", { name: "Net names" }))
 
-  expect(
-    within(canvas()).getByText("OUT", { selector: "text" })
-  ).toBeInTheDocument()
+  expect(name()).toBeNull()
 })
 
 test("through a faint layer a click reaches what is behind it", async () => {

@@ -48,11 +48,10 @@ const shown: LayerView = { isVisible: true, opacity: 1 }
 
 const hidden: LayerView = { isVisible: false, opacity: 1 }
 
-// The wires already say what is connected; the copper is easier to read with its name in it.
 export const defaultLayers: Record<DrawingName, LayerViews> = {
-  schematic: { netNames: hidden },
+  schematic: {},
   // Enough to see how it is set, with room left to read it.
-  simulation: { netNames: hidden, pinNames: hidden, powers: hidden },
+  simulation: { pinNames: hidden, powers: hidden },
   board: {},
 }
 

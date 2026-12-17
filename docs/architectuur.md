@@ -207,7 +207,7 @@ flowchart LR
 - [`PngRenderer`](../backend/src/Manhattan.Infrastructure/Drawings/PngRenderer.cs) maakt er met Skia een plaatje van, met een raster en coördinaten. Het lettertype zit erbij, want het image heeft er geen.
 - De viewer haalt de lijst op als `DrawingView` (`/schematic/drawing` en `/board/drawing`) en tekent die als SVG. Een nieuwe vorm of plek verander je dus alleen in de backend.
 - De kleur bij elke `Ink` kiest wie tekent: `PngRenderer` heeft de lichte kleuren, [`inks.ts`](../frontend/src/viewer/canvas/inks.ts) ook donkere.
-- Welke lagen zichtbaar zijn, bepaalt alleen de viewer ([`layers.ts`](../frontend/src/viewer/layers.ts)). Netnamen staan in het schema standaard uit. Een screenshot laat altijd alles zien.
+- Welke lagen zichtbaar zijn, bepaalt alleen de viewer ([`layers.ts`](../frontend/src/viewer/layers.ts)). In de simulatie staan alleen pinnamen en vermogens standaard uit. Een screenshot laat altijd alles zien.
 
 ## Simulatie
 
