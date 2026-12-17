@@ -101,7 +101,7 @@ Lokaal gemeten, terwijl er ook andere programma's draaiden.
 
 | Nr | Fout | Ernst | Waar |
 |---|---|---|---|
-| F1 | Een sweep over een spoel breekt de transient-meting af | Hoog | [CircuitText.cs:204-226](../backend/src/Manhattan.Infrastructure/Simulation/CircuitText.cs#L204-L226) |
+| F1 | Een sweep over een spoel breekt de transient-meting af | Hoog | [CircuitText.cs:211-226](../backend/src/Manhattan.Infrastructure/Simulation/CircuitText.cs#L211-L226) |
 | F2 | Een sweep die uit staat, blokkeert toch de meting | Middel | [TransientSetup.cs:153](../backend/src/Manhattan.Domain/Simulation/TransientSetup.cs#L153), [AcSetup.cs:42-48](../backend/src/Manhattan.Domain/Simulation/AcSetup.cs#L42-L48) |
 | F3 | Een opnieuw toegevoegd kanaal wordt soms niet gemeten | Middel | [useAcState.ts:106-121](../frontend/src/viewer/simulation/ac/useAcState.ts#L106-L121) |
 
