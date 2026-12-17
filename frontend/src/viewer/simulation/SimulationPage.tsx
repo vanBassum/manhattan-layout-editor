@@ -400,9 +400,16 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
       title="Simulation"
       badge={
         isAc && (view === "graph" || (acAt && isFresh)) ? (
-          acResult && <AcStatus result={acResult} />
+          acResult && (
+            <AcStatus result={acResult} isIncomplete={ac.isIncomplete} />
+          )
         ) : isTransient && (view === "graph" || isMoment) ? (
-          transientResult && <TransientStatus result={transientResult} />
+          transientResult && (
+            <TransientStatus
+              result={transientResult}
+              isIncomplete={transient.isIncomplete}
+            />
+          )
         ) : view === "graph" ? (
           result && <SweepStatus result={result} />
         ) : (

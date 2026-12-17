@@ -40,10 +40,14 @@ public sealed partial record Design
         ? this with { Bench = Bench.WithModel(value, model) }
         : throw new DomainException($"There is no model for \"{value}\".");
 
-    /// <param name="sweep">Null takes it away.</param>
+    /// <param name="sweep">Null takes it away. One that is off is not done, so it can also be of a part that is gone.</param>
     public Design SetSweep(Sweep? sweep)
     {
-        sweep?.Check(this);
+        if (sweep is { IsEnabled: true })
+        {
+            sweep.Check(this);
+        }
+
         return this with { Bench = Bench.WithSweep(sweep) };
     }
 

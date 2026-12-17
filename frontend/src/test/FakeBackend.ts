@@ -70,6 +70,8 @@ export class FakeBackend {
   }
   /** Why the simulator has no answer. */
   simulatorProblem: string | null = null
+  /** Why a frequency response, or a measurement over the time, is refused. */
+  analysisProblem: string | null = null
   /** Why nothing is told about the sweep. */
   setupProblem: string | null = null
   /** How long after signing out the session is gone, in ms. With 0 that is before the answer. */
@@ -272,7 +274,7 @@ export class FakeBackend {
   private ac(request: Schemas["AcRequest"]): Response {
     this.measurements.push(request)
     const shown = this.withChanges(request)
-    const { problem } = acSetup(shown)
+    const problem = this.analysisProblem ?? acSetup(shown).problem
     if (problem) {
       return refuse(400, problem)
     }
@@ -292,7 +294,7 @@ export class FakeBackend {
   private transient(request: Schemas["TransientRunRequest"]): Response {
     this.measurements.push(request)
     const shown = this.withChanges(request)
-    const { problem } = transientSetup(shown)
+    const problem = this.analysisProblem ?? transientSetup(shown).problem
     if (problem) {
       return refuse(400, problem)
     }

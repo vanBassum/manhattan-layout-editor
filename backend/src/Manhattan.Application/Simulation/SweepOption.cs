@@ -35,11 +35,15 @@ public sealed record SweepOption(
         IEnumerable<Part> WithBehavior(Behavior behavior) => design.Parts.Values.Where(part => part.Definition.Behavior == behavior);
     }
 
-    /// <summary>Those that change the answer to small signals: a capacitor does nothing at rest.</summary>
+    /// <summary>Those that change the answer to small signals: also what stores energy, which does nothing at rest.</summary>
     internal static IReadOnlyList<SweepOption> OfSmallSignals(Design design) =>
-        [.. Of(design), .. OfParts(design, Behavior.Capacitor, SweepKind.Capacitance, "F")];
+    [
+        .. Of(design),
+        .. OfParts(design, Behavior.Capacitor, SweepKind.Capacitance, "F"),
+        .. OfParts(design, Behavior.Inductor, SweepKind.Inductance, "H"),
+    ];
 
-    /// <summary>Those that change something over the time: what stores energy, and the signals.</summary>
+    /// <summary>Those that change something over the time: the signals as well.</summary>
     internal static IReadOnlyList<SweepOption> OverTime(Design design) =>
     [
         .. from signal in design.Bench.Transient?.Signals ?? []
@@ -47,7 +51,6 @@ public sealed record SweepOption(
            from option in OfSignal(design, signal)
            select option,
         .. OfSmallSignals(design),
-        .. OfParts(design, Behavior.Inductor, SweepKind.Inductance, "H"),
     ];
 
     /// <summary>Whether a signal can have this value: a pulse has to fit in its period.</summary>

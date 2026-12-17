@@ -9,6 +9,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { Field } from "@/viewer/panel/Field"
+import { IncompleteText } from "@/viewer/simulation/IncompleteText"
 import type { TransientResult } from "@/viewer/simulation/transient/transient"
 import { errorsOf } from "@/viewer/simulation/transient/transientCurves"
 
@@ -16,7 +17,14 @@ import { errorsOf } from "@/viewer/simulation/transient/transientCurves"
 const maxErrors = 5
 
 /** Whether all traces can be trusted, about how large the error is, and how that was found out. */
-export function TransientStatus({ result }: { result: TransientResult }) {
+export function TransientStatus({
+  result,
+  isIncomplete,
+}: {
+  result: TransientResult
+  /** Whether a channel looks at something that was not measured. */
+  isIncomplete: boolean
+}) {
   const { failed, curves, method, transient, version } = result
   const total = curves.length
   const errors = errorsOf(result)
@@ -31,11 +39,13 @@ export function TransientStatus({ result }: { result: TransientResult }) {
       ? "Failed"
       : failed.length > 0
         ? `${failed.length} of ${total} failed`
-        : transient.isVerified === false
-          ? "Accuracy not checked"
-          : isUnverified
-            ? "Accuracy not known"
-            : "Valid"
+        : isIncomplete
+          ? "Incomplete"
+          : transient.isVerified === false
+            ? "Accuracy not checked"
+            : isUnverified
+              ? "Accuracy not known"
+              : "Valid"
   return (
     <Popover>
       <PopoverTrigger
@@ -53,7 +63,7 @@ export function TransientStatus({ result }: { result: TransientResult }) {
                 "size-2 shrink-0 rounded-full",
                 failed.length > 0
                   ? "bg-destructive"
-                  : isPoor || isUnverified
+                  : isIncomplete || isPoor || isUnverified
                     ? "bg-warning"
                     : "bg-good"
               )}
@@ -64,6 +74,7 @@ export function TransientStatus({ result }: { result: TransientResult }) {
       />
       <PopoverContent align="start" className="gap-2">
         <PopoverTitle>{name}</PopoverTitle>
+        {isIncomplete && <IncompleteText />}
         <p>
           The circuit was followed to the end, the sources did what was asked,
           and the currents on every net add up, for {total - failed.length} of{" "}

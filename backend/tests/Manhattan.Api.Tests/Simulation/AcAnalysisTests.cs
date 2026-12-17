@@ -78,6 +78,16 @@ public sealed class AcAnalysisTests(NgspiceFixture ngspice)
     }
 
     [Fact]
+    public async Task A_sweep_that_is_off_does_not_stop_a_measurement_when_its_part_is_gone()
+    {
+        var off = new AcSetup(new(10, 1e3, 10), In, new(new(SweepKind.Resistance, "R7"), 1, 2, 1), HasTraces: false);
+        var design = Circuits.Of("R1 resistor 1k IN OUT", "C1 capacitor 159nF OUT GND", "R7 resistor 1k OUT GND")
+            .SetSource("IN", 0).SetAc(off).RemoveParts(["R7"]);
+
+        Assert.Empty((await MeasureAsync(design)).Failed);
+    }
+
+    [Fact]
     public async Task A_low_pass_follows_its_formula()
     {
         var range = new FrequencyRange(10, 1e6, 100);

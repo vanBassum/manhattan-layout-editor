@@ -34,21 +34,21 @@ public sealed record AcSetup(FrequencyRange Frequencies, Excitation? Excitation,
     {
         Excitation?.Check(design);
         var points = Frequencies.Count;
-        if (Traces is null)
+        if (ActiveTraces is not { } traces)
         {
             return;
         }
 
-        if (Traces.Parameter.IsOfSignal)
+        if (traces.Parameter.IsOfSignal)
         {
-            throw new DomainException($"{Traces.Parameter.Name} does nothing for small signals. Change it in the transient analysis.");
+            throw new DomainException($"{traces.Parameter.Name} does nothing for small signals. Change it in the transient analysis.");
         }
 
-        Traces.Check(design);
-        if (points * Traces.Count > MaxPoints)
+        traces.Check(design);
+        if (points * traces.Count > MaxPoints)
         {
             throw new DomainException(
-                $"All traces together have at most {MaxPoints} points. This is {Traces.Count} traces of {points}. Use fewer traces or frequencies.");
+                $"All traces together have at most {MaxPoints} points. This is {traces.Count} traces of {points}. Use fewer traces or frequencies.");
         }
     }
 

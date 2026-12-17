@@ -158,11 +158,55 @@ test("another ratio is measured by itself, once the circuit was", async () => {
   })
 })
 
+const asked = () =>
+  backend.measurements.filter((request) => "cutoff" in request).length
+
+async function addCurrent() {
+  await user.click(button("Add a channel"))
+  await choose(/^Reading of CH3/, "I(R1)")
+}
+
+test("a channel that comes back after another run is measured again", async () => {
+  await open()
+  await run()
+  await addCurrent()
+  await waitFor(() => expect(asked()).toBe(2))
+  await user.click(button("Remove CH3"))
+  const field = screen.getByRole("textbox", { name: "Voltage of IN" })
+  await user.clear(field)
+  await user.type(field, "5{Enter}")
+  await screen.findByText(/The circuit or the settings changed/)
+  await waitFor(() => expect(button("Run")).toBeEnabled())
+  await run()
+  expect(asked()).toBe(3)
+
+  await addCurrent()
+  await waitFor(() => expect(asked()).toBe(4))
+  expect(
+    await screen.findByRole("button", { name: "Measurement: Valid" })
+  ).toBeVisible()
+})
+
+test("a result is not called valid as long as a channel is not in it, and that is asked for once", async () => {
+  await open()
+  await run()
+  backend.analysisProblem = "The simulator is busy."
+  await addCurrent()
+
+  expect(
+    await screen.findByRole("button", { name: "Measurement: Incomplete" })
+  ).toBeVisible()
+  expect(await screen.findByText("The simulator is busy.")).toBeVisible()
+  expect(asked()).toBe(2)
+
+  backend.analysisProblem = null
+  await run()
+  expect(asked()).toBe(3)
+})
+
 test("a change of the circuit makes the curves old, and they are not measured again by themselves", async () => {
   await open()
   await run()
-  const asked = () =>
-    backend.measurements.filter((request) => "cutoff" in request).length
   const before = asked()
 
   const field = screen.getByRole("textbox", { name: "Highest frequency" })

@@ -65,6 +65,24 @@ public sealed class AcSetupTests
     }
 
     [Fact]
+    public void Traces_that_are_off_are_only_remembered_also_when_their_part_is_gone()
+    {
+        var gone = new SweepAxis(new(SweepKind.Capacitance, "C9"), 1, 2, 1);
+
+        Refused("no part \"C9\"", () => Filter.SetAc(new(Audio, null, gone)));
+        Refused("no part \"C9\"", () => Filter.SetTransient(new([], Traces: gone)));
+        Refused("no part \"C9\"", () => Filter.SetSweep(new(gone with { Parameter = new(SweepKind.Resistance, "C9") }, null)));
+
+        Assert.Equal(gone, Filter.SetAc(new(Audio, null, gone, HasTraces: false)).Bench.Ac!.Traces);
+        Assert.Equal(gone, Filter.SetTransient(new([], Traces: gone, HasTraces: false)).Bench.Transient!.Traces);
+        Assert.Equal(gone, Filter.SetSweep(new(gone, null, IsEnabled: false)).Bench.Sweep!.X);
+
+        // Nor do they count for how much there is to measure.
+        var many = new SweepAxis(new(SweepKind.Temperature), 0, 49, 1);
+        Assert.NotNull(Filter.SetAc(new(new(1, 1e6, 200), null, many, HasTraces: false)));
+    }
+
+    [Fact]
     public void A_capacitor_does_nothing_at_rest() =>
         Refused("at rest", () => Filter.SetSweep(new(new(new(SweepKind.Capacitance, "C1"), 1, 2, 1), null)));
 

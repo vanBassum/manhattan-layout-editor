@@ -150,7 +150,7 @@ public sealed record TransientSetup(
             throw new DomainException("Max step has to be above 0.");
         }
 
-        Traces?.Check(design);
+        ActiveTraces?.Check(design);
         if (TimeOf(design) is { } time)
         {
             CheckTime(time, design);

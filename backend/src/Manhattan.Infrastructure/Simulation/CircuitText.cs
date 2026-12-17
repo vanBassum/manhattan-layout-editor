@@ -218,6 +218,9 @@ internal sealed partial class CircuitText
                 case (Capacitor a, Capacitor b) when a with { Farads = b.Farads } == b:
                     Line($"alter c{k} = {b.Farads:R}");
                     break;
+                case (Inductor a, Inductor b) when a with { Henries = b.Henries } == b:
+                    Line($"alter l{k} = {b.Henries:R}");
+                    break;
                 case (CurrentSource a, CurrentSource b) when a with { Amps = b.Amps } == b:
                     Line($"alter i{k} = {b.Amps:R}");
                     break;

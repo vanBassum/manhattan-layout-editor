@@ -97,6 +97,17 @@ public sealed class TransientAnalysisTests(NgspiceFixture ngspice)
     }
 
     [Fact]
+    public async Task A_sweep_that_is_off_does_not_stop_a_measurement_when_its_part_is_gone()
+    {
+        var off = With(On("IN", Pulse)) with { Traces = new(new(SweepKind.Resistance, "R7"), 1, 2, 1), HasTraces = false };
+        var design = Circuits.Of("R1 resistor 1k IN OUT", "C1 capacitor 1nF OUT GND", "R7 resistor 1k OUT GND")
+            .SetSource("IN", 0).SetTransient(off).RemoveParts(["R7"]);
+
+        Assert.Null((await SetupOfAsync(design)).Problem);
+        Assert.Empty((await MeasureAsync(design)).Failed);
+    }
+
+    [Fact]
     public async Task A_preview_has_every_corner_and_goes_from_rest_to_the_first_level()
     {
         var setup = await SetupOfAsync(Filter.SetSource("IN", 1).SetTransient(With(On("IN", Pulse))));

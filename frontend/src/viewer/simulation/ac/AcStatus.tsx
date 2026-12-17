@@ -9,6 +9,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { Field } from "@/viewer/panel/Field"
+import { IncompleteText } from "@/viewer/simulation/IncompleteText"
 import { NoteList } from "@/viewer/simulation/NoteList"
 import type { AcChannel, AcResult } from "@/viewer/simulation/ac/ac"
 import { notesOf } from "@/viewer/simulation/ac/acCurves"
@@ -16,13 +17,18 @@ import { notesOf } from "@/viewer/simulation/ac/acCurves"
 /** Whether all traces can be trusted, and how that was found out. */
 export function AcStatus({
   result: { failed, traces, method, version },
+  isIncomplete,
 }: {
   result: AcResult
+  /** Whether a channel looks at something that was not measured. */
+  isIncomplete: boolean
 }) {
   const total = traces?.values.length ?? 1
   const name =
     failed.length === 0
-      ? "Valid"
+      ? isIncomplete
+        ? "Incomplete"
+        : "Valid"
       : failed.length === total
         ? "Failed"
         : `${failed.length} of ${total} failed`
@@ -39,7 +45,11 @@ export function AcStatus({
             <span
               className={cn(
                 "size-2 rounded-full",
-                failed.length === 0 ? "bg-good" : "bg-destructive"
+                failed.length > 0
+                  ? "bg-destructive"
+                  : isIncomplete
+                    ? "bg-warning"
+                    : "bg-good"
               )}
             />
             {name}
@@ -48,6 +58,7 @@ export function AcStatus({
       />
       <PopoverContent align="start" className="gap-2">
         <PopoverTitle>Frequency response</PopoverTitle>
+        {isIncomplete && <IncompleteText />}
         <p>
           The operating point is right, every frequency has an answer, and the
           currents on every net add up, for {total - failed.length} of {total}{" "}

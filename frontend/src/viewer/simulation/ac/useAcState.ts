@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { useEffect, useEffectEvent, useRef, useState } from "react"
+import { useState } from "react"
 
 import { useApi } from "@/api/ApiContext"
 import { unwrap } from "@/api/client"
@@ -19,6 +19,7 @@ import {
   type CutoffChoice,
 } from "@/viewer/simulation/ac/cutoff"
 import { useStored } from "@/settings/useStored"
+import { useCompletion } from "@/viewer/simulation/useCompletion"
 import { useRun } from "@/viewer/simulation/useRun"
 import type { Project } from "@/viewer/useProject"
 
@@ -104,26 +105,13 @@ export function useAcState(
 
   // Something else to look at in the same circuit: somebody asked for this measurement already, so it goes on by itself.
   const wanted = JSON.stringify([channels.map(keyOf), reference])
-  const askedFor = useRef<string>(null)
-  const isIncomplete =
-    isInUse &&
-    isFresh &&
-    run.result !== null &&
-    standing === "current" &&
-    run.progress === null &&
-    !(hasAll(run.result, channels) && isCutoffKnown)
-  const complete = useEffectEvent(() => {
-    // Once: when that fails it says why, and Run tries again.
-    if (askedFor.current !== wanted) {
-      askedFor.current = wanted
-      start?.()
-    }
-  })
-  useEffect(() => {
-    if (isIncomplete) {
-      complete()
-    }
-  }, [isIncomplete, wanted])
+  const isIncomplete = run.result !== null && !hasAll(run.result, channels)
+  useCompletion(
+    isIncomplete || (run.result !== null && !isCutoffKnown),
+    isInUse && isFresh && standing === "current" && run.progress === null,
+    wanted,
+    start
+  )
 
   return {
     setup,
@@ -157,6 +145,8 @@ export function useAcState(
     run,
     start,
     standing,
+    /** Whether a channel looks at something that the result does not have. */
+    isIncomplete,
   }
 }
 
