@@ -76,6 +76,18 @@ flowchart LR
 3. **Het schema telt in rasterstappen** van 0,1 inch, altijd hele getallen. De print is in mm, met x naar rechts en y naar beneden.
 4. **`MoveSymbols` verandert nooit een verbinding.** Draden rekken mee. Past dat niet, dan wordt de verplaatsing geweigerd. `PlaceSymbols` laat de draden liggen, om ze opnieuw te tekenen.
 5. **De snede haalt koper weg.** Van elke rand gaat de halve snijbreedte af. Wat dan te smal is, telt als onderbroken.
+6. **Een behuizing wordt nooit geraden.** Heeft een component er één, dan krijgt het onderdeel die vanzelf. Bij meer blijft ze leeg tot iemand kiest.
+
+**Waarom een onderdeel niet op de print staat**
+
+| | Wanneer | Is het een probleem? |
+|---|---|---|
+| `NeedsFootprint` | De behuizing is nog niet gekozen | Ja, van de print (`FootprintMissing`). Simuleren kan gewoon |
+| `IsKeptOffBoard` | Met opzet, via `keep_off_board`, zoals de belasting | Nee |
+| Geen van beide | De component heeft geen behuizingen, zoals een ideale bron | Nee |
+
+- Krijgt een onderdeel een andere component zonder zijn behuizing, dan gaat het van de print tot er een nieuwe gekozen is. Met maar één mogelijkheid blijft het op zijn plek.
+- In opslagformaat 1 tot en met 5 kon een behuizing niet ontbreken. Wat daar niet op de print staat, geldt als met opzet. Bestaande ontwerpen houden de behuizing die ze hebben, ook als die toen vanzelf gekozen is.
 
 Problemen zijn geen fouten maar gegevens: `CheckSchematic` en `AnalyzeBoard` geven een lijst, elk met een leesbare tekst. Een half ontwerp mag dus problemen hebben.
 
@@ -161,7 +173,7 @@ flowchart LR
 | Oude versie terugzetten | Nieuwe versie met die inhoud, dus ook weer ongedaan te maken |
 | Project verwijderen | Het gaat in de prullenbak, met alle versies |
 
-In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 5 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
+In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 6 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
 
 ## De MCP-server
 

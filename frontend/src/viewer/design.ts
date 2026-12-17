@@ -15,6 +15,8 @@ export interface Design {
   parts: DesignPart[]
   nets: DesignNet[]
   partsNotOnBoard: string[]
+  /** Those that are missing on the board until their footprint is chosen. */
+  partsWithoutFootprint: string[]
   /** Null for a schematic. */
   board: BoardFacts | null
 }
@@ -31,6 +33,8 @@ export interface DesignPart {
   component: string
   value: string
   footprint: string | null
+  /** Whether its footprint still has to be chosen. */
+  needsFootprint: boolean
   /** The space of a symbol, [x, y, width, height]. A part on the board is as large as its body. */
   area: number[] | null
   /** Where it lies on the board, in mm and degrees. Null in a schematic. */
@@ -62,6 +66,7 @@ export function designOfSchematic(
     component: part.component,
     value: part.value,
     footprint: part.footprint,
+    needsFootprint: part.needsFootprint,
     area: part.area,
     placement: null,
     pins: part.pins.map((pin) => ({
@@ -78,6 +83,9 @@ export function designOfSchematic(
     parts,
     nets: netsOf(parts, drawing),
     partsNotOnBoard: [],
+    partsWithoutFootprint: parts
+      .filter((part) => part.needsFootprint)
+      .map((part) => part.reference),
     board: null,
   }
 }
@@ -91,6 +99,7 @@ export function designOfBoard(
     component: part.component,
     value: part.value,
     footprint: part.footprint,
+    needsFootprint: false,
     area: null,
     placement: { x: part.x, y: part.y, rotation: part.rotation },
     pins: part.leads.map((lead) => ({
@@ -107,6 +116,7 @@ export function designOfBoard(
     parts,
     nets: netsOf(parts, drawing),
     partsNotOnBoard: view.partsNotOnBoard,
+    partsWithoutFootprint: view.partsWithoutFootprint,
     board: { isolation: view.isolation, size: sizeOf(view.islands) },
   }
 }

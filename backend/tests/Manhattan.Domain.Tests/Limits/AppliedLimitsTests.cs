@@ -42,10 +42,21 @@ public sealed class AppliedLimitsTests
     [Fact]
     public void Off_the_board_its_package_is_not_known()
     {
-        var applied = Of(With(Transistor, Set("BD139", "BD139", "onsemi", "TO-126")).SetFootprint(["Q5"], null));
+        var applied = Of(With(Transistor, Set("BD139", "BD139", "onsemi", "TO-126")).KeepOffBoard(["Q5"]));
 
         Assert.Null(applied.Set);
         Assert.Contains("its package is not known", applied.Warning, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Without_a_footprint_its_package_is_still_to_be_chosen()
+    {
+        var withoutFootprint = Design.Empty.AddPart(new("Q5", "npn-ecb") { Value = "BD139" });
+
+        var applied = Of(With(withoutFootprint, Set("BD139", "BD139", "onsemi", "TO-126")));
+
+        Assert.Null(applied.Set);
+        Assert.Contains("Choose its footprint", applied.Warning, StringComparison.Ordinal);
     }
 
     [Fact]

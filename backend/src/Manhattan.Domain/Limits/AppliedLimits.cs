@@ -37,7 +37,9 @@ public sealed record AppliedLimits(LimitSet? Set, bool IsChosen, string? Assumpt
 
         if (package is null)
         {
-            return new(null, false, Warning: $"{name} is not on the board, so its package is not known. Choose its limits.");
+            return new(null, false, Warning: part.NeedsFootprint
+                ? $"{name} has no footprint yet, so its package is not known. Choose its footprint, or its limits."
+                : $"{name} is not on the board, so its package is not known. Choose its limits.");
         }
 
         var fitting = found.Where(set => set.IsFor(package)).ToList();

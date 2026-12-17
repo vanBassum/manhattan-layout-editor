@@ -98,8 +98,8 @@ public sealed partial record Part
     };
 
     /// <summary>
-    /// The same part as another kind of component. It keeps its package when that kind also comes in it, and else gets
-    /// the preferred one, with its leads unbent.
+    /// The same part as another kind of component. It keeps its package when that kind also comes in it. Else it gets the
+    /// only one there is, with its leads unbent, or leaves the board until somebody chooses.
     /// </summary>
     internal Part WithDefinition(ComponentDefinition definition)
     {
@@ -113,9 +113,9 @@ public sealed partial record Part
                     Footprint = footprint,
                     BentLeads = placement.BentLeads.RemoveRange(placement.BentLeads.Keys.Where(pin => !definition.HasPin(pin))),
                 }
-                : definition.Footprints.IsEmpty
-                    ? null
-                    : new BoardPlacement(definition.Footprints[0], placement.Position, placement.Rotation);
+                : definition.OnlyFootprint is { } only
+                    ? new BoardPlacement(only, placement.Position, placement.Rotation)
+                    : null;
         }
 
         return this with

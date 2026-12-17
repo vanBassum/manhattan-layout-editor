@@ -26,8 +26,8 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
             summary = "Draw the divider",
             edits = new object[]
             {
-                new { type = "add_part", reference = "R1", component = "resistor", value = "10k", x = 10, y = 10, nets = new[] { new { pin = "1", net = "IN" } } },
-                new { type = "add_part", reference = "R2", component = "resistor", value = "1k", x = 20, y = 10, nets = new[] { new { pin = "2", net = "GND" } } },
+                new { type = "add_part", reference = "R1", component = "resistor", value = "10k", footprint = "Axial-10.16", x = 10, y = 10, nets = new[] { new { pin = "1", net = "IN" } } },
+                new { type = "add_part", reference = "R2", component = "resistor", value = "1k", footprint = "Axial-10.16", x = 20, y = 10, nets = new[] { new { pin = "2", net = "GND" } } },
                 new { type = "add_wires", wires = new[] { new[] { new[] { 12, 10 }, new[] { 18, 10 } } } },
             },
         });
@@ -272,7 +272,7 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
             mcp,
             1,
             new { type = "add_part", reference = "R1", component = "resistor", value = "100", nets = new[] { new { pin = "1", net = "A" }, new { pin = "2", net = "GND" } } },
-            new { type = "add_part", reference = "Q1", component = "npn-ecb", value = "BD139", nets = new[] { new { pin = "1", net = "GND" }, new { pin = "2", net = "A" }, new { pin = "3", net = "GND" } } },
+            new { type = "add_part", reference = "Q1", component = "npn-ecb", value = "BD139", footprint = "TO-92", nets = new[] { new { pin = "1", net = "GND" }, new { pin = "2", net = "A" }, new { pin = "3", net = "GND" } } },
             new { type = "set_source", net = "A", volts = 10 },
             new { type = "set_model", value = "BD139", text = ".model BD139 NPN(IS=1e-14 BF=100)", origin = "Test" });
 
@@ -303,6 +303,34 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
         var exceeded = Assert.Single(measured.GetProperty("limits").GetProperty("exceeded").EnumerateArray());
         Assert.Equal("R1 power 1 0.25", $"{exceeded.GetProperty("part")} {exceeded.GetProperty("kind")} {exceeded.GetProperty("actual")} {exceeded.GetProperty("allowed")}");
         Assert.Single(measured.GetProperty("limits").GetProperty("coverage").GetProperty("warnings").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Hears_which_footprints_are_still_to_be_chosen_and_can_measure_without()
+    {
+        await using var api = new ApiFactory(postgres, settings: await ngspice.SettingsAsync());
+        await using var mcp = await api.ConnectAssistantAsync();
+        await CallAsync(mcp, "create_project", new { name = "Test" });
+
+        var drawn = await EditAsync(
+            mcp,
+            1,
+            new { type = "add_part", reference = "R1", component = "resistor", value = "3k", nets = new[] { new { pin = "1", net = "IN" }, new { pin = "2", net = "OUT" } } },
+            new { type = "add_part", reference = "RL", component = "resistor", value = "1k", nets = new[] { new { pin = "1", net = "OUT" }, new { pin = "2", net = "GND" } } },
+            new { type = "keep_off_board", references = new[] { "RL" } },
+            new { type = "set_source", net = "IN", volts = 12 });
+
+        Assert.Equal(
+            "Not on the board, as the footprint is not chosen yet: R1. Choose from Axial-10.16, Axial-7.62, 1206, 0805, 0603, or keep off the board.",
+            Assert.Single(drawn.GetProperty("boardProblems").EnumerateArray()).GetString());
+        var board = await CallAsync(mcp, "get_board", new { project = "Test" });
+        Assert.Equal("""["R1"] ["RL"]""", $"{board.GetProperty("partsWithoutFootprint").GetRawText()} {board.GetProperty("partsNotOnBoard").GetRawText()}");
+        var parts = (await CallAsync(mcp, "get_schematic", new { project = "Test" })).GetProperty("parts").EnumerateArray();
+        Assert.Equal([true, false], parts.Select(part => part.GetProperty("needsFootprint").GetBoolean()));
+        Assert.Equal("valid", (await CallAsync(mcp, "measure_operating_point", new { project = "Test" })).GetProperty("status").GetString());
+
+        var chosen = await EditAsync(mcp, 2, new { type = "set_footprint", references = new[] { "R1" }, footprint = "0805" });
+        Assert.Empty(chosen.GetProperty("boardProblems").EnumerateArray());
     }
 
     [Fact]

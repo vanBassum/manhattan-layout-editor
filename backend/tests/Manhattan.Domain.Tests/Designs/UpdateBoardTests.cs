@@ -11,8 +11,8 @@ public sealed class UpdateBoardTests
     private static readonly Rect CopperOfB = new(5, 0, 5, 5);
 
     private static readonly Design UpToDate = Design.Empty
-        .AddPart(new("R1", "resistor"))
-        .AddPart(new("R2", "resistor"))
+        .AddPart(new("R1", "resistor") { Footprint = "1206" })
+        .AddPart(new("R2", "resistor") { Footprint = "1206" })
         .Label("A", "B", "B", "C")
         .UpdateBoard()
         .SetIsland(new("A", [CopperOfA]))

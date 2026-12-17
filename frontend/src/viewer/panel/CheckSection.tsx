@@ -1,16 +1,16 @@
 import { cn } from "cn"
 
-import type { Schemas } from "@/api/client"
-import type { Side } from "@/viewer/design"
+import type { Design, Side } from "@/viewer/design"
 import { PanelSection } from "@/viewer/panel/PanelSection"
 
 interface Props {
   side: Side
-  status: Schemas["DesignStatus"]
+  design: Design
 }
 
 /** What is wrong with this side of the design, and whether the two sides agree. */
-export function CheckSection({ side, status }: Props) {
+export function CheckSection({ side, design }: Props) {
+  const { status, partsWithoutFootprint } = design
   const problems =
     side === "schematic" ? status.schematicProblems : status.boardProblems
   const { pinsToUpdate } = status
@@ -27,12 +27,18 @@ export function CheckSection({ side, status }: Props) {
           ))}
         </ul>
       )}
-      {pinsToUpdate.length === 0 ? (
-        <p className="text-good">PCB matches the schematic</p>
-      ) : (
+      {side === "schematic" && partsWithoutFootprint.length > 0 && (
+        <p className="text-destructive">
+          No footprint chosen yet: {partsWithoutFootprint.join(", ")}
+        </p>
+      )}
+      {pinsToUpdate.length > 0 && (
         <p className="text-destructive">
           Connected differently on the PCB: {pinsToUpdate.join(", ")}
         </p>
+      )}
+      {partsWithoutFootprint.length === 0 && pinsToUpdate.length === 0 && (
+        <p className="text-good">PCB matches the schematic</p>
       )}
     </PanelSection>
   )

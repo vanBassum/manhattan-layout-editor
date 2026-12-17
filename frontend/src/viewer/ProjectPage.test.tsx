@@ -417,6 +417,25 @@ test("each side shows its own problems, and the board how it is built", async ()
   expect(screen.queryByText(problem)).not.toBeInTheDocument()
 })
 
+test("a footprint that is still to be chosen is told, and the PCB is not said to match", async () => {
+  await open()
+  expect(screen.getByText("PCB matches the schematic")).toBeInTheDocument()
+  cleanup()
+
+  backend.partsWithoutFootprint = ["R2"]
+  await open()
+  expect(screen.getByText("No footprint chosen yet: R2")).toBeInTheDocument()
+  expect(screen.queryByText("PCB matches the schematic")).toBeNull()
+  await user.click(
+    screen.getByRole("button", { name: /^R2.*1k.*No footprint/ })
+  )
+  expect(screen.getByText("Not chosen yet")).toBeInTheDocument()
+
+  cleanup()
+  await open("/projects/p1/board")
+  expect(screen.queryByText("PCB matches the schematic")).toBeNull()
+})
+
 test("a component can be found by any word about it", async () => {
   await open()
 

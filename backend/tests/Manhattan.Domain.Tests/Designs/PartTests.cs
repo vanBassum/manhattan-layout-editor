@@ -8,14 +8,14 @@ namespace Manhattan.Domain.Tests.Designs;
 public sealed class PartTests
 {
     private static readonly Design Divider = Design.Empty
-        .AddPart(new("R1", "resistor") { Value = "10k", Nets = Nets(("1", "IN"), ("2", "OUT")) })
-        .AddPart(new("R2", "resistor") { Value = "1k", Nets = Nets(("1", "OUT"), ("2", "GND")) })
+        .AddPart(new("R1", "resistor") { Value = "10k", Footprint = "Axial-10.16", Nets = Nets(("1", "IN"), ("2", "OUT")) })
+        .AddPart(new("R2", "resistor") { Value = "1k", Footprint = "Axial-10.16", Nets = Nets(("1", "OUT"), ("2", "GND")) })
         .UpdateBoard();
 
     [Fact]
     public void New_parts_and_islands_do_not_lie_on_each_other()
     {
-        var design = Enumerable.Range(3, 12).Aggregate(Divider, (design, k) => design.AddPart(new($"Q{k}", "npn-cbe"))).UpdateBoard();
+        var design = Enumerable.Range(3, 12).Aggregate(Divider, (design, k) => design.AddPart(new($"Q{k}", "npn-cbe") { Footprint = "TO-92" })).UpdateBoard();
 
         Assert.Equal(design.Parts.Count * 3 - 2, design.Parts.Values.SelectMany(part => part.PinEnds).Select(pin => pin.End).Distinct().Count());
         Assert.Equal(["OUT"], design.Connect().Netlist.Nets.Where(net => net.Value.Length > 1).Select(net => net.Key));
@@ -94,13 +94,63 @@ public sealed class PartTests
     [Fact]
     public void A_part_can_be_in_the_schematic_only()
     {
-        var design = Divider.SetFootprint(["R2"], null);
+        var design = Divider.KeepOffBoard(["R2"]);
 
         Assert.Equal(["IN", "OUT"], design.Board.Islands.Keys);
         Assert.Equal(["GND", "IN", "OUT"], design.Connect().Netlist.Nets.Keys);
         Assert.Empty(design.PinsToUpdate());
-        Assert.Null(design.AddPart(new("I1", "current-source")).Parts["I1"].BoardPlacement);
+        Assert.DoesNotContain(design.AddPart(new("I1", "current-source")).AnalyzeBoard().Problems, problem => problem is FootprintMissing);
         Refuses("not on the board", () => design.MovePart("R2", new(0, 0)));
+        Assert.True(design.RenamePart("R2", "RL").Parts["RL"].IsKeptOffBoard);
+    }
+
+    [Fact]
+    public void A_footprint_is_only_chosen_by_itself_when_there_is_no_other()
+    {
+        var design = Design.Empty.AddPart(new("RV1", "trimmer")).AddPart(new("Q1", "npn-cbe")).AddPart(new("Q2", "npn-cbe"));
+
+        Assert.Equal("3296W", design.Parts["RV1"].BoardPlacement!.Footprint.Name);
+        Assert.Null(design.Parts["Q1"].BoardPlacement);
+        Assert.Equal(
+            "Not on the board, as the footprint is not chosen yet: Q1, Q2. Choose from TO-92, TO-126, TO-220, SOT-23, or keep off the board.",
+            Assert.Single(design.AnalyzeBoard().Problems).Message);
+        Assert.Empty(design.SetFootprint(["Q1"], "TO-126").KeepOffBoard(["Q2"]).AnalyzeBoard().Problems);
+    }
+
+    [Fact]
+    public void The_board_connects_a_part_once_its_footprint_is_chosen()
+    {
+        var design = Divider.AddPart(new("R3", "resistor") { Nets = Nets(("1", "OUT"), ("2", "GND")) });
+
+        Assert.Empty(design.PinsToUpdate());
+        Assert.Contains(new("R3", "1"), design.SetFootprint(["R3"], "1206").PinsToUpdate());
+    }
+
+    [Fact]
+    public void A_part_kept_off_the_board_can_go_on_it_after_all()
+    {
+        var part = Divider.KeepOffBoard(["R2"]).SetFootprint(["R2"], "0805").Parts["R2"];
+
+        Assert.Equal("0805", part.BoardPlacement!.Footprint.Name);
+        Assert.False(part.IsKeptOffBoard);
+    }
+
+    [Fact]
+    public void Another_kind_without_the_same_package_needs_a_new_choice()
+    {
+        var design = Divider.AssignDefinition(["R1"], "diode");
+
+        Assert.True(design.Parts["R1"].NeedsFootprint);
+        Assert.Equal(["GND", "OUT"], design.Board.Islands.Keys);
+    }
+
+    [Fact]
+    public void Another_kind_with_only_one_package_goes_in_the_same_place()
+    {
+        var design = Divider.MovePart("R1", new(3, 4), 90).AssignDefinition(["R1"], "trimmer");
+
+        var placement = design.Parts["R1"].BoardPlacement!;
+        Assert.Equal(("3296W", new(3, 4), 90), (placement.Footprint.Name, placement.Position, placement.Rotation));
     }
 
     [Fact]
@@ -119,7 +169,7 @@ public sealed class PartTests
     public void Another_pin_order_connects_other_pins_to_the_same_wires()
     {
         var design = Design.Empty
-            .AddPart(new("Q1", "npn-cbe") { Nets = Nets(("1", "COLLECTOR"), ("2", "BASE"), ("3", "EMITTER")) })
+            .AddPart(new("Q1", "npn-cbe") { Footprint = "TO-92", Nets = Nets(("1", "COLLECTOR"), ("2", "BASE"), ("3", "EMITTER")) })
             .AssignDefinition(["Q1"], "npn-ebc");
 
         Assert.Equal("COLLECTOR", design.Connect().Netlist.NetOf(new("Q1", "3")));
@@ -130,13 +180,13 @@ public sealed class PartTests
     public void A_kind_with_fewer_pins_takes_the_others_off_the_board()
     {
         var design = Design.Empty
-            .AddPart(new("RV1", "trimmer") { Nets = Nets(("1", "A"), ("2", "B"), ("3", "C")) })
-            .SetNoConnects("RV1", ["3"])
+            .AddPart(new("J1", "generic-3") { Nets = Nets(("1", "A"), ("2", "B"), ("3", "C")) })
+            .SetNoConnects("J1", ["3"])
             .UpdateBoard()
-            .AssignDefinition(["RV1"], "resistor");
+            .AssignDefinition(["J1"], "generic-2");
 
         Assert.Equal(["A", "B"], design.Board.Islands.Keys);
-        Assert.Empty(design.Parts["RV1"].NoConnects);
+        Assert.Empty(design.Parts["J1"].NoConnects);
     }
 
     private static Dictionary<string, string> Nets(params (string Pin, string Net)[] nets) =>

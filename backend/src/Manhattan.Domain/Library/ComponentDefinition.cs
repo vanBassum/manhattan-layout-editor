@@ -100,6 +100,9 @@ public sealed partial class ComponentDefinition
             ? $"A {Name} has no footprints: it is never on a board."
             : $"A {Name} has no footprint \"{name}\". It has {string.Join(", ", Footprints.Select(f => f.Name))}.");
 
+    /// <summary>The footprint that needs no choice. Null when there are more, or none.</summary>
+    internal Footprint? OnlyFootprint => Footprints.Length == 1 ? Footprints[0] : null;
+
     /// <summary>The number of the pin with this name.</summary>
     internal string PinCalled(string name) => Pins.First(pin => pin.Name == name).Number;
 

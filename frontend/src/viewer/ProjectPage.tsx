@@ -51,7 +51,7 @@ export function ProjectPage({ side }: { side: Side }) {
                 onSelect={select}
               />
               {design.board && <BoardSection {...design.board} />}
-              <CheckSection side={side} status={design.status} />
+              <CheckSection side={side} design={design} />
             </>
           )}
           {history && (

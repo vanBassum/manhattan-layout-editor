@@ -49,6 +49,8 @@ export class FakeBackend {
   readonly measurements: Schemas["OperatingPointRequest"][] = []
   /** The points of a sweep that have no answer. */
   failedPoints: number[] = []
+  /** The parts whose footprint is still to be chosen. The others are a 1206. */
+  partsWithoutFootprint: string[] = []
   /** Why the simulator has no answer. */
   simulatorProblem: string | null = null
   /** Why nothing is told about the sweep. */
@@ -258,12 +260,12 @@ export class FakeBackend {
         return Response.json(this.review(request))
       case "draft/schematic":
         return Response.json({
-          schematic: schematicOf(shown),
+          schematic: schematicOf(shown, this.partsWithoutFootprint),
           drawing,
         } satisfies Schemas["DrawnSchematic"])
       case "draft/board":
         return Response.json({
-          board: boardOf(shown),
+          board: boardOf(shown, this.partsWithoutFootprint),
           drawing,
         } satisfies Schemas["DrawnBoard"])
       default:
@@ -837,7 +839,10 @@ const statusOf = (version: Version): Schemas["DesignStatus"] => ({
   pinsToUpdate: [],
 })
 
-const schematicOf = (version: Version): Schemas["SchematicView"] => ({
+const schematicOf = (
+  version: Version,
+  partsWithoutFootprint: string[]
+): Schemas["SchematicView"] => ({
   status: statusOf(version),
   parts: parts.map(({ reference, x, nets }) => ({
     reference,
@@ -848,7 +853,8 @@ const schematicOf = (version: Version): Schemas["SchematicView"] => ({
     rotation: 0,
     mirrored: false,
     area: [x - 2, 4, 4, 2],
-    footprint: "1206",
+    footprint: partsWithoutFootprint.includes(reference) ? null : "1206",
+    needsFootprint: partsWithoutFootprint.includes(reference),
     pins: nets.map((net, k) => ({
       number: `${k + 1}`,
       name: null,
@@ -862,7 +868,10 @@ const schematicOf = (version: Version): Schemas["SchematicView"] => ({
   labels: [],
 })
 
-const boardOf = (version: Version): Schemas["BoardView"] => ({
+const boardOf = (
+  version: Version,
+  partsWithoutFootprint: string[]
+): Schemas["BoardView"] => ({
   status: statusOf(version),
   isolation: 0.5,
   parts: parts.map(({ reference, x, nets }) => ({
@@ -888,6 +897,7 @@ const boardOf = (version: Version): Schemas["BoardView"] => ({
     { net: "IN", rects: [[0, 0, 8, 10]], plane: false, pins: [] },
     { net: "OUT", rects: [[8, 0, 12.5, 10]], plane: false, pins: [] },
   ],
+  partsWithoutFootprint,
   partsNotOnBoard: [],
 })
 

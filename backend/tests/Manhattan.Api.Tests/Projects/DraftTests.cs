@@ -6,7 +6,7 @@ public sealed class DraftTests(PostgresFixture postgres)
 {
     private static readonly object[] Drawn =
     [
-        new { type = "add_part", reference = "R1", component = "resistor", value = "10k", nets = new[] { new { pin = "1", net = "IN" } } },
+        new { type = "add_part", reference = "R1", component = "resistor", value = "10k", footprint = "1206", nets = new[] { new { pin = "1", net = "IN" } } },
         new { type = "add_part", reference = "RV1", component = "trimmer", value = "10k" },
         new { type = "set_source", net = "IN", volts = 12 },
     ];

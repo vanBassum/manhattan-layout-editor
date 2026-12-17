@@ -18,7 +18,8 @@ interface Props {
 }
 
 export function PartDetails({ part, pin, onSelect, version, draft }: Props) {
-  const { reference, component, footprint, placement, pins } = part
+  const { reference, component, footprint, needsFootprint, placement, pins } =
+    part
   return (
     <>
       <div className="flex items-center gap-2.5 pb-2">
@@ -34,7 +35,14 @@ export function PartDetails({ part, pin, onSelect, version, draft }: Props) {
       <Field name="Value">
         <PartValue part={part} version={version} draft={draft} />
       </Field>
-      {footprint && <Field name="Footprint">{footprint}</Field>}
+      <Field name="Footprint">
+        {footprint ??
+          (needsFootprint ? (
+            <span className="text-destructive">Not chosen yet</span>
+          ) : (
+            <span className="text-muted-foreground">Not on the PCB</span>
+          ))}
+      </Field>
       {placement && (
         <>
           <Field name="Position">

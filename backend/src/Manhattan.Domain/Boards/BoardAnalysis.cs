@@ -32,11 +32,14 @@ public sealed class BoardAnalysis
 
     public ImmutableArray<BoardProblem> Problems { get; }
 
-    internal BoardAnalysis(Board board, IEnumerable<Part> parts)
+    internal BoardAnalysis(Board board, IReadOnlyCollection<Part> parts)
     {
         var leads = ImmutableArray.CreateBuilder<Lead>();
         var problems = ImmutableArray.CreateBuilder<BoardProblem>();
         var copper = board.Islands.Values.Select(island => (Island: island, Area: island.Copper(board.Isolation))).ToList();
+
+        problems.AddRange(parts.Where(part => part.NeedsFootprint).GroupBy(part => part.Definition.Id).Select(same => new FootprintMissing(
+            [.. same.Select(part => part.Reference)], [.. same.First().Definition.Footprints.Select(footprint => footprint.Name)])));
 
         foreach (var part in parts)
         {

@@ -33,6 +33,8 @@ public sealed record SchematicPart(
     bool Mirrored,
     [property: Description("What the symbol takes up with its pins: [x, y, width, height].")] double[] Area,
     [property: Description("Null when the part is not on the board.")] string? Footprint,
+    [property: Description("True when its footprint still has to be chosen. Without a footprint and false: it is off the board on purpose, or never on one.")]
+    bool NeedsFootprint,
     IReadOnlyList<SchematicPin> Pins)
 {
     internal static SchematicPart Of(Part part, Netlist netlist)
@@ -49,6 +51,7 @@ public sealed record SchematicPart(
             part.SymbolPlacement.Orientation.Mirrored,
             Numbers.Of(area),
             part.BoardPlacement?.Footprint.Name,
+            part.NeedsFootprint,
             [
                 .. part.PinEnds.Select(pin => new SchematicPin(
                     pin.Pin.Number,

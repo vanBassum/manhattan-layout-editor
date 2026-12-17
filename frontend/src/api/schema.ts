@@ -558,7 +558,9 @@ export interface components {
             isolation: number;
             parts: components["schemas"]["BoardPart"][];
             islands: components["schemas"]["BoardIsland"][];
-            /** @description Parts that are only in the schematic. */
+            /** @description Parts that are missing here until their footprint is chosen. */
+            partsWithoutFootprint: string[];
+            /** @description Parts that are only in the schematic: on purpose, or because they are never on a board. */
             partsNotOnBoard: string[];
         };
         CapacitorReading: {
@@ -713,14 +715,14 @@ export interface components {
              */
             watts: number;
         };
-        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
+        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditKeepOffBoard"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
         /** @description Puts more net labels in the schematic. */
         DesignEditAddLabels: {
             /** @enum {string} */
             type: "add_labels";
             labels: components["schemas"]["LabelData"][];
         };
-        /** @description Adds a part to the schematic, and to the board in a free spot. The board connects it at the next update_board. */
+        /** @description Adds a part to the schematic, and once it has a footprint to the board, in a free spot. The board connects it at the next update_board. */
         DesignEditAddPart: {
             /** @enum {string} */
             type: "add_part";
@@ -730,7 +732,7 @@ export interface components {
             component: string;
             /** @description Such as "10k" or "BC547". */
             value?: string;
-            /** @description The package, by its name in the component. Left out: the first one the component has. */
+            /** @description The package, by its name in the component. Left out: the only one the component has. When it has more, the part gets none and is not on the board until set_footprint; it can be simulated. Do not guess: leave it out when you do not know the package. */
             footprint?: null | string;
             /**
              * Format: int32
@@ -776,6 +778,12 @@ export interface components {
             /** @enum {string} */
             type: "define_component";
             component: components["schemas"]["ComponentData"];
+        };
+        /** @description Says that parts are not on the board on purpose, such as the load or a source outside it. They are then only in the schematic, and no footprint is missing. set_footprint puts them on it after all. */
+        DesignEditKeepOffBoard: {
+            /** @enum {string} */
+            type: "keep_off_board";
+            references: string[];
         };
         /** @description Moves the whole island of a net. */
         DesignEditMoveIsland: {
@@ -864,7 +872,7 @@ export interface components {
             /** @description All of them, in order. Null leaves the choice to the viewer. */
             channels: null | components["schemas"]["ChannelData"][];
         };
-        /** @description Makes parts another kind of component, for example a transistor with its pins in another order. Wires do not move, so check the nets afterwards. */
+        /** @description Makes parts another kind of component, for example a transistor with its pins in another order. Wires do not move, so check the nets afterwards. A part in a package that the new kind lacks leaves the board until set_footprint, unless that kind has only one. */
         DesignEditSetComponent: {
             /** @enum {string} */
             type: "set_component";
@@ -872,13 +880,13 @@ export interface components {
             /** @description The id of a component, as for add_part. */
             component: string;
         };
-        /** @description Builds parts in another package. Their leads are straightened; their place on the board stays. */
+        /** @description Chooses the package of parts, also of those that have none yet or are kept off the board. Their leads are straightened; those on the board stay in their place, others get a free spot. */
         DesignEditSetFootprint: {
             /** @enum {string} */
             type: "set_footprint";
             references: string[];
-            /** @description The name of a footprint that their component has, or null to take them off the board: they are then only in the schematic. */
-            footprint: null | string;
+            /** @description The name of a footprint that their component has. To take parts off the board, use keep_off_board. */
+            footprint: string;
         };
         /** @description Gives a net this copper instead of what it has. Let islands of different nets share an edge: the cut runs along it. They must not overlap. */
         DesignEditSetIsland: {
@@ -1550,6 +1558,8 @@ export interface components {
             area: number[];
             /** @description Null when the part is not on the board. */
             footprint: null | string;
+            /** @description True when its footprint still has to be chosen. Without a footprint and false: it is off the board on purpose, or never on one. */
+            needsFootprint: boolean;
             pins: components["schemas"]["SchematicPin"][];
         };
         SchematicPin: {

@@ -9,6 +9,14 @@ public abstract record BoardProblem
     public abstract string Message { get; }
 }
 
+/// <param name="Parts">All of the same component.</param>
+public sealed record FootprintMissing(IReadOnlyList<string> Parts, IReadOnlyList<string> Choices) : BoardProblem
+{
+    public override string Message =>
+        $"Not on the board, as the footprint is not chosen yet: {string.Join(", ", Parts)}. "
+        + $"Choose from {string.Join(", ", Choices)}, or keep off the board.";
+}
+
 public sealed record LeadOpen(PinId Pin, string Net) : BoardProblem
 {
     public override string Message => $"{Pin} does not reach the copper of {Net}.";

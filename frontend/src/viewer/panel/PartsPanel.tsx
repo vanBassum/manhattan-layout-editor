@@ -38,7 +38,7 @@ export function PartsPanel({ design, selected, onSelect }: Props) {
         />
       </div>
       <ul className="space-y-px px-1.5 pb-2 text-[13px]">
-        {found?.map(({ reference, value, footprint }) => (
+        {found?.map(({ reference, value, footprint, needsFootprint }) => (
           <li key={reference}>
             <ListButton
               aria-current={selected?.part?.reference === reference}
@@ -49,7 +49,7 @@ export function PartsPanel({ design, selected, onSelect }: Props) {
               <span className="font-medium">{reference}</span>
               <span className="truncate">{value}</span>
               <span className="max-w-24 truncate text-[11px] text-muted-foreground">
-                {footprint}
+                {needsFootprint ? "No footprint" : footprint}
               </span>
             </ListButton>
           </li>

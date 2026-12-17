@@ -13,6 +13,7 @@ namespace Manhattan.Application.Edits;
 [JsonDerivedType(typeof(RenamePart), "rename_part")]
 [JsonDerivedType(typeof(SetValue), "set_value")]
 [JsonDerivedType(typeof(SetFootprint), "set_footprint")]
+[JsonDerivedType(typeof(KeepOffBoard), "keep_off_board")]
 [JsonDerivedType(typeof(SetComponent), "set_component")]
 [JsonDerivedType(typeof(DefineComponent), "define_component")]
 [JsonDerivedType(typeof(MoveSymbols), "move_symbols")]

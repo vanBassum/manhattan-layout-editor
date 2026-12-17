@@ -6,7 +6,7 @@ using Manhattan.Domain.Schematics;
 
 namespace Manhattan.Application.Edits;
 
-[Description("Adds a part to the schematic, and to the board in a free spot. The board connects it at the next update_board.")]
+[Description("Adds a part to the schematic, and once it has a footprint to the board, in a free spot. The board connects it at the next update_board.")]
 public sealed record AddPart : DesignEdit
 {
     [Description("A new reference, such as \"R5\".")]
@@ -18,7 +18,7 @@ public sealed record AddPart : DesignEdit
     [Description("Such as \"10k\" or \"BC547\".")]
     public string Value { get; init; } = "";
 
-    [Description("The package, by its name in the component. Left out: the first one the component has.")]
+    [Description("The package, by its name in the component. Left out: the only one the component has. When it has more, the part gets none and is not on the board until set_footprint; it can be simulated. Do not guess: leave it out when you do not know the package.")]
     public string? Footprint { get; init; }
 
     [Description("Where the origin of the symbol goes, in grid steps. Leave out both x and y for a free spot.")]
@@ -93,18 +93,26 @@ public sealed record SetValue : CircuitEdit
     private static Setting Of(string value) => new(value.Length > 0 ? value : "no value");
 }
 
-[Description("Builds parts in another package. Their leads are straightened; their place on the board stays.")]
+[Description("Chooses the package of parts, also of those that have none yet or are kept off the board. Their leads are straightened; those on the board stay in their place, others get a free spot.")]
 public sealed record SetFootprint : DesignEdit
 {
     public required IReadOnlyList<string> References { get; init; }
 
-    [Description("The name of a footprint that their component has, or null to take them off the board: they are then only in the schematic.")]
-    public required string? Footprint { get; init; }
+    [Description("The name of a footprint that their component has. To take parts off the board, use keep_off_board.")]
+    public required string Footprint { get; init; }
 
     public override Design Apply(Design design) => design.SetFootprint(References, Footprint);
 }
 
-[Description("Makes parts another kind of component, for example a transistor with its pins in another order. Wires do not move, so check the nets afterwards.")]
+[Description("Says that parts are not on the board on purpose, such as the load or a source outside it. They are then only in the schematic, and no footprint is missing. set_footprint puts them on it after all.")]
+public sealed record KeepOffBoard : DesignEdit
+{
+    public required IReadOnlyList<string> References { get; init; }
+
+    public override Design Apply(Design design) => design.KeepOffBoard(References);
+}
+
+[Description("Makes parts another kind of component, for example a transistor with its pins in another order. Wires do not move, so check the nets afterwards. A part in a package that the new kind lacks leaves the board until set_footprint, unless that kind has only one.")]
 public sealed record SetComponent : DesignEdit
 {
     public required IReadOnlyList<string> References { get; init; }

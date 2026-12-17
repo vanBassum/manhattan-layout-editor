@@ -187,8 +187,8 @@ public sealed class DesignEndpointsTests(PostgresFixture postgres)
         // A divider: R1 from IN to the middle, R2 from there to ground.
         var drawn = await project.EditAsync(
             1,
-            new { type = "add_part", reference = "R1", component = "resistor", x = 10, y = 10, nets = new[] { new { pin = "1", net = "IN" } } },
-            new { type = "add_part", reference = "R2", component = "resistor", x = 20, y = 10, nets = new[] { new { pin = "2", net = "GND" } } },
+            new { type = "add_part", reference = "R1", component = "resistor", footprint = "Axial-10.16", x = 10, y = 10, nets = new[] { new { pin = "1", net = "IN" } } },
+            new { type = "add_part", reference = "R2", component = "resistor", footprint = "Axial-10.16", x = 20, y = 10, nets = new[] { new { pin = "2", net = "GND" } } },
             new { type = "add_wires", wires = new[] { new[] { new[] { 12, 10 }, new[] { 18, 10 } } } });
         Assert.Empty(drawn.GetProperty("schematicProblems").EnumerateArray());
         Assert.Equal(["R1.1", "R1.2", "R2.1", "R2.2"], Strings(drawn.GetProperty("pinsToUpdate")));
@@ -219,8 +219,8 @@ public sealed class DesignEndpointsTests(PostgresFixture postgres)
         var project = await ProjectClient.CreateAsync(await api.SignInAsync());
         await project.EditAsync(
             1,
-            new { type = "add_part", reference = "R1", component = "resistor", value = "10k", x = 10, y = 10, nets = new[] { new { pin = "1", net = "IN" } } },
-            new { type = "add_part", reference = "R2", component = "resistor", x = 20, y = 10 },
+            new { type = "add_part", reference = "R1", component = "resistor", value = "10k", footprint = "Axial-10.16", x = 10, y = 10, nets = new[] { new { pin = "1", net = "IN" } } },
+            new { type = "add_part", reference = "R2", component = "resistor", footprint = "Axial-10.16", x = 20, y = 10 },
             new { type = "add_wires", wires = new[] { new[] { new[] { 12, 10 }, new[] { 18, 10 } } } },
             new { type = "update_board" },
             new { type = "set_island", net = "IN", rects = new[] { new[] { 0, 0, 10, 10 } } },

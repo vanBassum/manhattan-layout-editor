@@ -8,7 +8,7 @@ public sealed record NewPart(string Reference, string Definition)
 {
     public string Value { get; init; } = "";
 
-    /// <summary>Left out: the preferred footprint of the component.</summary>
+    /// <summary>Left out: the only one of the component. When there are more, it still has to be chosen.</summary>
     public string? Footprint { get; init; }
 
     /// <summary>Where the symbol goes; left out: in a free spot.</summary>

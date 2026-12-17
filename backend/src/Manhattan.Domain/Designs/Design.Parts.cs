@@ -13,8 +13,8 @@ public sealed partial record Design
     private const double SymbolRowWidth = 40;
 
     /// <summary>
-    /// Adds a part to the schematic, and to the board unless its component has no footprints. Its nets reach the board with
-    /// the next <see cref="UpdateBoard"/>.
+    /// Adds a part to the schematic, and to the board when its footprint is given or is the only one. Its nets reach the
+    /// board with the next <see cref="UpdateBoard"/>.
     /// </summary>
     public Design AddPart(NewPart newPart)
     {
@@ -31,11 +31,14 @@ public sealed partial record Design
             .Where(pin => newPart.Nets.ContainsKey(pin.Number))
             .Select(pin => NetLabel.OnPin(
                 part.SymbolPlacement.ToSchematic(pin.End), part.SymbolPlacement.Orientation.Apply(pin.Outward), newPart.Nets[pin.Number]));
-        var footprint = newPart.Footprint is { } name ? definition.Footprint(name) : definition.Footprints.FirstOrDefault();
-        return this with
+        if (newPart.Footprint is { } name)
+        {
+            part = part with { BoardPlacement = Mount(definition.Footprint(name)) };
+        }
+
+        return WithOnlyFootprint(part) with
         {
             Library = Library.SetItem(definition.Id, definition),
-            Parts = Parts.Add(part.Reference, part with { BoardPlacement = Mount(footprint) }),
             Wiring = Wiring with { Labels = Wiring.Labels.AddRange(labels) },
         };
     }
@@ -86,26 +89,29 @@ public sealed partial record Design
         return With(part with { NoConnects = pins });
     }
 
-    /// <summary>
-    /// Builds parts in another package, with unbent leads. Without a name they leave the board and are only in the schematic.
-    /// </summary>
-    public Design SetFootprint(IEnumerable<string> references, string? footprintName)
+    /// <summary>Puts parts on the board in this package, with unbent leads. One that is there already stays in its place.</summary>
+    public Design SetFootprint(IEnumerable<string> references, string footprintName)
     {
         var design = this;
         foreach (var part in references.Select(Part))
         {
-            var footprint = footprintName is null ? null : part.Definition.Footprint(footprintName);
+            var footprint = part.Definition.Footprint(footprintName);
             design = design.With(part with
             {
-                BoardPlacement = footprint is not null && part.BoardPlacement is { } placement
+                BoardPlacement = part.BoardPlacement is { } placement
                     ? new(footprint, placement.Position, placement.Rotation)
                     : design.Mount(footprint),
-                IsKeptOffBoard = footprint is null,
+                IsKeptOffBoard = false,
             });
         }
 
-        return design.WithoutMissingPins();
+        return design;
     }
+
+    /// <summary>Takes parts off the board on purpose: they are only in the schematic, and no footprint is missing.</summary>
+    public Design KeepOffBoard(IEnumerable<string> references) => references.Select(Part)
+        .Aggregate(this, (design, part) => design.With(part with { BoardPlacement = null, IsKeptOffBoard = true }))
+        .WithoutMissingPins();
 
     /// <summary>Adds a component to the design's library, or changes it there and in every part that is one.</summary>
     public Design SaveDefinition(ComponentDefinition definition)
@@ -123,7 +129,7 @@ public sealed partial record Design
     }
 
     private Design UseDefinition(IEnumerable<Part> parts, ComponentDefinition definition) =>
-        parts.Aggregate(this, (design, part) => design.With(part.WithDefinition(definition)))
+        parts.Aggregate(this, (design, part) => design.WithOnlyFootprint(part.WithDefinition(definition)))
             .WithoutMissingPins().WithoutMissingTrimmers();
 
     private Design WithoutMissingTrimmers() => this with { Bench = Bench.WhereTrimmers(IsTrimmer) };
@@ -140,14 +146,13 @@ public sealed partial record Design
         }
     }
 
-    /// <summary>The footprint in a free spot on the board.</summary>
-    private BoardPlacement? Mount(Footprint? footprint)
-    {
-        if (footprint is null)
-        {
-            return null;
-        }
+    /// <summary>The design with this part, on the board as well when its footprint needs no choice.</summary>
+    private Design WithOnlyFootprint(Part part) =>
+        With(part.NeedsFootprint && part.Definition.OnlyFootprint is { } footprint ? part with { BoardPlacement = Mount(footprint) } : part);
 
+    /// <summary>The footprint in a free spot on the board.</summary>
+    private BoardPlacement Mount(Footprint footprint)
+    {
         var occupied = Parts.Values.Select(part => part.BoardPlacement?.Bounds).OfType<Rect>()
             .Concat(Board.Islands.Values.SelectMany(island => island.Rects))
             .ToList();

@@ -31,10 +31,7 @@ internal sealed record StoredDesign(
     StoredBench? Bench = null,
     ImmutableArray<StoredLimitSet>? Limits = null)
 {
-    private const int CurrentFormat = 5;
-
-    /// <summary>It says which parts are kept off the board. A version after this one writes it.</summary>
-    private const int NextFormat = 6;
+    private const int CurrentFormat = 6;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -57,7 +54,7 @@ internal sealed record StoredDesign(
         try
         {
             var stored = JsonSerializer.Deserialize<StoredDesign>(json, Json)!;
-            return stored.Format is 1 or 2 or 3 or 4 or CurrentFormat or NextFormat
+            return stored.Format is 1 or 2 or 3 or 4 or 5 or CurrentFormat
                 ? stored.ToDesign()
                 : throw new NotSupportedException($"This design was stored in format {stored.Format}, which this version cannot read.");
         }
@@ -157,7 +154,7 @@ internal sealed record StoredPart(
     ImmutableArray<string> NoConnects,
     StoredMounting? Board,
     string? Limits = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? IsKeptOffBoard = null)
+    bool? IsKeptOffBoard = null)
 {
     public static StoredPart From(Part part) => new(
         part.Reference,
@@ -172,7 +169,7 @@ internal sealed record StoredPart(
             ? new(placement.Footprint.Name, placement.Position, placement.Rotation, placement.BentLeads)
             : null,
         part.ChosenLimits,
-        part.NeedsFootprint ? false : null); // comes from a design in the next format, and would else be read as kept off
+        part.IsKeptOffBoard);
 
     public Part ToPart(ComponentDefinition definition) => Part.Restore(
         Reference,

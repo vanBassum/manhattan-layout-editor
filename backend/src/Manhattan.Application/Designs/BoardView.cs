@@ -11,7 +11,9 @@ public sealed record BoardView(
     [property: Description("The width of the cut between islands.")] double Isolation,
     IReadOnlyList<BoardPart> Parts,
     IReadOnlyList<BoardIsland> Islands,
-    [property: Description("Parts that are only in the schematic.")] IReadOnlyList<string> PartsNotOnBoard)
+    [property: Description("Parts that are missing here until their footprint is chosen.")] IReadOnlyList<string> PartsWithoutFootprint,
+    [property: Description("Parts that are only in the schematic: on purpose, or because they are never on a board.")]
+    IReadOnlyList<string> PartsNotOnBoard)
 {
     internal static BoardView Of(DesignStatus status, Design design)
     {
@@ -32,7 +34,8 @@ public sealed record BoardView(
                     island.IsPlane,
                     [.. design.Board.Netlist.Nets[island.Net].Select(pin => pin.ToString())])),
             ],
-            [.. design.Parts.Values.Where(part => part.BoardPlacement is null).Select(part => part.Reference)]);
+            [.. design.Parts.Values.Where(part => part.NeedsFootprint).Select(part => part.Reference)],
+            [.. design.Parts.Values.Where(part => part.BoardPlacement is null && !part.NeedsFootprint).Select(part => part.Reference)]);
     }
 }
 
