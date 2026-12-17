@@ -100,6 +100,7 @@ public sealed partial record Design
                 BoardPlacement = footprint is not null && part.BoardPlacement is { } placement
                     ? new(footprint, placement.Position, placement.Rotation)
                     : design.Mount(footprint),
+                IsKeptOffBoard = footprint is null,
             });
         }
 

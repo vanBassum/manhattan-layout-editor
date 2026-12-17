@@ -90,6 +90,30 @@ public sealed class StoredDesignTests
         Assert.Equal((0.625, new PowerCondition(25, ThermalReference.Ambient, 150)), (power.Max, power.At));
     }
 
+    [Fact]
+    public async Task Before_the_sixth_format_a_part_was_only_off_the_board_on_purpose()
+    {
+        var part = StoredDesign.Read(await ReadFileAsync(5)).Parts["X2"];
+
+        Assert.True(part.IsKeptOffBoard);
+        Assert.False(part.NeedsFootprint);
+    }
+
+    [Fact]
+    public async Task The_sixth_format_tells_a_missing_footprint_from_a_part_that_is_kept_off_the_board()
+    {
+        var design = StoredDesign.Read(await ReadFileAsync(6));
+
+        AssertOffBoard(design);
+        AssertOffBoard(StoredDesign.Read(StoredDesign.Write(design)));
+
+        static void AssertOffBoard(Design design)
+        {
+            Assert.Equal(["X3"], design.Parts.Values.Where(part => part.NeedsFootprint).Select(part => part.Reference));
+            Assert.Equal(["X2"], design.Parts.Values.Where(part => part.IsKeptOffBoard).Select(part => part.Reference));
+        }
+    }
+
     [Theory]
     [InlineData("isolation", "20")]
     [InlineData("wires", null)]

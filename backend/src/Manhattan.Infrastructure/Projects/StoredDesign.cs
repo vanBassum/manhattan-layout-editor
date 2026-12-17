@@ -33,6 +33,9 @@ internal sealed record StoredDesign(
 {
     private const int CurrentFormat = 5;
 
+    /// <summary>It says which parts are kept off the board. A version after this one writes it.</summary>
+    private const int NextFormat = 6;
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         AllowOutOfOrderMetadataProperties = true, // jsonb keeps its keys in its own order
@@ -54,7 +57,7 @@ internal sealed record StoredDesign(
         try
         {
             var stored = JsonSerializer.Deserialize<StoredDesign>(json, Json)!;
-            return stored.Format is 1 or 2 or 3 or 4 or CurrentFormat
+            return stored.Format is 1 or 2 or 3 or 4 or CurrentFormat or NextFormat
                 ? stored.ToDesign()
                 : throw new NotSupportedException($"This design was stored in format {stored.Format}, which this version cannot read.");
         }
@@ -141,6 +144,8 @@ internal sealed record StoredDesign(
     }
 }
 
+/// <param name="IsKeptOffBoard">Null before format 6. A part with footprints could then only be off the board because
+/// somebody took it off.</param>
 internal sealed record StoredPart(
     string Reference,
     string Component,
@@ -151,7 +156,8 @@ internal sealed record StoredPart(
     Point? TextOffset,
     ImmutableArray<string> NoConnects,
     StoredMounting? Board,
-    string? Limits = null)
+    string? Limits = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? IsKeptOffBoard = null)
 {
     public static StoredPart From(Part part) => new(
         part.Reference,
@@ -165,7 +171,8 @@ internal sealed record StoredPart(
         part.BoardPlacement is { } placement
             ? new(placement.Footprint.Name, placement.Position, placement.Rotation, placement.BentLeads)
             : null,
-        part.ChosenLimits);
+        part.ChosenLimits,
+        part.NeedsFootprint ? false : null); // comes from a design in the next format, and would else be read as kept off
 
     public Part ToPart(ComponentDefinition definition) => Part.Restore(
         Reference,
@@ -178,6 +185,7 @@ internal sealed record StoredPart(
             {
                 BentLeads = Board.BentLeads.ToImmutableSortedDictionary(NaturalOrder.Comparer),
             },
+        IsKeptOffBoard ?? (Board is null && !definition.Footprints.IsEmpty),
         NoConnects,
         Limits);
 }

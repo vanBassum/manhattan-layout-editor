@@ -19,8 +19,14 @@ public sealed partial record Part
 
     public SymbolPlacement SymbolPlacement { get; internal init; }
 
-    /// <summary>Null for a part that is not on the board, such as the load or an ideal source.</summary>
+    /// <summary>Null for a part that is not on the board: on purpose, or because it <see cref="NeedsFootprint"/>.</summary>
     public BoardPlacement? BoardPlacement { get; internal init; }
+
+    /// <summary>Whether somebody decided that it is only in the schematic, such as the load.</summary>
+    public bool IsKeptOffBoard { get; internal init; }
+
+    /// <summary>Whether nobody chose its footprint yet, so it is missing on the board.</summary>
+    public bool NeedsFootprint => BoardPlacement is null && !IsKeptOffBoard && !Definition.Footprints.IsEmpty;
 
     /// <summary>The numbers of the pins that are left unconnected on purpose.</summary>
     public ImmutableSortedSet<string> NoConnects { get; internal init; } = ImmutableSortedSet.Create<string>(NaturalOrder.Comparer);
@@ -46,10 +52,22 @@ public sealed partial record Part
         string value,
         SymbolPlacement symbolPlacement,
         BoardPlacement? boardPlacement,
+        bool isKeptOffBoard,
         IEnumerable<string> noConnects,
         string? chosenLimits)
     {
-        var part = new Part(reference, definition, symbolPlacement) { Value = value, BoardPlacement = boardPlacement, ChosenLimits = chosenLimits };
+        if (isKeptOffBoard && boardPlacement is not null)
+        {
+            throw new DomainException($"{reference} is kept off the board, and has a place on it.");
+        }
+
+        var part = new Part(reference, definition, symbolPlacement)
+        {
+            Value = value,
+            BoardPlacement = boardPlacement,
+            IsKeptOffBoard = isKeptOffBoard,
+            ChosenLimits = chosenLimits,
+        };
         part = part with { NoConnects = part.NoConnects.Union(noConnects) };
         foreach (var pin in part.NoConnects.Concat(boardPlacement?.BentLeads.Keys ?? []))
         {
@@ -74,6 +92,7 @@ public sealed partial record Part
     {
         Value = Value,
         BoardPlacement = BoardPlacement,
+        IsKeptOffBoard = IsKeptOffBoard,
         NoConnects = NoConnects,
         ChosenLimits = ChosenLimits,
     };
