@@ -36,6 +36,25 @@ test("the values go out as they are, and what was not measured stays empty", () 
   expect(csvOf(data, ",")).toContain("0;0,001\r\n50;\r\n100;0,003")
 })
 
+test("curves with their own values of x get their own rows", () => {
+  const curve = data.curves[0]
+  const own: ChartData = {
+    ...data,
+    curves: [
+      { ...curve, x: [0, 100], values: [1, 2] },
+      { ...curve, id: "2", x: [0, 100], values: [3, 4], column: "VOUT" },
+      { ...curve, id: "3", x: [50], values: [5], row: "50 °C" },
+    ],
+  }
+  expect(csvOf(own, ".").split("\r\n")).toEqual([
+    '\ufeff"RV1 (%)","Trace","|Ic(Q2)| (A)","VOUT (A)"',
+    '0,"25 °C",1,3',
+    '100,"25 °C",2,4',
+    '50,"50 °C",5,',
+    "",
+  ])
+})
+
 test("a picture is one that any program can read, with what is in sight", () => {
   const title = "Amp <1> & 2"
   const svg = svgOf(data, sightOf(data, {}, style), { title, hasGrid: true })

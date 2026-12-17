@@ -134,6 +134,10 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
 
         var part = (await MeasureTransientAsync(new { from = 0.002, to = 0.0021, inputs = result.GetProperty("inputs") })).GetProperty("curves")[1];
         Assert.False(part.GetProperty("isSummary").GetBoolean());
+
+        var all = (await MeasureTransientAsync(new { from = 0, to = 0.02, inputs = result.GetProperty("inputs"), isComplete = true })).GetProperty("curves")[1];
+        Assert.False(all.GetProperty("isSummary").GetBoolean());
+        Assert.Equal(trace.GetProperty("steps").GetInt32(), all.GetProperty("seconds").GetArrayLength());
         Assert.Equal(2, (await project.GetAsync("/versions")).GetProperty("version").GetInt32());
     }
 

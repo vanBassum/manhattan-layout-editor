@@ -2308,6 +2308,8 @@ export interface components {
             /** Format: double */
             to: number;
             inputs: string;
+            /** @default false */
+            isComplete: boolean;
         };
         TransistorReading: {
             reference: string;

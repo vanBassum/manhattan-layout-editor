@@ -129,9 +129,9 @@ export const errorsOf = ({
     })
     .sort((a, b) => b.part - a.part)
 
-/** Such as "VOUT within 15 mV". */
+/** Such as "VOUT ±15 mV". */
 export const describeError = ({ reading, unit, within }: ReadingError) =>
-  `${reading} within ${quantity(within, unit)}`
+  `${reading} ±${quantity(within, unit)}`
 
 /** Why a trace is missing, and what can be wrong with those that are there. */
 export function notesOf(result: TransientResult): Note[] {

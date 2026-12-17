@@ -85,7 +85,7 @@ test("it can be measured once a source has a signal", async () => {
   await run()
 
   expect(lastSettings().signals).toHaveLength(1)
-  expect(button("Measurement: Valid · OUT within 15 mV")).toBeVisible()
+  expect(button("Measurement: Valid · OUT ±15 mV")).toBeVisible()
   // The sources say it too, as that is where its direct voltage is.
   expect(
     section("DC sources").getByText("From t = 0: Sine, 10 V to 12 V")
@@ -215,4 +215,71 @@ test("another channel is measured by itself", async () => {
 
   await waitFor(() => expect(asked()).toBeGreaterThan(before))
   await waitFor(() => expect(button("Run")).toBeEnabled())
+})
+
+/** The parts that were asked for, with every step. */
+const windows = () =>
+  backend.measurements.flatMap((request) =>
+    "window" in request && request.window
+      ? [request.window as Schemas["TransientWindow"]]
+      : []
+  )
+
+const settled = () => new Promise((resolve) => setTimeout(resolve, 400))
+
+test("zooming in measures again only when there are too few points", async () => {
+  await openWithSignal()
+  await run()
+  await settled()
+  expect(windows()).toHaveLength(0)
+
+  // Two times: to a little more than half of it, where hardly more can come.
+  await user.click(button("Zoom in"))
+  await settled()
+  const once = windows().length
+
+  await user.click(button("Zoom in"))
+  await user.click(button("Zoom in"))
+  await settled()
+  expect(windows().length).toBe(once + 1)
+  const part = windows().at(-1)!
+  expect(part.from).toBeGreaterThan(0)
+  expect(part.to).toBeLessThan(0.003)
+  await waitFor(() =>
+    expect(screen.queryByText("Getting every step of this part")).toBeNull()
+  )
+
+  // That has every step, so there is nothing more to get.
+  await user.click(button("Zoom in"))
+  await user.click(button("Zoom in"))
+  await settled()
+  expect(windows().length).toBe(once + 1)
+})
+
+const readText = (blob: Blob) =>
+  new Promise<string>((resolve) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result as string)
+    reader.readAsText(blob)
+  })
+
+test("a file with values has every step, and not the summary", async () => {
+  let written = ""
+  // jsdom has no files.
+  URL.createObjectURL = (blob) => {
+    void readText(blob as Blob).then((text) => (written = text))
+    return "#"
+  }
+  URL.revokeObjectURL = () => {}
+  await openWithSignal()
+  await run()
+  await user.click(button("Export"))
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Values (CSV)" })
+  )
+
+  await waitFor(() => expect(written).not.toBe(""))
+  expect(windows()).toMatchObject([{ from: 0, to: 0.003, isComplete: true }])
+  // Every µs of 3 ms, with the heading and the end.
+  expect(written.split("\r\n")).toHaveLength(3001 + 2)
 })

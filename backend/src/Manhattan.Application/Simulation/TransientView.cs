@@ -79,4 +79,5 @@ public sealed record TransientExtreme(double Value, double Seconds);
 /// <param name="From">In s.</param>
 /// <param name="To">In s.</param>
 /// <param name="Inputs">Those of the result. When they are others now, it would be part of another one.</param>
-public sealed record TransientWindow(double From, double To, string Inputs);
+/// <param name="IsComplete">Whether every step has to be there, however many: to keep them in a file. Too many to look at give a summary otherwise.</param>
+public sealed record TransientWindow(double From, double To, string Inputs, bool IsComplete = false);

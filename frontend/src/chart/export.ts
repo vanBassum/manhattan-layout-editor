@@ -7,24 +7,56 @@ import type { Axis, Sight } from "@/chart/sight"
 import { axisTitle, tickText } from "@/chart/ticks"
 import type { ChartCurve, ChartData } from "@/chart/types"
 
-/** The values of every curve, a row for each value of x. A value that is not there is left empty. */
+/**
+ * The values of every curve, a row for each value of x. A value that is not there is left empty. When the curves have
+ * values of x of their own, each gets rows of its own, with its name in front.
+ */
 export function csvOf({ x, curves }: ChartData, decimal: "." | ","): string {
   const separator = decimal === "," ? ";" : ","
   const number = (value: number | null) =>
     value === null ? "" : `${value}`.replace(".", decimal)
   const text = (value: string) => `"${value.replaceAll('"', '""')}"`
-  const rows = [
-    [
-      text(`${x.label} (${x.unit})`),
-      ...curves.map((curve) =>
-        text(`${nameOf(curve)}${curve.unit && ` (${curve.unit})`}`)
-      ),
-    ],
-    ...x.values.map((value, k) => [
-      number(value),
-      ...curves.map(({ values }) => number(values[k])),
-    ]),
-  ]
+  const head = (name: string, unit: string) =>
+    text(`${name}${unit && ` (${unit})`}`)
+  const rows = curves.some((curve) => curve.x)
+    ? rowsByTrace()
+    : [
+        [
+          head(x.label, x.unit),
+          ...curves.map((curve) => head(nameOf(curve), curve.unit)),
+        ],
+        ...x.values.map((value, k) => [
+          number(value),
+          ...curves.map(({ values }) => number(values[k])),
+        ]),
+      ]
+
+  function rowsByTrace(): string[][] {
+    const columns = [
+      ...new Map(curves.map(({ column, unit }) => [column, unit])),
+    ]
+    const traces = [...new Set(curves.map(({ row }) => row))]
+    const hasNames = traces.some((trace) => trace !== null)
+    return [
+      [
+        head(x.label, x.unit),
+        ...(hasNames ? [text("Trace")] : []),
+        ...columns.map(([column, unit]) => head(column, unit)),
+      ],
+      ...traces.flatMap((trace) => {
+        const own = curves.filter(({ row }) => row === trace)
+        const inOrder = columns.map(([column]) =>
+          own.find((curve) => curve.column === column)
+        )
+        const name = hasNames ? [text(trace ?? "")] : []
+        return xOf(own[0], x).map((value, k) => [
+          number(value),
+          ...name,
+          ...inOrder.map((curve) => number(curve?.values[k] ?? null)),
+        ])
+      }),
+    ]
+  }
   // The mark at the start tells Excel that µ and ° are in UTF-8.
   return `\ufeff${rows.map((row) => row.join(separator)).join("\r\n")}\r\n`
 }

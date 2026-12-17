@@ -85,6 +85,18 @@ export function useRun<TResult>(
   }
 }
 
+/** Only the result, for when there is nobody to tell how far it is. */
+export async function resultOf<TResult>(stream: unknown): Promise<TResult> {
+  let last: TResult | null = null
+  const events = eventsOf<TResult>(
+    stream as ReadableStream<Uint8Array<ArrayBuffer>>
+  )
+  for await (const { result } of events) {
+    last = result
+  }
+  return last!
+}
+
 /** How far it is, as it comes. The last one has the result. */
 async function* eventsOf<TResult>(
   stream: ReadableStream<Uint8Array<ArrayBuffer>>

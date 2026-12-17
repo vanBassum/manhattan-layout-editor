@@ -21,6 +21,7 @@ import {
   notesOf,
   sizesOf,
 } from "@/viewer/simulation/transient/transientCurves"
+import type { TransientResult } from "@/viewer/simulation/transient/transient"
 import type { TransientState } from "@/viewer/simulation/transient/useTransientState"
 import type { Project } from "@/viewer/useProject"
 
@@ -36,8 +37,9 @@ interface Props {
 /** The channels over the time. How those look is remembered by the browser. */
 export function TransientChart({ project, state, errors, lead }: Props) {
   const { id, history, undo, redo } = project
-  const { channels, setup, run, standing, problems } = state
-  const { result } = run
+  const { channels, setup, run, detail, standing, problems } = state
+  // An old one is only there to look at.
+  const result = detail.detailed ?? run.result
   const isDark = useIsDark()
   const { looks, changeLook, keepHues } = useLooks(
     `transient.looks.${id}`,
@@ -63,17 +65,38 @@ export function TransientChart({ project, state, errors, lead }: Props) {
   }))
   // New objects come with every render; only what is in them counts.
   const shownText = JSON.stringify(shown)
-  const dataFor = useCallback(
-    (isDark: boolean) =>
+  const chartFor = useCallback(
+    (result: TransientResult, isDark: boolean) =>
       chartOf({
-        result: result!,
+        result,
         channels,
         shown: JSON.parse(shownText) as ShownChannel[],
         hiddenTraces,
         isDark,
       }),
-    [result, channels, shownText, hiddenTraces]
+    [channels, shownText, hiddenTraces]
   )
+  const dataFor = useCallback(
+    (isDark: boolean) => chartFor(result!, isDark),
+    [result, chartFor]
+  )
+
+  const [isWriting, setIsWriting] = useState(false)
+  const [writeError, setWriteError] = useState<string | null>(null)
+  async function everything() {
+    setIsWriting(true)
+    setWriteError(null)
+    try {
+      return chartFor(await detail.everyStep(), false)
+    } catch (problem) {
+      setWriteError(`No file was made. ${(problem as Error).message}`)
+      return null
+    } finally {
+      setIsWriting(false)
+    }
+  }
+  const isShown = (trace: number) =>
+    !result?.traces || !hiddenTraces.has(result.traces.values[trace])
 
   return (
     <ChartPanel
@@ -90,7 +113,13 @@ export function TransientChart({ project, state, errors, lead }: Props) {
       messages={
         <>
           <VersionMessages project={project} />
-          {errors.map((message) => (
+          {[
+            ...errors,
+            ...(detail.error
+              ? [`This part only shows as a summary. ${detail.error.message}`]
+              : []),
+            ...(writeError ? [writeError] : []),
+          ].map((message) => (
             <ErrorBar key={message} message={message} />
           ))}
           {result && standing === "current" && (
@@ -119,6 +148,15 @@ export function TransientChart({ project, state, errors, lead }: Props) {
           />
         )
       }
+      onSight={(range) => detail.look(range, isShown)}
+      busy={
+        isWriting
+          ? "Getting every step for the file"
+          : detail.isFetching
+            ? "Getting every step of this part"
+            : null
+      }
+      everything={everything}
       lead={lead}
       undo={undo.take}
       redo={redo.take}

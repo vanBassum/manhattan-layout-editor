@@ -10,6 +10,7 @@ import {
   type TransientData,
   type TransientResult,
 } from "@/viewer/simulation/transient/transient"
+import { useDetail } from "@/viewer/simulation/transient/useDetail"
 import { useRun } from "@/viewer/simulation/useRun"
 import type { Project } from "@/viewer/useProject"
 
@@ -18,10 +19,8 @@ type Channel = Schemas["ChannelData"]
 const noChannels: Channel[] = []
 
 /** How a project is measured over the time, what was measured, and whether that still counts. */
-export function useTransientState(
-  { id, version, changes, draft }: Project,
-  isInUse: boolean
-) {
+export function useTransientState(project: Project, isInUse: boolean) {
+  const { id, version, changes, draft } = project
   const api = useApi()
   const { data, isPlaceholderData, error } = useQuery({
     queryKey: ["transient-setup", id, version, changes],
@@ -92,6 +91,7 @@ export function useTransientState(
     return isFresh ? "current" : "unknown"
   }
   const standing = run.result ? standingOf(run.result) : "current"
+  const detail = useDetail(project, standing === "current" ? run.result : null)
   const start =
     version !== undefined && !isStuck && problems.length === 0
       ? () => run.start(version, changes)
@@ -150,6 +150,8 @@ export function useTransientState(
             })
         : null,
     run,
+    /** More steps of what is in sight. */
+    detail,
     start,
     standing,
   }

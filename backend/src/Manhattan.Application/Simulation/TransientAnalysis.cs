@@ -106,7 +106,9 @@ public sealed class TransientAnalysis(IProjectRepository projects, ICircuitSimul
     /// <returns>How far it is after every group of traces, and the result with the last one.</returns>
     public IAsyncEnumerable<TransientProgress> MeasureAsync(PreparedTransient prepared, CancellationToken cancellationToken) => MeasureAsync(
         prepared,
-        Math.Clamp(MostValues / prepared.Traces / Math.Max(1, prepared.Readings.Count), LeastPoints, MostPoints),
+        prepared.Window is { IsComplete: true }
+            ? int.MaxValue
+            : Math.Clamp(MostValues / prepared.Traces / Math.Max(1, prepared.Readings.Count), LeastPoints, MostPoints),
         cancellationToken);
 
     private async IAsyncEnumerable<TransientProgress> MeasureAsync(

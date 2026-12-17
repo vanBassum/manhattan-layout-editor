@@ -97,7 +97,11 @@ export function TransientStatus({ result }: { result: TransientResult }) {
         )}
         <div>
           <Field name="Version">{version}</Field>
-          <Field name="Steps">{stepsOf(result)}</Field>
+          <Field name="Steps">
+            {stepsOf(result)}
+            {curves.some(({ isSummary }) => isSummary) &&
+              ". The graph has the lowest and the highest of every stretch. Zoom in for all of them."}
+          </Field>
           {method && (
             <>
               <Field name="Simulator">{method.simulator}</Field>

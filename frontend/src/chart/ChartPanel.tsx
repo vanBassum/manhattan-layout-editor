@@ -1,9 +1,9 @@
-import { useMemo, type ReactNode } from "react"
+import { useEffect, useEffectEvent, useMemo, type ReactNode } from "react"
 
 import { Chart } from "@/chart/Chart"
 import { ChartToolbar } from "@/chart/ChartToolbar"
 import { csvOf, download, pngOf, svgOf } from "@/chart/export"
-import { nearestIndex, valueAt, zoomed } from "@/chart/range"
+import { nearestIndex, valueAt, zoomed, type Range } from "@/chart/range"
 import { sightOf, type Sight } from "@/chart/sight"
 import type {
   ChartCurve,
@@ -45,6 +45,12 @@ interface Props {
   pointedAt?: string | null
   picked?: { point: ChartPoint; about: ReactNode } | null
   onPick?: (point: ChartPoint, curve: ChartCurve) => void
+  /** Told what part of x is in sight, once that stays the same for a moment. */
+  onSight?: (range: Range) => void
+  /** What it is getting more of, over the curves. */
+  busy?: string | null
+  /** What goes in a file with values, when that is more than what is drawn. */
+  everything?: () => Promise<ChartData | null>
   /** Buttons before the others in the toolbar. */
   lead?: ReactNode
   /** More buttons for the toolbar. */
@@ -68,6 +74,9 @@ interface StoredView extends ChartView {
 
 const nothing: ChartView = {}
 
+/** Who turns a wheel is not done yet, in ms. */
+const settleTime = 250
+
 /**
  * A chart with everything that can be done with it: the same for every analysis, so that nobody has to learn it twice.
  * An analysis only says which curves there are.
@@ -86,6 +95,9 @@ export function ChartPanel({
   pointedAt,
   picked,
   onPick,
+  onSight,
+  busy,
+  everything,
   lead,
   tools,
   undo,
@@ -115,6 +127,18 @@ export function ChartPanel({
     () => data && sightOf(data, view, style),
     [data, view, style]
   )
+
+  const tellSight = useEffectEvent((from: number, to: number) =>
+    onSight?.([from, to])
+  )
+  const [from, to] = sight?.x.range ?? []
+  useEffect(() => {
+    if (data === null || from === undefined || to === undefined) {
+      return
+    }
+    const timer = setTimeout(() => tellSight(from, to), settleTime)
+    return () => clearTimeout(timer)
+  }, [data, from, to])
 
   const fit = () => changeView(({ cursors }) => ({ cursors }))
   useShortcuts({ undo, redo, escape: () => {}, fit })
@@ -169,11 +193,15 @@ export function ChartPanel({
                     `${title}.svg`,
                     new Blob([svg()], { type: "image/svg+xml" })
                   ),
-                csv: (decimal) =>
-                  download(
-                    `${title}.csv`,
-                    new Blob([csvOf(data, decimal)], { type: "text/csv" })
-                  ),
+                csv: async (decimal) => {
+                  const all = everything ? await everything() : data
+                  if (all) {
+                    download(
+                      `${title}.csv`,
+                      new Blob([csvOf(all, decimal)], { type: "text/csv" })
+                    )
+                  }
+                },
               }
             : null
         }
@@ -210,6 +238,14 @@ export function ChartPanel({
           ) : (
             <p className="absolute inset-0 grid place-items-center text-[13px] text-muted-foreground">
               {placeholder}
+            </p>
+          )}
+          {busy && (
+            <p
+              role="status"
+              className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 rounded-full bg-popover px-2.5 py-1 text-xs text-muted-foreground shadow-sm ring-1 ring-foreground/10"
+            >
+              {busy}
             </p>
           )}
         </div>

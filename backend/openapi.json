@@ -8475,6 +8475,10 @@
           },
           "inputs": {
             "type": "string"
+          },
+          "isComplete": {
+            "type": "boolean",
+            "default": false
           }
         },
         "additionalProperties": false
