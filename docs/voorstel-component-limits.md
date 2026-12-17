@@ -246,7 +246,7 @@ Een sectie **Limits** onder Models, dicht bij de start:
 | Badge | Wanneer |
 |---|---|
 | `2 exceeded`, amber | Er is iets overschreden |
-| `5 of 22 parts checked`, grijs | Niets overschreden, maar niet alles gecontroleerd |
+| `5 of 25 parts checked`, grijs | Niets overschreden, maar niet alles gecontroleerd |
 | `All checked`, grijs | Alles is gecontroleerd en binnen de grenzen |
 
 Er komt **nooit een groen vinkje**. SOA en opwarming controleren we niet, dus "veilig" kunnen we niet zeggen.
