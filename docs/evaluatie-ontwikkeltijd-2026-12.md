@@ -266,7 +266,7 @@ Er gaat nog steeds niets live zonder dat alle tests slagen. Het aantal tests bli
 - **Niet gedaan:** het image tegelijk met de checks bouwen. Publiceren verandert dan mee, en dat is alleen op `main` echt te testen.
 - **Niet gedaan:** het vaste browserscript.
 
-**Stap 3, het scherm splitsen: nog niet begonnen.**
+**Stap 3, het scherm splitsen: gedaan.** `SimulationPage.tsx` ging van 673 naar circa 350 regels en kent geen analyse meer. AC en Transient delen `useAnalysisState`. Het kostte minder dan 10 minuten; geschat was een uur. De naam van een as (P4) komt bij FFT.
 
 ## Hoe dit is onderzocht
 

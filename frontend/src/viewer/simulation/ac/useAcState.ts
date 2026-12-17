@@ -1,10 +1,6 @@
-import { useQuery } from "@tanstack/react-query"
-import { useState } from "react"
-
 import { useApi } from "@/api/ApiContext"
 import { unwrap } from "@/api/client"
-import type { Standing } from "@/chart/ChartPanel"
-import { isBlocked } from "@/drafts/useDraft"
+import { useStored } from "@/settings/useStored"
 import {
   hasAll,
   keyOf,
@@ -18,135 +14,65 @@ import {
   referenceOf,
   type CutoffChoice,
 } from "@/viewer/simulation/ac/cutoff"
-import { useStored } from "@/settings/useStored"
-import { useCompletion } from "@/viewer/simulation/useCompletion"
-import { useRun } from "@/viewer/simulation/useRun"
+import { useAnalysisState } from "@/viewer/simulation/useAnalysisState"
 import type { Project } from "@/viewer/useProject"
 
-const noChannels: AcChannel[] = []
-
 /** How the frequency response of a project is set, what was measured, and whether that still counts. */
-export function useAcState(
-  { id, version, changes, draft }: Project,
-  isInUse: boolean
-) {
+export function useAcState(project: Project, isInUse: boolean) {
+  const { id } = project
   const api = useApi()
   const [cutoff, changeCutoff] = useStored(`ac.cutoff.${id}`, noCutoff)
   const reference = referenceOf(cutoff)
-  const { data, isPlaceholderData, error } = useQuery({
-    queryKey: ["ac-setup", id, version, changes],
-    queryFn: ({ signal }) =>
+  const { settings, ...state } = useAnalysisState(project, isInUse, {
+    kind: "ac",
+    askSetup: (version, changes, signal) =>
       unwrap(
         api.POST("/api/projects/{id}/measurements/ac/setup", {
           params: { path: { id } },
-          body: { version: version!, changes },
+          body: { version, changes },
           signal,
         })
       ),
-    enabled: isInUse && version !== undefined,
-    staleTime: Infinity,
-    placeholderData: (previous, query) =>
-      query?.queryKey[1] === id ? previous : undefined,
+    measure: (version, changes, signal) =>
+      unwrap(
+        api.POST("/api/projects/{id}/measurements/ac", {
+          params: { path: { id } },
+          body: { version, changes, cutoff: reference },
+          signal,
+          parseAs: "stream",
+        })
+      ),
+    settingsOf: (setup) => setup.ac,
+    settingsEdit: {
+      make: (ac: AcData | null) => ({ type: "set_ac", ac }),
+      read: (edit) => (edit.type === "set_ac" ? edit.ac : null),
+    },
+    channelsEdit: {
+      make: (channels: AcChannel[] | null) => ({
+        type: "set_ac_channels",
+        channels,
+      }),
+      read: (edit) => (edit.type === "set_ac_channels" ? edit.channels : null),
+    },
+    keyOf,
+    hasAll: (result: AcResult, channels) => hasAll(result, channels),
+    extra: {
+      wanted: reference,
+      isIn: (result) => hasCutoff(result, reference),
+    },
   })
-  const run = useRun<AcResult>("ac", id, (version, changes, signal) =>
-    unwrap(
-      api.POST("/api/projects/{id}/measurements/ac", {
-        params: { path: { id } },
-        body: { version, changes, cutoff: reference },
-        signal,
-        parseAs: "stream",
-      })
-    )
-  )
-  const isFresh = data !== undefined && !isPlaceholderData
-  // Without an answer the last one stays, so that everything is still there to change.
-  const [last, setLast] = useState(data)
-  if (data && data !== last) {
-    setLast(data)
-  }
-  const setup = data ?? last
-
-  // What somebody just chose shows at once, also when it cannot be done.
-  const pending = draft?.pendingOf({ type: "set_ac", ac: null })
-  const edit = pending?.change.edit
-  const ac = (edit?.type === "set_ac" ? edit.ac : null) ?? setup?.ac
-  const pendingChannels = draft?.pendingOf({
-    type: "set_ac_channels",
-    channels: null,
-  })
-  const channelsEdit = pendingChannels?.change.edit
-  const channels =
-    (channelsEdit?.type === "set_ac_channels" ? channelsEdit.channels : null) ??
-    setup?.channels ??
-    noChannels
-
-  const isStuck = pending !== undefined && isBlocked(pending)
-  const problems = !isFresh
-    ? []
-    : data.missing.length > 0
-      ? data.missing.map(({ message }) => message)
-      : data.problem
-        ? [data.problem]
-        : []
-
-  function standingOf(result: AcResult): Standing {
-    if (isStuck || (isFresh && data.inputs !== result.inputs)) {
-      return "old"
-    }
-    return isFresh ? "current" : "unknown"
-  }
-  const standing = run.result ? standingOf(run.result) : "current"
-  const start =
-    version !== undefined && !isStuck && problems.length === 0
-      ? () => run.start(version, changes)
-      : null
-
-  const isCutoffKnown = run.result !== null && hasCutoff(run.result, reference)
-
-  // Something else to look at in the same circuit: somebody asked for this measurement already, so it goes on by itself.
-  const wanted = JSON.stringify([channels.map(keyOf), reference])
-  const isIncomplete = run.result !== null && !hasAll(run.result, channels)
-  useCompletion(
-    isIncomplete || (run.result !== null && !isCutoffKnown),
-    isInUse && isFresh && standing === "current" && run.progress === null,
-    wanted,
-    start
-  )
+  const { result } = state.run
 
   return {
-    setup,
-    isFresh,
-    error,
-    ac,
-    /** Changes how it is measured. Null when that is not possible. */
-    change:
-      draft && ac && version !== undefined
-        ? (update: Partial<AcData>) =>
-            draft.set(version, { type: "set_ac", ac: { ...ac, ...update } })
-        : null,
-    pending,
-    /** Whether somebody has to choose before it counts. */
-    isStuck,
-    /** Why it cannot be measured. */
-    problems,
-    channels,
-    pendingChannels,
-    changeChannels:
-      draft && version !== undefined
-        ? (next: AcChannel[]) =>
-            draft.set(version, { type: "set_ac_channels", channels: next })
-        : null,
+    ...state,
+    ac: settings,
     /** What the −3 dB points are measured from. */
     cutoff,
     changeCutoff: (update: Partial<CutoffChoice>) =>
       changeCutoff((current) => ({ ...current, ...update })),
     /** Whether the result has the −3 dB points that are asked for now. */
-    hasCutoffs: reference !== null && isCutoffKnown,
-    run,
-    start,
-    standing,
-    /** Whether a channel looks at something that the result does not have. */
-    isIncomplete,
+    hasCutoffs:
+      reference !== null && result !== null && hasCutoff(result, reference),
   }
 }
 

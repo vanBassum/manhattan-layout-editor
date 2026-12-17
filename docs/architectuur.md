@@ -235,7 +235,9 @@ flowchart LR
 - **De pijlen op de draden volgen uit de stromen van de pinnen.** [`WireCurrents`](../backend/src/Manhattan.Domain/Simulation/WireCurrents.cs) telt per draadstuk op wat er doorheen moet. Waar dat niet vastligt, zoals in een lus van draden, komt geen pijl. Hij rekent met complexe getallen; een gelijkstroom is er een zonder imaginair deel.
 - **Elke meetwaarde heeft een vaste naam**, zoals `Ic(Q2)`, `I(R12)` of `VOUT` ([`MeasuredThing`](../backend/src/Manhattan.Application/Simulation/MeasuredThing.cs)). De details in de viewer gebruiken die vorm, dus ze weten niets van soorten onderdelen.
 - **Elk antwoord wordt op één plek beoordeeld**: [`Measurement`](../backend/src/Manhattan.Application/Simulation/Measurement.cs). Alle instrumenten gebruiken die.
-- **Een nieuwe analyse** is een klasse naast [`OperatingPoint`](../backend/src/Manhattan.Application/Simulation/OperatingPoint.cs), met een endpoint en een MCP-tool, en een regel in [`analysis.ts`](../frontend/src/viewer/simulation/analysis.ts).
+- **Een nieuwe analyse** is een klasse naast [`OperatingPoint`](../backend/src/Manhattan.Application/Simulation/OperatingPoint.cs), met een endpoint en een MCP-tool. In de viewer is het een naam in [`analysis.ts`](../frontend/src/viewer/simulation/analysis.ts) en een hook die een [`AnalysisView`](../frontend/src/viewer/simulation/analysisView.ts) geeft.
+- **[`SimulationPage`](../frontend/src/viewer/simulation/SimulationPage.tsx) kent geen enkele analyse.** Elke analyse levert zelf haar instellingen, grafiek, status, uitleg, kleine grafieken en het punt dat in het schema staat (`useSweepView`, `useAcView`, `useTransientView`). De pagina meet alleen het werkpunt, en heeft de kaartjes en de meetopstelling.
+- **Een analyse met een eigen as gebruikt [`useAnalysisState`](../frontend/src/viewer/simulation/useAnalysisState.ts)**: de instellingen, wat nog niet bewaard is, of een resultaat nog telt, en het vanzelf aanvullen als er een kanaal bij komt. Alleen dat is gedeeld. Kanalen, curves en panelen verschillen te veel.
 
 ### Analyse, sweep en weergave
 
