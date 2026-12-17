@@ -29,7 +29,7 @@ internal sealed partial class NgspiceEngine(IConfiguration configuration, ILogge
         var solutions = output is null ? new Solution?[circuits.Count] : netlist.ReadSolutions(output);
         if (circuits.Count == 1)
         {
-            return [solutions[0] is { } solution ? new(solution) : NotSolved(output)];
+            return [solutions[0] is { } solution ? new(solution) : new(null, WhyNotSolved(output, "operating point"))];
         }
 
         var answers = new List<Answer>();
@@ -41,15 +41,38 @@ internal sealed partial class NgspiceEngine(IConfiguration configuration, ILogge
         return answers;
     }
 
-    private Answer NotSolved(string? output)
+    public async Task<IReadOnlyList<AcAnswer>> SolveAcAsync(
+        IReadOnlyList<Circuit> circuits, Excitation excitation, FrequencyRange frequencies, Tolerances tolerances, CancellationToken cancellationToken)
+    {
+        var netlist = new AcNetlist(circuits, excitation, frequencies, tolerances);
+        var output = await RunInPlaceAsync(netlist.Text, cancellationToken);
+        var solutions = output is null ? new AcSolution?[circuits.Count] : netlist.ReadSolutions(output);
+        if (circuits.Count == 1)
+        {
+            return [solutions[0] is { } solution ? new(solution) : new(null, WhyNotSolved(output, "answer to small signals"))];
+        }
+
+        var answers = new List<AcAnswer>();
+        foreach (var (circuit, solution) in circuits.Zip(solutions))
+        {
+            answers.Add(solution is null
+                ? (await SolveAcAsync([circuit], excitation, frequencies, tolerances, cancellationToken))[0]
+                : new(solution));
+        }
+
+        return answers;
+    }
+
+    /// <param name="output">Null when it took too long.</param>
+    private string WhyNotSolved(string? output, string what)
     {
         if (output is null)
         {
-            return new(null, $"The simulator found no operating point within {TimeLimit.TotalSeconds} seconds.");
+            return $"The simulator found no {what} within {TimeLimit.TotalSeconds} seconds.";
         }
 
         LogNotSolved(output);
-        return new(null, "The simulator found no operating point for this circuit.");
+        return $"The simulator found no {what} for this circuit.";
     }
 
     private async Task<string?> RunInPlaceAsync(string netlist, CancellationToken cancellationToken)

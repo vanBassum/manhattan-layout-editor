@@ -358,7 +358,7 @@ internal static class ReadingsDrawing
 internal static class Measured
 {
     private static readonly (double Scale, string Prefix)[] Prefixes =
-        [(1e6, "M"), (1e3, "k"), (1, ""), (1e-3, "m"), (1e-6, "µ"), (1e-9, "n"), (1e-12, "p")];
+        [(1e9, "G"), (1e6, "M"), (1e3, "k"), (1, ""), (1e-3, "m"), (1e-6, "µ"), (1e-9, "n"), (1e-12, "p")];
 
     /// <summary>With the prefix that fits, such as "438.3 µA".</summary>
     public static string Text(double value, string unit, int digits = 4)

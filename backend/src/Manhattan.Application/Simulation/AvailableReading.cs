@@ -25,6 +25,12 @@ public sealed record AvailableReading(ReadingGroup Group, string Name, string La
         ];
     }
 
+    /// <summary>Everything is found by the name of its reading. A net and a part with the same name can both have a current.</summary>
+    internal static string? NameProblemIn(IReadOnlyList<AvailableReading> readings) =>
+        readings.CountBy(reading => reading.Name).FirstOrDefault(name => name.Value > 1).Key is { } twice
+            ? $"There are two readings called \"{twice}\". Give the part or the net another name."
+            : null;
+
     /// <summary>What to look at as long as nobody chose: what amplifies, or else where no source is.</summary>
     internal static IReadOnlyList<Channel> Suggest(Design design, IReadOnlyList<AvailableReading> readings)
     {

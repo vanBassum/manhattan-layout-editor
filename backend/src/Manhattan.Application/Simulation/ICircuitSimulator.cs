@@ -12,6 +12,13 @@ public interface ICircuitSimulator
     /// </param>
     /// <returns>An answer for each, in their order.</returns>
     Task<IReadOnlyList<Answer>> SolveAsync(IReadOnlyList<Circuit> circuits, Tolerances tolerances, CancellationToken cancellationToken);
+
+    /// <summary>How each circuit answers a small signal around the state in which it comes to rest.</summary>
+    /// <param name="circuits"><inheritdoc cref="SolveAsync"/></param>
+    /// <param name="excitation">A source that they all have.</param>
+    /// <returns>An answer for each, in their order. It can have values that are no number.</returns>
+    Task<IReadOnlyList<AcAnswer>> SolveAcAsync(
+        IReadOnlyList<Circuit> circuits, Excitation excitation, FrequencyRange frequencies, Tolerances tolerances, CancellationToken cancellationToken);
 }
 
 /// <param name="Solution">Null when there is none, or it was not found.</param>

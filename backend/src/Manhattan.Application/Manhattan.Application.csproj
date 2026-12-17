@@ -11,4 +11,9 @@
     <ProjectReference Include="..\Manhattan.Domain\Manhattan.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The tests compare small signals with their formulas in all digits, which a result does not have. -->
+    <InternalsVisibleTo Include="Manhattan.Api.Tests" />
+  </ItemGroup>
+
 </Project>

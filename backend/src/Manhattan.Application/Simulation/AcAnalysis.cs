@@ -1,0 +1,107 @@
+using System.Runtime.CompilerServices;
+using Manhattan.Application.Drafts;
+using Manhattan.Application.Edits;
+using Manhattan.Application.Limits;
+using Manhattan.Application.Projects;
+using Manhattan.Domain;
+using Manhattan.Domain.Simulation;
+
+namespace Manhattan.Application.Simulation;
+
+/// <summary>Measures how a circuit answers small signals around its operating point, over a range of frequencies.</summary>
+public sealed class AcAnalysis(IProjectRepository projects, ICircuitSimulator simulator, TimeProvider clock)
+{
+    /// <summary>How many are solved in one go. More is not faster, and says less often how far it is.</summary>
+    private const int GroupSize = 4000;
+
+    private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(60);
+
+    /// <param name="version">Left out: the current one.</param>
+    /// <param name="changes">What is not saved yet, how it is measured too.</param>
+    public async Task<AcSetupView> GetSetupAsync(
+        Guid id, int? version, IReadOnlyList<DraftChange> changes, CancellationToken cancellationToken)
+    {
+        var draft = await Draft.LoadAsync(projects, id, version, changes, cancellationToken);
+        var design = draft.Design;
+        var setup = AcSuggestion.SetupOf(design);
+        var (problem, start, frequencies) = ((string?)null, design, (int?)null);
+        try
+        {
+            frequencies = setup.Frequencies.Count;
+            setup.Check(design);
+            start = setup.Over(design).First();
+        }
+        catch (DomainException refusal)
+        {
+            problem = refusal.Message;
+        }
+
+        var circuit = new Circuit(start);
+        var readings = AcReadings.AvailableIn(circuit);
+        return new(
+            BenchView.Of(draft.Version.Number, design),
+            LimitsView.Of(draft.Version.Number, design),
+            AcData.Of(setup),
+            problem ?? AvailableReading.NameProblemIn(readings),
+            circuit.Gaps,
+            PreparedAc.InputsOf(circuit, setup),
+            frequencies,
+            problem is null && setup.ActiveTraces is { } traces ? SweepAxisValues.Of(traces) : null,
+            SweepOption.OfSmallSignals(design),
+            [.. Excitation.ChoicesIn(design).Select(choice => new ExcitationOption(choice.Kind, choice.Subject))],
+            readings,
+            [.. AcSuggestion.ChannelsOf(design, setup, readings).Select(AcChannelData.Of)]);
+    }
+
+    /// <inheritdoc cref="GetSetupAsync"/>
+    /// <returns>The measurement, ready to be done. Refused when that is not possible.</returns>
+    public async Task<PreparedAc> PrepareAsync(
+        Guid id, int? version, IReadOnlyList<DraftChange> changes, CancellationToken cancellationToken)
+    {
+        var draft = await Draft.LoadAsync(projects, id, version, changes, cancellationToken);
+        return PreparedAc.Of(draft.Version.Number, draft.Design);
+    }
+
+    /// <param name="version">Left out: the current one.</param>
+    /// <param name="temporary">What is different for this measurement only. It makes no version.</param>
+    /// <param name="cutoff">Null to look for no −3 dB points.</param>
+    /// <returns>Only the quantities that a channel looks at.</returns>
+    public async Task<AcResult> MeasureAsync(
+        Guid id, int? version, IReadOnlyList<CircuitEdit> temporary, CutoffReference? cutoff, CancellationToken cancellationToken)
+    {
+        var (_, loaded) = await projects.LoadAsync(id, version, cancellationToken);
+        var prepared = PreparedAc.Of(loaded.Number, temporary.Count > 0 ? DesignEdit.ApplyAll(loaded.Design, temporary) : loaded.Design);
+        var result = (await MeasureAsync(prepared, cutoff, cancellationToken).LastAsync(cancellationToken)).Result!;
+        return AcTable.OnlyAsked(result, prepared.Channels);
+    }
+
+    /// <param name="cutoff">Null to look for no −3 dB points.</param>
+    /// <returns>How far it is after every group of traces, and the result with the last one.</returns>
+    public async IAsyncEnumerable<AcProgress> MeasureAsync(
+        PreparedAc prepared, CutoffReference? cutoff, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var budget = new TimeBudget(clock, TimeLimit);
+        var (excitation, frequencies) = (prepared.Excitation, prepared.Setup.Frequencies);
+        var total = (prepared.Setup.ActiveTraces?.Count ?? 1) * frequencies.Count;
+        var table = new AcTable(prepared, cutoff);
+        foreach (var group in prepared.Setup.Over(prepared.Design).Chunk(Math.Max(1, GroupSize / frequencies.Count)))
+        {
+            yield return new(table.Count * frequencies.Count, total, null);
+            Circuit[] circuits = [.. group.Select(design => new Circuit(design))];
+            var answers = await budget.DoWithinAsync(
+                left => simulator.SolveAcAsync(circuits, excitation, frequencies, Tolerances.AtRest, left), cancellationToken);
+            if (answers is null)
+            {
+                table.SkipRest($"Not measured: all of it took longer than {TimeLimit.TotalSeconds} seconds.");
+                break;
+            }
+
+            foreach (var (circuit, answer) in circuits.Zip(answers))
+            {
+                table.Add(circuit, AcMeasurement.Of(circuit, excitation, frequencies, answer));
+            }
+        }
+
+        yield return new(total, total, table.ToResult());
+    }
+}

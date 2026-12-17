@@ -1,6 +1,3 @@
-using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using Manhattan.Application.Limits;
 using Manhattan.Domain;
 using Manhattan.Domain.Designs;
@@ -52,24 +49,8 @@ public sealed record PreparedSweep
     /// A code for everything that the result depends on: the circuit at the first point, and how the parameters change from
     /// there. What the design has for such a parameter itself is not in it.
     /// </summary>
-    internal static string InputsOf(Circuit first, Sweep sweep, LimitChecker limits)
-    {
-        var models = first.Elements
-            .Select(element => element switch { Diode diode => diode.Model, Transistor transistor => transistor.Model, _ => null })
-            .OfType<SpiceModel>().Select(model =>
-                $"{model.Kind} {string.Join(' ', model.Parameters.Select(parameter => string.Create(CultureInfo.InvariantCulture, $"{parameter.Key}={parameter.Value:R}")))}");
-        string[] inputs =
-        [
-            sweep.X.ToString(),
-            $"{sweep.Traces}",
-            string.Create(CultureInfo.InvariantCulture, $"{first.Temperature:R}"),
-            .. first.Sources.Select(source => source.ToString()),
-            .. first.Elements.Select(element => element.ToString()),
-            .. models,
-            .. limits.Inputs,
-        ];
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', inputs))))[..16];
-    }
+    internal static string InputsOf(Circuit first, Sweep sweep, LimitChecker limits) =>
+        CircuitInputs.CodeOf(first, [sweep.X.ToString(), $"{sweep.Traces}", .. limits.Inputs]);
 }
 
 /// <summary>One point of a result of a sweep, to look at by itself.</summary>

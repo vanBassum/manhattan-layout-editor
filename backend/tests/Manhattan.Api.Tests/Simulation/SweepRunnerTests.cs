@@ -138,9 +138,9 @@ public sealed class SweepRunnerTests(PostgresFixture postgres, NgspiceFixture ng
         await Assert.ThrowsAsync<DomainException>(() => sweep.MeasureAsync(Guid.Empty, null, [], null, Token));
     }
 
-    private sealed class Unreachable : ICircuitSimulator
+    private sealed class Unreachable : FakeSimulator
     {
-        public Task<IReadOnlyList<Answer>> SolveAsync(IReadOnlyList<Circuit> circuits, Tolerances tolerances, CancellationToken cancellationToken) =>
+        public override Task<IReadOnlyList<Answer>> SolveAsync(IReadOnlyList<Circuit> circuits, Tolerances tolerances, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("This should have been refused before.");
     }
 
@@ -196,9 +196,9 @@ public sealed class SweepRunnerTests(PostgresFixture postgres, NgspiceFixture ng
         Assert.All(result.Failed, point => Assert.Contains("longer than 60 seconds", point.Reason, StringComparison.Ordinal));
     }
 
-    private sealed class Hanging : ICircuitSimulator
+    private sealed class Hanging : FakeSimulator
     {
-        public async Task<IReadOnlyList<Answer>> SolveAsync(IReadOnlyList<Circuit> circuits, Tolerances tolerances, CancellationToken cancellationToken)
+        public override async Task<IReadOnlyList<Answer>> SolveAsync(IReadOnlyList<Circuit> circuits, Tolerances tolerances, CancellationToken cancellationToken)
         {
             await Task.Delay(Timeout.Infinite, cancellationToken);
             return [];
@@ -347,13 +347,13 @@ public sealed class SweepRunnerTests(PostgresFixture postgres, NgspiceFixture ng
     }
 
     /// <summary>A simulator of which some answers are changed, by their place in the whole sweep.</summary>
-    private sealed class Tampered(ICircuitSimulator simulator, Func<int, Answer, Answer> change) : ICircuitSimulator
+    private sealed class Tampered(ICircuitSimulator simulator, Func<int, Answer, Answer> change) : FakeSimulator
     {
         private int _count;
 
         public Action After { get; init; } = () => { };
 
-        public async Task<IReadOnlyList<Answer>> SolveAsync(IReadOnlyList<Circuit> circuits, Tolerances tolerances, CancellationToken cancellationToken)
+        public override async Task<IReadOnlyList<Answer>> SolveAsync(IReadOnlyList<Circuit> circuits, Tolerances tolerances, CancellationToken cancellationToken)
         {
             var answers = await simulator.SolveAsync(circuits, tolerances, cancellationToken);
             After();

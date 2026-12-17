@@ -35,6 +35,14 @@ public sealed record SweepOption(
         IEnumerable<Part> WithBehavior(Behavior behavior) => design.Parts.Values.Where(part => part.Definition.Behavior == behavior);
     }
 
+    /// <summary>Those that change the answer to small signals: a capacitor does nothing at rest.</summary>
+    internal static IReadOnlyList<SweepOption> OfSmallSignals(Design design) =>
+    [
+        .. Of(design),
+        .. design.Parts.Values.Where(part => part.Definition.Behavior == Behavior.Capacitor)
+            .Select(part => Around(new(SweepKind.Capacitance, part.Reference), part, "F")).OfType<SweepOption>(),
+    ];
+
     /// <summary>The sweep of a design. As long as nobody set one: the first trimmer, or else the temperature.</summary>
     internal static Sweep SweepOf(Design design)
     {
@@ -57,7 +65,7 @@ public sealed record SweepOption(
     /// <summary>From half to twice what it is now. Null when that is not known.</summary>
     private static SweepOption? Around(SweepParameter parameter, Part part, string unit)
     {
-        if (Quantity.Parse(part.Value, unit) is not (> 1e-12 and < 1e15 and var number))
+        if (Quantity.Parse(part.Value, unit) is not (> 1e-15 and < 1e15 and var number))
         {
             return null;
         }

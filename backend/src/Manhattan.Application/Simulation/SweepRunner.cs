@@ -26,7 +26,7 @@ public sealed class SweepRunner(IProjectRepository projects, IPointAnalysis anal
         var design = draft.Design;
         var sweep = SweepOption.SweepOf(design);
         var readings = analysis.ReadingsOf(new(design));
-        var (problem, start) = (NameProblemIn(readings), design);
+        var (problem, start) = (AvailableReading.NameProblemIn(readings), design);
         try
         {
             sweep.Check(design);
@@ -64,14 +64,8 @@ public sealed class SweepRunner(IProjectRepository projects, IPointAnalysis anal
     private PreparedSweep Prepare(int version, Design design)
     {
         var prepared = PreparedSweep.Of(version, design);
-        return NameProblemIn(analysis.ReadingsOf(prepared.First)) is { } problem ? throw new DomainException(problem) : prepared;
+        return AvailableReading.NameProblemIn(analysis.ReadingsOf(prepared.First)) is { } problem ? throw new DomainException(problem) : prepared;
     }
-
-    /// <summary>Every reading is a column by its name. A net and a part with the same name can both have a current.</summary>
-    private static string? NameProblemIn(IReadOnlyList<AvailableReading> readings) =>
-        readings.CountBy(reading => reading.Name).FirstOrDefault(name => name.Value > 1).Key is { } twice
-            ? $"There are two readings called \"{twice}\". Give the part or the net another name."
-            : null;
 
     /// <param name="version">Left out: the current one.</param>
     /// <param name="temporary">What is different for this measurement only. It makes no version.</param>
@@ -97,14 +91,14 @@ public sealed class SweepRunner(IProjectRepository projects, IPointAnalysis anal
     public async IAsyncEnumerable<SweepProgress> MeasureAsync(
         PreparedSweep prepared, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var start = clock.GetTimestamp();
+        var budget = new TimeBudget(clock, TimeLimit);
         var total = prepared.Sweep.Count;
         var table = new SweepTable(prepared, analysis.ReadingsOf(prepared.First), total);
         foreach (var group in prepared.Sweep.Over(prepared.Design).Chunk(GroupSize))
         {
             yield return new(table.Count, total, null);
             Circuit[] circuits = [.. group.Select(design => new Circuit(design))];
-            if (await MeasureWithinAsync(TimeLimit - clock.GetElapsedTime(start), circuits, cancellationToken) is not { } points)
+            if (await budget.DoWithinAsync(left => analysis.MeasureAsync(circuits, left), cancellationToken) is not { } points)
             {
                 table.Skip(total - table.Count, $"Not measured: the sweep took longer than {TimeLimit.TotalSeconds} seconds.");
                 break;
@@ -117,26 +111,5 @@ public sealed class SweepRunner(IProjectRepository projects, IPointAnalysis anal
         }
 
         yield return new(total, total, table.ToResult());
-    }
-
-    /// <returns>Null when there is not enough time for all of them.</returns>
-    private async Task<IReadOnlyList<PointResult>?> MeasureWithinAsync(
-        TimeSpan time, IReadOnlyList<Circuit> circuits, CancellationToken cancellationToken)
-    {
-        if (time <= TimeSpan.Zero)
-        {
-            return null;
-        }
-
-        using var limit = new CancellationTokenSource(time, clock);
-        using var either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
-        try
-        {
-            return await analysis.MeasureAsync(circuits, either.Token);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return null;
-        }
     }
 }

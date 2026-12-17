@@ -20,6 +20,7 @@ public static class ApplicationServices
             .AddScoped<OperatingPoint>()
             .AddScoped<IPointAnalysis>(services => services.GetRequiredService<OperatingPoint>())
             .AddScoped<SweepRunner>()
+            .AddScoped<AcAnalysis>()
             .AddScoped<Admission>()
             .AddScoped<Sessions>()
             .AddScoped<AiConnections>();
