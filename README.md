@@ -127,7 +127,6 @@ A version cannot read a design that a later one stored in a newer format. Go bac
 
 | When designs are stored in format | Oldest version | Image |
 |---|---|---|
-| 9: which part a spectrum is of | `7e28efc`, tag `rollback-format-9` | `sha-7e28efc82314` |
 | 8: measuring over the time, and limits for a pulse | `410a68f`, tag `rollback-format-8` | `sha-410a68fb62d8` |
 | 7: small signals, and inductors | `2f8284d`, tag `rollback-format-7` | `sha-2f8284d82793` |
 | 6: a footprint can be missing | `b16fb3c`, tag `rollback-format-6` | `sha-b16fb3ce2632` |
