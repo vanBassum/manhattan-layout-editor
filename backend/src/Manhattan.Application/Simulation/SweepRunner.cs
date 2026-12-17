@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Manhattan.Application.Drafts;
 using Manhattan.Application.Edits;
+using Manhattan.Application.Limits;
 using Manhattan.Application.Projects;
 using Manhattan.Domain;
 using Manhattan.Domain.Simulation;
@@ -38,10 +39,11 @@ public sealed class SweepRunner(IProjectRepository projects, IPointAnalysis anal
         var circuit = new Circuit(start);
         return new(
             BenchView.Of(draft.Version.Number, design),
+            LimitsView.Of(draft.Version.Number, design),
             SweepData.Of(sweep),
             problem,
             circuit.Gaps,
-            PreparedSweep.InputsOf(circuit, sweep),
+            PreparedSweep.InputsOf(circuit, sweep, new(design)),
             problem is null ? SweepAxisValues.Of(sweep.X) : null,
             problem is null && sweep.Traces is { } traces ? SweepAxisValues.Of(traces) : null,
             SweepOption.Of(design),
@@ -94,9 +96,10 @@ public sealed class SweepRunner(IProjectRepository projects, IPointAnalysis anal
             }
 
             yield return new(table.Count, total, null);
-            foreach (var point in await analysis.MeasureAsync([.. group.Select(design => new Circuit(design))], cancellationToken))
+            Circuit[] circuits = [.. group.Select(design => new Circuit(design))];
+            foreach (var (circuit, point) in circuits.Zip(await analysis.MeasureAsync(circuits, cancellationToken)))
             {
-                table.Add(point);
+                table.Add(circuit, point);
             }
         }
 

@@ -135,7 +135,7 @@ public sealed class DraftTests(PostgresFixture postgres)
 
         Assert.Equal(
             "At $.changes[0].edit: There is no type \"add_part\" here. "
-            + "The types of edits are set_value, set_source, set_trimmer, set_temperature, set_model, set_sweep, set_channels.",
+            + "The types of edits are set_value, set_source, set_trimmer, set_temperature, set_model, set_sweep, set_channels, set_limits, use_limits.",
             await ProjectClient.ProblemAsync(response));
     }
 }

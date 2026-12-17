@@ -15,12 +15,15 @@ namespace Manhattan.Application.Drawings;
 internal static class ReadingsDrawing
 {
     private const double TextSize = 0.62;
+    private const double WarningMargin = 0.35;
 
     /// <summary>The sizes to look for room at, the largest first.</summary>
     private static readonly double[] Sizes = [TextSize, 0.52, 0.44, 0.37, 0.31, 0.26, 0.2];
 
     /// <param name="readings">Null when nothing was measured.</param>
-    public static Drawing Of(Design design, OperatingPointReadings? readings, IReadOnlyList<WireStretch> stretches)
+    /// <param name="exceeded">The parts that get more than they can take.</param>
+    public static Drawing Of(
+        Design design, OperatingPointReadings? readings, IReadOnlyList<WireStretch> stretches, IReadOnlySet<string> exceeded)
     {
         if (readings is null)
         {
@@ -36,16 +39,49 @@ internal static class ReadingsDrawing
             size => AtPart(design.Parts[text.Part], NamesOf(text.Part, schematic), size)));
 
         // What is placed first has the first choice. The powers are last: they are hidden until somebody asks for them.
-        var places = new FreePlaces(schematic.Items);
+        var signs = exceeded.SelectMany(part => WarningSign(design.Parts[part])).ToList();
+        var places = new FreePlaces([.. schematic.Items, .. signs]);
         return Drawing.Of(
         [
+            .. exceeded.Select(part => WarningArea(design.Parts[part])),
             .. schematic.Items,
+            .. signs,
             .. schematic.Items.Where(item => item.Part is { } part && off.Contains(part)).Select(Faded).OfType<DrawingItem>()
                 .On(Layer.Currents),
             .. places.PutAll(AtParts(Ink.Current, Layer.Currents, off.Select(part => (part, "off")))),
             .. OnWires(design, readings, stretches, places),
             .. places.PutAll(AtParts(Ink.Power, Layer.Powers, Powers(readings))),
         ]);
+    }
+
+    /// <summary>Behind the symbol, so that nothing of that gets another colour.</summary>
+    private static PathItem WarningArea(Part part) => new([[.. part.SymbolArea.Inflate(WarningMargin).Corners]], Closed: true)
+    {
+        Fill = Ink.WarningArea,
+        Part = part.Reference,
+        Layer = Layer.Limits,
+    };
+
+    /// <summary>At the corner of the area, also for who does not see all colours.</summary>
+    private static DrawingItem[] WarningSign(Part part)
+    {
+        const double height = 0.8;
+        var area = part.SymbolArea.Inflate(WarningMargin);
+        var top = new Point(area.X + area.Width, area.Y - (height / 2));
+        return
+        [
+            new PathItem([[top, top + new Point(height * 0.6, height), top + new Point(height * -0.6, height)]], Closed: true)
+            {
+                Fill = Ink.Warning,
+                Part = part.Reference,
+                Layer = Layer.Limits,
+            },
+            new TextItem(top + new Point(0, height * 0.88), "!", height * 0.75, Ink.Background, TextAnchor.Middle)
+            {
+                Part = part.Reference,
+                Layer = Layer.Limits,
+            },
+        ];
     }
 
     /// <summary>The lines of a symbol once more, in the colour of what does nothing.</summary>

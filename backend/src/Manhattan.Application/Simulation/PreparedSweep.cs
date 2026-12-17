@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Manhattan.Application.Limits;
 using Manhattan.Domain;
 using Manhattan.Domain.Designs;
 using Manhattan.Domain.Simulation;
@@ -19,10 +20,15 @@ public sealed record PreparedSweep
     /// <summary>The circuit at the first point.</summary>
     internal Circuit First { get; }
 
+    internal LimitChecker Limits { get; }
+
     internal string Inputs { get; }
 
-    private PreparedSweep(int version, Design design, Sweep sweep, Circuit first) =>
-        (Version, Design, Sweep, First, Inputs) = (version, design, sweep, first, InputsOf(first, sweep));
+    private PreparedSweep(int version, Design design, Sweep sweep, Circuit first)
+    {
+        (Version, Design, Sweep, First, Limits) = (version, design, sweep, first, new(design));
+        Inputs = InputsOf(first, sweep, Limits);
+    }
 
     /// <summary>Refused when it cannot be measured.</summary>
     internal static PreparedSweep Of(int version, Design design)
@@ -46,7 +52,7 @@ public sealed record PreparedSweep
     /// A code for everything that the result depends on: the circuit at the first point, and how the parameters change from
     /// there. What the design has for such a parameter itself is not in it.
     /// </summary>
-    internal static string InputsOf(Circuit first, Sweep sweep)
+    internal static string InputsOf(Circuit first, Sweep sweep, LimitChecker limits)
     {
         var models = first.Elements
             .Select(element => element switch { Diode diode => diode.Model, Transistor transistor => transistor.Model, _ => null })
@@ -60,6 +66,7 @@ public sealed record PreparedSweep
             .. first.Sources.Select(source => source.ToString()),
             .. first.Elements.Select(element => element.ToString()),
             .. models,
+            .. limits.Inputs,
         ];
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', inputs))))[..16];
     }

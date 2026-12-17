@@ -2,6 +2,7 @@ using Manhattan.Application.Designs;
 using Manhattan.Application.Drafts;
 using Manhattan.Application.Drawings;
 using Manhattan.Application.Edits;
+using Manhattan.Application.Limits;
 using Manhattan.Application.Projects;
 using Manhattan.Domain;
 using Manhattan.Domain.Designs;
@@ -19,7 +20,8 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
     {
         var (_, loaded) = await projects.LoadAsync(id, version, cancellationToken);
         var design = temporary.Count > 0 ? DesignEdit.ApplyAll(loaded.Design, temporary) : loaded.Design;
-        return ViewOf(await MeasureAsync(design, cancellationToken), loaded.Number, design, temporary);
+        var measured = await MeasureAsync(design, cancellationToken);
+        return ViewOf(measured, LimitsOf(design, measured)?.Summary, loaded.Number, design, temporary);
     }
 
     /// <summary>Measures a version with the changes on it that are not saved yet, and draws what it measured in the schematic.</summary>
@@ -32,13 +34,15 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
         var design = at is null ? draft.Design : PreparedSweep.Of(draft.Version.Number, draft.Design).At(at);
         var measured = await MeasureAsync(design, cancellationToken);
         var stretches = StretchesOf(design, measured);
-        var measurement = ViewOf(measured, draft.Version.Number, design, draft.Edits);
+        var limits = LimitsOf(design, measured);
+        var measurement = ViewOf(measured, limits?.Summary, draft.Version.Number, design, draft.Edits);
         return new(
             measurement,
             BenchView.Of(draft.Version.Number, draft.Design),
             measurement.Readings is { } readings ? MeasuredThing.Of(readings) : [],
             measured.Readings is { } volts ? MeasuredStretch.Of(design, measured.Circuit, volts, stretches) : [],
-            DrawingView.Of(ReadingsDrawing.Of(design, measured.Readings, stretches)));
+            limits?.Checks ?? [],
+            DrawingView.Of(ReadingsDrawing.Of(design, measured.Readings, stretches, ExceededIn(limits?.Summary))));
     }
 
     /// <summary>The schematic with what was measured in it. Refused when nothing could be measured.</summary>
@@ -46,7 +50,7 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
     {
         var measured = await MeasureAsync(design, cancellationToken);
         return measured.Readings is { } readings
-            ? ReadingsDrawing.Of(design, readings, StretchesOf(design, measured))
+            ? ReadingsDrawing.Of(design, readings, StretchesOf(design, measured), ExceededIn(LimitsOf(design, measured)?.Summary))
             : throw new DomainException(
                 $"Nothing was measured. {measured.Problem ?? string.Join(' ', measured.Circuit.Gaps.Select(gap => gap.Message))}");
     }
@@ -64,9 +68,11 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
             ? MeasuredThing.Of(readings).SelectMany(thing => thing.Readings).ToDictionary(reading => reading.Name, reading => reading.Value)
             : null,
         measured.Method,
-        measured.Problem);
+        measured.Problem,
+        measured.Solution);
 
-    private static OperatingPointView ViewOf(Measurement measured, int version, Design design, IReadOnlyList<CircuitEdit> temporary) =>
+    private static OperatingPointView ViewOf(
+        Measurement measured, LimitSummary? limits, int version, Design design, IReadOnlyList<CircuitEdit> temporary) =>
         new(
             measured.Readings is not null
                 ? MeasurementStatus.Valid
@@ -78,7 +84,23 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
             design.Bench.Temperature,
             [.. design.Bench.Trimmers.Select(trimmer => new TrimmerSetting(trimmer.Key, trimmer.Value))],
             measured.Readings,
-            measured.Method);
+            measured.Method,
+            limits);
+
+    /// <returns>Null without a solution: then there is nothing to hold against a limit.</returns>
+    private static (IReadOnlyList<LimitCheck> Checks, LimitSummary Summary)? LimitsOf(Design design, Measurement measured)
+    {
+        if (measured.Solution is not { } solution)
+        {
+            return null;
+        }
+
+        var checker = new LimitChecker(design);
+        var checks = checker.Check(measured.Circuit, solution);
+        return (checks, checker.Summarize(checks));
+    }
+
+    private static HashSet<string> ExceededIn(LimitSummary? limits) => [.. (limits?.Exceeded ?? []).Select(check => check.Part)];
 
     private async Task<Measurement> MeasureAsync(Design design, CancellationToken cancellationToken)
     {

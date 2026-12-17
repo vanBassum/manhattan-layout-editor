@@ -131,6 +131,8 @@ internal sealed class PngRenderer : IDrawingRenderer, IDisposable
         Ink.Voltage => new(0xff15803d),
         Ink.Current => new(0xffcf5c00),
         Ink.Power => new(0xffa21caf),
+        Ink.Warning => new(0xffb7791f),
+        Ink.WarningArea => new(0xffffedb8),
         _ => throw new ArgumentOutOfRangeException(nameof(ink)),
     };
 

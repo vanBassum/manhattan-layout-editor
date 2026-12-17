@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Manhattan.Application.Limits;
 using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Simulation;
@@ -12,6 +13,7 @@ namespace Manhattan.Application.Simulation;
 /// <param name="Channels">As the design has them, or a suggestion.</param>
 public sealed record SweepSetup(
     BenchView Bench,
+    LimitsView Limits,
     SweepData Sweep,
     string? Problem,
     IReadOnlyList<CircuitGap> Missing,
@@ -41,7 +43,9 @@ public sealed record SweepResult(
     [property: Description("First all points of the first trace along x, then all of the next.")] IReadOnlyList<SweepColumn> Columns,
     [property: Description("The points without an answer that can be trusted. They are null in every column.")] IReadOnlyList<FailedPoint> Failed,
     [property: Description("With the balance of the point where the currents add up the least well. Null when no point was measured.")]
-    MeasurementMethod? Method);
+    MeasurementMethod? Method,
+    [property: Description("What the parts can take, as their datasheets say, at every point. It has nothing to do with whether a point is valid.")]
+    SweepLimits Limits);
 
 public sealed record SweepColumn(string Name, string Unit, IReadOnlyList<double?> Values);
 

@@ -15,7 +15,7 @@ public sealed class StoredDesignTests
     [Fact]
     public async Task A_stored_design_is_read_and_written_without_a_difference()
     {
-        var stored = await ReadFileAsync(4);
+        var stored = await ReadFileAsync(5);
 
         var written = StoredDesign.Write(StoredDesign.Read(stored));
 
@@ -29,7 +29,8 @@ public sealed class StoredDesignTests
 
         var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(first.ToJsonString())))!.AsObject();
 
-        first["format"] = 4;
+        first["format"] = 5;
+        WithoutLimits(first);
         first["library"]![0]!["behavior"] = "unknown";
         first["bench"] = JsonNode.Parse("""{ "sources": {}, "trimmers": {}, "temperature": 25, "models": {}, "sweep": null, "channels": null }""");
         Assert.True(JsonNode.DeepEquals(first, written), written.ToJsonString());
@@ -58,7 +59,8 @@ public sealed class StoredDesignTests
 
         var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(second.ToJsonString())))!.AsObject();
 
-        second["format"] = 4;
+        second["format"] = 5;
+        WithoutLimits(second);
         second["bench"]!["sweep"] = null;
         second["bench"]!["channels"] = null;
         Assert.True(JsonNode.DeepEquals(second, written), written.ToJsonString());
@@ -69,7 +71,10 @@ public sealed class StoredDesignTests
     {
         var third = StoredDesign.Write(StoredDesign.Read(await ReadFileAsync(3)));
 
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(await ReadFileAsync(4)), JsonNode.Parse(third)), third);
+        var fourth = JsonNode.Parse(await ReadFileAsync(4))!.AsObject();
+        fourth["format"] = 5;
+        WithoutLimits(fourth);
+        Assert.True(JsonNode.DeepEquals(fourth, JsonNode.Parse(third)), third);
     }
 
     [Fact]
@@ -81,6 +86,16 @@ public sealed class StoredDesignTests
         Assert.Equal("Can", design.Parts["X1"].ChosenLimits);
         var power = design.LimitSets["BC546B"].Limits[1];
         Assert.Equal((0.625, new PowerCondition(25, ThermalReference.Ambient, 150)), (power.Max, power.At));
+    }
+
+    /// <summary>As a design of before there were any is written now.</summary>
+    private static void WithoutLimits(JsonObject design)
+    {
+        design["limits"] = new JsonArray();
+        foreach (var part in design["parts"]!.AsArray())
+        {
+            part!["limits"] = null;
+        }
     }
 
     private static Task<string> ReadFileAsync(int format) => File.ReadAllTextAsync(

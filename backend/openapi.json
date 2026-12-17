@@ -2048,6 +2048,12 @@
           },
           {
             "$ref": "#/components/schemas/CircuitEditSetChannels"
+          },
+          {
+            "$ref": "#/components/schemas/CircuitEditSetLimits"
+          },
+          {
+            "$ref": "#/components/schemas/CircuitEditUseLimits"
           }
         ],
         "discriminator": {
@@ -2059,7 +2065,9 @@
             "set_temperature": "#/components/schemas/CircuitEditSetTemperature",
             "set_model": "#/components/schemas/CircuitEditSetModel",
             "set_sweep": "#/components/schemas/CircuitEditSetSweep",
-            "set_channels": "#/components/schemas/CircuitEditSetChannels"
+            "set_channels": "#/components/schemas/CircuitEditSetChannels",
+            "set_limits": "#/components/schemas/CircuitEditSetLimits",
+            "use_limits": "#/components/schemas/CircuitEditUseLimits"
           }
         }
       },
@@ -2088,6 +2096,38 @@
         },
         "additionalProperties": false,
         "description": "Says what to look at in a graph: at most 8 readings. It changes nothing about the circuit."
+      },
+      "CircuitEditSetLimits": {
+        "required": [
+          "name",
+          "set",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_limits"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "What parts call it by, such as \"BD139\", \"BC546 SOT-23\" or \"Metal film 0.25 W\"."
+          },
+          "set": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "All of it: what is left out is gone. Null takes it away.",
+                "$ref": "#/components/schemas/LimitSetData"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says what a kind of part can take, from its datasheet, or takes that away. It changes nothing about the circuit: measurements only tell which parts get too much."
       },
       "CircuitEditSetModel": {
         "required": [
@@ -2250,6 +2290,36 @@
         },
         "additionalProperties": false,
         "description": "Sets the value of a part, such as \"4k7\" or \"BD140\"."
+      },
+      "CircuitEditUseLimits": {
+        "required": [
+          "references",
+          "limits",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "use_limits"
+            ],
+            "type": "string"
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of limits that set_limits made or will make. Null leaves it to the value and the package of each part."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Chooses which limits parts have. Needed for resistors and capacitors, and where get_limits has a warning."
       },
       "CircuitGap": {
         "required": [
@@ -2514,6 +2584,12 @@
           },
           {
             "$ref": "#/components/schemas/DesignEditSetChannels"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditSetLimits"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditUseLimits"
           }
         ],
         "discriminator": {
@@ -2547,7 +2623,9 @@
             "set_temperature": "#/components/schemas/DesignEditSetTemperature",
             "set_model": "#/components/schemas/DesignEditSetModel",
             "set_sweep": "#/components/schemas/DesignEditSetSweep",
-            "set_channels": "#/components/schemas/DesignEditSetChannels"
+            "set_channels": "#/components/schemas/DesignEditSetChannels",
+            "set_limits": "#/components/schemas/DesignEditSetLimits",
+            "use_limits": "#/components/schemas/DesignEditUseLimits"
           }
         }
       },
@@ -3093,6 +3171,38 @@
         "additionalProperties": false,
         "description": "Replaces all net labels of the schematic."
       },
+      "DesignEditSetLimits": {
+        "required": [
+          "name",
+          "set",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_limits"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "What parts call it by, such as \"BD139\", \"BC546 SOT-23\" or \"Metal film 0.25 W\"."
+          },
+          "set": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "All of it: what is left out is gone. Null takes it away.",
+                "$ref": "#/components/schemas/LimitSetData"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says what a kind of part can take, from its datasheet, or takes that away. It changes nothing about the circuit: measurements only tell which parts get too much."
+      },
       "DesignEditSetModel": {
         "required": [
           "value",
@@ -3345,6 +3455,36 @@
         },
         "additionalProperties": false,
         "description": "Takes the connections of the schematic over on the board. Needed after every change of connections, and after add_part. Copper goes along with its pins when a net is renamed or joined; a new net gets an island in a free spot."
+      },
+      "DesignEditUseLimits": {
+        "required": [
+          "references",
+          "limits",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "use_limits"
+            ],
+            "type": "string"
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of limits that set_limits made or will make. Null leaves it to the value and the package of each part."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Chooses which limits parts have. Needed for resistors and capacitors, and where get_limits has a warning."
       },
       "DesignStatus": {
         "required": [
@@ -3815,6 +3955,7 @@
           "bench",
           "things",
           "stretches",
+          "checks",
           "drawing"
         ],
         "type": "object",
@@ -3835,6 +3976,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MeasuredStretch"
+            }
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LimitCheck"
             }
           },
           "drawing": {
@@ -3898,6 +4045,42 @@
             "items": {
               "$ref": "#/components/schemas/DesignEdit"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ExceededRange": {
+        "required": [
+          "from",
+          "to",
+          "worst",
+          "actual",
+          "allowed"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "integer",
+            "description": "The place of the first point in the columns, from 0.",
+            "format": "int32"
+          },
+          "to": {
+            "type": "integer",
+            "description": "That of the last one.",
+            "format": "int32"
+          },
+          "worst": {
+            "type": "integer",
+            "description": "That of the worst one.",
+            "format": "int32"
+          },
+          "actual": {
+            "type": "number",
+            "format": "double"
+          },
+          "allowed": {
+            "type": "number",
+            "format": "double"
           }
         },
         "additionalProperties": false
@@ -4206,6 +4389,8 @@
           "voltage",
           "current",
           "power",
+          "warning",
+          "warningArea",
           null
         ]
       },
@@ -4271,6 +4456,7 @@
           "voltages",
           "currents",
           "powers",
+          "limits",
           null
         ]
       },
@@ -4281,6 +4467,266 @@
           "open",
           "shorted"
         ]
+      },
+      "LimitCheck": {
+        "required": [
+          "part",
+          "kind",
+          "unit",
+          "reading",
+          "actual",
+          "allowed",
+          "share",
+          "outcome",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LimitKind"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "reading": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The reading that it is about, such as \"P(Q5)\". Null when there is none."
+          },
+          "actual": {
+            "type": "number",
+            "description": "Never below 0. For a trimmer the power is what its whole track would have with the current of its most loaded half.",
+            "format": "double"
+          },
+          "allowed": {
+            "type": "number",
+            "description": "The most that is allowed at the temperature of the bench, which is taken as that of the air.",
+            "format": "double"
+          },
+          "share": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The actual value as a part of what is allowed: above 1 is too much. Null when nothing is allowed.",
+            "format": "double"
+          },
+          "outcome": {
+            "description": "unknown: it cannot be said, for the reason. That is not the same as within.",
+            "$ref": "#/components/schemas/LimitOutcome"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "LimitCoverage": {
+        "required": [
+          "partsWithLimits",
+          "parts",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "partsWithLimits": {
+            "type": "integer",
+            "description": "How many parts have limits. Of the others nothing is checked; get_limits says which.",
+            "format": "int32"
+          },
+          "parts": {
+            "type": "integer",
+            "description": "How many parts can have limits.",
+            "format": "int32"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What is wrong or in doubt about the limits of parts."
+          }
+        },
+        "additionalProperties": false
+      },
+      "LimitData": {
+        "required": [
+          "kind",
+          "max"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "collectorEmitterVoltage: VCEO. collectorBaseVoltage: VCBO. emitterBaseVoltage: VEBO. collectorCurrent, baseCurrent and forwardCurrent: the continuous ones, never a peak or pulse. reverseVoltage: of a diode, or of an electrolytic capacitor the wrong way around. voltage: across a resistor, trimmer or capacitor. wiperCurrent: of a trimmer. power: what it can dissipate.",
+            "$ref": "#/components/schemas/LimitKind"
+          },
+          "max": {
+            "type": "number",
+            "description": "In V, A or W. Never below 0, also for a PNP.",
+            "format": "double"
+          },
+          "at": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "For a power, and only for that: for which temperature it is given.",
+                "$ref": "#/components/schemas/PowerConditionData"
+              }
+            ]
+          },
+          "condition": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What else the datasheet says about it, such as \"Base open\"."
+          },
+          "page": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The page of the datasheet.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "LimitKind": {
+        "enum": [
+          "collectorEmitterVoltage",
+          "collectorBaseVoltage",
+          "emitterBaseVoltage",
+          "collectorCurrent",
+          "baseCurrent",
+          "reverseVoltage",
+          "forwardCurrent",
+          "voltage",
+          "wiperCurrent",
+          "power"
+        ]
+      },
+      "LimitOutcome": {
+        "enum": [
+          "within",
+          "exceeded",
+          "unknown"
+        ]
+      },
+      "LimitSetData": {
+        "required": [
+          "source",
+          "limits"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The value of the parts that it is for by itself, such as \"BD139\": those in one of its packages get it, unless another set fits as well. Needs a manufacturer and packages. Null when it has to be chosen with use_limits, as for resistors and capacitors: \"10k\" does not say how much power it can take."
+          },
+          "manufacturer": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who makes it, as the limits differ per maker."
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The footprints that it is for, by the names that get_schematic gives, such as \"TO-126\". None for any."
+          },
+          "source": {
+            "type": "string",
+            "description": "The datasheet, with its revision, such as \"onsemi BD139/D rev. 3\"."
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The web address of the datasheet, for somebody to check it."
+          },
+          "limits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LimitData"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a kind of part can take, as its datasheet says: the absolute maximum ratings. It does not depend on the SPICE model. Take only what the datasheet says, for the maker and the package that are used, and leave out what it does not say."
+      },
+      "LimitSummary": {
+        "required": [
+          "exceeded",
+          "unknown",
+          "coverage"
+        ],
+        "type": "object",
+        "properties": {
+          "exceeded": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LimitCheck"
+            },
+            "description": "The parts that get too much. It does not stop anything: the simulator goes on as if they can take it."
+          },
+          "unknown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LimitCheck"
+            },
+            "description": "The limits that are known, and of which it still cannot be said."
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/LimitCoverage"
+          }
+        },
+        "additionalProperties": false
+      },
+      "LimitsView": {
+        "required": [
+          "version",
+          "sets",
+          "parts"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedLimitSet"
+            }
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartLimits"
+            },
+            "description": "Every part that can have limits."
+          }
+        },
+        "additionalProperties": false
       },
       "Me": {
         "required": [
@@ -4417,6 +4863,22 @@
           "pnp",
           "diode"
         ]
+      },
+      "NamedLimitSet": {
+        "required": [
+          "name",
+          "set"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "set": {
+            "$ref": "#/components/schemas/LimitSetData"
+          }
+        },
+        "additionalProperties": false
       },
       "NamedReading": {
         "required": [
@@ -4570,7 +5032,8 @@
           "temperature",
           "trimmers",
           "readings",
-          "method"
+          "method",
+          "limits"
         ],
         "type": "object",
         "properties": {
@@ -4633,6 +5096,17 @@
                 "$ref": "#/components/schemas/MeasurementMethod"
               }
             ]
+          },
+          "limits": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the parts can take, as their datasheets say. It has nothing to do with whether the measurement is valid. Null without readings.",
+                "$ref": "#/components/schemas/LimitSummary"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -4649,6 +5123,78 @@
           "dip",
           "row"
         ]
+      },
+      "PartLimits": {
+        "required": [
+          "reference",
+          "value",
+          "package",
+          "set",
+          "chosen",
+          "assumption",
+          "warning",
+          "kinds",
+          "notSet"
+        ],
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "package": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Null when it is not on the board."
+          },
+          "set": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The set that counts for it. Null when there is none, or when there is a doubt: then look at the warning."
+          },
+          "chosen": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The set that was chosen for it, whether that exists or not. Null leaves it to its value and package."
+          },
+          "assumption": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What was taken for granted to find the set."
+          },
+          "warning": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What is wrong or in doubt, and what can be done about it."
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LimitKind"
+            },
+            "description": "The limits that it can have, in the order in which they are shown."
+          },
+          "notSet": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LimitKind"
+            },
+            "description": "Those of them that are not known, so nothing is checked for them."
+          }
+        },
+        "additionalProperties": false
       },
       "PinNet": {
         "required": [
@@ -4668,6 +5214,33 @@
         },
         "additionalProperties": false,
         "description": "Connects one pin of a new part to a net."
+      },
+      "PowerConditionData": {
+        "required": [
+          "celsius",
+          "of"
+        ],
+        "type": "object",
+        "properties": {
+          "celsius": {
+            "type": "number",
+            "description": "The power is allowed up to this temperature, in °C.",
+            "format": "double"
+          },
+          "of": {
+            "description": "ambient: of the air, TA. case: of the case, TC, as on a heatsink. These can differ by a factor of ten. With case it can only be said when it is certainly too much, as the temperature of the case is not known.",
+            "$ref": "#/components/schemas/ThermalReference"
+          },
+          "zeroAt": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Where nothing is allowed any more, in °C: nearly always the maximum junction temperature. From a derating in W/°C it is celsius + max / derating. Null when the datasheet does not say.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
       },
       "ProblemDetails": {
         "type": "object",
@@ -5260,6 +5833,40 @@
         "additionalProperties": false,
         "description": "Does an analysis again and again while a parameter changes. It never changes the design."
       },
+      "SweepExceedance": {
+        "required": [
+          "part",
+          "kind",
+          "unit",
+          "reading",
+          "ranges"
+        ],
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LimitKind"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "reading": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ranges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExceededRange"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "SweepKind": {
         "enum": [
           "voltage",
@@ -5269,6 +5876,34 @@
           "trimmer",
           "temperature"
         ]
+      },
+      "SweepLimits": {
+        "required": [
+          "exceeded",
+          "unknown",
+          "coverage"
+        ],
+        "type": "object",
+        "properties": {
+          "exceeded": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SweepExceedance"
+            },
+            "description": "The limits that are exceeded somewhere."
+          },
+          "unknown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnknownLimit"
+            },
+            "description": "The limits that are known, and of which it still cannot be said at some points. Each with the first reason."
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/LimitCoverage"
+          }
+        },
+        "additionalProperties": false
       },
       "SweepOption": {
         "required": [
@@ -5387,7 +6022,8 @@
           "traces",
           "columns",
           "failed",
-          "method"
+          "method",
+          "limits"
         ],
         "type": "object",
         "properties": {
@@ -5439,6 +6075,10 @@
                 "$ref": "#/components/schemas/MeasurementMethod"
               }
             ]
+          },
+          "limits": {
+            "description": "What the parts can take, as their datasheets say, at every point. It has nothing to do with whether a point is valid.",
+            "$ref": "#/components/schemas/SweepLimits"
           }
         },
         "additionalProperties": false
@@ -5446,6 +6086,7 @@
       "SweepSetup": {
         "required": [
           "bench",
+          "limits",
           "sweep",
           "problem",
           "missing",
@@ -5460,6 +6101,9 @@
         "properties": {
           "bench": {
             "$ref": "#/components/schemas/BenchView"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/LimitsView"
           },
           "sweep": {
             "$ref": "#/components/schemas/SweepData"
@@ -5569,6 +6213,12 @@
           "end"
         ]
       },
+      "ThermalReference": {
+        "enum": [
+          "ambient",
+          "case"
+        ]
+      },
       "Tolerances": {
         "required": [
           "relative",
@@ -5666,6 +6316,26 @@
             "type": "number",
             "description": "How far the wiper is from pin 1.",
             "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "UnknownLimit": {
+        "required": [
+          "part",
+          "kind",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LimitKind"
+          },
+          "reason": {
+            "type": "string"
           }
         },
         "additionalProperties": false

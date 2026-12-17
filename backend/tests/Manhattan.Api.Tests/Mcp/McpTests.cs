@@ -263,6 +263,49 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
     }
 
     [Fact]
+    public async Task Fills_in_what_parts_can_take_and_hears_which_get_too_much()
+    {
+        await using var api = new ApiFactory(postgres, settings: await ngspice.SettingsAsync());
+        await using var mcp = await api.ConnectAssistantAsync();
+        await CallAsync(mcp, "create_project", new { name = "Test" });
+        await EditAsync(
+            mcp,
+            1,
+            new { type = "add_part", reference = "R1", component = "resistor", value = "100", nets = new[] { new { pin = "1", net = "A" }, new { pin = "2", net = "GND" } } },
+            new { type = "add_part", reference = "Q1", component = "npn-ecb", value = "BD139", nets = new[] { new { pin = "1", net = "GND" }, new { pin = "2", net = "A" }, new { pin = "3", net = "GND" } } },
+            new { type = "set_source", net = "A", volts = 10 },
+            new { type = "set_model", value = "BD139", text = ".model BD139 NPN(IS=1e-14 BF=100)", origin = "Test" });
+
+        JsonElement PartOf(JsonElement limits, string reference) =>
+            limits.GetProperty("parts").EnumerateArray().Single(part => part.GetProperty("reference").GetString() == reference);
+        var before = await CallAsync(mcp, "get_limits", new { project = "Test" });
+        Assert.Equal("""["power","voltage"]""", PartOf(before, "R1").GetProperty("notSet").GetRawText());
+
+        var power = new { kind = "power", max = 0.25, page = 2, at = new { celsius = 70, of = "ambient", zeroAt = 155 } };
+        await EditAsync(
+            mcp,
+            2,
+            new { type = "use_limits", references = new[] { "R1" }, limits = "Metal film" },
+            new { type = "set_limits", name = "Metal film", set = new { source = "Vishay MRS25", limits = new[] { power } } },
+            new
+            {
+                type = "set_limits",
+                name = "BD139",
+                set = new { value = "BD139", manufacturer = "onsemi", packages = new[] { "TO-126" }, source = "onsemi BD139/D rev. 3", limits = new[] { new { kind = "collectorCurrent", max = 1.5 } } },
+            });
+
+        var after = await CallAsync(mcp, "get_limits", new { project = "Test" });
+        Assert.Equal("""["voltage"]""", PartOf(after, "R1").GetProperty("notSet").GetRawText());
+        Assert.Contains("in TO-92, and the limits for that are of TO-126", PartOf(after, "Q1").GetProperty("warning").GetString(), StringComparison.Ordinal);
+
+        var measured = await CallAsync(mcp, "measure_operating_point", new { project = "Test" });
+        Assert.Equal("valid", measured.GetProperty("status").GetString());
+        var exceeded = Assert.Single(measured.GetProperty("limits").GetProperty("exceeded").EnumerateArray());
+        Assert.Equal("R1 power 1 0.25", $"{exceeded.GetProperty("part")} {exceeded.GetProperty("kind")} {exceeded.GetProperty("actual")} {exceeded.GetProperty("allowed")}");
+        Assert.Single(measured.GetProperty("limits").GetProperty("coverage").GetProperty("warnings").EnumerateArray());
+    }
+
+    [Fact]
     public async Task Every_tool_and_parameter_is_described_where_it_is_used()
     {
         await using var api = new ApiFactory(postgres);

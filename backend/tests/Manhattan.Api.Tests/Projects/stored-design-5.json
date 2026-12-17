@@ -180,7 +180,8 @@
       "mirrored": false,
       "textOffset": null,
       "noConnects": [],
-      "board": null
+      "board": null,
+      "limits": null
     }
   ],
   "wires": [

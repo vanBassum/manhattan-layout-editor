@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Manhattan.Application.Designs;
 using Manhattan.Application.Edits;
+using Manhattan.Application.Limits;
 using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Simulation;
@@ -17,7 +18,10 @@ public sealed record OperatingPointView(
     [property: Description("Of all parts, in °C.")] double Temperature,
     IReadOnlyList<TrimmerSetting> Trimmers,
     OperatingPointReadings? Readings,
-    MeasurementMethod? Method);
+    MeasurementMethod? Method,
+    [property: Description("What the parts can take, as their datasheets say. It has nothing to do with whether the measurement is valid. "
+        + "Null without readings.")]
+    LimitSummary? Limits);
 
 public enum MeasurementStatus
 {
@@ -29,12 +33,14 @@ public enum MeasurementStatus
 /// <param name="Bench">What it was measured with, the temporary changes included.</param>
 /// <param name="Things">The readings once more, each with a name. Empty when there are none.</param>
 /// <param name="Stretches">Every stretch of wire without a branch. Empty when there are no readings.</param>
+/// <param name="Checks">Every limit that is known, next to what the part has. Empty when there are no readings.</param>
 /// <param name="Drawing">The schematic, with what was measured in it.</param>
 public sealed record DrawnOperatingPoint(
     OperatingPointView Measurement,
     BenchView Bench,
     IReadOnlyList<MeasuredThing> Things,
     IReadOnlyList<MeasuredStretch> Stretches,
+    IReadOnlyList<LimitCheck> Checks,
     DrawingView Drawing);
 
 public sealed record TrimmerSetting(
