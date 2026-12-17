@@ -247,7 +247,8 @@ export function Chart({
         aria-label={label}
         className={cn(
           "relative size-full touch-none overflow-hidden select-none",
-          isOld && "opacity-40"
+          // Not at once, so that it does not flicker when it is only for a moment.
+          isOld && "opacity-40 transition-opacity delay-150"
         )}
         onPointerDown={(event) => {
           if (event.button === 0) {

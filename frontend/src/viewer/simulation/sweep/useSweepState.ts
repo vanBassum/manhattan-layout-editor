@@ -1,3 +1,6 @@
+import { useState } from "react"
+
+import type { Standing } from "@/chart/ChartPanel"
 import { isBlocked } from "@/drafts/useDraft"
 import { useStored } from "@/settings/useStored"
 import {
@@ -5,6 +8,7 @@ import {
   type SwappedAxis,
   type SweepChannel,
   type SweepData,
+  type SweepResult,
 } from "@/viewer/simulation/sweep/sweep"
 import { useSweepRun, useSweepSetup } from "@/viewer/simulation/sweep/useSweep"
 import type { Project } from "@/viewer/useProject"
@@ -14,12 +18,14 @@ const noMemory: SwappedAxis[] = []
 
 /** How the sweep and the channels of a project are set, what was measured, and whether that still counts. */
 export function useSweepState({ id, version, changes, draft }: Project) {
-  const {
-    data: setup,
-    isPlaceholderData,
-    error,
-  } = useSweepSetup(id, version, changes)
-  const isFresh = setup !== undefined && !isPlaceholderData
+  const { data, isPlaceholderData, error } = useSweepSetup(id, version, changes)
+  const isFresh = data !== undefined && !isPlaceholderData
+  // Without an answer the last one stays, so that everything is still there to change.
+  const [last, setLast] = useState(data)
+  if (data && data !== last) {
+    setLast(data)
+  }
+  const setup = data ?? last
   const run = useSweepRun(id)
 
   // What somebody just chose shows at once, also when it cannot be done.
@@ -58,10 +64,16 @@ export function useSweepState({ id, version, changes, draft }: Project) {
   const isStuck = pending !== undefined && isBlocked(pending)
   const problems = !isFresh
     ? []
-    : setup.problem
-      ? [setup.problem]
-      : setup.missing.map(({ message }) => message)
-  const { result } = run
+    : data.problem
+      ? [data.problem]
+      : data.missing.map(({ message }) => message)
+
+  function standingOf(result: SweepResult): Standing {
+    if (isStuck || (isFresh && data.inputs !== result.inputs)) {
+      return "old"
+    }
+    return isFresh ? "current" : "unknown"
+  }
 
   return {
     setup,
@@ -91,10 +103,8 @@ export function useSweepState({ id, version, changes, draft }: Project) {
       version !== undefined && !isStuck && problems.length === 0
         ? () => run.start(version, changes)
         : null,
-    /** Whether the result is of something else than what is set now. */
-    isOld:
-      result !== null &&
-      (isStuck || (isFresh && setup.inputs !== result.inputs)),
+    /** Whether the result is of what is set now. Until the backend says so, it is not to be read. */
+    standing: run.result ? standingOf(run.result) : "current",
   }
 }
 

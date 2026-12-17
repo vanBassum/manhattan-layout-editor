@@ -16,6 +16,12 @@ import { useIsDark } from "@/settings/useIsDark"
 import { useStored } from "@/settings/useStored"
 import { useShortcuts } from "@/components/useShortcuts"
 
+/**
+ * Whether the curves are of what is set now. When they are old, or when that is not known yet, they can be looked at and
+ * not be read.
+ */
+export type Standing = "current" | "unknown" | "old"
+
 interface Props {
   /** Under this name the browser remembers how somebody looks at it: one for each project and analysis. */
   storageKey: string
@@ -24,8 +30,7 @@ interface Props {
   title: string
   /** The curves in the colours for dark or for light. Null as long as there is nothing to see. It has to be stable. */
   dataFor: ((isDark: boolean) => ChartData) | null
-  /** Whether the curves are of something else than what is set now. They can be looked at, and not be read. */
-  isOld: boolean
+  standing: Standing
   /** In place of the curves as long as there are none. */
   placeholder: ReactNode
   /** Above the curves. */
@@ -70,7 +75,7 @@ export function ChartPanel({
   label,
   title,
   dataFor,
-  isOld,
+  standing,
   placeholder,
   messages,
   children,
@@ -84,6 +89,7 @@ export function ChartPanel({
   redo,
 }: Props) {
   const isDark = useIsDark()
+  const canRead = standing === "current"
   const [style, changeStyle] = useStored(`${storageKey}.style`, plain)
   const [stored, changeStored] = useStored<StoredView | null>(
     `${storageKey}.view`,
@@ -151,7 +157,7 @@ export function ChartPanel({
           }))
         }
         exports={
-          data && !isOld
+          data && canRead
             ? {
                 png: async () => download(`${title}.png`, await pngOf(svg())),
                 svg: () =>
@@ -173,7 +179,7 @@ export function ChartPanel({
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
         {messages}
-        {isOld && (
+        {standing === "old" && (
           <p
             role="status"
             className="shrink-0 border-b bg-muted px-3 py-1.5 text-[13px]"
@@ -195,7 +201,7 @@ export function ChartPanel({
               pointedAt={pointedAt}
               picked={picked}
               onPick={onPick}
-              isOld={isOld}
+              isOld={!canRead}
             />
           ) : (
             <p className="absolute inset-0 grid place-items-center text-[13px] text-muted-foreground">

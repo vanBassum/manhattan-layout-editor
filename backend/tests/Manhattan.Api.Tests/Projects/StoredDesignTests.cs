@@ -2,6 +2,8 @@ using System.Text.Json.Nodes;
 using Manhattan.Domain.Designs;
 using Manhattan.Domain.Library;
 using Manhattan.Domain.Limits;
+using Manhattan.Domain.Schematics;
+using Manhattan.Domain.Simulation;
 using Manhattan.Infrastructure.Projects;
 
 namespace Manhattan.Api.Tests.Projects;
@@ -87,6 +89,45 @@ public sealed class StoredDesignTests
         var power = design.LimitSets["BC546B"].Limits[1];
         Assert.Equal((0.625, new PowerCondition(25, ThermalReference.Ambient, 150)), (power.Max, power.At));
     }
+
+    [Theory]
+    [InlineData("isolation", "20")]
+    [InlineData("wires", null)]
+    public async Task What_cannot_be_read_any_more_is_not_the_fault_of_who_asks(string field, string? value)
+    {
+        var stored = JsonNode.Parse(await ReadFileAsync(5))!.AsObject();
+        stored.Remove(field);
+        if (value is not null)
+        {
+            stored[field] = JsonNode.Parse(value);
+        }
+
+        Assert.Throws<InvalidDataException>(() => StoredDesign.Read(stored.ToJsonString()));
+    }
+
+    /// <summary>
+    /// These names are in the database of existing projects. Add a new one here, but never change or remove one: a design
+    /// that has it could not be read any more.
+    /// </summary>
+    [Fact]
+    public void The_names_in_stored_designs_stay_as_they_are()
+    {
+        Assert.Equal("Unknown None Resistor Trimmer Capacitor Diode Npn Pnp CurrentSource", NamesOf<Behavior>());
+        Assert.Equal("Axial Can Box Chip To92 PowerTab Trimmer Dip Row", NamesOf<PackageShape>());
+        Assert.Equal("None Solid Open Body", NamesOf<Fill>());
+        Assert.Equal("Start Middle End", NamesOf<TextAnchor>());
+        Assert.Equal("Name Flag Ground Power Terminal", NamesOf<LabelStyle>());
+        Assert.Equal("Npn Pnp Diode", NamesOf<ModelKind>());
+        Assert.Equal("Voltage Supply Current Resistance Trimmer Temperature", NamesOf<SweepKind>());
+        Assert.Equal(
+            "CollectorEmitterVoltage CollectorBaseVoltage EmitterBaseVoltage CollectorCurrent BaseCurrent ReverseVoltage ForwardCurrent Voltage WiperCurrent Power",
+            NamesOf<LimitKind>());
+        Assert.Equal("Ambient Case", NamesOf<ThermalReference>());
+        Assert.Equal([0, 90, 180, 270], Enum.GetValues<Turn>().Select(turn => (int)turn));
+    }
+
+    private static string NamesOf<T>()
+        where T : struct, Enum => string.Join(' ', Enum.GetNames<T>());
 
     /// <summary>As a design of before there were any is written now.</summary>
     private static void WithoutLimits(JsonObject design)

@@ -51,10 +51,18 @@ internal sealed record StoredDesign(
 
     public static Design Read(string json)
     {
-        var stored = JsonSerializer.Deserialize<StoredDesign>(json, Json)!;
-        return stored.Format is 1 or 2 or 3 or 4 or CurrentFormat
-            ? stored.ToDesign()
-            : throw new NotSupportedException($"This design was stored in format {stored.Format}, which this version cannot read.");
+        try
+        {
+            var stored = JsonSerializer.Deserialize<StoredDesign>(json, Json)!;
+            return stored.Format is 1 or 2 or 3 or 4 or CurrentFormat
+                ? stored.ToDesign()
+                : throw new NotSupportedException($"This design was stored in format {stored.Format}, which this version cannot read.");
+        }
+        catch (Exception problem) when (problem is DomainException or JsonException)
+        {
+            // Not the fault of who asks for it, as the same exceptions are for what comes in.
+            throw new InvalidDataException("A stored design cannot be read any more.", problem);
+        }
     }
 
     private static StoredDesign From(Design design) => new(

@@ -51,6 +51,8 @@ export class FakeBackend {
   failedPoints: number[] = []
   /** Why the simulator has no answer. */
   simulatorProblem: string | null = null
+  /** Why nothing is told about the sweep. */
+  setupProblem: string | null = null
   /** How long after signing out the session is gone, in ms. With 0 that is before the answer. */
   signOutDelay = 0
   connections: Schemas["AiConnectionSummary"][] = []
@@ -77,6 +79,7 @@ export class FakeBackend {
   private current = 1
   private readonly streams = new Set<FakeEventSource>()
   private held: (() => void)[] | null = null
+  private setupHeld: Promise<void> | null = null
 
   constructor() {
     const { streams } = this
@@ -102,6 +105,13 @@ export class FakeBackend {
   /** From now on measurements get no answer, until each is let go. */
   holdMeasurements() {
     this.held = []
+  }
+
+  /** From now on nothing is told about the sweep, until this is called. */
+  holdSetup() {
+    let letGo = () => {}
+    this.setupHeld = new Promise((resolve) => (letGo = resolve))
+    return letGo
   }
 
   /** Takes the oldest measurement that waits, to give it its answer later. */
@@ -193,6 +203,10 @@ export class FakeBackend {
       return this.measure(await request.json())
     }
     if (path === "measurements/operating-point/sweep/setup") {
+      await this.setupHeld
+      if (this.setupProblem) {
+        return refuse(400, this.setupProblem)
+      }
       return Response.json(sweepSetup(this.withChanges(await request.json())))
     }
     if (path === "measurements/operating-point/sweep") {

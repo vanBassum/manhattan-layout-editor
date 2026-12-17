@@ -51,6 +51,14 @@ public sealed class SweepTests
     }
 
     [Fact]
+    public void A_value_that_the_circuit_cannot_read_is_refused_before_anything_is_measured()
+    {
+        var sweep = Of(new(new(SweepKind.Resistance, "R1"), 1, 10_000_000_000_000_000m, 5_000_000_000_000_000m));
+
+        Assert.Contains("too large", Assert.Throws<DomainException>(() => sweep.Check(Design)).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Follows_a_part_that_gets_another_name()
     {
         Channel[] channels = [new("I(RV1.1-2)"), new("RV1.2"), new("Ic(RV10)"), new("V+", IsAbsolute: true)];

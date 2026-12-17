@@ -89,7 +89,14 @@ public sealed record SweepParameter(SweepKind Kind, string? Subject = null, stri
             throw new DomainException($"{reference} is no {name}.");
         }
 
-        return value > 0 ? changed : throw new DomainException($"The value of {reference} has to stay above 0.");
+        if (value <= 0)
+        {
+            throw new DomainException($"The value of {reference} has to stay above 0.");
+        }
+
+        return Quantity.Parse(changed.Parts[reference].Value, Unit) is not null
+            ? changed
+            : throw new DomainException($"{reference} cannot be {changed.Parts[reference].Value} {Unit}: that is too large.");
     }
 
     private string Required(string? name) => string.IsNullOrEmpty(name)

@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Manhattan.Api.Tests.Projects;
 using Manhattan.Application.Simulation;
+using Manhattan.Domain;
 using Manhattan.Domain.Designs;
 using Manhattan.Domain.Simulation;
 using Manhattan.Infrastructure.Simulation;
@@ -120,6 +121,35 @@ public sealed class SweepRunnerTests(PostgresFixture postgres, NgspiceFixture ng
         Assert.Contains("do not add up", result.Failed[0].Reason, StringComparison.Ordinal);
         Assert.Equal("It hangs.", result.Failed[1].Reason);
         Assert.Equal([60, 61], Column(result, "W").Index().Where(value => value.Item is null).Select(value => value.Index));
+    }
+
+    [Theory]
+    [InlineData("V1 resistor 1k V1 GND", "V1", "\"I(V1)\"")]
+    [InlineData("R1 resistor 1k I(R1) GND", "I(R1)", "\"I(R1)\"")]
+    public async Task Two_readings_with_one_name_are_refused_with_what_to_do(string part, string net, string name)
+    {
+        var design = Circuits.Of(part).SetSource(net, 5).SetSweep(Of(Over(SweepKind.Temperature, null, 0, 50, 10), null).Sweep);
+        var sweep = RunnerOf(design, new Unreachable());
+
+        var refusal = await Assert.ThrowsAsync<DomainException>(() => sweep.PrepareAsync(Guid.Empty, null, [], Token));
+
+        Assert.Contains(name, refusal.Message, StringComparison.Ordinal);
+        Assert.Equal(refusal.Message, (await sweep.GetSetupAsync(Guid.Empty, null, [], Token)).Problem);
+        await Assert.ThrowsAsync<DomainException>(() => sweep.MeasureAsync(Guid.Empty, null, [], null, Token));
+    }
+
+    private sealed class Unreachable : ICircuitSimulator
+    {
+        public Task<IReadOnlyList<Answer>> SolveAsync(IReadOnlyList<Circuit> circuits, Tolerances tolerances, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("This should have been refused before.");
+    }
+
+    [Fact]
+    public async Task A_step_can_have_more_decimals_than_people_write()
+    {
+        var sweep = Of(Over(SweepKind.Resistance, "R2", 1000, 1001, 0.1234567890123456m), null, "A");
+
+        AssertFollows(await MeasureAsync(Divider, sweep), "A", 1e-5, ohms => 12 * ohms / (3000 + ohms));
     }
 
     [Fact]

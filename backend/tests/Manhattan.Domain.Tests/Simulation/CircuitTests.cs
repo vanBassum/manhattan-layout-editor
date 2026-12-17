@@ -89,6 +89,9 @@ public sealed class CircuitTests
             Gaps(Add(Design.Empty, "R1", "resistor", "1k", "A", "B"))[0],
             StringComparison.Ordinal);
         Assert.Equal(
+            ["Schematic : Everything is connected to ground, so there is nothing to measure."],
+            Gaps(Add(Design.Empty, "R1", "resistor", "1k", "GND", "GND")));
+        Assert.Equal(
             ["Source IN: There is a source on IN, but no part is on a net with that label."],
             Gaps(Divider.RemoveParts(["R1"])));
     }

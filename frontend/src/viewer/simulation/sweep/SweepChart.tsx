@@ -1,7 +1,7 @@
 import { Redo2, Undo2, X } from "lucide-react"
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 
-import { ChartPanel } from "@/chart/ChartPanel"
+import { ChartPanel, type Standing } from "@/chart/ChartPanel"
 import { IconButton } from "@/components/IconButton"
 import { ToolButton } from "@/components/ToolButton"
 import { Button } from "@/components/ui/button"
@@ -33,7 +33,7 @@ interface Props {
   readings: SweepSetup["readings"]
   result: SweepResult | null
   /** Whether the result is of something else than what is set now. */
-  isOld: boolean
+  standing: Standing
   isRunning: boolean
   /** What went wrong. */
   errors: string[]
@@ -54,7 +54,7 @@ export function SweepChart({
   channels,
   readings,
   result,
-  isOld,
+  standing,
   isRunning,
   errors,
   onChannels,
@@ -92,7 +92,7 @@ export function SweepChart({
       label="Parameter sweep"
       title={`${history?.project ?? ""} - parameter sweep`}
       dataFor={result && dataFor}
-      isOld={isOld}
+      standing={standing}
       placeholder={isRunning ? "Measuring" : "Run the sweep to see its curves."}
       messages={
         <>

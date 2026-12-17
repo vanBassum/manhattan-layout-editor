@@ -76,9 +76,9 @@ export function SimulationPage() {
 function Bench({ project }: { project: ReturnType<typeof useProject> }) {
   const { id, history, version, changes, draft } = project
   const state = useSweepState(project)
-  const { setup, sweep, isEnabled, isOld, run } = state
+  const { setup, sweep, isEnabled, standing, run } = state
   // An old result says nothing about what is set now. Without a sweep there is none to speak of.
-  const result = isEnabled && !isOld ? run.result : null
+  const result = isEnabled && standing === "current" ? run.result : null
 
   const [chosenView, chooseView] = useStored<ResultView | null>(
     `view.${id}`,
@@ -112,7 +112,8 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
     version,
     changes,
     at,
-    view === "schematic"
+    // Until it is known whether there is a sweep, it is not known either whether this is in sight.
+    view === "schematic" && (setup !== undefined || state.error !== null)
   )
   const { data: measured, isPlaceholderData, isFetching } = operatingPoint
   const isFresh = measured !== undefined && !isPlaceholderData && !isFetching
@@ -342,7 +343,7 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
             channels={state.channels}
             readings={setup?.readings ?? []}
             result={run.result}
-            isOld={isOld}
+            standing={standing}
             isRunning={run.progress !== null}
             errors={errors}
             onChannels={state.changeChannels}
