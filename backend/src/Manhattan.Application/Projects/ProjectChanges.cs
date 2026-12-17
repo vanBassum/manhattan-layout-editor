@@ -30,6 +30,22 @@ public sealed class ProjectChanges
             _listeners.TryRemove(listener, out _);
             listener.Writer.TryComplete();
         });
-        return listener.Reader.ReadAllAsync(CancellationToken.None);
+        return ReadAsync(listener);
+    }
+
+    /// <summary>Who stops reading by itself does not listen any more either.</summary>
+    private async IAsyncEnumerable<Guid> ReadAsync(Channel<Guid> listener)
+    {
+        try
+        {
+            await foreach (var projectId in listener.Reader.ReadAllAsync(CancellationToken.None))
+            {
+                yield return projectId;
+            }
+        }
+        finally
+        {
+            _listeners.TryRemove(listener, out _);
+        }
     }
 }

@@ -38,7 +38,10 @@ export function SaveButton({ projectId }: { projectId: string }) {
     function onKeyDown(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
         event.preventDefault()
-        if (!document.querySelector("[data-slot=dialog-content]")) {
+        if (
+          !event.repeat &&
+          !document.querySelector("[data-slot=dialog-content]")
+        ) {
           // What is being typed counts as well.
           ;(document.activeElement as HTMLElement | null)?.blur()
           save()

@@ -47,8 +47,10 @@ internal sealed class AiConnectionRepository(ManhattanDbContext db) : IAiConnect
             .ExecuteDeleteAsync(cancellationToken) == 1;
 
     // A permission that was never collected goes with its client.
-    public Task RemoveUnusedClientsAsync(DateTimeOffset before, CancellationToken cancellationToken) =>
-        db.AiClients
-            .Where(client => client.CreatedAt < before && !db.AiConnections.Any(connection => connection.ClientId == client.Id))
-            .ExecuteDeleteAsync(cancellationToken);
+    public async Task RemoveUnusedClientsAsync(DateTimeOffset before, int keep, CancellationToken cancellationToken)
+    {
+        var unused = db.AiClients.Where(client => !db.AiConnections.Any(connection => connection.ClientId == client.Id));
+        await unused.Where(client => client.CreatedAt < before).ExecuteDeleteAsync(cancellationToken);
+        await unused.OrderByDescending(client => client.CreatedAt).Skip(keep).ExecuteDeleteAsync(cancellationToken);
+    }
 }

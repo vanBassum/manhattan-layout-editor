@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.WebUtilities;
+using Npgsql;
 
 namespace Manhattan.Api.Tests.Access;
 
@@ -172,6 +173,32 @@ public sealed class AiConnectionTests(PostgresFixture postgres)
             "/api/oauth/register", new { redirect_uris = JsonDocument.Parse(redirectUris).RootElement }, Token);
 
         Assert.Equal("invalid_redirect_uri", await ErrorAsync(answer));
+    }
+
+    [Fact]
+    public async Task Of_the_assistants_that_nobody_allowed_only_the_newest_are_kept()
+    {
+        await using var api = new ApiFactory(postgres);
+        var browser = await api.SignInAsync();
+        var allowed = await RegisterAsync(api);
+        await ExchangeAsync(api, allowed, await AllowAsync(browser, allowed));
+        var oldest = await RegisterAsync(api);
+        await using (var crowd = NpgsqlDataSource.Create(api.ConnectionString))
+        {
+            await crowd.CreateCommand("""
+                INSERT INTO ai_clients (id, name, redirect_uris, created_at)
+                SELECT 'crowd' || k, name, redirect_uris, created_at + k * interval '1 microsecond'
+                FROM ai_clients, generate_series(1, 199) k WHERE id = '
+                """.TrimEnd() + oldest + "'").ExecuteNonQueryAsync(Token);
+        }
+
+        async Task<HttpStatusCode> FindAsync(string client) => (await browser.GetAsync($"/api/ai-clients/{client}", Token)).StatusCode;
+        Assert.Equal(HttpStatusCode.OK, await FindAsync(oldest));
+
+        var newest = await RegisterAsync(api);
+
+        Assert.Equal(HttpStatusCode.NotFound, await FindAsync(oldest));
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (await FindAsync(allowed), await FindAsync(newest)));
     }
 
     [Fact]

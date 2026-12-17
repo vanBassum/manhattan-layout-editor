@@ -5,6 +5,23 @@ namespace Manhattan.Api.Tests.Projects;
 
 public sealed class DesignEndpointsTests(PostgresFixture postgres)
 {
+    [Theory]
+    [InlineData("/edits", """{ "version": 1, "summary": "Nothing" }""", "A field is missing: 'edits'")]
+    [InlineData("/edits", """{ "version": 1, "summary": "Nothing", "edits": [null] }""", "is null")]
+    [InlineData("/draft", """{ "version": 1 }""", "A field is missing: 'changes'")]
+    [InlineData("/draft", """{ "version": 1, "changes": [null] }""", "is null")]
+    [InlineData("/undo", "{}", "A field is missing: 'version'")]
+    public async Task Says_what_is_missing_in_a_request(string path, string body, string problem)
+    {
+        await using var api = new ApiFactory(postgres);
+        var project = await ProjectClient.CreateAsync(await api.SignInAsync());
+
+        var refused = await project.PostAsync(path, JsonDocument.Parse(body).RootElement);
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains(problem, await ProjectClient.ProblemAsync(refused), StringComparison.Ordinal);
+    }
+
     private static object Resistor(string reference, string value = "") =>
         new { type = "add_part", reference, component = "resistor", value };
 

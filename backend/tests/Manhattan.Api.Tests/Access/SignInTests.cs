@@ -158,6 +158,29 @@ public sealed class SignInTests(PostgresFixture postgres)
         Assert.Equal("/login?error=unavailable", start.Headers.Location?.OriginalString);
     }
 
+    [Fact]
+    public async Task Signs_out_here_also_when_the_provider_is_down()
+    {
+        await using var before = new ApiFactory(postgres);
+        var browser = before.OpenBrowser();
+        var start = await browser.GetAsync("/api/auth/login", Token);
+        var back = await browser.GetAsync(before.Provider.SignIn(start.Headers.Location!, ApiFactory.Owner), Token);
+        var cookies = back.Headers.GetValues("Set-Cookie").Select(cookie => cookie.Split(';')[0]).Where(cookie => !cookie.EndsWith('='));
+
+        // It started again, so it does not know the provider yet.
+        await using var after = new ApiFactory(postgres, before.ConnectionString);
+        after.Provider.IsDown = true;
+        var same = after.CreateClient(new() { BaseAddress = new(ApiFactory.Origin), AllowAutoRedirect = false, HandleCookies = false });
+        same.DefaultRequestHeaders.Add(ApiFactory.OwnHeader, "1");
+        same.DefaultRequestHeaders.Add("Cookie", string.Join("; ", cookies));
+        Assert.Equal(HttpStatusCode.OK, (await same.GetAsync("/api/auth/me", Token)).StatusCode);
+
+        var answer = await same.PostAsync("/api/auth/logout", null, Token);
+
+        Assert.Equal("""{"continueAt":null}""", await answer.Content.ReadAsStringAsync(Token));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await same.GetAsync("/api/auth/me", Token)).StatusCode);
+    }
+
     [Theory]
     [InlineData("https://evil.test/")]
     [InlineData("//evil.test/")]

@@ -15,11 +15,14 @@ public sealed class AiConnections(IAiConnectionRepository connections, Admission
     private const string TokenPrefix = "manhattan_";
     private static readonly TimeSpan UnusedClientLifetime = TimeSpan.FromDays(1);
 
+    /// <summary>Anybody can introduce a client, so without a limit anybody could fill the database.</summary>
+    private const int MaxUnusedClients = 200;
+
     public async Task<AiClient> RegisterAsync(string? name, string[] redirectUris, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
         var client = AiClient.Create(name, redirectUris, now);
-        await connections.RemoveUnusedClientsAsync(now - UnusedClientLifetime, cancellationToken);
+        await connections.RemoveUnusedClientsAsync(now - UnusedClientLifetime, MaxUnusedClients - 1, cancellationToken);
         connections.Add(client);
         await connections.SaveAsync(cancellationToken);
         return client;

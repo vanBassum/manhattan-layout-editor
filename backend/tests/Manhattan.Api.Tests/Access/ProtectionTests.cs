@@ -84,6 +84,26 @@ public sealed class ProtectionTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Nobody_gets_more_attempts_by_saying_to_come_from_elsewhere()
+    {
+        await using var api = new ApiFactory(postgres);
+        var browser = api.OpenBrowser();
+        async Task<HttpStatusCode> AttemptFromAsync(string address)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/login");
+            request.Headers.Add("X-Forwarded-For", address);
+            return (await browser.SendAsync(request, Token)).StatusCode;
+        }
+
+        for (var k = 1; k <= 20; k++)
+        {
+            Assert.Equal(HttpStatusCode.Redirect, await AttemptFromAsync($"203.0.113.{k}"));
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, await AttemptFromAsync("203.0.113.99"));
+    }
+
+    [Fact]
     public async Task The_viewer_itself_can_make_changes()
     {
         await using var api = new ApiFactory(postgres);

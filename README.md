@@ -87,7 +87,7 @@ the application only starts with these settings:
 | `Auth__PublicOrigin` | The https address of the application, without a path |
 | `Auth__AllowedEmail` | Who may come in |
 | `Auth__Oidc__Authority`, `__ClientId`, `__ClientSecret` | The provider. It sends people back to `/api/auth/callback/oidc`, and to `/login?signedOut` after signing out |
-| `ReverseProxy__KnownNetworks__0` | The network of the reverse proxy, if there is one |
+| `ReverseProxy__KnownNetworks__0` | The network of the reverse proxy, if there is one, and `__1`, … for more. Without it the address that a proxy passes on is not used, so all callers share one limit |
 | `Simulation__Ngspice__0`, `__1`, … | The command that runs ngspice, word by word. Left out: `ngspice`, which is in the image |
 
 ## Check a change
@@ -119,7 +119,8 @@ To put an earlier version back:
 1. Find its `sha-…` in the summary of an earlier [CI run](https://github.com/vanBassum/manhattan-layout-editor/actions/workflows/ci.yml).
 2. Run [Roll back](https://github.com/vanBassum/manhattan-layout-editor/actions/workflows/roll-back.yml) with it.
 
-The next push to `main` goes live again, so fix or revert the cause first.
+The next push to `main` goes live again, and so does `main` itself every Monday, to take the security updates of .NET and
+Ubuntu along. So fix or revert the cause first.
 
 ## The old editor
 

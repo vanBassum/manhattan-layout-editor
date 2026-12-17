@@ -54,6 +54,11 @@ public abstract record DesignEdit
             throw new DomainException("There are no edits. Give at least one.");
         }
 
+        if (edits.Any(edit => edit is null))
+        {
+            throw new DomainException("One of the edits is null. Leave it out, or say what to do.");
+        }
+
         for (var k = 0; k < edits.Count; k++)
         {
             try

@@ -13,6 +13,9 @@ internal static class Json
         options.Converters.Insert(0, new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
         options.RespectNullableAnnotations = true;
 
+        // A field that is left out is an error, unless it has a default.
+        options.RespectRequiredConstructorParameters = true;
+
         // A field with a wrong name is an error, and not silently left out.
         options.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
         options.AllowOutOfOrderMetadataProperties = true;
