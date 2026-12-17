@@ -120,6 +120,13 @@ To put an earlier version back:
 1. Find its `sha-…` in the summary of an earlier [CI run](https://github.com/vanBassum/manhattan-layout-editor/actions/workflows/ci.yml).
 2. Run [Roll back](https://github.com/vanBassum/manhattan-layout-editor/actions/workflows/roll-back.yml) with it.
 
+A version cannot read a design that a later one stored in a newer format. Go back no further than:
+
+| When designs are stored in format | Oldest version | Image |
+|---|---|---|
+| 6: a footprint can be missing | `b16fb3c`, tag `rollback-format-6` | `sha-b16fb3ce2632` |
+| 5: limits of parts | `9b243c5` | `sha-9b243c5e81e7` |
+
 The next push to `main` goes live again, and so does `main` itself every Monday, to take the security updates of .NET and
 Ubuntu along. So fix or revert the cause first.
 
