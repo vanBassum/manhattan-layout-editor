@@ -23,6 +23,9 @@ public abstract record Waveform
     /// <summary>How long a source takes to go to the first level when it starts from rest, in s.</summary>
     public abstract double StartEdge { get; }
 
+    /// <summary>How far it goes between its lowest and its highest.</summary>
+    public abstract double Reach { get; }
+
     public abstract double At(double seconds);
 
     /// <summary>What a sweep can change of it, as it is now. Null when it has no such thing.</summary>
@@ -75,6 +78,8 @@ public sealed record SineWave(double Offset, double Amplitude, double Hertz, dou
 
     public override double StartEdge => TransientSetup.StartEdgeOf(1 / Hertz);
 
+    public override double Reach => 2 * Amplitude;
+
     public override double At(double seconds) =>
         Offset + (Amplitude * Math.Sin((2 * Math.PI * Hertz * Math.Max(0, seconds - Delay)) + Radians));
 
@@ -117,6 +122,8 @@ public abstract record EdgedWave : Waveform
     public override double First => Shape.From;
 
     public override double? Cycle => double.IsFinite(Shape.Period) ? Shape.Period : null;
+
+    public override double Reach => Math.Abs(Shape.To - Shape.From);
 
     public override double At(double seconds) => Shape.At(seconds);
 }
@@ -187,24 +194,25 @@ public sealed record PulseWave(double Low, double High, double Rise, double Fall
     }
 }
 
-/// <param name="Edge">How long it takes to go up, and to go down.</param>
+/// <param name="Rise">How long it takes to go from low to high.</param>
+/// <param name="Fall">How long it takes to go back.</param>
 /// <param name="DutyCycle">The part of a period that it is above the middle, in percent.</param>
-public sealed record SquareWave(double Low, double High, double Hertz, double Edge, double DutyCycle = 50, double Delay = 0) : EdgedWave
+public sealed record SquareWave(double Low, double High, double Hertz, double Rise, double Fall, double DutyCycle = 50, double Delay = 0) : EdgedWave
 {
-    /// <summary>The time that it has for an edge.</summary>
-    private double Room => Math.Min(DutyCycle, 100 - DutyCycle) / 100 / Hertz;
+    /// <summary>The time that it has for its edges: half of each of them is above the middle, and half of each below it.</summary>
+    private double Room => 2 * Math.Min(DutyCycle, 100 - DutyCycle) / 100 / Hertz;
 
-    public override Trapezoid Shape => new(Low, High, Delay, Edge, (DutyCycle / 100 / Hertz) - Edge, Edge, 1 / Hertz);
+    public override Trapezoid Shape => new(Low, High, Delay, Rise, (DutyCycle / 100 / Hertz) - ((Rise + Fall) / 2), Fall, 1 / Hertz);
 
-    public override double? ShortestEdge => Edge;
+    public override double? ShortestEdge => Math.Min(Rise, Fall);
 
-    public override double StartEdge => Edge;
+    public override double StartEdge => Rise;
 
     public override double? ValueOf(SweepKind kind) => kind switch
     {
         SweepKind.SignalVoltage or SweepKind.SignalCurrent => (High - Low) / 2,
         SweepKind.SignalFrequency => Hertz,
-        SweepKind.SignalEdge => Edge,
+        SweepKind.SignalEdge => Rise,
         SweepKind.SignalDelay => Delay,
         _ => null,
     };
@@ -213,7 +221,7 @@ public sealed record SquareWave(double Low, double High, double Hertz, double Ed
     {
         SweepKind.SignalVoltage or SweepKind.SignalCurrent => this with { Low = ((Low + High) / 2) - value, High = ((Low + High) / 2) + value },
         SweepKind.SignalFrequency => this with { Hertz = value },
-        SweepKind.SignalEdge => this with { Edge = value },
+        SweepKind.SignalEdge => this with { Rise = value, Fall = value },
         _ => base.With(kind, value),
     };
 
@@ -222,15 +230,16 @@ public sealed record SquareWave(double Low, double High, double Hertz, double Ed
         base.Check(subject);
         RequireLevels(subject, Low, High);
         RequireAboveZero(Hertz, "frequency", subject);
-        RequireAboveZero(Edge, "edge time", subject, NoEdge);
+        RequireAboveZero(Rise, "rise time", subject, NoEdge);
+        RequireAboveZero(Fall, "fall time", subject, NoEdge);
         if (!(DutyCycle is > 0 and < 100))
         {
             throw new DomainException($"The duty cycle of the signal on {subject} is between 0 and 100%.");
         }
 
-        if (Edge >= Room)
+        if (Rise + Fall >= Room)
         {
-            throw new DomainException($"The edges of the signal on {subject} do not fit. They have to be shorter than {Text(Room)} s.");
+            throw new DomainException($"The edges of the signal on {subject} do not fit. Together they have to be shorter than {Text(Room)} s.");
         }
     }
 }
