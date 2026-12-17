@@ -7,9 +7,9 @@ public sealed class HealthTests(PostgresFixture postgres)
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Is_healthy_with_a_database()
+    public async Task Makes_its_database_when_there_is_none_and_is_healthy()
     {
-        await using var api = new ApiFactory(postgres);
+        await using var api = new ApiFactory(postgres, postgres.NoDatabase());
 
         var response = await api.CreateClient().GetAsync("/api/health", Token);
 

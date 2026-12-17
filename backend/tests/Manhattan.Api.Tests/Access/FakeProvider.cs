@@ -18,7 +18,10 @@ internal sealed class FakeProvider : HttpMessageHandler
     public const string ClientId = "manhattan";
     public const string ClientSecret = "only-the-backend-knows";
 
-    private readonly RsaSecurityKey _key = new(RSA.Create(2048)) { KeyId = "1" };
+    // A key takes longer to make than most tests take, and every provider may have the same.
+    private static readonly RsaSecurityKey Key = NewKey();
+    private static readonly RsaSecurityKey ForgedKey = NewKey();
+
     private readonly Dictionary<string, (Dictionary<string, string> Request, Person Person)> _codes = [];
 
     public bool IsDown { get; set; }
@@ -99,7 +102,7 @@ internal sealed class FakeProvider : HttpMessageHandler
             claims["email"] = email;
         }
 
-        var key = IsForged ? new RsaSecurityKey(RSA.Create(2048)) { KeyId = _key.KeyId } : _key;
+        var key = IsForged ? ForgedKey : Key;
         return Answer(new
         {
             access_token = "for-the-provider-itself",
@@ -115,9 +118,16 @@ internal sealed class FakeProvider : HttpMessageHandler
         });
     }
 
-    private object PublicKey()
+    /// <remarks>As numbers, as tests that run at the same time may not sign with one and the same object.</remarks>
+    private static RsaSecurityKey NewKey()
     {
-        var key = JsonWebKeyConverter.ConvertFromRSASecurityKey(_key);
+        using var rsa = RSA.Create(2048);
+        return new(rsa.ExportParameters(includePrivateParameters: true)) { KeyId = "1" };
+    }
+
+    private static object PublicKey()
+    {
+        var key = JsonWebKeyConverter.ConvertFromRSASecurityKey(Key);
         return new { kty = key.Kty, kid = key.Kid, use = "sig", n = key.N, e = key.E };
     }
 

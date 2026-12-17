@@ -1,0 +1,142 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react"
+import { expect, test } from "vitest"
+
+import {
+  backend,
+  button,
+  choose,
+  fill,
+  openPage,
+  user,
+} from "@/test/simulationPage"
+import { open, sweepSwitch, chart, old, run, pointAt } from "@/test/sweepPage"
+
+test("two cursors tell the difference, and stay where they were put", async () => {
+  await open()
+  await run()
+
+  await user.click(button("Cursors"))
+  const cursor = screen.getByRole("slider", { name: "Cursor A" })
+  expect(cursor).toHaveAttribute("aria-valuetext", "3 V")
+  act(() => cursor.focus())
+  await user.keyboard("{ArrowLeft}")
+  const table = screen.getByRole("table", { name: "Cursors" })
+  expect(within(table).getByRole("row", { name: /^IN/ })).toHaveTextContent(
+    "IN2 V7 V5 V"
+  )
+  expect(within(table).getByRole("row", { name: /^OUT/ })).toHaveTextContent(
+    "OUT181.82 mV636.36 mV454.55 mV"
+  )
+
+  cleanup()
+  await openPage()
+  await screen.findByText("11 simulations")
+  await run()
+  expect(screen.getByRole("slider", { name: "Cursor A" })).toHaveAttribute(
+    "aria-valuetext",
+    "2 V"
+  )
+})
+
+test("the wheel looks closer at what is under the mouse, until Fit", async () => {
+  await open()
+  await run()
+
+  fireEvent.wheel(chart(), { clientX: 68, clientY: 100, deltaY: -1000 })
+  pointAt(1)
+  expect(screen.getByRole("tooltip")).toHaveTextContent("IN 2 V")
+
+  await user.click(button("Fit"))
+  pointAt(1)
+  expect(screen.getByRole("tooltip")).toHaveTextContent("IN 10 V")
+})
+
+test("a right click on an axis sets its range and how it is spread", async () => {
+  await open()
+  await run()
+
+  fireEvent.contextMenu(button("Axis IN"))
+  expect(
+    await screen.findByRole("button", { name: "Logarithmic" })
+  ).toBeDisabled()
+  await fill("IN to", "4")
+  await user.click(button("Fit this axis"))
+  await fill("IN from", "8")
+  await user.keyboard("{Escape}")
+  pointAt(0)
+  expect(screen.getByRole("tooltip")).toHaveTextContent("IN 8 V")
+
+  fireEvent.contextMenu(button("Axis Voltage"))
+  // Once it is open it takes the focus, and that is the end of what is typed before.
+  await waitFor(() =>
+    expect(
+      screen.getByText("Voltage", { selector: "h2" }).parentElement
+    ).toContainElement(document.activeElement as HTMLElement)
+  )
+  await fill("Voltage to", "500m")
+  expect(screen.getByRole("textbox", { name: "Voltage to" })).toHaveValue(
+    "500 mV"
+  )
+  await user.click(button("Logarithmic"))
+  expect(
+    screen.getByText(/have no place on a logarithmic axis/)
+  ).toBeInTheDocument()
+})
+
+test("curves are not read as long as it is not known whether they are of what is set now", async () => {
+  await open()
+  await run()
+  const letGo = backend.holdSetup()
+
+  await fill("X-axis to", "5")
+  pointAt(0.47)
+
+  expect(screen.queryByRole("tooltip")).toBeNull()
+  expect(
+    screen.queryByRole("button", { name: "Measurement: Valid" })
+  ).toBeNull()
+  expect(button("Export")).toBeDisabled()
+  expect(screen.queryByText(old)).toBeNull()
+
+  act(letGo)
+  expect(await screen.findByText(old)).toBeVisible()
+})
+
+test("without an answer about the sweep everything stays, and its curves are not read", async () => {
+  await open()
+  await run()
+  backend.setupProblem = "The backend has a problem."
+
+  await fill("X-axis to", "5")
+
+  expect(await screen.findByText("The backend has a problem.")).toBeVisible()
+  pointAt(0.47)
+  expect(screen.queryByRole("tooltip")).toBeNull()
+  expect(chart()).toBeVisible()
+  expect(sweepSwitch()).toBeChecked()
+  expect(screen.getByRole("textbox", { name: "X-axis to" })).toHaveValue("5")
+})
+
+test("a hidden trace does not hide that value of another parameter", async () => {
+  await open()
+  await choose(/^Traces parameter/, "Temperature")
+  await screen.findByText("11 points × 4 traces = 44 simulations")
+  await run()
+  await user.click(button("View"))
+  await user.click(await screen.findByRole("checkbox", { name: "0 °C" }))
+  await user.keyboard("{Escape}")
+
+  await user.click(button(/^Swap/))
+  await waitFor(() => expect(screen.getByText(old)).toBeVisible())
+  await run()
+
+  await user.click(button("View"))
+  expect(await screen.findByRole("checkbox", { name: "0 V" })).toBeChecked()
+})

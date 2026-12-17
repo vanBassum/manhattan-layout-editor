@@ -1,68 +1,17 @@
+import { cleanup, screen, waitFor, within } from "@testing-library/react"
+import { expect, test } from "vitest"
+
+import { open, run, pointAt } from "@/test/acPage"
 import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
-import { MemoryRouter } from "react-router"
-import { beforeEach, expect, test } from "vitest"
+  backend,
+  button,
+  choose,
+  openPage,
+  sweep,
+  user,
+} from "@/test/simulationPage"
 
-import { App } from "@/App"
-import { AppProviders } from "@/AppProviders"
-import { FakeBackend } from "@/test/FakeBackend"
-
-let backend: FakeBackend
-let user: ReturnType<typeof userEvent.setup>
-
-beforeEach(() => {
-  backend = new FakeBackend()
-  user = userEvent.setup()
-})
-
-async function openPage() {
-  render(
-    <AppProviders>
-      <MemoryRouter initialEntries={["/projects/p1/simulation"]}>
-        <App />
-      </MemoryRouter>
-    </AppProviders>
-  )
-  await screen.findByRole("combobox", { name: /^Analysis/ })
-}
-
-const button = (name: string | RegExp) => screen.getByRole("button", { name })
-const chart = () => screen.getByRole("group", { name: "Frequency response" })
 const channel = (name: string) => screen.getByRole("group", { name })
-
-async function choose(menu: RegExp, option: string) {
-  await user.click(screen.getByRole("combobox", { name: menu }))
-  await user.click(await screen.findByRole("option", { name: option }))
-}
-
-async function sweep(parameter: string) {
-  await user.click(screen.getByRole("switch", { name: "Sweep" }))
-  await choose(/^Sweep parameter/, parameter)
-}
-
-/** With the signal on IN, that nobody chose before. */
-async function open() {
-  await openPage()
-  await choose(/^Analysis/, "Frequency response (AC)")
-  await choose(/^Source of the signal/, "IN")
-  await screen.findByRole("group", { name: "CH2" })
-}
-
-async function run() {
-  await user.click(button("Run"))
-  await screen.findByRole("button", { name: "Measurement: Valid" })
-}
-
-/** The chart is 800 wide with two axes, so the curves are from 68 to 732. */
-const pointAt = (part: number) =>
-  fireEvent.pointerMove(chart(), { clientX: 68 + part * 664, clientY: 100 })
 
 test("nothing is measured until somebody chooses where the signal comes in", async () => {
   await openPage()
@@ -237,71 +186,6 @@ test("a trace that failed is told, with the others still there", async () => {
   expect(screen.getByText("Set by the sweep")).toBeInTheDocument()
 })
 
-const callouts = () =>
-  [...chart().querySelectorAll("[data-callout]")].map((c) => c.textContent)
-
-test("−3 dB points show when somebody asks for them, from the reference that was chosen", async () => {
-  await open()
-  await run()
-  expect(callouts()).toEqual([])
-
-  await user.click(button("View"))
-  await choose(/^−3 dB points: Off/, "From the gain at a frequency")
-  await waitFor(() =>
-    expect(callouts()).toEqual([
-      "0 dB = -3.01 dB at 1 kHz",
-      "−3 dB at 1.73 kHz",
-    ])
-  )
-  expect(screen.getByRole("list", { name: "Notes" })).toHaveTextContent(
-    "No −3 dB point below 1000 Hz."
-  )
-
-  const field = screen.getByRole("textbox", {
-    name: "Frequency of the reference",
-  })
-  await user.clear(field)
-  await user.type(field, "10 Hz{Enter}")
-  await waitFor(() => expect(callouts()).toContain("−3 dB at 1 kHz"))
-
-  // Without another measurement.
-  backend.measurements.length = 0
-  await choose(/^−3 dB points: From the gain/, "Off")
-  expect(callouts()).toEqual([])
-  expect(screen.queryByRole("list", { name: "Notes" })).toBeNull()
-  expect(backend.measurements).toEqual([])
-})
-
-test("−3 dB points of another reference never show as those of the one that is chosen", async () => {
-  await open()
-  await run()
-  await user.click(button("View"))
-  await choose(/^−3 dB points: Off/, "From the gain at a frequency")
-  await waitFor(() => expect(callouts()).toHaveLength(2))
-
-  backend.holdMeasurements()
-  await choose(/^−3 dB points: From the gain/, "From the highest gain")
-  await screen.findByRole("button", { name: "Cancel" })
-  expect(callouts()).toEqual([])
-
-  backend.letGo()
-  await waitFor(() => expect(callouts()).toContain("−3 dB at 1 kHz"))
-})
-
-test("−3 dB points need a gain that is in sight", async () => {
-  await open()
-  await run()
-  await user.click(button("View"))
-  await choose(/^−3 dB points: Off/, "From the highest gain")
-  await waitFor(() => expect(callouts()).toHaveLength(2))
-  await user.keyboard("{Escape}")
-
-  await user.click(button("Hide CH1"))
-  expect(callouts()).toEqual([])
-  await user.click(button("View"))
-  expect(screen.getByText(/There is none in sight/)).toBeVisible()
-})
-
 test("the settings and the channels are saved with the project, and the analysis is remembered", async () => {
   await open()
   await user.click(button("Remove CH2"))
@@ -338,112 +222,4 @@ test("the settings and the channels are saved with the project, and the analysis
     screen.getByRole("combobox", { name: "Analysis: Frequency response (AC)" })
   ).toBeVisible()
   expect(await screen.findByRole("group", { name: "CH1" })).toBeVisible()
-})
-
-test("the schematic shows the operating point that the signals are around", async () => {
-  await open()
-  await user.click(button("Schematic"))
-
-  expect(
-    await screen.findByText(/The DC operating point that the small signals/)
-  ).toBeVisible()
-})
-
-/** Picks a curve halfway, at 1 kHz. */
-async function pickHalfway() {
-  for (let clientY = 14; clientY < 550; clientY += 10) {
-    const at = { clientX: 68 + 0.5 * 664, clientY }
-    fireEvent.pointerMove(chart(), at)
-    fireEvent.pointerDown(chart(), { ...at, button: 0 })
-    fireEvent.pointerUp(chart(), at)
-    const show = screen.queryByRole("button", { name: "Show in schematic" })
-    if (show) {
-      return show
-    }
-  }
-  throw new Error("There is no curve halfway.")
-}
-
-const drawing = async () =>
-  within(await screen.findByRole("group", { name: "Simulation" }))
-
-test("a point of the graph shows in the schematic, at exactly that frequency and trace", async () => {
-  await open()
-  await sweep("Temperature")
-  await screen.findByText(/× 4 traces/)
-  await run()
-  await user.click(await pickHalfway())
-
-  // The amplitude, and not the operating point.
-  expect(await (await drawing()).findByText("0.7071 V~")).toBeVisible()
-  expect((await drawing()).queryByText("1 V")).toBeNull()
-  expect(screen.getByText(/^1 kHz, Temperature \d+ °C$/)).toBeVisible()
-  expect(screen.getByText("AC amplitudes, with 1 V on IN")).toBeVisible()
-  expect(backend.acPoints).toEqual([
-    {
-      // As the result has it, and not as it reads.
-      hertz: 10 * 10 ** (20 / 10),
-      trace: expect.any(Number),
-      inputs: expect.any(String),
-    },
-  ])
-  const [{ trace }] = backend.acPoints
-  expect(screen.getByText(`1 kHz, Temperature ${trace} °C`)).toBeVisible()
-  expect(backend.changes).toEqual([])
-
-  // It is still there in the graph.
-  await user.click(button("Graph"))
-  expect(chart().querySelector("[data-picked]")).not.toBeNull()
-  await user.click(button("Schematic"))
-  await user.click(button("Back to the operating point"))
-  expect(await (await drawing()).findByText("1 V")).toBeVisible()
-})
-
-test("a part and a wire tell the phase too, with a small Bode plot", async () => {
-  await open()
-  await run()
-  await user.click(await pickHalfway())
-  await user.click(await (await drawing()).findByText("R1 10k"))
-
-  const part = screen.getByRole("region", { name: "Probe on R1" })
-  expect(part).toHaveTextContent("Current707.11 µA ∠ 45 °")
-  const bode = within(part).getByRole("img", {
-    name: "I(R1) against Frequency",
-  })
-  expect(bode.querySelector("circle")).not.toBeNull()
-  expect(bode.querySelector("[data-phase]")).not.toBeNull()
-  expect(part).toHaveTextContent("10 HzFrequency100 kHz")
-
-  const group = await screen.findByRole("group", {
-    name: "Simulation",
-  })
-  await user.click(group.querySelector("[data-wire] path")!)
-  const wire = screen.getByRole("region", { name: "Probe on OUT" })
-  expect(wire).toHaveTextContent("Voltage707.11 mV ∠ -45 °")
-  // The other way around than in the part, so it says which way.
-  expect(wire).toHaveTextContent("Current707.11 µA ∠ -135 ° into R1")
-  expect(within(wire).getAllByRole("img")).toHaveLength(2)
-
-  // At rest there is no phase, and no Bode plot.
-  await user.click(button("Back to the operating point"))
-  await waitFor(() => expect(part).toHaveTextContent("Current1 mA"))
-  expect(within(part).queryByRole("img")).toBeNull()
-})
-
-test("a point of an old result is let go", async () => {
-  await open()
-  await run()
-  await user.click(await pickHalfway())
-  await (await drawing()).findByText("0.7071 V~")
-
-  const field = screen.getByRole("textbox", { name: "Voltage of IN" })
-  await user.clear(field)
-  await user.type(field, "22{Enter}")
-
-  expect(await (await drawing()).findByText("2 V")).toBeVisible()
-  expect(
-    screen.getByText(/The DC operating point that the small signals/)
-  ).toBeVisible()
-  expect((await drawing()).queryByText("0.7071 V~")).toBeNull()
-  expect(backend.acPoints).toHaveLength(1)
 })

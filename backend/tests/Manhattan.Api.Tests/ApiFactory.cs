@@ -15,7 +15,7 @@ using Npgsql;
 namespace Manhattan.Api.Tests;
 
 /// <summary>The real API, as it runs in production, with a sign-in provider of its own.</summary>
-/// <param name="connectionString">Left out: a new and empty database.</param>
+/// <param name="connectionString">Left out: a new database, with nothing in it.</param>
 /// <param name="settings">Settings that are different from those below.</param>
 public sealed class ApiFactory(
     PostgresFixture postgres, string? connectionString = null, params (string Key, string Value)[] settings)
@@ -28,7 +28,7 @@ public sealed class ApiFactory(
 
     public static readonly Person Owner = new("owner-1", "Owner@Example.com");
 
-    public string ConnectionString { get; } = connectionString ?? postgres.ConnectionString($"test_{Guid.NewGuid():N}");
+    public string ConnectionString { get; } = connectionString ?? postgres.NewDatabase();
 
     internal FakeProvider Provider { get; } = new();
 

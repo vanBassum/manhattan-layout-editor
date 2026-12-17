@@ -1,11 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <!-- A server that starts keeps a thread waiting, and many start at the same time. -->
+    <ThreadPoolMinThreads>64</ThreadPoolMinThreads>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Testcontainers.PostgreSql" />
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Projects/*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../ngspice.Dockerfile" Link="Ngspice/Dockerfile" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
