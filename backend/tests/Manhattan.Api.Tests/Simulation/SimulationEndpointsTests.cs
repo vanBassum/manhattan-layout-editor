@@ -86,7 +86,7 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
     }
 
     [Fact]
-    public async Task A_wire_tells_its_own_current_and_one_number_is_enough_for_what_runs_through_a_resistor()
+    public async Task Every_stretch_of_wire_has_its_own_current_and_every_net_one_voltage()
     {
         // From IN down through R1, and then through R2 and R3 beside each other to ground.
         object At(string reference, string value, int x, int y) =>
@@ -110,10 +110,11 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
         var traces = answer.GetProperty("traces").EnumerateArray()
             .Select(trace => $"{string.Join(',', trace.GetProperty("parts").EnumerateArray())}: {trace.GetProperty("volts")} V, {trace.GetProperty("amps")} A");
         Assert.Equal(["R1: 12 V, 0.003 A", "R1: 6 V, 0.003 A", "R2: 6 V, 0.0015 A", "R3: 6 V, 0.0015 A"], traces.Order());
-        var currents = answer.GetProperty("drawing").GetProperty("items").EnumerateArray()
-            .Where(item => item.GetProperty("type").GetString() == "text" && item.GetProperty("layer").GetString() == "currents")
-            .Select(item => item.GetProperty("text").GetString());
-        Assert.Equal(["1.5 mA", "1.5 mA", "3 mA"], currents.Order());
+        IEnumerable<string?> TextsOn(string layer) => answer.GetProperty("drawing").GetProperty("items").EnumerateArray()
+            .Where(item => item.GetProperty("type").GetString() == "text" && item.GetProperty("layer").GetString() == layer)
+            .Select(item => item.GetProperty("text").GetString()).Order();
+        Assert.Equal(["1.5 mA", "1.5 mA", "3 mA", "3 mA"], TextsOn("currents"));
+        Assert.Equal(["12 V", "6 V"], TextsOn("voltages"));
     }
 
     [Fact]

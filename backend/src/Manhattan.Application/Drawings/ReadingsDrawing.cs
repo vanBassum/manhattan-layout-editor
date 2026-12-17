@@ -9,15 +9,15 @@ using Manhattan.Domain.Simulation;
 namespace Manhattan.Application.Drawings;
 
 /// <summary>
-/// The schematic with what was measured in it: the voltage at every net, the current at every arrow on a wire, and the
-/// current and power of what amplifies or conducts. What has no room at its full size gets a place where it fits smaller.
+/// The schematic with what was measured in it: on the wires an arrow with its current, and at one arrow of every net its
+/// voltage. Beside a part is only what no wire can tell. What has no room at its full size gets a place where it fits smaller.
 /// </summary>
 internal static class ReadingsDrawing
 {
     private const double TextSize = 0.62;
 
     /// <summary>The sizes to look for room at, the largest first.</summary>
-    private static readonly double[] Sizes = [TextSize, 0.45, 0.3, 0.2];
+    private static readonly double[] Sizes = [TextSize, 0.52, 0.44, 0.37, 0.31, 0.26, 0.2];
 
     /// <param name="readings">Null when nothing was measured.</param>
     public static Drawing Of(Design design, OperatingPointReadings? readings, IReadOnlyList<WireTrace> traces)
@@ -31,10 +31,9 @@ internal static class ReadingsDrawing
 
         var off = readings.Transistors.Where(transistor => transistor.State == TransistorState.Off)
             .Select(transistor => transistor.Reference).ToHashSet();
-        var parts = PartReadings(readings, off).ToList();
-        IEnumerable<Reading> AtParts(Ink ink, Layer layer, Func<PartReading, string> textOf) => parts.Select(part => new Reading(
-            new(default, textOf(part), TextSize, ink) { Part = part.Part, Layer = layer },
-            size => AtPart(design.Parts[part.Part], NamesOf(part.Part, schematic), size)));
+        IEnumerable<Reading> AtParts(Ink ink, Layer layer, IEnumerable<(string Part, string Text)> texts) => texts.Select(text => new Reading(
+            new(default, text.Text, TextSize, ink) { Part = text.Part, Layer = layer },
+            size => AtPart(design.Parts[text.Part], NamesOf(text.Part, schematic), size)));
 
         // What is placed first has the first choice. The powers are last: they are hidden until somebody asks for them.
         var places = new FreePlaces(schematic.Items);
@@ -43,9 +42,9 @@ internal static class ReadingsDrawing
             .. schematic.Items,
             .. schematic.Items.Where(item => item.Part is { } part && off.Contains(part)).Select(Faded).OfType<DrawingItem>()
                 .On(Layer.Currents),
-            .. places.PutAll(AtParts(Ink.Current, Layer.Currents, part => part.Current)),
+            .. places.PutAll(AtParts(Ink.Current, Layer.Currents, off.Select(part => (part, "off")))),
             .. OnWires(design, readings, traces, places),
-            .. places.PutAll(AtParts(Ink.Power, Layer.Powers, part => part.Power)),
+            .. places.PutAll(AtParts(Ink.Power, Layer.Powers, Powers(readings))),
         ]);
     }
 
@@ -59,14 +58,10 @@ internal static class ReadingsDrawing
 
     private static Ink? Fade(Ink? ink) => ink == Ink.Symbol ? Ink.Unused : ink;
 
-    private static IEnumerable<PartReading> PartReadings(OperatingPointReadings readings, HashSet<string> off) =>
+    private static IEnumerable<(string Part, string Text)> Powers(OperatingPointReadings readings) =>
     [
-        .. readings.Transistors.Select(transistor => new PartReading(
-            transistor.Reference,
-            off.Contains(transistor.Reference) ? "off" : Measured.Text(Math.Abs(transistor.CollectorAmps), "A"),
-            Measured.Text(transistor.Watts, "W"))),
-        .. readings.Diodes.Select(diode => new PartReading(
-            diode.Reference, Measured.Text(diode.Amps, "A"), Measured.Text(diode.Watts, "W"))),
+        .. readings.Transistors.Select(transistor => (transistor.Reference, Measured.Text(transistor.Watts, "W"))),
+        .. readings.Diodes.Select(diode => (diode.Reference, Measured.Text(diode.Watts, "W"))),
     ];
 
     /// <summary>The texts that say which part it is, from top to bottom.</summary>
@@ -96,8 +91,8 @@ internal static class ReadingsDrawing
     }
 
     /// <summary>
-    /// The arrows and currents on the wires, and the voltages. An arrow stands where there is room for its current too.
-    /// What runs through a resistor is the same on both sides of it, so that is said once.
+    /// The arrows on the wires with their currents, and the voltages. What runs through a resistor is the same on both
+    /// sides of it, so when room is short the second of those is the first to wait.
     /// </summary>
     private static List<DrawingItem> OnWires(
         Design design, OperatingPointReadings readings, IReadOnlyList<WireTrace> traces, FreePlaces places)
@@ -118,70 +113,61 @@ internal static class ReadingsDrawing
         var least = Math.Min(smallest, smallestPart * currents.Select(current => current.Current.Amps).FirstOrDefault());
 
         var drawn = new List<DrawingItem>();
-        var withoutRoom = new List<Reading>();
+        var arrows = new List<PlacedArrow>();
+        var waiting = new List<Reading>();
+        var repeated = new List<Reading>();
         var saidOf = new HashSet<string>();
         foreach (var (index, current, parts) in currents.Where(current => current.Current.Amps > least))
         {
             var net = connectivity.NetAt(current.From);
-            Reading ReadingAt(double part) => new(
+            Reading CurrentAt(PlacedArrow arrow) => new(
                 new(default, Measured.Text(current.Amps, "A", digits: 3), TextSize, Ink.Current) { Net = net, Trace = index, Layer = Layer.Currents },
-                size => AtArrow(current, part, size));
-            var place = new[] { 0.5, 0.35, 0.65, 0.2, 0.8 }.MinBy(part =>
-                (2 * places.CostOf(Arrow(current, part))) + (places.RoomFor(ReadingAt(part), TextSize) is null ? 1 : 0));
+                arrow.Sides);
+            var arrow = new[] { 0.5, 0.35, 0.65, 0.2, 0.8 }.Select(part => new PlacedArrow(net, current, part)).MinBy(arrow =>
+                (2 * places.CostOf(Arrow(arrow))) + (places.RoomFor(CurrentAt(arrow), TextSize) is null ? 1 : 0))!;
 
-            var arrow = Arrow(current, place) with { Net = net, Trace = index, Layer = Layer.Currents };
-            places.Take(arrow);
-            drawn.Add(arrow);
+            var shape = Arrow(arrow) with { Net = net, Trace = index, Layer = Layer.Currents };
+            places.Take(shape);
+            drawn.Add(shape);
+            arrows.Add(arrow);
             if (saidOf.Overlaps(parts))
             {
+                repeated.Add(CurrentAt(arrow));
                 continue;
             }
 
             saidOf.UnionWith(parts);
-            if (places.RoomFor(ReadingAt(place), TextSize) is { } text)
+            if (places.RoomFor(CurrentAt(arrow), TextSize) is { } text)
             {
                 places.TakeReading(text);
                 drawn.Add(text);
             }
             else
             {
-                withoutRoom.Add(ReadingAt(place));
+                waiting.Add(CurrentAt(arrow));
             }
         }
 
-        return [.. drawn, .. places.PutAll([.. AtNets(design, readings), .. withoutRoom])];
+        return [.. drawn, .. places.PutAll([.. AtNets(design, readings, arrows), .. waiting, .. repeated])];
     }
 
-    private static PathItem Arrow(WireCurrent current, double part)
+    private static PathItem Arrow(PlacedArrow arrow)
     {
         const double length = 0.55;
         const double halfWidth = 0.22;
-        var (middle, ahead) = OnWire(current, part);
+        var (middle, ahead) = arrow.OnWire;
         var aside = new Point(-ahead.Y, ahead.X) * halfWidth;
         var tail = middle + (ahead * (-length / 2));
         return new([[tail + aside, tail + (ahead * length), tail + (aside * -1)]], Closed: true) { Fill = Ink.Current };
     }
 
-    private static IEnumerable<Spot> AtArrow(WireCurrent current, double part, double size)
-    {
-        const double gap = 0.35;
-        var (middle, ahead) = OnWire(current, part);
-        return ahead.X == 0 ? Beside(middle, gap, size) : AboveAndBelow(middle, gap, size);
-    }
-
-    /// <summary>A point of the wire, and one step in the direction of the current.</summary>
-    private static (Point Middle, Point Ahead) OnWire(WireCurrent current, double part)
-    {
-        Point start = current.From;
-        var way = (Point)current.To - start;
-        return (start + (way * part), way * (1 / Math.Max(Math.Abs(way.X), Math.Abs(way.Y))));
-    }
-
-    private static IEnumerable<Reading> AtNets(Design design, OperatingPointReadings readings)
+    /// <summary>One voltage for every net: at an arrow, or else at another wire of it, as there is no arrow where no current runs.</summary>
+    private static IEnumerable<Reading> AtNets(Design design, OperatingPointReadings readings, List<PlacedArrow> arrows)
     {
         var connectivity = design.Connect();
         var wires = design.Wiring.Wires.ToLookup(wire => connectivity.NetOf(wire));
         var labels = design.Wiring.Labels.ToLookup(label => connectivity.NetAt(label.Position));
+        var arrowsOn = arrows.ToLookup(arrow => arrow.Net);
         return
         [
             .. from reading in readings.Nets
@@ -190,8 +176,10 @@ internal static class ReadingsDrawing
                    new(default, Measured.Text(reading.Volts, "V"), TextSize, Ink.Voltage) { Net = reading.Net, Layer = Layer.Voltages },
                    size =>
                    [
+                       .. arrowsOn[reading.Net].SelectMany(arrow => arrow.Sides(size).Reverse()),
                        .. wires[reading.Net].OrderByDescending(Length).SelectMany(wire => Along(wire, size)),
                        .. labels[reading.Net].SelectMany(label => Around(label.Position, size)),
+                       .. wires[reading.Net].SelectMany(wire => Around(wire.Start, size).Concat(Around(wire.End, size))),
                    ]),
         ];
     }
@@ -224,7 +212,28 @@ internal static class ReadingsDrawing
     private static Spot[] AboveAndBelow(Point at, double gap, double size) =>
         [new(at + new Point(0, -gap), TextAnchor.Middle), new(at + new Point(0, gap + (0.8 * size)), TextAnchor.Middle)];
 
-    private sealed record PartReading(string Part, string Current, string Power);
+    /// <param name="Part">How far along the wire it is, from 0 to 1.</param>
+    private sealed record PlacedArrow(string? Net, WireCurrent Current, double Part)
+    {
+        /// <summary>Its middle, and one step in the direction of the current.</summary>
+        public (Point Middle, Point Ahead) OnWire
+        {
+            get
+            {
+                Point start = Current.From;
+                var way = (Point)Current.To - start;
+                return (start + (way * Part), way * (1 / Math.Max(Math.Abs(way.X), Math.Abs(way.Y))));
+            }
+        }
+
+        /// <summary>First the side for its current, then the one for the voltage.</summary>
+        public IEnumerable<Spot> Sides(double size)
+        {
+            const double gap = 0.35;
+            var (middle, ahead) = OnWire;
+            return ahead.X == 0 ? Beside(middle, gap, size) : AboveAndBelow(middle, gap, size);
+        }
+    }
 
     /// <summary>Where a text can stand, on its baseline.</summary>
     private readonly record struct Spot(Point At, TextAnchor Anchor);
