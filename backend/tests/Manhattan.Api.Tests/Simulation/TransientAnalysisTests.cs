@@ -36,7 +36,7 @@ public sealed class TransientAnalysisTests(NgspiceFixture ngspice)
     private async Task<TransientResult> MeasureAsync(Design design, TransientWindow? window = null, ICircuitSimulator? simulator = null)
     {
         var analysis = await AnalysisOfAsync(design, simulator);
-        return (await analysis.MeasureAsync(await analysis.PrepareAsync(Guid.Empty, null, [], window, Token), Token).LastAsync(Token)).Result!;
+        return (await analysis.MeasureAsync(await analysis.PrepareAsync(Guid.Empty, null, [], window, false, Token), Token).LastAsync(Token)).Result!;
     }
 
     private async Task<TransientSetupView> SetupOfAsync(Design design) =>

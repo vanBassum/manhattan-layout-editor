@@ -72,7 +72,7 @@ internal static class SimulationEndpoints
         Guid id, TransientRunRequest request, TransientAnalysis transient, CancellationToken cancellationToken)
     {
         // What cannot be measured is refused here, before the stream starts.
-        var prepared = await transient.PrepareAsync(id, request.Version, request.Changes, request.Window, cancellationToken);
+        var prepared = await transient.PrepareAsync(id, request.Version, request.Changes, request.Window, request.HasSpectrum, cancellationToken);
         return TypedResults.ServerSentEvents(transient.MeasureAsync(prepared, cancellationToken));
     }
 
@@ -85,7 +85,8 @@ internal static class SimulationEndpoints
 internal sealed record TransientPointRequest(int? Version, IReadOnlyList<DraftChange> Changes, TransientPoint At);
 
 /// <param name="Window">A part of a result to see every step of. Null for all of it.</param>
-internal sealed record TransientRunRequest(int? Version, IReadOnlyList<DraftChange> Changes, TransientWindow? Window = null);
+/// <param name="HasSpectrum">Whether to find the frequencies in every curve as well.</param>
+internal sealed record TransientRunRequest(int? Version, IReadOnlyList<DraftChange> Changes, TransientWindow? Window = null, bool HasSpectrum = false);
 
 /// <param name="At">A point of a result.</param>
 internal sealed record AcPointRequest(int? Version, IReadOnlyList<DraftChange> Changes, AcPoint At);

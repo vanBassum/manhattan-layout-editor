@@ -38,16 +38,49 @@ public sealed record DrivenCircuit(Circuit Circuit, ImmutableArray<Signal> Signa
             return stop / 2;
         }
 
-        var cycles = Signals.Select(signal => signal.Waveform!.Cycle).ToList();
-        if (cycles.Contains(null))
+        if (Signals.Any(signal => signal.Waveform!.Cycle is null))
         {
             return null;
         }
 
-        var (longest, room) = (cycles.Max()!.Value, (stop - Signals.Max(signal => signal.Waveform!.Delay)) / 2 * (1 + Rounding));
-        for (var cycle = longest; cycle <= room; cycle += longest)
+        return CycleWithin((stop - Delay) / 2 * (1 + Rounding));
+    }
+
+    /// <summary>When the last signal begins, in s.</summary>
+    public double Delay => Signals.Select(signal => signal.Waveform!.Delay).DefaultIfEmpty(0).Max();
+
+    /// <summary>How often the signals repeat that do, each once and from low to high, in Hz.</summary>
+    public IReadOnlyList<double> Frequencies
+    {
+        get
         {
-            if (cycles.TrueForAll(other => Math.Abs((cycle / other!.Value) - Math.Round(cycle / other.Value)) <= Rounding * (cycle / other.Value)))
+            List<double> frequencies = [];
+            foreach (var hertz in Signals.Select(signal => 1 / signal.Waveform!.Cycle).OfType<double>().Order())
+            {
+                if (frequencies.Count == 0 || hertz > frequencies[^1] * (1 + Rounding))
+                {
+                    frequencies.Add(hertz);
+                }
+            }
+
+            return frequencies;
+        }
+    }
+
+    /// <summary>After how long all signals that repeat start again together, in s. Null when that is longer.</summary>
+    /// <param name="most">In s.</param>
+    public double? CycleWithin(double most)
+    {
+        var cycles = Signals.Select(signal => signal.Waveform!.Cycle).OfType<double>().ToList();
+        if (cycles.Count == 0)
+        {
+            return null;
+        }
+
+        var longest = cycles.Max();
+        for (var cycle = longest; cycle <= most; cycle += longest)
+        {
+            if (cycles.TrueForAll(other => Math.Abs((cycle / other) - Math.Round(cycle / other)) <= Rounding * (cycle / other)))
             {
                 return cycle;
             }

@@ -109,6 +109,24 @@ internal sealed class SimulationTools(
         [Description("Until when to give points, in s.")] double? to = null) =>
         await transient.MeasureAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], from, to, cancellationToken);
 
+    [McpServerTool(Name = "measure_spectrum", ReadOnly = true, OpenWorld = false)]
+    [Description("Measures which frequencies are in the channels of measure_transient: the fundamental, the harmonics and the distortion (THD), in "
+        + "the same simulation and with the same setup, signals and channels. It needs a signal that repeats and at least 4 periods of it; 30 periods is a good Stop. "
+        + "When it does not fit, the problem says which stop or maxStep does: give that in set_transient. All values are RMS, and dBc is against the "
+        + "fundamental. A harmonic without rms is below the limit: nothing more is known of it than that. Say so, and do not give it as a value. "
+        + "When isSettled is false the distortion still changes: measure longer before you trust it. There is no noise of parts in this, so what is "
+        + "between the harmonics is no noise floor. It tells how well the models are calculated and not how good the models are: a real circuit "
+        + "also warms up. A clean spectrum does not prove that the circuit is stable.")]
+    public async Task<SpectrumReport> MeasureSpectrum(
+        [Description(Project)] string project,
+        CancellationToken cancellationToken,
+        [Description(OldVersion)] int? version = null,
+        [Description("Edits as edit_design takes them, for this measurement only: nothing is saved.")]
+        IReadOnlyList<CircuitEdit>? temporary = null,
+        [Description("Whether to give the value at every frequency as well. That is a lot to read: the peaks and the harmonics are always there.")]
+        bool values = false) =>
+        await transient.MeasureSpectrumAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], values, cancellationToken);
+
     private Task<Guid> FindAsync(string project, CancellationToken cancellationToken) =>
         catalog.FindAsync(project, deleted: false, cancellationToken);
 }

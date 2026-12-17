@@ -4,6 +4,7 @@ using Manhattan.Application.Edits;
 using Manhattan.Application.Limits;
 using Manhattan.Application.Projects;
 using Manhattan.Domain;
+using Manhattan.Domain.Designs;
 using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Simulation;
@@ -76,12 +77,14 @@ public sealed class TransientAnalysis(IProjectRepository projects, ICircuitSimul
 
     /// <inheritdoc cref="GetSetupAsync"/>
     /// <param name="window">A part of the result to see every step of. Null for all of it.</param>
+    /// <param name="hasSpectrum">Whether the spectrum of every curve is asked for as well.</param>
     /// <returns>The measurement, ready to be done. Refused when that is not possible.</returns>
     public async Task<PreparedTransient> PrepareAsync(
-        Guid id, int? version, IReadOnlyList<DraftChange> changes, TransientWindow? window, CancellationToken cancellationToken)
+        Guid id, int? version, IReadOnlyList<DraftChange> changes, TransientWindow? window, bool hasSpectrum, CancellationToken cancellationToken)
     {
         var draft = await Draft.LoadAsync(projects, id, version, changes, cancellationToken);
-        return PreparedTransient.Of(draft.Version.Number, draft.Design, window);
+        var prepared = PreparedTransient.Of(draft.Version.Number, draft.Design, window);
+        return hasSpectrum ? prepared.WithSpectrum() : prepared;
     }
 
     /// <param name="version">Left out: the current one.</param>
@@ -92,16 +95,27 @@ public sealed class TransientAnalysis(IProjectRepository projects, ICircuitSimul
     public async Task<TransientResult> MeasureAsync(
         Guid id, int? version, IReadOnlyList<CircuitEdit> temporary, double? from, double? to, CancellationToken cancellationToken)
     {
-        var (_, loaded) = await projects.LoadAsync(id, version, cancellationToken);
-        var design = temporary.Count > 0 ? DesignEdit.ApplyAll(loaded.Design, temporary) : loaded.Design;
-        var prepared = PreparedTransient.Of(loaded.Number, design);
+        var (number, design) = await LoadAsync(id, version, temporary, cancellationToken);
+        var prepared = PreparedTransient.Of(number, design);
         if (from is not null || to is not null)
         {
-            prepared = PreparedTransient.Of(loaded.Number, design, new(from ?? prepared.Time.Start, to ?? prepared.Time.Stop, prepared.Inputs));
+            prepared = PreparedTransient.Of(number, design, new(from ?? prepared.Time.Start, to ?? prepared.Time.Stop, prepared.Inputs));
         }
 
         var result = (await MeasureAsync(prepared, PointsToRead, cancellationToken).LastAsync(cancellationToken)).Result!;
         return result with { Limits = result.Limits?.ToRead() };
+    }
+
+    /// <inheritdoc cref="MeasureAsync(Guid, int?, IReadOnlyList{CircuitEdit}, double?, double?, CancellationToken)"/>
+    /// <param name="hasValues">Whether every frequency is given, and not only the harmonics and the highest peaks.</param>
+    /// <returns>The spectrum of every channel.</returns>
+    public async Task<SpectrumReport> MeasureSpectrumAsync(
+        Guid id, int? version, IReadOnlyList<CircuitEdit> temporary, bool hasValues, CancellationToken cancellationToken)
+    {
+        var (number, design) = await LoadAsync(id, version, temporary, cancellationToken);
+        var prepared = PreparedTransient.Of(number, design).WithSpectrum();
+        var result = (await MeasureAsync(prepared, PointsToRead, cancellationToken).LastAsync(cancellationToken)).Result!;
+        return SpectrumReport.Of(result, hasValues);
     }
 
     /// <summary>
@@ -112,7 +126,7 @@ public sealed class TransientAnalysis(IProjectRepository projects, ICircuitSimul
     public async Task<TransientFilm> FilmAsync(
         Guid id, int? version, IReadOnlyList<DraftChange> changes, TransientPoint at, CancellationToken cancellationToken)
     {
-        var prepared = await PrepareAsync(id, version, changes, null, cancellationToken);
+        var prepared = await PrepareAsync(id, version, changes, null, false, cancellationToken);
         var design = prepared.At(at);
         var (driven, request) = (DrivenCircuit.Of(design), prepared.ToRequest());
         var answers = await new TimeBudget(clock, TimeLimit).DoWithinAsync(left => simulator.SolveTransientAsync([driven], request, left), cancellationToken);
@@ -122,6 +136,13 @@ public sealed class TransientAnalysis(IProjectRepository projects, ICircuitSimul
         return measured.Solution is not { } solution
             ? throw new DomainException(measured.Problem ?? "Not measured.")
             : TransientFilm.Of(prepared.Version, at, prepared.Time, design, measured, prepared.Readings, prepared.ExceededIn(driven, solution));
+    }
+
+    private async Task<(int Number, Design Design)> LoadAsync(
+        Guid id, int? version, IReadOnlyList<CircuitEdit> temporary, CancellationToken cancellationToken)
+    {
+        var (_, loaded) = await projects.LoadAsync(id, version, cancellationToken);
+        return (loaded.Number, temporary.Count > 0 ? DesignEdit.ApplyAll(loaded.Design, temporary) : loaded.Design);
     }
 
     /// <returns>How far it is after every group of traces, and the result with the last one.</returns>

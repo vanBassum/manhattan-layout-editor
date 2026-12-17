@@ -28,11 +28,17 @@ public sealed record PreparedTransient
     /// <summary>The part of the result to give. Null for all of it.</summary>
     internal TransientWindow? Window { get; }
 
+    /// <summary>What the spectrum is of. Null when nobody asks for one.</summary>
+    internal SpectrumSetup? Spectrum { get; private init; }
+
     internal int Traces => Setup.ActiveTraces?.Count ?? 1;
 
     private PreparedTransient(
         int version, Design design, TransientSetup setup, TransientTime time, IReadOnlyList<AvailableReading> readings, string inputs, LimitChecker limits, TransientWindow? window) =>
         (Version, Design, Setup, Time, Readings, Inputs, Limits, Window) = (version, design, setup, time, readings, inputs, limits, window);
+
+    /// <summary>The same with the spectrum of every curve in it.</summary>
+    internal PreparedTransient WithSpectrum() => this with { Spectrum = new() };
 
     /// <summary>Refused when it cannot be measured.</summary>
     internal static PreparedTransient Of(int version, Design design, TransientWindow? window = null)

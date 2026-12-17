@@ -37,7 +37,7 @@ public sealed class TransientLimitTests(NgspiceFixture ngspice)
     private async Task<TransientResult> MeasureAsync(Design design)
     {
         var analysis = await AnalysisOfAsync(design);
-        return (await analysis.MeasureAsync(await analysis.PrepareAsync(Guid.Empty, null, [], null, Token), Token).LastAsync(Token)).Result!;
+        return (await analysis.MeasureAsync(await analysis.PrepareAsync(Guid.Empty, null, [], null, false, Token), Token).LastAsync(Token)).Result!;
     }
 
     /// <summary>As measured by hand: at 5 V and 1 kHz each output transistor peaks at 3.9 W, and has 1.42 W on average.</summary>

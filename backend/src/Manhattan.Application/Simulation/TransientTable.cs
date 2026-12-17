@@ -9,6 +9,7 @@ internal sealed class TransientTable(PreparedTransient prepared, int mostPoints)
 {
     private readonly List<TransientTrace> _traces = [];
     private readonly List<FailedTrace> _failed = [];
+    private readonly List<TraceSpectrum> _spectra = [];
     private readonly TransientLimitsBuilder? _limits = prepared.Window is null ? new(prepared.Limits.Coverage) : null;
     private TransientMethod? _method;
 
@@ -32,9 +33,22 @@ internal sealed class TransientTable(PreparedTransient prepared, int mostPoints)
         var seconds = solution.Seconds[first..(last + 1)];
         double?[][] CurvesOf(TransientSolution from) =>
             [.. prepared.Readings.Select(new TransientReadings(measured.Driven, from).CurveOf)];
-        double?[][] curves = [.. CurvesOf(solution).Select(curve => curve[first..(last + 1)])];
+        var all = CurvesOf(solution);
+        double?[][] curves = [.. all.Select(curve => curve[first..(last + 1)])];
         var (stricter, why) = StricterOf(verification);
         var others = stricter is null ? null : CurvesOf(stricter);
+        if (prepared.Spectrum is { } spectrum)
+        {
+            _spectra.Add(SpectrumMeasurement.Of(
+                spectrum,
+                measured.Driven,
+                prepared.Setup,
+                prepared.Time,
+                [.. prepared.Readings.Zip(all, (reading, curve) => (reading.Unit, curve))],
+                solution.Seconds,
+                stricter is null ? null : (stricter.Seconds, others!)));
+        }
+
         var places = TransientSummary.Of(seconds, curves, mostPoints);
         var cycle = measured.Driven.CycleIn(prepared.Time.Stop);
         _limits?.Add(Count, solution.Seconds, first, prepared.Limits.Check(measured.Driven, solution, first));
@@ -72,12 +86,14 @@ internal sealed class TransientTable(PreparedTransient prepared, int mostPoints)
         _traces,
         _failed,
         _method,
-        _limits?.ToResult());
+        _limits?.ToResult(),
+        prepared.Spectrum is { } spectrum ? new(SpectrumData.Of(spectrum), _spectra) : null);
 
     private void Skip(string reason)
     {
         _failed.Add(new(Count, reason));
         _traces.Add(TransientTrace.None);
+        _spectra.Add(TraceSpectrum.Without(new(reason)));
     }
 
     /// <summary>The first and the last step to give. Of a part that is looked at, the steps just outside are there too, as the lines go on.</summary>

@@ -83,7 +83,7 @@ public sealed record TransientSetup(
     private const int EnoughSteps = 50_000;
 
     /// <summary>With fewer the top of a sine is missed by more than 1%, and nothing says so.</summary>
-    private const int LeastStepsPerCycle = 20;
+    internal const int LeastStepsPerCycle = 20;
 
     private const int StepsPerCycle = 200;
     private const int StepsPerEdge = 20;

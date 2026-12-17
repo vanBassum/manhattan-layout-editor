@@ -992,6 +992,29 @@ export interface components {
              */
             watts: number;
         };
+        CurveSpectrum: {
+            hertz: number[];
+            values: number[];
+            /**
+             * Format: double
+             * @description The direct voltage or current. It is not in the values.
+             */
+            direct: number;
+            reference: null | components["schemas"]["SpectrumReference"];
+            /** @description H2 and up, as far as they are in the spectrum. Empty when the signals have more than one frequency. */
+            harmonics: components["schemas"]["Harmonic"][];
+            distortion: null | components["schemas"]["Distortion"];
+            /**
+             * Format: double
+             * @description What is less than this can be an error in the calculation, in the unit of the reading, RMS. Null when the accuracy was not checked.
+             */
+            limit: null | number;
+            /** @description Whether the second half of the stretch has the same distortion as the first. Null when that cannot be told. */
+            isSettled: null | boolean;
+            /** @description The highest ones above the limit, from high to low. They can be harmonics. */
+            peaks: components["schemas"]["SpectrumPeak"][];
+            warnings: string[];
+        };
         Cutoff: {
             /** Format: double */
             gain: number;
@@ -1362,6 +1385,11 @@ export interface components {
         };
         /** @enum {unknown} */
         Direction: "right" | "down" | "left" | "up";
+        Distortion: {
+            /** Format: double */
+            percent: number;
+            isBelowLimit: boolean;
+        };
         DraftChange: {
             edit: components["schemas"]["CircuitEdit"];
             /** Format: int32 */
@@ -1633,6 +1661,16 @@ export interface components {
             position: number[];
             text: string;
             anchor?: components["schemas"]["TextAnchor"];
+        };
+        Harmonic: {
+            /** Format: int32 */
+            number: number;
+            /** Format: double */
+            hertz: number;
+            /** Format: double */
+            rms: null | number;
+            /** Format: double */
+            decibels: number;
         };
         InductorReading: {
             reference: string;
@@ -2060,6 +2098,71 @@ export interface components {
             /** Format: double */
             watts: number;
         };
+        /** @description Which part of a measurement over the time its spectrum is of. What is null is chosen by itself, and that is nearly always right. */
+        SpectrumData: {
+            /**
+             * Format: int32
+             * @description How many periods, in which all signals repeat together, from 4 up. Null for at most 20, after the first third of the measurement.
+             */
+            periods?: null | number;
+            /**
+             * Format: double
+             * @description The end of the stretch, in s. Null for the end of the measurement.
+             */
+            endsAt?: null | number;
+            /**
+             * Format: double
+             * @description The highest frequency, in Hz. Null for the tenth harmonic. A higher one needs a smaller max step.
+             */
+            upTo?: null | number;
+            window?: null | components["schemas"]["SpectrumWindow"];
+        };
+        SpectrumPeak: {
+            /** Format: double */
+            hertz: number;
+            /** Format: double */
+            rms: number;
+            /** Format: double */
+            decibels: number;
+            /** Format: int32 */
+            harmonic: null | number;
+        };
+        SpectrumProblem: {
+            message: string;
+            /** Format: double */
+            stop?: null | number;
+            /** Format: double */
+            maxStep?: null | number;
+        };
+        SpectrumReference: {
+            /** Format: double */
+            hertz: number;
+            /** Format: double */
+            rms: number;
+            isSignal: boolean;
+        };
+        SpectrumResult: {
+            /** @description What was asked for. What is null was chosen by itself. */
+            setup: components["schemas"]["SpectrumData"];
+            /** @description One for every trace, in order. */
+            traces: components["schemas"]["TraceSpectrum"][];
+        };
+        SpectrumStretch: {
+            /** Format: double */
+            from: number;
+            /** Format: double */
+            to: number;
+            /** Format: int32 */
+            periods: null | number;
+            tones: number[];
+            /** Format: double */
+            upTo: number;
+            window: components["schemas"]["SpectrumWindow"];
+            /** Format: double */
+            spacing?: number;
+        };
+        /** @enum {unknown} */
+        SpectrumWindow: "blackmanHarris" | "hann" | "rectangular" | null;
         SseItemOfAcProgress: {
             data?: components["schemas"]["AcProgress"];
             eventType?: null | string;
@@ -2219,6 +2322,13 @@ export interface components {
             volts: number;
             /** Format: double */
             amps: number;
+        };
+        TraceSpectrum: {
+            stretch: null | components["schemas"]["SpectrumStretch"];
+            problem: null | components["schemas"]["SpectrumProblem"];
+            /** @description One for every reading, in order. Null for a power and a current gain, which have no spectrum. */
+            curves: components["schemas"]["CurveSpectrum"][];
+            warnings: string[];
         };
         TransientAccuracy: {
             /**
@@ -2407,12 +2517,15 @@ export interface components {
             failed: components["schemas"]["FailedTrace"][];
             method: null | components["schemas"]["TransientMethod"];
             limits: null | components["schemas"]["TransientLimits"];
+            spectrum?: null | components["schemas"]["SpectrumResult"];
         };
         TransientRunRequest: {
             /** Format: int32 */
             version: null | number;
             changes: components["schemas"]["DraftChange"][];
             window?: null | components["schemas"]["TransientWindow"];
+            /** @default false */
+            hasSpectrum: boolean;
         };
         TransientSetupView: {
             bench: components["schemas"]["BenchView"];

@@ -49,7 +49,8 @@ public sealed record TransientResult(
     [property: Description("The traces without an answer that can be trusted. They have no points.")] IReadOnlyList<FailedTrace> Failed,
     [property: Description("With the balance of the step where the currents add up the least well. Null when nothing was measured.")] TransientMethod? Method,
     [property: Description("How the parts stand against what they can take, over all of the time from start to stop. Null when only a part was asked for.")]
-    TransientLimits? Limits);
+    TransientLimits? Limits,
+    [property: Description("Null when nobody asked for it.")] SpectrumResult? Spectrum = null);
 
 public sealed record TransientChannel(string Reading, string Unit);
 

@@ -3667,6 +3667,100 @@
         },
         "additionalProperties": false
       },
+      "CurveSpectrum": {
+        "required": [
+          "hertz",
+          "values",
+          "direct",
+          "reference",
+          "harmonics",
+          "distortion",
+          "limit",
+          "isSettled",
+          "peaks",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "hertz": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "direct": {
+            "type": "number",
+            "description": "The direct voltage or current. It is not in the values.",
+            "format": "double"
+          },
+          "reference": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What dBc is counted from. Null when there is nothing but a direct value.",
+                "$ref": "#/components/schemas/SpectrumReference"
+              }
+            ]
+          },
+          "harmonics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Harmonic"
+            },
+            "description": "H2 and up, as far as they are in the spectrum. Empty when the signals have more than one frequency."
+          },
+          "distortion": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Total harmonic distortion: H2 to H10 together, of the fundamental. Null when it cannot be told; the trace says why.",
+                "$ref": "#/components/schemas/Distortion"
+              }
+            ]
+          },
+          "limit": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "What is less than this can be an error in the calculation, in the unit of the reading, RMS. Null when the accuracy was not checked.",
+            "format": "double"
+          },
+          "isSettled": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the second half of the stretch has the same distortion as the first. Null when that cannot be told."
+          },
+          "peaks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpectrumPeak"
+            },
+            "description": "The highest ones above the limit, from high to low. They can be harmonics."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "Cutoff": {
         "required": [
           "gain",
@@ -4946,6 +5040,23 @@
           "up"
         ]
       },
+      "Distortion": {
+        "required": [
+          "percent",
+          "isBelowLimit"
+        ],
+        "type": "object",
+        "properties": {
+          "percent": {
+            "type": "number",
+            "format": "double"
+          },
+          "isBelowLimit": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "DraftChange": {
         "required": [
           "edit",
@@ -5994,6 +6105,37 @@
           },
           "anchor": {
             "$ref": "#/components/schemas/TextAnchor"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Harmonic": {
+        "required": [
+          "number",
+          "hertz",
+          "rms",
+          "decibels"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hertz": {
+            "type": "number",
+            "format": "double"
+          },
+          "rms": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "decibels": {
+            "type": "number",
+            "format": "double"
           }
         },
         "additionalProperties": false
@@ -7501,6 +7643,203 @@
         },
         "additionalProperties": false
       },
+      "SpectrumData": {
+        "type": "object",
+        "properties": {
+          "periods": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many periods, in which all signals repeat together, from 4 up. Null for at most 20, after the first third of the measurement.",
+            "format": "int32"
+          },
+          "endsAt": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The end of the stretch, in s. Null for the end of the measurement.",
+            "format": "double"
+          },
+          "upTo": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The highest frequency, in Hz. Null for the tenth harmonic. A higher one needs a smaller max step.",
+            "format": "double"
+          },
+          "window": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Null for blackmanHarris, which keeps slow drift out of the harmonics the best. hann: tells two frequencies close to each other apart a little better. rectangular: takes the stretch as it is, for when nothing drifts.",
+                "$ref": "#/components/schemas/SpectrumWindow"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "Which part of a measurement over the time its spectrum is of. What is null is chosen by itself, and that is nearly always right."
+      },
+      "SpectrumPeak": {
+        "required": [
+          "hertz",
+          "rms",
+          "decibels",
+          "harmonic"
+        ],
+        "type": "object",
+        "properties": {
+          "hertz": {
+            "type": "number",
+            "format": "double"
+          },
+          "rms": {
+            "type": "number",
+            "format": "double"
+          },
+          "decibels": {
+            "type": "number",
+            "format": "double"
+          },
+          "harmonic": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SpectrumProblem": {
+        "required": [
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "stop": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "maxStep": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SpectrumReference": {
+        "required": [
+          "hertz",
+          "rms",
+          "isSignal"
+        ],
+        "type": "object",
+        "properties": {
+          "hertz": {
+            "type": "number",
+            "format": "double"
+          },
+          "rms": {
+            "type": "number",
+            "format": "double"
+          },
+          "isSignal": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SpectrumResult": {
+        "required": [
+          "setup",
+          "traces"
+        ],
+        "type": "object",
+        "properties": {
+          "setup": {
+            "description": "What was asked for. What is null was chosen by itself.",
+            "$ref": "#/components/schemas/SpectrumData"
+          },
+          "traces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TraceSpectrum"
+            },
+            "description": "One for every trace, in order."
+          }
+        },
+        "additionalProperties": false
+      },
+      "SpectrumStretch": {
+        "required": [
+          "from",
+          "to",
+          "periods",
+          "tones",
+          "upTo",
+          "window"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "number",
+            "format": "double"
+          },
+          "to": {
+            "type": "number",
+            "format": "double"
+          },
+          "periods": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "tones": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "upTo": {
+            "type": "number",
+            "format": "double"
+          },
+          "window": {
+            "$ref": "#/components/schemas/SpectrumWindow"
+          },
+          "spacing": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SpectrumWindow": {
+        "enum": [
+          "blackmanHarris",
+          "hann",
+          "rectangular",
+          null
+        ]
+      },
       "SseItemOfAcProgress": {
         "type": "object",
         "properties": {
@@ -8158,6 +8497,51 @@
         },
         "additionalProperties": false
       },
+      "TraceSpectrum": {
+        "required": [
+          "stretch",
+          "problem",
+          "curves",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "stretch": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpectrumStretch"
+              }
+            ]
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpectrumProblem"
+              }
+            ]
+          },
+          "curves": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CurveSpectrum"
+            },
+            "description": "One for every reading, in order. Null for a power and a current gain, which have no spectrum."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "TransientAccuracy": {
         "required": [
           "within",
@@ -8786,6 +9170,17 @@
                 "$ref": "#/components/schemas/TransientLimits"
               }
             ]
+          },
+          "spectrum": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Null when nobody asked for it.",
+                "$ref": "#/components/schemas/SpectrumResult"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -8819,6 +9214,10 @@
                 "$ref": "#/components/schemas/TransientWindow"
               }
             ]
+          },
+          "hasSpectrum": {
+            "type": "boolean",
+            "default": false
           }
         },
         "additionalProperties": false
