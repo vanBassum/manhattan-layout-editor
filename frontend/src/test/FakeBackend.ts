@@ -15,6 +15,7 @@ interface Bench {
   acChannels: Schemas["AcChannelData"][] | null
   transient: Schemas["TransientData"] | null
   transientChannels: Schemas["ChannelData"][] | null
+  spectrum: Schemas["SpectrumData"] | null
   limitSets: Record<string, Schemas["LimitSetData"]>
   /** By part. */
   chosenLimits: Record<string, string | null>
@@ -61,6 +62,8 @@ export class FakeBackend {
   partsWithoutFootprint: string[] = []
   /** The traces of a frequency response, or over the time, that have no answer. */
   failedTraces: number[] = []
+  /** Whether the distortion of a spectrum stays what it is. */
+  isSettled = true
   /** How the parts stand over all of a measurement over the time. */
   transientLimits: Schemas["TransientLimits"] = {
     exceeded: [],
@@ -96,6 +99,7 @@ export class FakeBackend {
         acChannels: null,
         transient: null,
         transientChannels: null,
+        spectrum: null,
         limitSets: {},
         chosenLimits: {},
       },
@@ -302,7 +306,8 @@ export class FakeBackend {
       shown,
       this.failedTraces,
       request.window ?? null,
-      this.transientLimits
+      this.transientLimits,
+      this.isSettled
     )
     return this.stream(result.curves.length * 100, result)
   }
@@ -558,6 +563,8 @@ function edited(circuit: Circuit, edit: Schemas["CircuitEdit"]): Circuit {
       return { values, bench: { ...bench, transient: edit.transient } }
     case "set_transient_channels":
       return { values, bench: { ...bench, transientChannels: edit.channels } }
+    case "set_spectrum":
+      return { values, bench: { ...bench, spectrum: edit.spectrum } }
     case "set_limits": {
       const limitSets = { ...bench.limitSets }
       delete limitSets[edit.name]
@@ -605,6 +612,8 @@ function settingOf(
       return JSON.stringify(bench.transient)
     case "set_transient_channels":
       return JSON.stringify(bench.transientChannels)
+    case "set_spectrum":
+      return JSON.stringify(bench.spectrum)
     case "set_limits":
       return JSON.stringify(bench.limitSets[edit.name] ?? null)
     case "use_limits":
@@ -699,6 +708,7 @@ function measured(
       acChannels: bench.acChannels,
       transient: bench.transient,
       transientChannels: bench.transientChannels,
+      spectrum: bench.spectrum,
     },
     things: isValid
       ? [
@@ -1100,6 +1110,10 @@ function transientSetup(version: Version): Schemas["TransientSetupView"] {
       values: [0, 10, 10, 0, 0],
       shortestEdge: 1e-6,
     })),
+    spectrum: {
+      setup: version.bench.spectrum ?? {},
+      ...spectrumPart(version.bench.spectrum ?? {}, stop),
+    },
     readings: [
       { group: "nets", name: "IN", label: "Voltage", unit: "V" },
       ...readings,
@@ -1111,6 +1125,74 @@ function transientSetup(version: Version): Schemas["TransientSetupView"] {
   }
 }
 
+/** The last periods of 1 kHz, at most 20, or why there are too few. */
+function spectrumPart(
+  { periods, endsAt, upTo, window }: Schemas["SpectrumData"],
+  stop: number | null
+): Pick<Schemas["SpectrumSetupView"], "stretch" | "problem"> {
+  const to = endsAt ?? stop ?? 0
+  const count = periods ?? Math.min(20, Math.round(to * 1000))
+  return count < 4
+    ? {
+        stretch: null,
+        problem: {
+          message: "A spectrum needs at least 4 periods, and there are 3.",
+          stop: 0.03,
+          maxStep: null,
+        },
+      }
+    : {
+        stretch: {
+          earliest: 0,
+          from: to - count / 1000,
+          to,
+          periods: count,
+          tones: [1000],
+          upTo: upTo ?? 10_000,
+          window: window ?? "blackmanHarris",
+          spacing: 1000 / count,
+        },
+        problem: null,
+      }
+}
+
+/** 1 V RMS of 1 kHz with H2 at -60 dBc and H3 at -40 dBc, and 1 % more H3 in every next trace. It is known down to -100 dBc. */
+function fakeSpectrum(trace: number, isSettled: boolean): CurveSpectrum {
+  const third = 0.01 * (trace + 1)
+  const levels: Record<number, number> = { 1: 1, 2: 0.001, 3: third }
+  const decibels = (rms: number) => 20 * Math.log10(rms)
+  return {
+    values: spectrumHertz.map((hertz) => levels[hertz / 1000] ?? 1e-6),
+    direct: 5,
+    reference: { hertz: 1000, rms: 1, isSignal: true },
+    harmonics: [2, 3, 4, 5, 6, 7, 8, 9, 10].map((number) => ({
+      number,
+      hertz: 1000 * number,
+      rms: levels[number] ?? null,
+      decibels: decibels(levels[number] ?? 1e-5),
+    })),
+    distortion: {
+      percent: 100 * Math.hypot(0.001, third),
+      isBelowLimit: false,
+    },
+    limit: 1e-5,
+    isSettled,
+    peaks: [1, 3, 2].map((number) => ({
+      hertz: 1000 * number,
+      rms: levels[number],
+      decibels: decibels(levels[number]),
+      harmonic: number,
+    })),
+    warnings: isSettled
+      ? []
+      : ["The THD still changes: 1 % in the first half and 2 % in the last."],
+  }
+}
+
+type CurveSpectrum = Schemas["CurveSpectrum"]
+
+const spectrumHertz = Array.from({ length: 200 }, (_, k) => 50 * (k + 1))
+
 /**
  * IN goes from 0 to 10 V at 1 ms, and has a peak of 20 V that is in no summary but as its highest value. OUT is a tenth of
  * that, and 1 V more for every 50 degrees. Every trace has its own times.
@@ -1119,9 +1201,11 @@ function transientResult(
   version: Version,
   failed: number[],
   window: Schemas["TransientWindow"] | null,
-  limits: Schemas["TransientLimits"]
+  limits: Schemas["TransientLimits"],
+  isSettled: boolean
 ): Schemas["TransientResult"] {
-  const { transient, inputs, time, traces, channels } = transientSetup(version)
+  const { transient, inputs, time, traces, channels, spectrum } =
+    transientSetup(version)
   const isVerified = transient.isVerified !== false && window === null
   return {
     version: version.number,
@@ -1201,6 +1285,20 @@ function transientResult(
     failed: failed.map((trace) => ({ trace, reason: "It does not add up." })),
     method: null,
     limits: window ? null : limits,
+    spectrum: window
+      ? null
+      : {
+          setup: spectrum.setup,
+          traces: (traces?.values ?? [0]).map((_, trace) => ({
+            stretch: failed.includes(trace) ? null : spectrum.stretch,
+            problem: spectrum.problem,
+            hertz: spectrum.stretch ? spectrumHertz : [],
+            curves: channels.flatMap(() =>
+              spectrum.stretch ? [fakeSpectrum(trace, isSettled)] : []
+            ),
+            warnings: [],
+          })),
+        },
   }
 }
 

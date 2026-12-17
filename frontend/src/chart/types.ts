@@ -5,6 +5,8 @@ export interface ChartX {
   label: string
   unit: string
   values: number[]
+  /** What is in sight as long as nobody chose. Left out: from the first value to the last. Not for a logarithmic axis. */
+  range?: Range
   /** The value that is called 0: the others are said from there, with their sign. Left out: they are said as they are. */
   zero?: number
 }
@@ -36,6 +38,8 @@ export interface ChartCurve {
   x?: number[]
   /** Null where there is nothing: then there is a gap in the curve. */
   values: (number | null)[]
+  /** Points with a name of their own, going up. The mouse jumps to one that is close. */
+  names?: { index: number; text: string }[]
   /** Where its values are in the table: curves with the same column differ in their row. */
   column: string
   columnColor: string
@@ -59,6 +63,10 @@ export interface ChartData {
   marks: ChartMark[]
   limits?: ChartLimit[]
   callouts?: ChartCallout[]
+  /** Whether all of those say their name, however many there are. */
+  hasCalloutNames?: boolean
+  /** Under this nothing is known, so what is drawn there means nothing. */
+  floor?: { scale: string; value: number; text: string }
 }
 
 export interface ChartRaster {

@@ -48,7 +48,10 @@ interface Analysis<TSettings, TChannel, TSetup, TResult> {
   keyOf: (channel: TChannel) => string
   hasAll: (result: TResult, channels: TChannel[]) => boolean
   /** More that is asked of the measurement besides the channels, and whether a result has it. */
-  extra?: { wanted: unknown; isIn: (result: TResult) => boolean }
+  extra?: {
+    wanted: (setup: TSetup | undefined) => unknown
+    isIn: (result: TResult, setup: TSetup | undefined) => boolean
+  }
 }
 
 /** How an analysis of a project is set, what was measured, and whether that still counts. */
@@ -114,10 +117,12 @@ export function useAnalysisState<
 
   // Something else to look at in the same circuit: somebody asked for this measurement already, so it goes on by itself.
   const isIncomplete = run.result !== null && !hasAll(run.result, channels)
+  const lacksExtra =
+    run.result !== null && extra?.isIn(run.result, data) === false
   useCompletion(
-    isIncomplete || (run.result !== null && extra?.isIn(run.result) === false),
+    isIncomplete || lacksExtra,
     isInUse && isFresh && standing === "current" && run.progress === null,
-    JSON.stringify([channels.map(analysis.keyOf), extra?.wanted]),
+    JSON.stringify([channels.map(analysis.keyOf), extra?.wanted(data)]),
     start
   )
 
@@ -148,6 +153,8 @@ export function useAnalysisState<
     standing,
     /** Whether a channel looks at something that the result does not have. */
     isIncomplete,
+    /** Whether it does not have the extra that is asked for now. */
+    lacksExtra,
   }
 }
 

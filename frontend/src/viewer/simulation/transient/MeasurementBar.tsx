@@ -1,45 +1,50 @@
+import { cn } from "cn"
 import { Plus, X } from "lucide-react"
 
 import { colorOf } from "@/chart/palette"
-import { HelpHint } from "@/components/HelpHint"
+import { HelpHint, type Help } from "@/components/HelpHint"
 import { SelectMenu } from "@/components/SelectMenu"
 import { Button } from "@/components/ui/button"
 import type { ShownChannel } from "@/viewer/simulation/channels/channelChart"
-import { measurementsHelp } from "@/viewer/simulation/help"
-import {
-  describeMeasurement,
-  measurementKinds,
-  nameOf,
-  type ChosenMeasurement,
-  type MeasurementName,
-} from "@/viewer/simulation/transient/measurements"
-import type { TransientCurve } from "@/viewer/simulation/transient/transient"
 
-interface Props {
-  chosen: ChosenMeasurement[]
+interface Chosen<TKind extends string> {
+  reading: string
+  kind: TKind
+}
+
+interface Props<TKind extends string> {
+  /** Everything that can be measured, in the order of the menu. */
+  kinds: Record<TKind, { title: string }>
+  help: Help
+  chosen: Chosen<TKind>[]
   channels: ShownChannel[]
-  /** Of a reading, one for every trace that is in sight. None as long as they cannot be read. */
-  curvesOf: (reading: string) => (TransientCurve | undefined)[]
+  /** With a dash as long as the curves cannot be read. */
+  describe: (
+    kind: TKind,
+    reading: string
+  ) => { name: string; text: string; precise: string; isWarned?: boolean }
   isDark: boolean
-  onChange: (chosen: ChosenMeasurement[]) => void
+  onChange: (chosen: Chosen<TKind>[]) => void
 }
 
 /** What is measured of the curves, whatever part of them is in sight. */
-export function MeasurementBar({
+export function MeasurementBar<TKind extends string>({
+  kinds,
+  help,
   chosen,
   channels,
-  curvesOf,
+  describe,
   isDark,
   onChange,
-}: Props) {
+}: Props<TKind>) {
   const isChosen = (reading: string, kind: string) =>
     chosen.some((each) => each.reading === reading && each.kind === kind)
   const free = channels.flatMap(({ key, title }, k) =>
-    Object.entries(measurementKinds)
-      .filter(([kind]) => !isChosen(key, kind))
-      .map(([kind, { title: name }]) => ({
+    (Object.keys(kinds) as TKind[])
+      .filter((kind) => !isChosen(key, kind))
+      .map((kind) => ({
         value: `${k} ${kind}`,
-        name,
+        name: kinds[kind].title,
         group: `CH${k + 1} ${title}`,
       }))
   )
@@ -49,7 +54,7 @@ export function MeasurementBar({
       className="flex shrink-0 items-center gap-2 border-t px-3 py-1 text-[13px]"
     >
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-0.5">
-        {channels.map(({ key, unit = "", look }, k) => {
+        {channels.map(({ key, look }, k) => {
           const own = chosen.filter(({ reading }) => reading === key)
           return (
             own.length > 0 && (
@@ -62,20 +67,22 @@ export function MeasurementBar({
                   CH{k + 1}
                 </span>
                 {own.map(({ kind }) => {
-                  const { text, precise } = describeMeasurement(
-                    kind,
-                    curvesOf(key),
-                    unit
-                  )
-                  const name = nameOf(kind, unit)
+                  const { name, text, precise, isWarned } = describe(kind, key)
                   return (
                     <span
                       key={kind}
                       className="group inline-flex min-h-7 items-center gap-1.5"
-                      title={`${measurementKinds[kind].title}: ${precise}`}
+                      title={`${kinds[kind].title}: ${precise}`}
                     >
                       <span className="text-muted-foreground">{name}</span>
-                      <span className="font-medium tabular-nums">{text}</span>
+                      <span
+                        className={cn(
+                          "font-medium tabular-nums",
+                          isWarned && "text-warning"
+                        )}
+                      >
+                        {text}
+                      </span>
                       <button
                         type="button"
                         aria-label={`Remove ${name} of CH${k + 1}`}
@@ -113,13 +120,13 @@ export function MeasurementBar({
               ...chosen,
               {
                 reading: channels[Number(k)].key,
-                kind: kind as MeasurementName,
+                kind: kind as TKind,
               },
             ])
           }}
         />
       </div>
-      <HelpHint {...measurementsHelp} />
+      <HelpHint {...help} />
     </section>
   )
 }

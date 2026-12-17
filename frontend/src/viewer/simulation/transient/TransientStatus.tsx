@@ -20,10 +20,13 @@ const maxErrors = 5
 export function TransientStatus({
   result,
   isIncomplete,
+  isUnsettled,
 }: {
   result: TransientResult
   /** Whether a channel looks at something that was not measured. */
   isIncomplete: boolean
+  /** Whether a distortion that shows still changes. */
+  isUnsettled: boolean
 }) {
   const { failed, curves, method, transient, version } = result
   const total = curves.length
@@ -45,7 +48,9 @@ export function TransientStatus({
             ? "Accuracy not checked"
             : isUnverified
               ? "Accuracy not known"
-              : "Valid"
+              : isUnsettled
+                ? "Not settled"
+                : "Valid"
   return (
     <Popover>
       <PopoverTrigger
@@ -63,7 +68,7 @@ export function TransientStatus({
                 "size-2 shrink-0 rounded-full",
                 failed.length > 0
                   ? "bg-destructive"
-                  : isIncomplete || isPoor || isUnverified
+                  : isIncomplete || isPoor || isUnverified || isUnsettled
                     ? "bg-warning"
                     : "bg-good"
               )}
@@ -75,6 +80,12 @@ export function TransientStatus({
       <PopoverContent align="start" className="gap-2">
         <PopoverTitle>{name}</PopoverTitle>
         {isIncomplete && <IncompleteText />}
+        {isUnsettled && (
+          <p className="text-warning">
+            The distortion still changes from one half of the analysis window to
+            the other. A later Stop shows where it ends.
+          </p>
+        )}
         <p>
           The circuit was followed to the end, the sources did what was asked,
           and the currents on every net add up, for {total - failed.length} of{" "}

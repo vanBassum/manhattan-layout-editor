@@ -1,6 +1,10 @@
 import { useApi } from "@/api/ApiContext"
 import { unwrap, type Schemas } from "@/api/client"
 import {
+  isSame,
+  type SpectrumData,
+} from "@/viewer/simulation/transient/spectrum/spectrum"
+import {
   hasAll,
   type TransientData,
   type TransientResult,
@@ -29,7 +33,8 @@ export function useTransientState(project: Project, isInUse: boolean) {
       unwrap(
         api.POST("/api/projects/{id}/measurements/transient", {
           params: { path: { id } },
-          body: { version, changes },
+          // It comes along, so that looking at the spectrum needs no new measurement.
+          body: { version, changes, hasSpectrum: true },
           signal,
           parseAs: "stream",
         })
@@ -52,11 +57,38 @@ export function useTransientState(project: Project, isInUse: boolean) {
     },
     keyOf: ({ reading }) => reading,
     hasAll: (result: TransientResult, channels) => hasAll(result, channels),
+    extra: {
+      wanted: (setup) => setup?.spectrum.setup,
+      isIn: (result, setup) =>
+        !setup ||
+        (result.spectrum != null &&
+          isSame(result.spectrum.setup, setup.spectrum.setup)),
+    },
   })
+  const { version, draft } = project
+  const pending = draft?.pendingOf({ type: "set_spectrum", spectrum: null })
+  const edit = pending?.change.edit
+  // What somebody just chose shows at once.
+  const spectrum =
+    edit?.type === "set_spectrum"
+      ? (edit.spectrum ?? {})
+      : state.setup?.spectrum.setup
 
   return {
     ...state,
     transient: settings,
+    /** Which part of it the spectrum is of. */
+    spectrum,
+    pendingSpectrum: pending,
+    /** Null when that is not possible. */
+    changeSpectrum:
+      draft && spectrum && version !== undefined
+        ? (update: Partial<SpectrumData>) =>
+            draft.set(version, {
+              type: "set_spectrum",
+              spectrum: { ...spectrum, ...update },
+            })
+        : null,
     /** More steps of what is in sight. */
     detail: useDetail(
       project,

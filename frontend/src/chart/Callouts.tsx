@@ -5,6 +5,8 @@ import { groupOf, type ChartCallout, type ChartCurve } from "@/chart/types"
 
 interface Props {
   callouts: ChartCallout[]
+  /** Also when there are many. */
+  hasNames?: boolean
   curves: ChartCurve[]
   sight: Sight
   box: PlotBox
@@ -17,8 +19,15 @@ const nameLook =
   "absolute rounded bg-card/85 px-1 text-[11px] leading-4 font-medium whitespace-nowrap tabular-nums"
 
 /** Places on the curves that have a name, and levels that those are compared with. */
-export function Callouts({ callouts, curves, sight, box, plot, lit }: Props) {
-  const hasNames = areAllNamed(callouts)
+export function Callouts({
+  callouts,
+  hasNames = areAllNamed(callouts),
+  curves,
+  sight,
+  box,
+  plot,
+  lit,
+}: Props) {
   return placesOf(callouts, curves, sight)
     .filter(({ curve }) => lit === null || groupOf(curve) === lit)
     .map(({ callout, curve, across, up }) => {

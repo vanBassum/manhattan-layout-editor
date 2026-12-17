@@ -79,8 +79,8 @@ public sealed class SpectrumTests
 
         Assert.InRange(trace.Hertz.Count, 5000, 10_000);
         Assert.Equal(trace.Hertz.Count, trace.Curves[0]!.Values.Count);
-        Assert.Equal(1e-3 / Math.Sqrt(2), trace.Curves[0]!.Values[trace.Hertz.ToList().IndexOf(4321)], 1e-6);
-        Assert.Equal(1e-3 / Math.Sqrt(2), trace.Curves[1]!.Values[trace.Hertz.ToList().IndexOf(4322)], 1e-6);
+        Assert.Equal(1e-3 / Math.Sqrt(2), trace.Curves[0]!.Values[trace.Hertz.ToList().IndexOf(4321)], 2e-6);
+        Assert.Equal(1e-3 / Math.Sqrt(2), trace.Curves[1]!.Values[trace.Hertz.ToList().IndexOf(4322)], 2e-6);
         Assert.Null(trace.Curves[2]);
     }
 

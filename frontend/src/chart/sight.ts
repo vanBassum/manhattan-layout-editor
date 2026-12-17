@@ -35,7 +35,11 @@ export function sightOf(
   })
   return {
     x: chosen(view.x, isLogX, () =>
-      isUsable(all, isLogX) ? all : rangeOf(x.values, isLogX)
+      x.range && !isLogX
+        ? x.range
+        : isUsable(all, isLogX)
+          ? all
+          : rangeOf(x.values, isLogX)
     ),
     y: Object.fromEntries(
       scales.map(({ id, range, isLinear, least }) => {

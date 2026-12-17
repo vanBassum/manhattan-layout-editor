@@ -15,6 +15,7 @@ import {
   type ShownChannel,
 } from "@/viewer/simulation/channels/channelChart"
 import { useLooks } from "@/viewer/simulation/channels/looks"
+import { measurementsHelp } from "@/viewer/simulation/help"
 import { HistoryTools } from "@/viewer/simulation/HistoryTools"
 import { NoteList } from "@/viewer/simulation/NoteList"
 import { PickedAbout } from "@/viewer/simulation/PickedAbout"
@@ -24,9 +25,12 @@ import { SweepChannels } from "@/viewer/simulation/sweep/SweepChannels"
 import { TracesList } from "@/viewer/simulation/sweep/TracesList"
 import { MeasurementBar } from "@/viewer/simulation/transient/MeasurementBar"
 import {
+  describeMeasurement,
+  measurementKinds,
   usual,
   type ChosenMeasurement,
 } from "@/viewer/simulation/transient/measurements"
+import { WindowBand } from "@/viewer/simulation/transient/spectrum/WindowBand"
 import { ScopeBar } from "@/viewer/simulation/transient/ScopeBar"
 import { ScopeMarkers } from "@/viewer/simulation/transient/ScopeMarkers"
 import {
@@ -152,6 +156,9 @@ export function TransientChart({
     measured.chosen ??
     (output ? usual.map((kind) => ({ reading: output, kind })) : [])
 
+  const [hasBand, changeHasBand] = useStored(`transient.band.${id}`, true)
+  const stretch = setup?.spectrum.stretch
+
   const [isWriting, setIsWriting] = useState(false)
   const [writeError, setWriteError] = useState<string | null>(null)
   async function everything() {
@@ -218,31 +225,49 @@ export function TransientChart({
           : rowOf(pointedAt, result.traces.unit)
       }
       viewMenu={
-        result?.traces && (
-          <TracesList
-            name={result.traces.name}
-            unit={result.traces.unit}
-            values={result.traces.values}
-            hues={looks.filter((look) => !look.isHidden).map(({ hue }) => hue)}
-            hidden={hiddenTraces}
-            isDark={isDark}
-            onHide={(next) =>
-              changeHidden(() => ({ of: parameter, values: next }))
-            }
-            onPoint={setPointedAt}
-          />
-        )
+        <>
+          <label className="flex min-h-7 cursor-pointer items-center gap-2">
+            <input
+              type="checkbox"
+              checked={hasBand}
+              onChange={() => changeHasBand((current) => !current)}
+              className="size-4 accent-primary"
+            />
+            Part of the spectrum
+          </label>
+          {result?.traces && (
+            <TracesList
+              name={result.traces.name}
+              unit={result.traces.unit}
+              values={result.traces.values}
+              hues={looks
+                .filter((look) => !look.isHidden)
+                .map(({ hue }) => hue)}
+              hidden={hiddenTraces}
+              isDark={isDark}
+              onHide={(next) =>
+                changeHidden(() => ({ of: parameter, values: next }))
+              }
+              onPoint={setPointedAt}
+            />
+          )}
+        </>
       }
       frame={result ? scope.frame : undefined}
       overlay={(places) => (
-        <ScopeMarkers
-          places={places}
-          scales={chart?.scales ?? []}
-          channels={shown}
-          scope={scope}
-          isDark={isDark}
-          onLook={changeLook}
-        />
+        <>
+          {hasBand && stretch && (
+            <WindowBand places={places} stretch={stretch} />
+          )}
+          <ScopeMarkers
+            places={places}
+            scales={chart?.scales ?? []}
+            channels={shown}
+            scope={scope}
+            isDark={isDark}
+            onLook={changeLook}
+          />
+        </>
       )}
       onSight={(range) => {
         sight.current = range
@@ -315,14 +340,20 @@ export function TransientChart({
     >
       {!measured.isHidden && run.result && (
         <MeasurementBar
+          kinds={measurementKinds}
+          help={measurementsHelp}
           chosen={chosen}
           channels={shown}
-          curvesOf={(reading) =>
-            standing === "current"
-              ? tracesInSight.map((trace) =>
-                  curveOf(run.result!, reading, trace)
-                )
-              : []
+          describe={(kind, reading) =>
+            describeMeasurement(
+              kind,
+              standing === "current"
+                ? tracesInSight.map((trace) =>
+                    curveOf(run.result!, reading, trace)
+                  )
+                : [],
+              shown.find(({ key }) => key === reading)?.unit ?? ""
+            )
           }
           isDark={isDark}
           onChange={(next) =>

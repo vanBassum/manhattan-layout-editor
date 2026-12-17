@@ -41,6 +41,7 @@ export function useDetail(
           body: {
             version: version!,
             changes,
+            hasSpectrum: false,
             window: {
               from: part.from,
               to: part.to,

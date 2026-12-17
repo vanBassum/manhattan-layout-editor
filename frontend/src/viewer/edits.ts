@@ -24,6 +24,7 @@ export function targetOf(edit: CircuitEdit): string {
     case "set_ac_channels":
     case "set_transient":
     case "set_transient_channels":
+    case "set_spectrum":
       return edit.type
   }
 }
@@ -65,6 +66,8 @@ export function partsOf(edit: CircuitEdit): [setting: string, text: string] {
       ]
     case "set_transient_channels":
       return ["The channels over the time", "these"]
+    case "set_spectrum":
+      return ["The spectrum", edit.spectrum ? "this part" : "by itself"]
     case "set_limits":
       return [`Limits ${edit.name}`, edit.set ? "these" : "no limits"]
     case "use_limits":
@@ -135,6 +138,10 @@ function phraseOf(edit: CircuitEdit): string {
     }
     case "set_transient_channels":
       return "choose the channels over the time"
+    case "set_spectrum":
+      return edit.spectrum
+        ? "choose what the spectrum is of"
+        : "let the spectrum choose its part by itself"
     case "set_limits":
       return edit.set
         ? `set the limits ${edit.name}`

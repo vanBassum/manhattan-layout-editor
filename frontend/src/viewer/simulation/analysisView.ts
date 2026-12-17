@@ -41,6 +41,8 @@ export interface AnalysisView {
   /** Whether the result can be trusted. Nothing without a result of what is set now. */
   status: ReactNode
   graph: (frame: GraphFrame) => ReactNode
+  /** The same result over the frequency. Left out: there is no such thing. */
+  spectrum?: (frame: GraphFrame) => ReactNode
   /** Which parts get too much, in all of the result. */
   findings: LimitFindings | null
   overrides: BenchProps["overrides"]

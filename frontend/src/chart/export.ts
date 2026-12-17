@@ -75,7 +75,16 @@ const warning = "#e08a00"
 
 /** What is in sight, as a picture that can be made larger without loss. The data has to be in the colours for light. */
 export function svgOf(
-  { x, scales, curves, raster, callouts = [], limits = [] }: ChartData,
+  {
+    x,
+    scales,
+    curves,
+    raster,
+    callouts = [],
+    hasCalloutNames,
+    floor,
+    limits = [],
+  }: ChartData,
   sight: Sight,
   { title, hasGrid }: { title: string; hasGrid: boolean }
 ): string {
@@ -104,6 +113,18 @@ export function svgOf(
     right - box.left
   )
   const parts: string[] = []
+  if (floor) {
+    const top = Math.max(box.top, topOf(floor.value, sight.y[floor.scale]))
+    if (top < bottom) {
+      parts.push(
+        `<rect x="${box.left}" y="${round(top)}" width="${right - box.left}" height="${round(bottom - top)}" fill="${fainter}"/>`,
+        text(floor.text, box.left + 8, bottom - 6, {
+          anchor: "start",
+          fill: "#626b75",
+        })
+      )
+    }
+  }
   if (hasGrid) {
     for (const tick of minorTicksOf(sight.x.range, sight.x.isLog)) {
       const left = leftOf(tick)
@@ -238,7 +259,7 @@ export function svgOf(
           top: number,
           anchor: "start" | "end" = "start"
         ) =>
-          areAllNamed(callouts)
+          (hasCalloutNames ?? areAllNamed(callouts))
             ? text(callout.text, left, top, {
                 anchor,
                 // So that it can be read over a curve.

@@ -8,4 +8,4 @@ export const analyses = {
 export type Analysis = keyof typeof analyses
 
 /** The ways to look at what an analysis gave. */
-export type ResultView = "schematic" | "graph"
+export type ResultView = "schematic" | "graph" | "spectrum"

@@ -17,6 +17,9 @@ export interface MeasuredChannel extends ShownChannel {
   valuesOf: (trace: number) => (number | null)[] | null
   /** Where those are, when every trace has values of x of its own. */
   xOf?: (trace: number) => number[]
+  namesOf?: (trace: number) => ChartCurve["names"]
+  /** What is different about its axis as long as nobody sets its scale. The same for every channel on it. */
+  axis?: Partial<ChartScale>
 }
 
 export interface TraceValues {
@@ -38,6 +41,9 @@ const unitScales: Record<string, Partial<ChartScale>> = {
   Ω: { label: "Impedance" },
   S: { label: "Admittance" },
   dB: { label: "Gain", isLinear: true, least: 1 },
+  dBc: { label: "Level to the fundamental", isLinear: true },
+  dBV: { label: "Level", isLinear: true },
+  "dB re 1 A": { label: "Level", isLinear: true },
   "°": {
     label: "Phase",
     isLinear: true,
@@ -105,6 +111,7 @@ export function chartOfChannels(
               color: shadeOf(look.hue, k, values.length, isDark),
               unit,
               x: channel.xOf?.(k),
+              names: channel.namesOf?.(k),
               values: measured,
               column: title,
               columnColor: color,
@@ -129,6 +136,7 @@ export function chartOfChannels(
       scales.set(scale, {
         label: "Value",
         ...unitScales[unit],
+        ...channel.axis,
         id: scale,
         unit,
         // With more on it, it is of none of them.

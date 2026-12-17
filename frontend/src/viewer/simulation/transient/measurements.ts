@@ -105,7 +105,7 @@ export const usual: MeasurementName[] = [
 ]
 
 /** A peak to peak is only of volts by that name. */
-export const nameOf = (kind: MeasurementName, unit: string) =>
+const nameOf = (kind: MeasurementName, unit: string) =>
   kind === "peakToPeak"
     ? `${{ A: "I", W: "P" }[unit] ?? "V"}pp`
     : measurementKinds[kind].name
@@ -115,11 +115,12 @@ export function describeMeasurement(
   kind: MeasurementName,
   curves: (TransientCurve | undefined)[],
   unitOfReading: string
-): { text: string; precise: string } {
+): { name: string; text: string; precise: string } {
   const { of, unit } = measurementKinds[kind]
+  const name = nameOf(kind, unitOfReading)
   const values = curves.flatMap((curve) => (curve && of(curve)) ?? [])
   if (values.length === 0) {
-    return { text: "–", precise: "It has none" }
+    return { name, text: "–", precise: "It has none" }
   }
   const ends = [...new Set([Math.min(...values), Math.max(...values)])]
   const say = (write: (value: number, unit: string) => string) =>
@@ -127,6 +128,7 @@ export function describeMeasurement(
       " – "
     )
   return {
+    name,
     // A hundredth of a percent says nothing, and looks as if it did.
     text: say((value, unit) =>
       unit === "%" ? `${Number(value.toFixed(1))} %` : quantity(value, unit)

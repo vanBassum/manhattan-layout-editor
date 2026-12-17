@@ -74,11 +74,7 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
   const views: Record<Analysis, AnalysisView> = {
     "operating-point": sweep,
     ac: useAcView(project, analysis === "ac", isInSchematic),
-    transient: useTransientView(
-      project,
-      analysis === "transient",
-      isInSchematic
-    ),
+    transient: useTransientView(project, analysis === "transient", view),
   }
   const shown = views[analysis]
   const { point } = shown
@@ -188,6 +184,7 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
   const viewButtons = (
     <ViewButtons
       view={view}
+      hasSpectrum={shown.spectrum !== undefined}
       noGraph={
         hasGraph
           ? null
@@ -281,7 +278,7 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
       )}
       {!isInSchematic ? (
         <ProjectLayout project={project} right={panel}>
-          {shown.graph({
+          {(view === "spectrum" ? shown.spectrum! : shown.graph)({
             errors,
             lead: viewButtons,
             onShowInSchematic: () => chooseView(() => "schematic"),

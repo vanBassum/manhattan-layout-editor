@@ -153,6 +153,43 @@ export const measurementsHelp: Help = {
   text: "Of every step of the simulation, whatever is on the screen and whatever the coupling. The highest, the lowest and peak to peak are of everything. The mean, RMS and the levels are of the last period in which all signals repeat, or of everything when there is none. An edge is from 10 to 90 % between the levels, and the last one counts. A dash is for what has no meaning, such as the overshoot of a sine.",
 }
 
+export const spectrumHelp = {
+  section: {
+    title: "Spectrum",
+    text: "Which part of the measurement the spectrum is of. By itself that is nearly always right. Nothing here changes the circuit or the curves over the time: after a change the spectrum is made again by itself.",
+  },
+  periods: {
+    title: "Periods",
+    text: "How many periods of the signal it is of, always whole ones: then nothing leaks from one frequency into another. With more of them two frequencies close to each other come apart. With several signals it is the period in which all of them repeat.",
+    facts: [
+      ["At least", "4"],
+      ["By itself", "at most 20, after the first third"],
+    ],
+  },
+  endsAt: {
+    title: "Ends at",
+    text: "The end of that part. Leave it at the end of the measurement: there the circuit has settled the most.",
+  },
+  upTo: {
+    title: "Up to",
+    text: "The highest frequency. The distortion needs every harmonic up to the tenth. A higher frequency needs a smaller Max step, with at least 20 steps in a period of it. To look at a part of it, zoom in the graph.",
+  },
+  window: {
+    title: "Window function",
+    text: "How the ends of that part are faded, so that slow drift does not look like a harmonic. Blackman-Harris does that the best. Hann tells frequencies apart a little better. Rectangular takes it as it is, for when nothing drifts.",
+  },
+} satisfies Record<string, Help>
+
+export const analysisWindowHelp: Help = {
+  title: "Analysis window",
+  text: "The part of the measurement that the spectrum is of. Drag it or one of its ends: it jumps by whole periods. In the first periods the circuit still settles, so leave those out.",
+}
+
+export const spectrumMeasurementsHelp: Help = {
+  title: "Measurements",
+  text: "Of the part in the analysis window. dBc is the level to the fundamental of the same curve. THD is H2 to H10 together, as a part of the fundamental. With < in front it is less than the calculation can tell. How far that is, is known from calculating everything once more with half the steps. There is no noise of parts in it, and parts do not warm up, so a real circuit can be worse. A clean spectrum does not prove that a circuit is stable.",
+}
+
 export const signalsHelp: Help = {
   title: "Signals",
   text: "What the sources do from t = 0. Several can have one at the same time. A source without one keeps its direct value, and so does the design: nothing here changes it.",

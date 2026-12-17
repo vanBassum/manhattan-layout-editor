@@ -18,6 +18,7 @@ import {
   timeHelp,
 } from "@/viewer/simulation/help"
 import { ParameterSweep } from "@/viewer/simulation/sweep/ParameterSweep"
+import { SpectrumSection } from "@/viewer/simulation/transient/spectrum/SpectrumSection"
 import { SignalFields } from "@/viewer/simulation/transient/SignalFields"
 import {
   fieldsSweptBy,
@@ -213,6 +214,7 @@ export function TransientSections({ state, draft }: Props) {
           </p>
         )}
       </PanelSection>
+      <SpectrumSection state={state} draft={draft} />
       <PanelSection
         id="transient.advanced"
         title="Advanced"

@@ -57,7 +57,7 @@ export function useAcState(project: Project, isInUse: boolean) {
     keyOf,
     hasAll: (result: AcResult, channels) => hasAll(result, channels),
     extra: {
-      wanted: reference,
+      wanted: () => reference,
       isIn: (result) => hasCutoff(result, reference),
     },
   })

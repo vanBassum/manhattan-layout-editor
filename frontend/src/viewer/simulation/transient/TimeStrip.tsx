@@ -1,11 +1,12 @@
 import type { KeyboardEvent, PointerEvent } from "react"
 
 import { colorOf } from "@/chart/palette"
-import { positionOf, rangeOf, type Range } from "@/chart/range"
+import { positionOf, type Range } from "@/chart/range"
 import { preciseQuantity, quantity } from "@/components/quantity"
 import { useIsDark } from "@/settings/useIsDark"
 import { useLooks } from "@/viewer/simulation/channels/looks"
 import { frameAt, type Film } from "@/viewer/simulation/transient/film"
+import { pathOf, stripSize } from "@/viewer/simulation/transient/stripPath"
 
 interface Props {
   film: Film
@@ -16,10 +17,6 @@ interface Props {
   looksKey: string
   onShow: (index: number) => void
 }
-
-const height = 40
-/** A picture of the channels needs no more; it is as wide as there is room. */
-const width = 1000
 
 /** How many frames Page Up and Page Down skip. */
 const leap = 10
@@ -83,7 +80,7 @@ export function TimeStrip({ film, index, readings, looksKey, onShow }: Props) {
         onKeyDown={onKeyDown}
       >
         <svg
-          viewBox={`0 0 ${width} ${height}`}
+          viewBox={`0 0 ${stripSize.width} ${stripSize.height}`}
           preserveAspectRatio="none"
           aria-hidden
           className="absolute inset-0 size-full"
@@ -123,21 +120,3 @@ export const TimeStripToCome = () => (
     <div className="h-10 animate-pulse rounded bg-muted/60" />
   </div>
 )
-
-function pathOf(seconds: number[], values: (number | null)[], across: Range) {
-  const up = rangeOf(
-    values.filter((value) => value !== null),
-    false
-  )
-  return values
-    .map((value, k) =>
-      value === null
-        ? ""
-        : `${values[k - 1] == null ? "M" : "L"}${(
-            positionOf(seconds[k], across, false) * width
-          ).toFixed(
-            1
-          )} ${((1 - positionOf(value, up, false)) * height).toFixed(1)}`
-    )
-    .join("")
-}

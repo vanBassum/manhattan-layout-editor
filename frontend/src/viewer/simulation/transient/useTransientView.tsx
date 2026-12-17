@@ -1,4 +1,5 @@
 import { HelpHint } from "@/components/HelpHint"
+import type { ResultView } from "@/viewer/simulation/analysis"
 import type { AnalysisView } from "@/viewer/simulation/analysisView"
 import { momentHelp } from "@/viewer/simulation/help"
 import {
@@ -13,6 +14,8 @@ import {
   filmOfWire,
   type Film,
 } from "@/viewer/simulation/transient/film"
+import { isUnsettled } from "@/viewer/simulation/transient/spectrum/spectrum"
+import { SpectrumChart } from "@/viewer/simulation/transient/spectrum/SpectrumChart"
 import {
   TimeStrip,
   TimeStripToCome,
@@ -37,7 +40,7 @@ import type { Project } from "@/viewer/useProject"
 export function useTransientView(
   project: Project,
   isInUse: boolean,
-  isInSchematic: boolean
+  view: ResultView
 ): AnalysisView {
   const state = useTransientState(project, isInUse)
   const { transient } = state
@@ -51,7 +54,7 @@ export function useTransientView(
     pick,
     query,
     show: showFrame,
-  } = useFilm(project, result, isInUse && isInSchematic)
+  } = useFilm(project, result, isInUse && view === "schematic")
   const findings = result && findingsOfTransient(result)
   const isFresh =
     query.data !== undefined && !query.isPlaceholderData && !query.isFetching
@@ -60,7 +63,11 @@ export function useTransientView(
     state,
     settings: <TransientSections state={state} draft={project.draft} />,
     status: result && (
-      <TransientStatus result={result} isIncomplete={state.isIncomplete} />
+      <TransientStatus
+        result={result}
+        isIncomplete={state.isIncomplete}
+        isUnsettled={view === "spectrum" && isUnsettled(result)}
+      />
     ),
     graph: (around) => (
       <TransientChart
@@ -69,6 +76,14 @@ export function useTransientView(
         state={state}
         moment={moment}
         onPick={pick}
+      />
+    ),
+    spectrum: (around) => (
+      <SpectrumChart
+        {...around}
+        project={project}
+        state={state}
+        looksKey={looksKeyOf(project.id)}
       />
     ),
     findings,

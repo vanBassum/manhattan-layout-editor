@@ -80,6 +80,9 @@ const noLimits: ChartLimit[] = []
 /** How close the mouse has to be to a curve to make it stand out, in pixels. */
 const litWithin = 16
 
+/** How close the mouse has to be to a point with a name to jump to it, in pixels. */
+const namedWithin = 14
+
 /** A hand is never quite still: closer than this, in pixels, is a click and not a drag. */
 const dragFrom = 4
 
@@ -212,8 +215,22 @@ export function Chart({
     under === null ? null : nearestIndex(x.values, under, sight.x.isLog)
   const shown = index !== null && isInside(leftOf(x.values[index]))
   /** The place of what is the nearest to the mouse, in values of x that are not those of the axis. */
-  const indexOf = ({ x: own }: { x?: number[] }) =>
-    own ? nearestIndex(own, under!, sight.x.isLog) : index!
+  const indexOf = (curve: Pick<ChartCurve, "x" | "names">) => {
+    const own = xOf(curve, x)
+    const named = curve.names?.filter(
+      (name) => Math.abs(leftOf(own[name.index]) - pointer!.x) <= namedWithin
+    )
+    return named?.length
+      ? named.reduce((best, name) =>
+          Math.abs(leftOf(own[name.index]) - pointer!.x) <
+          Math.abs(leftOf(own[best.index]) - pointer!.x)
+            ? name
+            : best
+        ).index
+      : curve.x
+        ? nearestIndex(curve.x, under!, sight.x.isLog)
+        : index!
+  }
   const dots =
     index !== null && shown && plot
       ? curves.flatMap((curve) => {
@@ -246,6 +263,9 @@ export function Chart({
       : nearest
         ? xOf(nearest.curve, x)[indexOf(nearest.curve)]
         : x.values[index]
+  const readName =
+    nearest?.curve.names?.find(({ index }) => index === indexOf(nearest.curve))
+      ?.text ?? null
   const lit = pointedAt ?? (isNear ? groupOf(nearest.curve) : null)
   const litRow = curves.some(({ row }) => row === lit) ? lit : null
   const placedLimits = useMemo(
@@ -317,6 +337,18 @@ export function Chart({
         {size && plot && limitProps && (
           <>
             <LimitAreas {...limitProps} />
+            {data.floor && (
+              <Floor
+                text={data.floor.text}
+                box={box}
+                plot={plot}
+                up={positionOf(
+                  data.floor.value,
+                  sight.y[data.floor.scale].range,
+                  sight.y[data.floor.scale].isLog
+                )}
+              />
+            )}
             {raster && style.hasGrid && (
               <Raster {...raster} box={box} plot={plot} />
             )}
@@ -380,6 +412,7 @@ export function Chart({
             {data.callouts && (
               <Callouts
                 callouts={data.callouts}
+                hasNames={data.hasCalloutNames}
                 curves={curves}
                 sight={sight}
                 box={box}
@@ -487,7 +520,7 @@ export function Chart({
                 <ValueTable
                   title={
                     <>
-                      {x.label} {xText(x, readX!)}
+                      {readName ? `${readName} ·` : x.label} {xText(x, readX!)}
                       {x.zero !== undefined && (
                         <span className="font-normal text-muted-foreground">
                           {" "}
@@ -536,6 +569,42 @@ export function Chart({
         />
       )}
     </>
+  )
+}
+
+/** Where nothing is known of the curves, from the bottom up. */
+function Floor({
+  text,
+  box,
+  plot,
+  up,
+}: {
+  text: string
+  box: PlotBox
+  plot: { width: number; height: number }
+  /** Of the height, from 0 to 1. */
+  up: number
+}) {
+  const height = Math.min(1, up) * plot.height
+  return (
+    height > 0 && (
+      <div
+        data-floor
+        className="pointer-events-none absolute border-t border-dashed border-muted-foreground/50 bg-muted/70"
+        style={{
+          left: box.left,
+          top: box.top + plot.height - height,
+          width: plot.width,
+          height,
+        }}
+      >
+        {height > 18 && (
+          <span className="absolute bottom-0.5 left-2 text-[11px] leading-4 text-muted-foreground">
+            {text}
+          </span>
+        )}
+      </div>
+    )
   )
 }
 
