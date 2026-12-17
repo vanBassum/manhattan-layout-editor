@@ -2,7 +2,9 @@
 
 Een derde weergave bij Transient, naast Schematic en Graph. Ze laat zien uit welke frequenties een signaal bestaat, en hoe groot de vervorming is.
 
-**Status:** voorstel van 17 december 2026. Er is niets gebouwd. Uitgangspunt is `main` op `806af09`, waar Transient volledig in zit.
+**Status:** voorstel van 17 december 2026, dezelfde avond herzien. Er is niets gebouwd. De metingen zijn gedaan op `806af09`; de opzet gaat uit van `main` met de gesplitste simulatiepagina.
+
+**Herzien:** het spectrum komt mee met de Transient-meting, zoals de −3 dB-punten al met AC meekomen. Een geheugen op de server en een eigen endpoint vervallen. Er wordt in drie delen gebouwd in plaats van zes.
 
 ## Het voorstel in het kort
 
@@ -11,10 +13,11 @@ Een derde weergave bij Transient, naast Schematic en Graph. Ze laat zien uit wel
 3. **Elke meting zegt tot waar ze betrouwbaar is**, bijvoorbeeld `Reliable down to −124 dBc`. Dat volgt uit de controleberekening die Transient al doet. In negen testschakelingen klopte die schatting op 3 dB na.
 4. **Het meetvenster past altijd precies op hele perioden.** Wij kiezen het signaal, dus wij kennen de frequentie.
 5. **Minder instellingen dan in de mock-up.** Samples, Start, End, Reference en Channel vervallen of volgen vanzelf.
+6. **Eerst een spectrum zonder instellingen.** Alles staat dan op Auto. Dat is al bruikbaar, en het vraagt geen nieuw opslagformaat.
 
 ## Wat ik heb uitgeprobeerd
 
-Circa 300 korte runs met ngspice 42 uit ons image, met netlijsten in de vorm die Manhattan schrijft. De verwerking deed ik in NumPy, en de voorgestelde keten ook in C#. De experimenten staan niet in de repository; fase 1 maakt er tests van.
+Circa 300 korte runs met ngspice 42 uit ons image, met netlijsten in de vorm die Manhattan schrijft. De verwerking deed ik in NumPy, en de voorgestelde keten ook in C#. De experimenten staan niet in de repository; deel 1 maakt er tests van.
 
 ### Kleine harmonischen terugmeten
 
@@ -118,6 +121,10 @@ P met 100 Ω bron en 2,2 nF belasting oscilleert op 11 MHz:
 
 De controleberekening mist dit ook. Een schoon spectrum bewijst dus geen stabiliteit. Is de oscillatie er wel, dan valt ze buiten beeld op; daarvoor komt een melding.
 
+### Korte flanken
+
+In een losse netlijst sloeg ngspice twee van de 24 flanken over. Via Manhattan zelf gebeurt dat niet: met flanken van 5, 20 en 50 ns, een periode van 1 ms en Max step 1 µs of Auto wijkt H3 minder dan −320 dBc af van de formule, en H2 blijft onder −260 dBc. Dit wordt een vaste test in deel 1.
+
 ### Resolutie en zero-padding
 
 Twee tonen van 1.000 en 1.030 Hz in een venster van 20 ms geven met acht keer zero-padding pieken op 969 en 1.063 Hz. Dat ziet er nauwkeurig uit en is fout. Met 100 ms staan ze goed, zonder padding. **We bieden zero-padding niet aan.**
@@ -159,9 +166,9 @@ flowchart LR
 
 | Mogelijkheid | Oordeel |
 |---|---|
-| **Weergave van Transient** | **Ja.** Eén simulatie, dezelfde signalen, kanalen en sweep. Wisselen kost niets |
+| **Weergave van Transient, meegestuurd met de meting** | **Ja.** Eén simulatie, dezelfde signalen, kanalen en sweep. Wisselen kost niets |
+| Weergave met een eigen aanvraag | Nee. Dan moet de server de rekenstappen onthouden, of alles opnieuw simuleren |
 | Eigen analyse Spectrum | Nee. Je zou alles twee keer instellen, en twee runs kunnen verschillen |
-| Deel van het antwoord van Transient | Nee. Een ander venster zou dan een nieuwe simulatie vragen |
 
 De latere Distortion-analyzer is wél een eigen analyse. Vervorming tegen frequentie of vermogen vraagt per punt een andere meettijd en een bijgeregeld niveau. Zij gebruikt dezelfde signaalverwerking.
 
@@ -169,14 +176,16 @@ De latere Distortion-analyzer is wél een eigen analyse. Vervorming tegen freque
 
 | Laag | Nieuw | Hergebruikt |
 |---|---|---|
-| Domain | `SpectrumSetup` in `Bench`, met de regels voor het venster | `CycleIn`, `TransientSetup` |
+| Domain | Deel 3: `SpectrumSetup` in `Bench`, met de regels voor het venster | `CycleIn`, `TransientSetup` |
 | Application, `Spectra` | `Fourier`, `WindowFunction`, `SampledWindow`, `HarmonicSet`: losse rekenklassen die niets van ngspice of projecten weten | |
-| Application, `Simulation` | `SpectrumAnalysis`, `RecentRuns`, `set_spectrum` | `TransientMeasurement`, `TransientReadings`, `TimeBudget`, `CircuitInputs` |
-| Infrastructure | Opslagformaat 9 | `NgspiceEngine`, ongewijzigd |
-| Api | `POST /measurements/transient/spectrum` (stream), MCP `measure_spectrum` | |
-| Frontend | `ResultView` krijgt `spectrum`; `SpectrumChart`, `SpectrumSection`, `WindowStrip` | `ChartPanel`, cursors, `ChartCallout` voor markeringen, `TracesList`, kanaalkaarten, export, `useRun` |
+| Application, `Simulation` | `SpectrumMeasurement`: per kanaal en trace het spectrum, de metingen en het oordeel | `TransientAnalysis`, `TransientReadings`, `TimeBudget` |
+| Infrastructure | Deel 3: opslagformaat 9 | `NgspiceEngine`, ongewijzigd |
+| Api | Een veld `spectrum` in het verzoek en antwoord van Transient; MCP `measure_spectrum` | Het bestaande endpoint en de stream |
+| Frontend | `AnalysisView` krijgt een optionele tweede grafiek; `SpectrumChart`, en in deel 3 `SpectrumSection` en `WindowStrip` | `useAnalysisState`, `ChartPanel`, cursors, `ChartCallout` voor markeringen, `TracesList`, kanaalkaarten, export |
 
-`SpectrumAnalysis` en `RecentRuns` komen via dependency injection. De rekenklassen zijn statische functies, zoals `WaveMeasurements` nu. `Manhattan.Domain` krijgt geen pakketten.
+`SpectrumMeasurement` hangt in `TransientAnalysis`, die al via dependency injection komt. De rekenklassen zijn statische functies, zoals `WaveMeasurements` nu. `Manhattan.Domain` krijgt geen pakketten.
+
+De naam van een as volgt nu uit de eenheid, dus elke dB-as heet "Gain". Dat wordt in deel 2 een eigenschap van het kanaal.
 
 ### FFT-bibliotheek
 
@@ -194,11 +203,11 @@ FFTW viel vooraf af: de vrije versie is GPL en het is een native bibliotheek. **
 
 | Wijziging | Wat er gebeurt |
 |---|---|
-| Schaal, assen, zoom, markeringen, DC tonen | Niets: de browser heeft alles al |
-| Window function, perioden, bereik, ander venster | Alleen de FFT, uit `RecentRuns` |
+| Wisselen tussen Graph en Spectrum, schaal, assen, zoom, markeringen, DC tonen | Niets: de browser heeft alles al |
+| Window function, perioden, bereik (deel 3) | De meting wordt vanzelf aangevuld, zoals bij de −3 dB-punten van AC. P kost dan 0,4 s |
 | Signaal, Stop, Max step, schakeling | Run |
 
-`RecentRuns` houdt de rekenstappen van de kanalen van de laatste metingen in het geheugen, met `inputs` als sleutel. Is een meting er niet meer, dan meten we opnieuw. Een test bewaakt al dat dit exact hetzelfde geeft. Dit wijkt af van je eerdere besluit bij Transient om niets te bewaren; zie [vraag 1](#jouw-keuzes).
+Er wordt dus niets op de server onthouden, zoals je bij Transient had besloten. Opnieuw meten geeft exact hetzelfde; een test bewaakt dat al. Alleen bij grote sweeps kost een ander venster tientallen seconden. Blijkt dat hinderlijk, dan kan een kort geheugen er later bij zonder iets anders te veranderen.
 
 ### Snelheid en omvang
 
@@ -211,10 +220,8 @@ Kandidaat P, 30 ms, op mijn computer. De server kan trager zijn.
 | Venster van 20.000 stappen naar spectrum, in C# | 12 ms | 8 MB tijdelijk |
 | Venster van 200.000 stappen | 57 ms | 34 MB tijdelijk |
 | Naar de browser, 200 / 2.000 bins per curve | | 2 / 22 kB, met gzip 0,7 / 7 kB |
-| In `RecentRuns`, 2 kanalen met controle | | 2 MB per trace |
-| 50 traces, 2 kanalen (omgerekend) | 2,4 s voor alle FFT's | circa 110 MB |
+| 50 traces, 2 kanalen (omgerekend) | 2,4 s voor alle FFT's, na de simulaties | 2 MB rekenstappen per trace, die daarna weg kunnen |
 
-- **Grens:** hoogstens 128 MB en 10 minuten. Een grotere meting wordt bij een ander venster opnieuw gedaan.
 - **Boven 5.000 bins per curve** houdt de backend per stukje frequentie de hoogste. Een piek valt dus nooit weg.
 
 ## De UI
@@ -241,7 +248,9 @@ Schematic | Graph | Spectrum    Fit  Cursors  …                     [Run] [Sav
 | Flat Top | Niet in deze versie | Is er voor frequenties tussen twee bins; bij hele perioden zijn die er niet |
 | Reference én Scale | Alleen `Scale`: dBc, dBV of V RMS, onder View | dBc betekent al "ten opzichte van de grondtoon" |
 | Channel in de rechterkolom | Alleen de kaarten onder de grafiek | Meerdere kanalen tegelijk |
-| Harmonics en Remove DC rechts | Onder View | Ze veranderen geen enkel getal |
+| Harmonics, Peaks en Remove DC | Onder View | Ze veranderen geen enkel getal |
+| Frequency axis Linear / Log | Onder View, en met een rechterklik op de as | Zo werkt elke grafiek al |
+| Range 0 – 10 kHz | `Up to` rekent, de as zoomt | Twee verschillende dingen |
 | Bin spacing 50 Hz | Ook de echte resolutie | Twee gelijke tonen zijn pas te scheiden vanaf circa 3 bins |
 | Rimpelende bodem | Grijs gebied onder de grens | Het is geen ruis |
 
@@ -251,6 +260,7 @@ Schematic | Graph | Spectrum    Fit  Cursors  …                     [Run] [Sav
 - **Aanwijzen** geeft frequentie, amplitude en `H3`, en springt naar de dichtstbijzijnde piek.
 - **Eenheden:** V RMS, A RMS, dBV, dB re 1 A en dBc. Niet dBA, want dat is geluid. Vermogen en stroomversterking krijgen geen spectrum.
 - **dBc** geldt per curve, ten opzichte van zijn eigen grondtoon.
+- **De status geldt ook hier.** Ontbreekt een kanaal in de meting, dan staat er `Incomplete` en nooit `Valid`.
 - **Wisselen van weergave** verandert niets. Elke weergave onthoudt zijn eigen zoom en cursors.
 
 **Auto, precies:** de laatste hele perioden, hoogstens 20 en hoogstens twee derde van de meting. `Up to` is tien keer de grondtoon, of lager als Max step dat niet toelaat. Een knop stelt dan een kleinere Max step voor.
@@ -290,16 +300,13 @@ Onder de grafiek, met dezelfde balk als in Graph: frequentie en amplitude van de
 
 ## Volgorde van bouwen
 
-| Fase | Resultaat | Klaar als |
+| Deel | Wat je daarna kunt | Klaar als |
 |---|---|---|
-| 1 | De rekenklassen in `Spectra`, nog nergens zichtbaar | Alle tests hierboven slagen, en de geschatte grens is hoogstens 6 dB te gunstig |
-| 2 | Formaat 9 lezen, en apart online | Alle oude formaten leesbaar |
-| 3 | `SpectrumAnalysis`, REST en MCP | De AI meet THD van P; waarschuwingen getest op 12 V, te weinig perioden en oscillatie |
-| 4 | `RecentRuns` | Een ander venster geeft zonder simulatie exact hetzelfde als met; geheugengrens getest |
-| 5 | Weergave Spectrum: grafiek, sectie, metingen, uitleg | Wisselen met Graph behoudt alles; DC, AC en Transient zijn onveranderd |
-| 6 | Strook met grepen, band in Graph, sweep, export | Slepen springt op hele perioden; elke trace is gelijk aan een losse meting |
+| 1. Rekenen | De AI meet THD en harmonischen van P, met alles op Auto | De validatietests hierboven slagen; de geschatte grens is hoogstens 6 dB te gunstig; `Not settled` komt bij 12 V en zwijgt bij 4 V; korte flanken en een oscillatie zijn getest |
+| 2. Bekijken | Jij ziet het spectrum naast Graph, met harmonischen, THD, aanwijzen, dBc / dBV / V RMS, sweep en export | Wisselen met Graph meet niets opnieuw en behoudt alles; DC, AC en Graph zijn onveranderd; één ronde in de browser |
+| 3. Instellen | Je kiest zelf perioden, einde, bereik en window function, ook met grepen op een strook | Formaat 9 is eerst apart live; oude formaten leesbaar; slepen springt op hele perioden; een ander venster geeft hetzelfde als een verse meting |
 
-Na fase 3 kan de AI ermee werken, na fase 5 jij ook.
+Elk deel gaat apart live. Na deel 2 kun je beslissen of deel 3 nog nodig is zoals het hier staat.
 
 ## Risico's
 
@@ -312,7 +319,7 @@ Na fase 3 kan de AI ermee werken, na fase 5 jij ook.
 
 | | Vraag | Mijn advies |
 |---|---|---|
-| 1 | Mag de server de laatste metingen kort in het geheugen houden? | **Ja**, hoogstens 128 MB. Zonder dat kost elk ander venster een simulatie: 0,4 s voor één trace, tientallen seconden voor 50 |
-| 2 | Horen de instellingen die THD bepalen bij het ontwerp? | **Ja.** Dan meten jij en de AI hetzelfde, en legt een versie het vast. Het vraagt formaat 9 |
-| 3 | Is een niet-ingeslingerde THD te zien, met waarschuwing, of helemaal niet? | **Te zien.** Bij begrenzing is het getal nog bruikbaar als indicatie |
-| 4 | Blijft Stop op 3 perioden, met een knop voor het spectrum? | **Ja.** Vanzelf aanpassen zou je tijdmeting veranderen |
+| 1 | Eerst een versie zonder instellingen (deel 1 en 2), en die daarna pas toevoegen? | **Ja.** Auto kiest precies wat je mock-up laat zien: 10 tot 30 ms, 20 perioden |
+| 2 | Is een niet-ingeslingerde THD te zien, met waarschuwing, of helemaal niet? | **Te zien.** Bij begrenzing is het getal nog bruikbaar als indicatie |
+| 3 | Blijft Stop op 3 perioden, met een knop voor het spectrum? | **Ja.** Vanzelf aanpassen zou je tijdmeting veranderen |
+| 4 | Horen de instellingen van deel 3 bij het ontwerp? | **Ja.** Dan meten jij en de AI hetzelfde. Dit hoeft pas bij deel 3 vast te liggen |
