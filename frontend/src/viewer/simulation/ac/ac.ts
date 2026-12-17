@@ -1,4 +1,5 @@
 import type { Schemas } from "@/api/client"
+import { withPhase } from "@/viewer/simulation/readings"
 
 export type AcData = Schemas["AcData"]
 export type AcChannel = Schemas["AcChannelData"]
@@ -77,6 +78,17 @@ export function withSubject(
     ? next
     : { ...next, quantity: "magnitude" }
 }
+
+/** The signal that the amplitudes come from, such as "1 V on VIN". */
+export const signalOf = ({
+  kind,
+  subject,
+  amplitude = 1,
+  phase,
+}: Schemas["ExcitationData"]) =>
+  kind === "voltage"
+    ? `${withPhase(amplitude, "V", phase || null)} on ${subject}`
+    : `${withPhase(amplitude, "A", phase || null)} from ${subject}`
 
 const responseOf = (result: AcResult, { reading, reference }: AcChannel) =>
   result.responses.find(

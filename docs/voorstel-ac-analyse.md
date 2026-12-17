@@ -2,7 +2,7 @@
 
 Het derde meetinstrument meet hoe een schakeling kleine signalen doorgeeft, per frequentie en rond het DC-werkpunt. Dit voorstel beschrijft de meting, wat we hergebruiken, wat erbij moet, en welke keuzes er gemaakt zijn.
 
-**Status:** goedgekeurd op 17 december 2026, met [alle vijf de keuzes](#besloten). Stap 1 tot en met 6 zijn gebouwd. Stap 7 volgt nog.
+**Status:** goedgekeurd op 17 december 2026, met [alle vijf de keuzes](#besloten). Alle zeven stappen zijn gebouwd.
 
 ## Het voorstel in het kort
 
@@ -178,12 +178,12 @@ Wat er een sweep van maakt, hergebruiken we wel: `SweepAxis`, de parameters met 
 | Geen punt gekozen | Het DC-werkpunt waar de AC van uitgaat, zoals nu |
 | Punt gekozen | AC-amplitude bij netten en draden, met `At 1 kHz, C1 2.2 µF` erboven |
 
-- **Aanwijzen** geeft amplitude en fase, zoals `VOUT 802 mV ∠ 0.8°`.
+- **Aanwijzen** geeft amplitude en fase, zoals `802 mV ∠ 0.8 °`. Bij een stroom door een draad staat erbij in welk onderdeel hij geteld is, want andersom scheelt 180°.
 - **Geen pijlen bij AC.** De stroom wisselt van richting, dus een pijl zou iets verkeerds zeggen.
 - **Het mini-Bodeplotje** heeft de amplitude als volle lijn en de fase als dunne lijn. Klikken opent Graph.
 - **Vastgezette kaartjes** werken zoals nu.
 
-`WireCurrents` telt nu gewone getallen op. Dat wordt complex, met dezelfde regels over waar een stroom vastligt. DC is dan het geval zonder imaginair deel. `System.Numerics` zit in .NET zelf, dus Domain blijft zonder pakketten.
+`WireCurrents` telt complexe getallen op, met dezelfde regels over waar een stroom vastligt. DC is het geval zonder imaginair deel. `System.Numerics` zit in .NET zelf, dus Domain blijft zonder pakketten.
 
 ## Rechterkolom
 

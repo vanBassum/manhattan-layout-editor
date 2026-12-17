@@ -47,6 +47,19 @@ public sealed record PreparedAc
             : new(version, design, setup, excitation, channels, InputsOf(first, setup));
     }
 
+    /// <summary>The design and the place of the frequency of one point of a result of this measurement.</summary>
+    internal (Design Design, int Frequency) At(AcPoint point)
+    {
+        if (point.Inputs != Inputs)
+        {
+            throw new DomainException("The circuit or the settings changed since this frequency was measured. Run the measurement again.");
+        }
+
+        var frequency = Setup.Frequencies.Values.Index().Where(hertz => hertz.Item == point.Hertz).Select(hertz => (int?)hertz.Index).FirstOrDefault()
+            ?? throw new DomainException("The measurement has no such frequency.");
+        return (Setup.At(Design, point.Trace), frequency);
+    }
+
     internal static string InputsOf(Circuit first, AcSetup setup) => CircuitInputs.CodeOf(
         first,
         [

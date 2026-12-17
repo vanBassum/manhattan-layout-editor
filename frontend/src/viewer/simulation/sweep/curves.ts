@@ -117,7 +117,10 @@ export const sizesOf = (
   })
 
 /** The place of a curve's trace among the values of the second parameter. 0 when there is no such parameter. */
-export const traceOf = ({ traces }: SweepResult, { row }: ChartCurve) =>
+export const traceOf = (
+  { traces }: Pick<SweepResult, "traces">,
+  { row }: ChartCurve
+) =>
   traces
     ? traces.values.findIndex((value) => rowOf(value, traces.unit) === row)
     : 0

@@ -92,6 +92,17 @@ export const cutoffHelp: Help = {
   text: "Where the gain is 1/√2 of what it is at the reference: half of the power. The line in the graph is that reference. Another one gives other points, so choose a frequency where the circuit does its work, or the highest gain.",
 }
 
+export const smallSignalsHelp: Help = {
+  title: "Small signals",
+  text: "The amplitude of every voltage and current at this frequency. Point at a part or a wire for its phase: below 0 it lags behind a signal of 0°. The other way around, a current differs 180°, so it matters how it is counted.",
+  facts: [
+    ["Part", "from pin 1 to pin 2"],
+    ["Diode", "from anode to cathode"],
+    ["Transistor", "into collector and base"],
+    ["Wire", "into the part that is named"],
+  ],
+}
+
 export const acTracesHelp: Help = {
   title: "Traces",
   text: "A parameter that changes between the curves, such as a capacitor. Everything is measured again for each of its values. Your design keeps the value it has.",

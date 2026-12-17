@@ -49,6 +49,8 @@ export class FakeBackend {
   isSignedIn = true
   /** The version and the unsaved changes of every measurement that was asked for. */
   readonly measurements: Schemas["OperatingPointRequest"][] = []
+  /** Every point of a frequency response that was asked for. */
+  readonly acPoints: Schemas["AcPoint"][] = []
   /** The points of a sweep that have no answer. */
   failedPoints: number[] = []
   /** The parts whose footprint is still to be chosen. The others are a 1206. */
@@ -223,6 +225,9 @@ export class FakeBackend {
     if (path === "measurements/ac/setup") {
       return Response.json(acSetup(this.withChanges(await request.json())))
     }
+    if (path === "measurements/ac/point") {
+      return this.acPoint(await request.json())
+    }
     if (path === "measurements/ac") {
       return this.ac(await request.json())
     }
@@ -250,6 +255,14 @@ export class FakeBackend {
     const result = acResult(shown, this.failedTraces, request.cutoff ?? null)
     const traces = result.traces?.values.length ?? 1
     return this.stream(result.frequencies.length * traces, result)
+  }
+
+  private acPoint(request: Schemas["AcPointRequest"]): Response {
+    this.acPoints.push(request.at)
+    const shown = this.withChanges(request)
+    return request.at.inputs === acSetup(shown).inputs
+      ? Response.json(acPoint(shown, request.at))
+      : refuse(400, "The circuit changed after this was measured.")
   }
 
   /** The events of an analysis. While measurements are held, the result waits. */
@@ -942,6 +955,78 @@ function acResult(
     notes: [],
     cutoff,
     method: null,
+  }
+}
+
+/** Everything at one frequency of the low-pass, with 1 V on IN. R1 has 1 kΩ for the signal. */
+function acPoint(
+  version: Version,
+  at: Schemas["AcPoint"]
+): Schemas["DrawnAcPoint"] {
+  const ratio = (hertz: number) => 1 / Math.sqrt(1 + (hertz / 1000) ** 2)
+  const degrees = (hertz: number) => (-Math.atan(hertz / 1000) * 180) / Math.PI
+  const signals = [
+    {
+      name: "OUT",
+      unit: "V",
+      amplitude: ratio,
+      phase: degrees,
+    },
+    {
+      name: "I(R1)",
+      unit: "A",
+      amplitude: (hertz: number) => (ratio(hertz) * hertz) / 1e6,
+      phase: (hertz: number) => 90 + degrees(hertz),
+    },
+  ]
+  const [volts, amps] = signals.map(({ amplitude, phase }) => ({
+    value: amplitude(at.hertz),
+    phase: phase(at.hertz),
+  }))
+  const hertz = [10, 100, 1e3, 1e4, 1e5]
+  const drawing = drawingOf(version)
+  return {
+    version: version.number,
+    at,
+    things: [
+      thingOf("nets", "OUT", [["OUT", "Voltage", volts.value, "V"]]),
+      thingOf("resistors", "R1", [["I(R1)", "Current", amps.value, "A"]]),
+    ].map((thing, k) => ({
+      ...thing,
+      readings: thing.readings.map((reading) => ({
+        ...reading,
+        phase: [volts, amps][k].phase,
+      })),
+    })),
+    stretches: [
+      {
+        net: "OUT",
+        parts: ["R1", "R2"],
+        volts: volts.value,
+        amps: amps.value,
+        currentReading: "I(R1)",
+        voltsPhase: volts.phase,
+        ampsPhase: amps.phase - 180,
+        currentInto: "R1",
+      },
+    ],
+    shapes: signals.map(({ name, unit, amplitude, phase }) => ({
+      name,
+      unit,
+      hertz,
+      amplitude: hertz.map(amplitude),
+      phase: hertz.map(phase),
+      point: 2,
+    })),
+    drawing: {
+      ...drawing,
+      items: [
+        ...drawing.items.map((item) =>
+          item.type === "path" ? { ...item, stretch: 0 } : item
+        ),
+        reading("voltages", [15, 5.6], `${volts.value.toFixed(4)} V~`, 0.6),
+      ],
+    },
   }
 }
 

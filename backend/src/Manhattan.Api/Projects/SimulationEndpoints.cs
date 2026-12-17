@@ -22,6 +22,8 @@ internal static class SimulationEndpoints
             .WithSummary("Everything to set the measurement of small signals with, and what would be measured.");
         simulation.MapPost("/measurements/ac", MeasureAcAsync).WithName("MeasureAc")
             .WithSummary("Measures how the design answers small signals. Says how far it is, and gives the result with the last event. Leaving stops it.");
+        simulation.MapPost("/measurements/ac/point", MeasureAcPointAsync).WithName("MeasureAcPoint")
+            .WithSummary("Everything in the circuit at one frequency of a result, and the schematic with that in it.");
     }
 
     private static async Task<Ok<DrawnOperatingPoint>> MeasureOperatingPointAsync(
@@ -51,7 +53,14 @@ internal static class SimulationEndpoints
         var prepared = await ac.PrepareAsync(id, request.Version, request.Changes, cancellationToken);
         return TypedResults.ServerSentEvents(ac.MeasureAsync(prepared, request.Cutoff, cancellationToken));
     }
+
+    private static async Task<Ok<DrawnAcPoint>> MeasureAcPointAsync(
+        Guid id, AcPointRequest request, AcAnalysis ac, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await ac.MeasureAndDrawAsync(id, request.Version, request.Changes, request.At, cancellationToken));
 }
+
+/// <param name="At">A point of a result.</param>
+internal sealed record AcPointRequest(int? Version, IReadOnlyList<DraftChange> Changes, AcPoint At);
 
 /// <param name="Cutoff">What to look for −3 dB points with. Null to look for none.</param>
 internal sealed record AcRequest(int? Version, IReadOnlyList<DraftChange> Changes, CutoffReference? Cutoff = null);

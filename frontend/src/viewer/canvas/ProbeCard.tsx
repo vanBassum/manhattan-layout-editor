@@ -4,7 +4,7 @@ import { useRef, type PointerEvent, type ReactNode } from "react"
 import { IconButton } from "@/components/IconButton"
 import type { ScreenPoint } from "@/components/cardPlace"
 
-export const cardWidth = 208
+export const cardWidth = 232
 
 interface Props {
   title: string

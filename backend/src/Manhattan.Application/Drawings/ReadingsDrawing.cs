@@ -1,5 +1,4 @@
 using System.Globalization;
-using Manhattan.Application.Simulation;
 using Manhattan.Domain.Designs;
 using Manhattan.Domain.Geometry;
 using Manhattan.Domain.Library;
@@ -10,7 +9,7 @@ namespace Manhattan.Application.Drawings;
 
 /// <summary>
 /// The schematic with what was measured in it: on the wires an arrow with its current, and at one arrow of every net its
-/// voltage. Beside a part is only what no wire can tell. What has no room at its full size gets a place where it fits smaller.
+/// voltage. A small signal has no arrow. Beside a part is only what no wire can tell. What has no room at its full size gets a place where it fits smaller.
 /// </summary>
 internal static class ReadingsDrawing
 {
@@ -23,7 +22,7 @@ internal static class ReadingsDrawing
     /// <param name="readings">Null when nothing was measured.</param>
     /// <param name="exceeded">The parts that get more than they can take.</param>
     public static Drawing Of(
-        Design design, OperatingPointReadings? readings, IReadOnlyList<WireStretch> stretches, IReadOnlySet<string> exceeded)
+        Design design, DrawnReadings? readings, IReadOnlyList<WireStretch> stretches, IReadOnlySet<string> exceeded)
     {
         if (readings is null)
         {
@@ -32,8 +31,7 @@ internal static class ReadingsDrawing
 
         var schematic = SchematicDrawing.Of(design, stretches);
 
-        var off = readings.Transistors.Where(transistor => transistor.State == TransistorState.Off)
-            .Select(transistor => transistor.Reference).ToHashSet();
+        var off = readings.Off;
         IEnumerable<Reading> AtParts(Ink ink, Layer layer, IEnumerable<(string Part, string Text)> texts) => texts.Select(text => new Reading(
             new(default, text.Text, TextSize, ink) { Part = text.Part, Layer = layer },
             size => AtPart(design.Parts[text.Part], NamesOf(text.Part, schematic), size)));
@@ -50,7 +48,7 @@ internal static class ReadingsDrawing
                 .On(Layer.Currents),
             .. places.PutAll(AtParts(Ink.Current, Layer.Currents, off.Select(part => (part, "off")))),
             .. OnWires(design, readings, stretches, places),
-            .. places.PutAll(AtParts(Ink.Power, Layer.Powers, Powers(readings))),
+            .. places.PutAll(AtParts(Ink.Power, Layer.Powers, readings.Powers.Select(power => (power.Part, Measured.Text(power.Watts, "W"))))),
         ]);
     }
 
@@ -94,12 +92,6 @@ internal static class ReadingsDrawing
 
     private static Ink? Fade(Ink? ink) => ink == Ink.Symbol ? Ink.Unused : ink;
 
-    private static IEnumerable<(string Part, string Text)> Powers(OperatingPointReadings readings) =>
-    [
-        .. readings.Transistors.Select(transistor => (transistor.Reference, Measured.Text(transistor.Watts, "W"))),
-        .. readings.Diodes.Select(diode => (diode.Reference, Measured.Text(diode.Watts, "W"))),
-    ];
-
     /// <summary>The texts that say which part it is, from top to bottom.</summary>
     private static List<TextItem> NamesOf(string part, Drawing schematic) =>
     [
@@ -131,7 +123,7 @@ internal static class ReadingsDrawing
     /// sides of it, so when room is short the second of those is the first to wait.
     /// </summary>
     private static List<DrawingItem> OnWires(
-        Design design, OperatingPointReadings readings, IReadOnlyList<WireStretch> stretches, FreePlaces places)
+        Design design, DrawnReadings readings, IReadOnlyList<WireStretch> stretches, FreePlaces places)
     {
         const double smallest = 1e-6;
         const double smallestPart = 1e-3;
@@ -162,9 +154,13 @@ internal static class ReadingsDrawing
             var arrow = new[] { 0.5, 0.35, 0.65, 0.2, 0.8 }.Select(part => new PlacedArrow(net, current, part)).MinBy(arrow =>
                 (2 * places.CostOf(Arrow(arrow))) + (places.RoomFor(CurrentAt(arrow), TextSize) is null ? 1 : 0))!;
 
-            var shape = Arrow(arrow) with { Net = net, Stretch = index, Layer = Layer.Currents };
-            places.Take(shape);
-            drawn.Add(shape);
+            if (readings.HasDirection)
+            {
+                var shape = Arrow(arrow) with { Net = net, Stretch = index, Layer = Layer.Currents };
+                places.Take(shape);
+                drawn.Add(shape);
+            }
+
             arrows.Add(arrow);
             if (saidOf.Overlaps(parts))
             {
@@ -198,7 +194,7 @@ internal static class ReadingsDrawing
     }
 
     /// <summary>One voltage for every net: at an arrow, or else at another wire of it, as there is no arrow where no current runs.</summary>
-    private static IEnumerable<Reading> AtNets(Design design, OperatingPointReadings readings, List<PlacedArrow> arrows)
+    private static IEnumerable<Reading> AtNets(Design design, DrawnReadings readings, List<PlacedArrow> arrows)
     {
         var connectivity = design.Connect();
         var wires = design.Wiring.Wires.ToLookup(wire => connectivity.NetOf(wire));

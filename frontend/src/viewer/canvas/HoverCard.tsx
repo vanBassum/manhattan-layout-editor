@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from "react"
 
 import { useElementSize, type Size } from "@/components/useElementSize"
 
-const width = 208
+const width = 232
 
 interface Props {
   title: string

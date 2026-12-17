@@ -1614,6 +1614,68 @@
           }
         }
       }
+    },
+    "/api/projects/{id}/measurements/ac/point": {
+      "post": {
+        "tags": [
+          "Simulation"
+        ],
+        "summary": "Everything in the circuit at one frequency of a result, and the schematic with that in it.",
+        "operationId": "MeasureAcPoint",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcPointRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrawnAcPoint"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1859,6 +1921,58 @@
           },
           "balance": {
             "$ref": "#/components/schemas/AcBalance"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AcPoint": {
+        "required": [
+          "hertz",
+          "trace",
+          "inputs"
+        ],
+        "type": "object",
+        "properties": {
+          "hertz": {
+            "type": "number",
+            "format": "double"
+          },
+          "trace": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "inputs": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AcPointRequest": {
+        "required": [
+          "version",
+          "changes",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftChange"
+            }
+          },
+          "at": {
+            "$ref": "#/components/schemas/AcPoint"
           }
         },
         "additionalProperties": false
@@ -2137,6 +2251,57 @@
             "items": {
               "$ref": "#/components/schemas/AcChannelData"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "AcShape": {
+        "required": [
+          "name",
+          "unit",
+          "hertz",
+          "amplitude",
+          "phase",
+          "point"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "hertz": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "amplitude": {
+            "type": "array",
+            "items": {
+              "type": [
+                "null",
+                "number"
+              ],
+              "format": "double"
+            }
+          },
+          "phase": {
+            "type": "array",
+            "items": {
+              "type": [
+                "null",
+                "number"
+              ],
+              "format": "double"
+            }
+          },
+          "point": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -4513,6 +4678,48 @@
         },
         "additionalProperties": false
       },
+      "DrawnAcPoint": {
+        "required": [
+          "version",
+          "at",
+          "things",
+          "stretches",
+          "shapes",
+          "drawing"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "at": {
+            "$ref": "#/components/schemas/AcPoint"
+          },
+          "things": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeasuredThing"
+            }
+          },
+          "stretches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeasuredStretch"
+            }
+          },
+          "shapes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AcShape"
+            }
+          },
+          "drawing": {
+            "$ref": "#/components/schemas/DrawingView"
+          }
+        },
+        "additionalProperties": false
+      },
       "DrawnBoard": {
         "required": [
           "board",
@@ -5757,6 +5964,29 @@
               "string"
             ],
             "description": "The name of the reading that is the same current, such as \"I(R1)\". Its sign can differ. Null when there is none."
+          },
+          "voltsPhase": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "In degrees, of a small signal. Null at rest and without a signal.",
+            "format": "double"
+          },
+          "ampsPhase": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "In degrees, of the current into the part of currentInto. Null when there is no such part.",
+            "format": "double"
+          },
+          "currentInto": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The part that the phase of the current counts towards. The other way around it differs 180°."
           }
         },
         "additionalProperties": false
@@ -5878,6 +6108,13 @@
               "null",
               "string"
             ]
+          },
+          "phase": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         },
         "additionalProperties": false

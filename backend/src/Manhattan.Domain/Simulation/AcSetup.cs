@@ -20,6 +20,15 @@ public sealed record AcSetup(FrequencyRange Frequencies, Excitation? Excitation,
     public IEnumerable<Design> Over(Design design) =>
         ActiveTraces is { } traces ? traces.Values.Select(value => traces.Parameter.Set(design, value)) : [design];
 
+    /// <summary>The design of one trace. Refused when there is no such trace.</summary>
+    /// <param name="trace">Null when there is only one.</param>
+    public Design At(Design design, decimal? trace) => (ActiveTraces, trace) switch
+    {
+        (null, null) => design,
+        ({ } traces, { } value) when traces.Values.Contains(value) => traces.Parameter.Set(design, value),
+        _ => throw new DomainException("The measurement has no such trace."),
+    };
+
     /// <summary>Refuses what cannot be done with this design. That nobody chose an excitation is no reason yet.</summary>
     public void Check(Design design)
     {

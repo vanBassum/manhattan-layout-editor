@@ -76,6 +76,24 @@ public sealed class AcAnalysis(IProjectRepository projects, ICircuitSimulator si
         return AcTable.OnlyAsked(result, prepared.Channels);
     }
 
+    /// <summary>
+    /// Everything in the circuit at one frequency of a result, and the schematic with that in it. All of the trace is measured
+    /// again, so that it is exactly the same point and gets the same checks.
+    /// </summary>
+    /// <inheritdoc cref="GetSetupAsync"/>
+    public async Task<DrawnAcPoint> MeasureAndDrawAsync(
+        Guid id, int? version, IReadOnlyList<DraftChange> changes, AcPoint at, CancellationToken cancellationToken)
+    {
+        var prepared = await PrepareAsync(id, version, changes, cancellationToken);
+        var (design, frequency) = prepared.At(at);
+        var (circuit, excitation, frequencies) = (new Circuit(design), prepared.Excitation, prepared.Setup.Frequencies);
+        var answer = (await simulator.SolveAcAsync([circuit], excitation, frequencies, Tolerances.AtRest, cancellationToken))[0];
+        var measured = AcMeasurement.Of(circuit, excitation, frequencies, answer);
+        return measured.Solution is null
+            ? throw new DomainException(measured.Problem ?? "Not measured.")
+            : DrawnAcPoint.Of(prepared.Version, at, frequency, design, circuit, excitation, measured);
+    }
+
     /// <param name="cutoff">Null to look for no −3 dB points.</param>
     /// <returns>How far it is after every group of traces, and the result with the last one.</returns>
     public async IAsyncEnumerable<AcProgress> MeasureAsync(

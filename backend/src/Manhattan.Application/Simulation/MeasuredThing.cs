@@ -39,6 +39,9 @@ public sealed record MeasuredThing(ReadingGroup Group, string Name, string? Part
             Voltage(source.Reference, source.Volts), Current(source.Reference, source.Amps), Power(source.Reference, source.Watts))),
     ];
 
+    internal static MeasuredThing Of(ReadingGroup group, string name, params NamedReading[] readings) =>
+        group is ReadingGroup.Sources or ReadingGroup.Nets ? OfNet(group, name, readings) : OfPart(group, name, readings);
+
     private static MeasuredThing OfPart(ReadingGroup group, string name, params NamedReading[] readings) =>
         new(group, name, name.Split('.')[0], null, readings);
 
@@ -66,6 +69,7 @@ public enum ReadingGroup
 
 /// <param name="Name">The same in every measurement, so that it can be found again: "Ic(Q2)", "I(R12)", or "VOUT" for the voltage of a net.</param>
 /// <param name="Label">What it is of the thing, such as "Ic".</param>
-/// <param name="Value">Null when there is none now, such as the current gain of a transistor that is off.</param>
+/// <param name="Value">Of a small signal the amplitude. Null when there is none now, such as the current gain of a transistor that is off.</param>
 /// <param name="Text">For what is no number, such as "active".</param>
-public sealed record NamedReading(string Name, string Label, double? Value, string Unit, string? Text = null);
+/// <param name="Phase">In degrees, of a small signal. Null when it has none, and at rest.</param>
+public sealed record NamedReading(string Name, string Label, double? Value, string Unit, string? Text = null, double? Phase = null);

@@ -1,9 +1,7 @@
-import { X } from "lucide-react"
 import { useMemo, useState } from "react"
 
 import { MiniChart } from "@/chart/MiniChart"
-import { IconButton } from "@/components/IconButton"
-import { quantity } from "@/components/quantity"
+import { HelpHint } from "@/components/HelpHint"
 import { SelectMenu } from "@/components/SelectMenu"
 import { Choice } from "@/drafts/Choice"
 import { isBlocked } from "@/drafts/useDraft"
@@ -30,17 +28,23 @@ import {
   findingsOfPoint,
   findingsOfSweep,
 } from "@/viewer/simulation/limits/limits"
+import { signalOf } from "@/viewer/simulation/ac/ac"
 import { AcChart } from "@/viewer/simulation/ac/AcChart"
+import { describePoint as describeAcPoint } from "@/viewer/simulation/ac/acCurves"
 import { AcSections } from "@/viewer/simulation/ac/AcSections"
 import { AcStatus } from "@/viewer/simulation/ac/AcStatus"
+import { bodesOfPart, bodesOfWire } from "@/viewer/simulation/ac/bode"
+import { useAcPoint } from "@/viewer/simulation/ac/useAcPoint"
 import { useAcState } from "@/viewer/simulation/ac/useAcState"
+import { smallSignalsHelp } from "@/viewer/simulation/help"
 import { LimitNotes } from "@/viewer/simulation/limits/LimitNotes"
 import { LimitsSection } from "@/viewer/simulation/limits/LimitsSection"
 import { PartLimitsField } from "@/viewer/simulation/limits/PartLimitsField"
 import { ModelsSection } from "@/viewer/simulation/ModelsSection"
+import { PointStatus } from "@/viewer/simulation/PointStatus"
 import { Problems } from "@/viewer/simulation/Problems"
 import { ReadingList } from "@/viewer/simulation/ReadingList"
-import { thingsOf } from "@/viewer/simulation/readings"
+import { thingsOf, withPhase } from "@/viewer/simulation/readings"
 import { RunButton } from "@/viewer/simulation/RunButton"
 import { SourcesSection } from "@/viewer/simulation/SourcesSection"
 import { describePoint } from "@/viewer/simulation/sweep/curves"
@@ -56,10 +60,7 @@ import { SweepStatus } from "@/viewer/simulation/sweep/SweepStatus"
 import { useSweepState } from "@/viewer/simulation/sweep/useSweepState"
 import { TemperatureSection } from "@/viewer/simulation/TemperatureSection"
 import { TrimmersSection } from "@/viewer/simulation/TrimmersSection"
-import {
-  useOperatingPoint,
-  type OperatingPoint,
-} from "@/viewer/simulation/useOperatingPoint"
+import { useOperatingPoint } from "@/viewer/simulation/useOperatingPoint"
 import { ViewButtons } from "@/viewer/simulation/ViewButtons"
 import { useDesign } from "@/viewer/useDesign"
 import { useProject } from "@/viewer/useProject"
@@ -89,6 +90,7 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
   const isSwept = state.isEnabled && !isAc
   // An old result says nothing about what is set now. Without a sweep there is none to speak of.
   const result = isSwept && standing === "current" ? run.result : null
+  const acResult = isAc && ac.standing === "current" ? ac.run.result : null
 
   const [chosenView, chooseView] = useStored<ResultView | null>(
     isAc ? `view.ac.${id}` : `view.${id}`,
@@ -100,6 +102,7 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
     (PickedPoint & { curve: string; inputs: string }) | null
   >(null)
   const point = result && picked?.inputs === result.inputs ? picked : null
+  const acPoint = acResult && picked?.inputs === acResult.inputs ? picked : null
 
   const { data: drawn, error: designError } = useDesign(
     id,
@@ -118,35 +121,54 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
         : null,
     [point, result]
   )
+  // Exactly as the result has it, so that it is the same point as in the graph.
+  const acAt = useMemo(
+    () =>
+      acPoint && acResult
+        ? {
+            hertz: acResult.frequencies[acPoint.x],
+            trace: acResult.traces?.values[acPoint.trace] ?? null,
+            inputs: acResult.inputs,
+          }
+        : null,
+    [acPoint, acResult]
+  )
   const operatingPoint = useOperatingPoint(
     id,
     version,
     changes,
     at,
     // Until it is known whether there is a sweep, it is not known either whether this is in sight.
-    view === "schematic" && (setup !== undefined || state.error !== null)
+    view === "schematic" &&
+      acAt === null &&
+      (setup !== undefined || state.error !== null)
   )
-  const { data: measured, isPlaceholderData, isFetching } = operatingPoint
-  const isFresh = measured !== undefined && !isPlaceholderData && !isFetching
-  const measurement: MeasurementState = isFresh
-    ? measured.measurement.status
-    : operatingPoint.error
-      ? "failed"
-      : "measuring"
+  const signals = useAcPoint(id, version, changes, acAt, view === "schematic")
+
+  // The schematic shows one of both: the circuit at rest, or the small signals at a point of the frequency response.
+  const query = acAt ? signals : operatingPoint
+  const isFresh =
+    query.data !== undefined && !query.isPlaceholderData && !query.isFetching
+  const measured = isFresh ? query.data : undefined
+  // An amplitude is not held against what a part can take, so those only come with the circuit at rest.
+  const atRest = acAt || !isFresh ? undefined : operatingPoint.data
+  const shapes = acAt && isFresh ? signals.data?.shapes : undefined
+  const measurement: MeasurementState =
+    atRest?.measurement.status ?? (query.error ? "failed" : "measuring")
   const design = useMemo(
-    () => drawn && withReadings(drawn, isFresh ? measured : undefined),
-    [drawn, measured, isFresh]
+    () => drawn && withReadings(drawn, measured?.drawing),
+    [drawn, measured]
   )
 
   const [cards, changeCards] = useStored(`probes.${id}`, noCards)
-  const wires = isFresh ? measured.stretches : undefined
-  const things = measured?.things ?? []
+  const wires = measured?.stretches
+  const things = query.data?.things ?? []
   const limits = setup?.limits
   const findings =
     view === "graph"
       ? result && findingsOfSweep(result)
-      : isFresh && measured.measurement.limits
-        ? findingsOfPoint(measured.measurement.limits)
+      : atRest?.measurement.limits
+        ? findingsOfPoint(atRest.measurement.limits)
         : null
 
   function about(subject: CardSubject, isOpen: boolean) {
@@ -155,18 +177,23 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
         ? design?.parts.find((p) => p.reference === subject.part)
         : undefined
     const wire = subject.kind === "wire" ? wires?.[subject.wire] : undefined
-    const curves = !result
-      ? []
-      : part
-        ? curvesOfPart(result, part, point)
-        : wire
-          ? curvesOfWire(result, wire, point)
+    const curves = part
+      ? shapes
+        ? bodesOfPart(shapes, part)
+        : result
+          ? curvesOfPart(result, part, point)
           : []
+      : wire
+        ? shapes
+          ? bodesOfWire(shapes, wire)
+          : result
+            ? curvesOfWire(result, wire, point)
+            : []
+        : []
     const limited =
       part && limits?.parts.find((p) => p.reference === part.reference)
-    const checks = isFresh
-      ? measured.checks.filter((check) => check.part === part?.reference)
-      : []
+    const checks =
+      atRest?.checks.filter((check) => check.part === part?.reference) ?? []
     return (
       <>
         {part && isOpen && part.value !== "" && version !== undefined && (
@@ -181,12 +208,12 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
             isFresh={isFresh}
           />
         )}
-        {limits && limited && (
+        {limits && limited && !acAt && (
           <LimitNotes
             part={limited}
             limits={limits}
             checks={checks}
-            temperature={measured?.measurement.temperature}
+            temperature={operatingPoint.data?.measurement.temperature}
           />
         )}
         {limits && limited && isOpen && (
@@ -195,12 +222,15 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
         {wire && (
           <>
             <Field name="Voltage">
-              {wire.volts === null ? "–" : quantity(wire.volts, "V")}
+              {wire.volts === null
+                ? "–"
+                : withPhase(wire.volts, "V", wire.voltsPhase)}
             </Field>
             <Field name="Current">
               {wire.amps === null
                 ? "Depends on how it is wired"
-                : quantity(wire.amps, "A")}
+                : withPhase(wire.amps, "A", wire.ampsPhase)}
+              {wire.ampsPhase != null && ` into ${wire.currentInto}`}
             </Field>
           </>
         )}
@@ -275,16 +305,15 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
       side="right"
       title="Simulation"
       badge={
-        view === "graph" && isAc ? (
-          ac.run.result &&
-          ac.standing === "current" && <AcStatus result={ac.run.result} />
+        isAc && (view === "graph" || (acAt && isFresh)) ? (
+          acResult && <AcStatus result={acResult} />
         ) : view === "graph" ? (
           result && <SweepStatus result={result} />
         ) : (
           <MeasurementStatus
             state={measurement}
-            measurement={isFresh ? measured.measurement : undefined}
-            onMeasureAgain={() => void operatingPoint.refetch()}
+            measurement={atRest?.measurement}
+            onMeasureAgain={() => void query.refetch()}
           />
         )
       }
@@ -302,9 +331,9 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
         />
       </div>
       {view === "schematic" &&
-        isFresh &&
-        measured.measurement.status !== "valid" && (
-          <Problems measurement={measured.measurement} onShow={showPart} />
+        atRest &&
+        atRest.measurement.status !== "valid" && (
+          <Problems measurement={atRest.measurement} onShow={showPart} />
         )}
       {isAc ? (
         <AcSections state={ac} draft={draft} />
@@ -364,6 +393,13 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
             project={project}
             state={ac}
             errors={errors}
+            picked={acPoint}
+            onPick={(next) =>
+              setPicked(
+                next && acResult && { ...next, inputs: acResult.inputs }
+              )
+            }
+            onShowInSchematic={() => chooseView(() => "schematic")}
             lead={viewButtons}
           />
         </ProjectLayout>
@@ -402,9 +438,7 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
           lead={viewButtons}
           messages={
             <>
-              {operatingPoint.error && (
-                <ErrorBar message={operatingPoint.error.message} />
-              )}
+              {query.error && <ErrorBar message={query.error.message} />}
               {errors.map((message) => (
                 <ErrorBar key={message} message={message} />
               ))}
@@ -414,21 +448,26 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
                   className="flex min-h-8 items-center gap-2 border-b px-3 text-[13px] text-muted-foreground"
                 >
                   {point && result ? (
-                    <>
-                      At
-                      <strong className="font-medium text-foreground tabular-nums">
-                        {describePoint(result, point)}
-                      </strong>
-                      <IconButton
-                        label="Back to what is set on the bench"
-                        size="icon-xs"
-                        onClick={() => setPicked(null)}
-                      >
-                        <X />
-                      </IconButton>
-                    </>
+                    <PointStatus
+                      text={describePoint(result, point)}
+                      backLabel="Back to what is set on the bench"
+                      onBack={() => setPicked(null)}
+                    />
+                  ) : acPoint && acResult ? (
+                    <PointStatus
+                      text={describeAcPoint(acResult, acPoint)}
+                      backLabel="Back to the operating point"
+                      onBack={() => setPicked(null)}
+                    >
+                      {acResult.ac.excitation && (
+                        <span>
+                          Amplitudes, with {signalOf(acResult.ac.excitation)}
+                        </span>
+                      )}
+                      <HelpHint {...smallSignalsHelp} />
+                    </PointStatus>
                   ) : isAc ? (
-                    "The operating point that the small signals are around, with what is set on the bench."
+                    "The operating point that the small signals are around, with what is set on the bench. Click a curve in the graph to see the small signals at that frequency here."
                   ) : (
                     "With what is set on the bench, and not by the sweep. Click a curve in the graph to see that point here."
                   )}
@@ -446,7 +485,7 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
 /** The design, with what was measured of it as it is now in the drawing. */
 const withReadings = (
   design: Design,
-  measured: OperatingPoint | undefined
+  measured: Design["drawing"] | undefined
 ): Design =>
   measured
     ? {
@@ -454,7 +493,7 @@ const withReadings = (
         drawing: {
           // Without the readings, so that the drawing does not move when they come.
           bounds: design.drawing.bounds,
-          items: measured.drawing.items,
+          items: measured.items,
         },
       }
     : design

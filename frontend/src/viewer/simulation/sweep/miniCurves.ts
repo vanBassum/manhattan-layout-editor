@@ -8,29 +8,25 @@ export interface PickedPoint {
   trace: number
 }
 
-/** What says the most about a part: the first of these that it has. */
-const readingsOfPart = (reference: string) => [
-  `Ic(${reference})`,
-  `I(${reference})`,
-  `V(${reference})`,
-]
+/** What says the most about a part: the first of these that was measured. Undefined when nothing of it was. */
+export const readingOfPart = (measured: string[], reference: string) =>
+  [`Ic(${reference})`, `I(${reference})`, `V(${reference})`].find((reading) =>
+    measured.includes(reading)
+  ) ??
+  // Half a trimmer has its pins in its name.
+  measured.find((name) => name.startsWith(`I(${reference}.`))
 
-/** What a part did over the whole sweep. Null when nothing of it was measured. */
+/** What a part did over the whole sweep. */
 export function curvesOfPart(
   result: SweepResult,
   { reference }: DesignPart,
   point: PickedPoint | null
 ): MiniCurves[] {
-  const name = readingsOfPart(reference).find((reading) =>
-    result.columns.some((column) => column.name === reading)
+  const reading = readingOfPart(
+    result.columns.map(({ name }) => name),
+    reference
   )
-  // Half a trimmer has its pins in its name.
-  const half = result.columns.find((column) =>
-    column.name.startsWith(`I(${reference}.`)
-  )?.name
-  return [name ?? half].flatMap((reading) =>
-    reading ? curvesOf(result, reading, point) : []
-  )
+  return reading ? curvesOf(result, reading, point) : []
 }
 
 /** The voltage on a stretch of wire over the whole sweep, and its current when a reading is the same current. */

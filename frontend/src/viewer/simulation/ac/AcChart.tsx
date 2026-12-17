@@ -8,7 +8,11 @@ import { ErrorBar } from "@/viewer/ErrorBar"
 import { VersionMessages } from "@/viewer/ProjectLayout"
 import { keyOf, titleOf, unitOf } from "@/viewer/simulation/ac/ac"
 import { AcChannels } from "@/viewer/simulation/ac/AcChannels"
-import { chartOf, sizesOf } from "@/viewer/simulation/ac/acCurves"
+import {
+  chartOf,
+  describePoint,
+  sizesOf,
+} from "@/viewer/simulation/ac/acCurves"
 import { CutoffMenu } from "@/viewer/simulation/ac/CutoffMenu"
 import { AcNotes } from "@/viewer/simulation/ac/AcStatus"
 import type { AcState } from "@/viewer/simulation/ac/useAcState"
@@ -18,7 +22,10 @@ import {
 } from "@/viewer/simulation/channels/channelChart"
 import { useLooks } from "@/viewer/simulation/channels/looks"
 import { HistoryTools } from "@/viewer/simulation/HistoryTools"
+import { PickedAbout } from "@/viewer/simulation/PickedAbout"
+import { traceOf } from "@/viewer/simulation/sweep/curves"
 import { noHidden } from "@/viewer/simulation/sweep/hiddenTraces"
+import type { PickedPoint } from "@/viewer/simulation/sweep/miniCurves"
 import { TracesList } from "@/viewer/simulation/sweep/TracesList"
 import type { Project } from "@/viewer/useProject"
 
@@ -27,6 +34,10 @@ interface Props {
   state: AcState
   /** What went wrong. */
   errors: string[]
+  /** The point that is looked at, and the curve it was picked on. */
+  picked: (PickedPoint & { curve: string }) | null
+  onPick: (point: (PickedPoint & { curve: string }) | null) => void
+  onShowInSchematic: () => void
   /** Buttons before the others in the toolbar. */
   lead: ReactNode
 }
@@ -34,7 +45,15 @@ interface Props {
 const bode: Partial<ChartStyle> = { isLogX: true }
 
 /** The frequency response as a Bode plot, with its channels. How those look is remembered by the browser. */
-export function AcChart({ project, state, errors, lead }: Props) {
+export function AcChart({
+  project,
+  state,
+  errors,
+  picked,
+  onPick,
+  onShowInSchematic,
+  lead,
+}: Props) {
   const { id, history, undo, redo } = project
   const { channels, setup, run, standing, problems, hasCutoffs } = state
   const { result } = run
@@ -130,6 +149,22 @@ export function AcChart({ project, state, errors, lead }: Props) {
             />
           )}
         </>
+      }
+      picked={
+        picked &&
+        result && {
+          point: { curve: picked.curve, index: picked.x },
+          about: (
+            <PickedAbout
+              text={describePoint(result, picked)}
+              onShowInSchematic={onShowInSchematic}
+              onLetGo={() => onPick(null)}
+            />
+          ),
+        }
+      }
+      onPick={({ curve: id, index }, curve) =>
+        result && onPick({ curve: id, x: index, trace: traceOf(result, curve) })
       }
       lead={lead}
       undo={undo.take}

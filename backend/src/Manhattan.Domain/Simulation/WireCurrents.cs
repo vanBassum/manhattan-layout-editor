@@ -1,11 +1,19 @@
+using System.Numerics;
 using Manhattan.Domain.Designs;
 using Manhattan.Domain.Schematics;
 
 namespace Manhattan.Domain.Simulation;
 
 /// <summary>A current through a straight piece of wire, from one end to the other.</summary>
-/// <param name="Amps">Never below 0: the ends say which way it goes.</param>
-public sealed record WireCurrent(GridPoint From, GridPoint To, double Amps);
+/// <param name="Phasor">
+/// A direct current has no imaginary part and is never below 0: the ends say which way it goes. A small signal goes back and
+/// forth, and then the ends only say from where to where its phase counts.
+/// </param>
+public sealed record WireCurrent(GridPoint From, GridPoint To, Complex Phasor)
+{
+    /// <summary>How large it is, or its amplitude. Never below 0.</summary>
+    public double Amps => Phasor.Magnitude;
+}
 
 /// <summary>A stretch of wire without a branch: the same current runs through all of it.</summary>
 /// <param name="Series">The pins that it ends at and that nothing else is connected to, so that they have the same current.</param>
@@ -20,7 +28,7 @@ public sealed record WireStretch(IReadOnlyList<Wire> Pieces, IReadOnlyList<PinId
 public static class WireCurrents
 {
     /// <param name="ampsInto">What flows into each part, by pin.</param>
-    public static IReadOnlyList<WireStretch> Of(Design design, IReadOnlyDictionary<PinId, double> ampsInto)
+    public static IReadOnlyList<WireStretch> Of(Design design, IReadOnlyDictionary<PinId, Complex> ampsInto)
     {
         var connectivity = design.Connect();
         var takenAt = design.Parts.Values.SelectMany(part => part.PinEnds)
@@ -43,7 +51,7 @@ public static class WireCurrents
             }
 
             var toEnd = end.Overlaps(openAt) ? -TakenBy(start) : TakenBy(end);
-            currents[piece] = toEnd >= 0 ? new(piece.Start, piece.End, toEnd) : new(piece.End, piece.Start, -toEnd);
+            currents[piece] = toEnd.Real >= 0 ? new(piece.Start, piece.End, toEnd) : new(piece.End, piece.Start, -toEnd);
         }
 
         // Around a corner it is the same current.
@@ -66,7 +74,7 @@ public static class WireCurrents
 
         bool IsEndAtOnePin(GridPoint point) => piecesAt[point].Count() == 1 && pinsAt[point].Count() == 1 && !openAt.Contains(point);
 
-        double TakenBy(HashSet<GridPoint> points) => points.Sum(point => takenAt[point].Sum());
+        Complex TakenBy(HashSet<GridPoint> points) => points.SelectMany(point => takenAt[point]).Aggregate(Complex.Zero, (sum, amps) => sum + amps);
 
         // Everything that is connected to the point without this piece.
         HashSet<GridPoint> Side(Wire without, GridPoint point)

@@ -47,7 +47,7 @@ public sealed record AcBalance(string Net, double Hertz, double Rest, double All
                 continue;
             }
 
-            var (from, to) = EndsOf(element);
+            var (from, to) = AcCurrents.EndsOf(element);
             var through = AcCurrents.Through(element, excitation, waves);
             nets[from.Net].Add(through, sign: 1);
             nets[to.Net].Add(through, sign: -1);
@@ -72,18 +72,6 @@ public sealed record AcBalance(string Net, double Hertz, double Rest, double All
                     net.Value.Total[k].Magnitude,
                     (AllowedPart * net.Value.Largest[k]) + net.Value.Rounding[k] + (Silence * largest[k]))).MaxBy(balance => balance.PartOfAllowed)!;
     }
-
-    private static (Terminal From, Terminal To) EndsOf(CircuitElement element) => element switch
-    {
-        Resistor resistor => (resistor.From, resistor.To),
-        Capacitor capacitor => (capacitor.From, capacitor.To),
-        Inductor inductor => (inductor.From, inductor.To),
-        CurrentSource source => (source.From, source.To),
-        Diode diode => (diode.Anode, diode.Cathode),
-
-        // Left out it would also be left out of the balance, and then nobody would notice.
-        _ => throw new ArgumentOutOfRangeException(nameof(element), $"It is not known between what {element.Name} is."),
-    };
 
     private sealed class Sum(int count)
     {

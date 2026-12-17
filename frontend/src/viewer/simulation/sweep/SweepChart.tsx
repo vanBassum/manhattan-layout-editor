@@ -1,9 +1,6 @@
-import { X } from "lucide-react"
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 
 import { ChartPanel, type Standing } from "@/chart/ChartPanel"
-import { IconButton } from "@/components/IconButton"
-import { Button } from "@/components/ui/button"
 import { useIsDark } from "@/settings/useIsDark"
 import { useStored } from "@/settings/useStored"
 import { ErrorBar } from "@/viewer/ErrorBar"
@@ -21,6 +18,7 @@ import {
   traceOf,
 } from "@/viewer/simulation/sweep/curves"
 import { HistoryTools } from "@/viewer/simulation/HistoryTools"
+import { PickedAbout } from "@/viewer/simulation/PickedAbout"
 import { noHidden } from "@/viewer/simulation/sweep/hiddenTraces"
 import type { PickedPoint } from "@/viewer/simulation/sweep/miniCurves"
 import {
@@ -142,22 +140,11 @@ export function SweepChart({
         result && {
           point: { curve: picked.curve, index: picked.x },
           about: (
-            <>
-              <span className="tabular-nums">
-                {describePoint(result, picked)}
-              </span>
-              <Button size="sm" variant="outline" onClick={onShowInSchematic}>
-                Show in schematic
-              </Button>
-              <IconButton
-                label="Let go of this point"
-                size="icon-xs"
-                className="text-muted-foreground"
-                onClick={() => onPick(null)}
-              >
-                <X />
-              </IconButton>
-            </>
+            <PickedAbout
+              text={describePoint(result, picked)}
+              onShowInSchematic={onShowInSchematic}
+              onLetGo={() => onPick(null)}
+            />
           ),
         }
       }

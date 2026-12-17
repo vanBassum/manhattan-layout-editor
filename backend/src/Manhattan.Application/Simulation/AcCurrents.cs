@@ -1,4 +1,5 @@
 using System.Numerics;
+using Manhattan.Domain.Designs;
 using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Simulation;
@@ -12,6 +13,51 @@ internal static class AcCurrents
     /// <summary>What an excitation is as a number: its amplitude with its phase.</summary>
     public static Complex SignalOf(Excitation excitation) =>
         Complex.FromPolarCoordinates(excitation.Amplitude, excitation.Phase * Math.PI / 180);
+
+    /// <summary>Above -180° and up to 180°.</summary>
+    public static double DegreesOf(Complex value)
+    {
+        var degrees = value.Phase * 180 / Math.PI;
+        return degrees <= -180 ? 180 : degrees;
+    }
+
+    /// <summary>What flows into the parts at one frequency, by pin. At a wiper that is of both halves together.</summary>
+    public static IReadOnlyDictionary<PinId, Complex> IntoPins(Circuit circuit, Excitation excitation, AcWaves waves, int k)
+    {
+        var into = new Dictionary<PinId, Complex>();
+        void Add(Terminal at, Complex amps) => into[at.Pin] = into.GetValueOrDefault(at.Pin) + amps;
+        foreach (var element in circuit.Elements)
+        {
+            if (element is Transistor transistor)
+            {
+                var amps = waves.TransistorAmps[transistor.Name];
+                Add(transistor.Collector, amps.Collector[k]);
+                Add(transistor.Base, amps.Base[k]);
+                Add(transistor.Emitter, amps.Emitter[k]);
+                continue;
+            }
+
+            var (from, to) = EndsOf(element);
+            var through = Through(element, excitation, waves)[k];
+            Add(from, through);
+            Add(to, -through);
+        }
+
+        return into;
+    }
+
+    /// <summary>The terminals between which the current of an element counts. Not for a transistor, that has three.</summary>
+    public static (Terminal From, Terminal To) EndsOf(CircuitElement element) => element switch
+    {
+        Resistor resistor => (resistor.From, resistor.To),
+        Capacitor capacitor => (capacitor.From, capacitor.To),
+        Inductor inductor => (inductor.From, inductor.To),
+        CurrentSource source => (source.From, source.To),
+        Diode diode => (diode.Anode, diode.Cathode),
+
+        // Left out it would also be left out of the balance, and then nobody would notice.
+        _ => throw new ArgumentOutOfRangeException(nameof(element), $"It is not known between what {element.Name} is."),
+    };
 
     /// <summary>The voltage between two terminals at every frequency.</summary>
     public static Complex[] Between(Terminal from, Terminal to, AcWaves waves) =>

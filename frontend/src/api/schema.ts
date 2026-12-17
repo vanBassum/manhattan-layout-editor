@@ -461,6 +461,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/measurements/ac/point": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Everything in the circuit at one frequency of a result, and the schematic with that in it. */
+        post: operations["MeasureAcPoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -528,6 +545,19 @@ export interface components {
             atRest: components["schemas"]["CurrentBalance"];
             balance: components["schemas"]["AcBalance"];
         };
+        AcPoint: {
+            /** Format: double */
+            hertz: number;
+            /** Format: double */
+            trace: null | number;
+            inputs: string;
+        };
+        AcPointRequest: {
+            /** Format: int32 */
+            version: null | number;
+            changes: components["schemas"]["DraftChange"][];
+            at: components["schemas"]["AcPoint"];
+        };
         AcProgress: {
             /** Format: int32 */
             done: number;
@@ -582,6 +612,15 @@ export interface components {
             excitations: components["schemas"]["ExcitationOption"][];
             readings: components["schemas"]["AvailableReading"][];
             channels: components["schemas"]["AcChannelData"][];
+        };
+        AcShape: {
+            name: string;
+            unit: string;
+            hertz: number[];
+            amplitude: (null | number)[];
+            phase: (null | number)[];
+            /** Format: int32 */
+            point: number;
         };
         AiClientAllowed: {
             continueAt: string;
@@ -1254,6 +1293,15 @@ export interface components {
             bounds: number[];
             items: components["schemas"]["DrawnItem"][];
         };
+        DrawnAcPoint: {
+            /** Format: int32 */
+            version: number;
+            at: components["schemas"]["AcPoint"];
+            things: components["schemas"]["MeasuredThing"][];
+            stretches: components["schemas"]["MeasuredStretch"][];
+            shapes: components["schemas"]["AcShape"][];
+            drawing: components["schemas"]["DrawingView"];
+        };
         DrawnBoard: {
             board: components["schemas"]["BoardView"];
             drawing: components["schemas"]["DrawingView"];
@@ -1615,6 +1663,18 @@ export interface components {
             amps: null | number;
             /** @description The name of the reading that is the same current, such as "I(R1)". Its sign can differ. Null when there is none. */
             currentReading: null | string;
+            /**
+             * Format: double
+             * @description In degrees, of a small signal. Null at rest and without a signal.
+             */
+            voltsPhase?: null | number;
+            /**
+             * Format: double
+             * @description In degrees, of the current into the part of currentInto. Null when there is no such part.
+             */
+            ampsPhase?: null | number;
+            /** @description The part that the phase of the current counts towards. The other way around it differs 180°. */
+            currentInto?: null | string;
         };
         MeasuredThing: {
             group: components["schemas"]["ReadingGroup"];
@@ -1643,6 +1703,8 @@ export interface components {
             value: null | number;
             unit: string;
             text?: null | string;
+            /** Format: double */
+            phase?: null | number;
         };
         NetReading: {
             net: string;
@@ -3236,6 +3298,50 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["SseItemOfAcProgress"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MeasureAcPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcPointRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrawnAcPoint"];
                 };
             };
             /** @description Bad Request */

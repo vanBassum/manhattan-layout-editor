@@ -9,7 +9,7 @@ export const tickText = (value: number, unit: string) =>
   hasPrefix(unit) ? quantity(value, unit) : `${Number(value.toPrecision(6))}`
 
 /** A value of x to read. What somebody swept has short values; a frequency between two decades has not. */
-export const xText = ({ unit }: ChartX, value: number) =>
+export const xText = ({ unit }: Pick<ChartX, "unit">, value: number) =>
   unit === "Hz"
     ? quantity(value, unit)
     : `${Number(value.toPrecision(12))} ${unit}`

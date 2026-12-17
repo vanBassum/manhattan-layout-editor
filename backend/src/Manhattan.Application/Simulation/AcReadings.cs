@@ -9,7 +9,14 @@ namespace Manhattan.Application.Simulation;
 /// </summary>
 internal sealed class AcReadings(Circuit circuit, Excitation excitation, AcWaves waves)
 {
-    private sealed record Definition(AvailableReading Reading, Func<AcReadings, Complex[]> Of);
+    /// <summary>
+    /// As a part of the largest amplitude in the circuit. Below this it is the rounding of the simulator, so a net that has no
+    /// signal, such as a supply, gets no phase.
+    /// </summary>
+    private const double Silence = 1e-15;
+
+    /// <param name="Of">The part or the net.</param>
+    private sealed record Definition(string Of, AvailableReading Reading, Func<AcReadings, Complex[]> Values);
 
     private readonly Dictionary<string, Definition> _definitions = DefinitionsOf(circuit).ToDictionary(definition => definition.Reading.Name);
     private double[]? _loudestVolts;
@@ -23,10 +30,36 @@ internal sealed class AcReadings(Circuit circuit, Excitation excitation, AcWaves
 
     public string UnitOf(string name) => _definitions[name].Reading.Unit;
 
-    public Complex[] Of(string name) => _definitions[name].Of(this);
+    /// <returns>Null where there is no signal.</returns>
+    public Complex?[] Audible(string name)
+    {
+        var (values, loudest) = (_definitions[name].Values(this), LoudestOf(UnitOf(name)));
+        return [.. values.Zip(loudest, (value, most) => value.Magnitude > Silence * most ? value : (Complex?)null)];
+    }
+
+    public bool IsAudible(Complex value, string unit, int k) => value.Magnitude > Silence * LoudestOf(unit)[k];
+
+    /// <summary>Everything at one frequency, with the amplitude as its value. Without a signal that is 0, without a phase.</summary>
+    public IReadOnlyList<MeasuredThing> ThingsAt(int k) =>
+    [
+        .. from definition in _definitions.Values
+           group definition by (definition.Reading.Group, definition.Of) into thing
+           select MeasuredThing.Of(thing.Key.Group, thing.Key.Of, [.. thing.Select(definition => At(definition.Reading, k))]),
+    ];
+
+    private NamedReading At(AvailableReading reading, int k)
+    {
+        var value = Audible(reading.Name)[k] ?? Complex.Zero;
+        return new(
+            reading.Name,
+            reading.Label,
+            OperatingPointReadings.Short(value.Magnitude),
+            reading.Unit,
+            Phase: value == Complex.Zero ? null : OperatingPointReadings.Short(AcCurrents.DegreesOf(value)));
+    }
 
     /// <summary>The largest amplitude in the circuit of anything with this unit, at every frequency.</summary>
-    public double[] LoudestOf(string unit) => unit == "V"
+    private double[] LoudestOf(string unit) => unit == "V"
         ? _loudestVolts ??= Loudest(waves.Volts.Values)
         : _loudestAmps ??= Loudest(
             circuit.Elements.Where(element => element is not Transistor).Select(Through)
@@ -56,13 +89,13 @@ internal sealed class AcReadings(Circuit circuit, Excitation excitation, AcWaves
         .. circuit.Sources.Select(source => Current(ReadingGroup.Sources, source.Net, readings => readings.Waves.SourceAmps[source.Net])),
         .. circuit.Elements.OfType<Transistor>().SelectMany(transistor => new Definition[]
         {
-            new(new(ReadingGroup.Transistors, $"Ic({transistor.Name})", "Ic", "A"), readings => readings.Waves.TransistorAmps[transistor.Name].Collector),
-            new(new(ReadingGroup.Transistors, $"Ib({transistor.Name})", "Ib", "A"), readings => readings.Waves.TransistorAmps[transistor.Name].Base),
-            new(new(ReadingGroup.Transistors, $"Vce({transistor.Name})", "Vce", "V"), readings => readings.Between(transistor.Collector, transistor.Emitter)),
-            new(new(ReadingGroup.Transistors, $"Vbe({transistor.Name})", "Vbe", "V"), readings => readings.Between(transistor.Base, transistor.Emitter)),
+            new(transistor.Name, new(ReadingGroup.Transistors, $"Ic({transistor.Name})", "Ic", "A"), readings => readings.Waves.TransistorAmps[transistor.Name].Collector),
+            new(transistor.Name, new(ReadingGroup.Transistors, $"Ib({transistor.Name})", "Ib", "A"), readings => readings.Waves.TransistorAmps[transistor.Name].Base),
+            new(transistor.Name, new(ReadingGroup.Transistors, $"Vce({transistor.Name})", "Vce", "V"), readings => readings.Between(transistor.Collector, transistor.Emitter)),
+            new(transistor.Name, new(ReadingGroup.Transistors, $"Vbe({transistor.Name})", "Vbe", "V"), readings => readings.Between(transistor.Base, transistor.Emitter)),
         }),
         .. circuit.Elements.OfType<Diode>().SelectMany(diode => OfPart(ReadingGroup.Diodes, diode, diode.Anode, diode.Cathode)),
-        .. circuit.Nets.Select(net => new Definition(new(ReadingGroup.Nets, net, "Voltage", "V"), readings => readings.Waves.Volts[net])),
+        .. circuit.Nets.Select(net => new Definition(net, new(ReadingGroup.Nets, net, "Voltage", "V"), readings => readings.Waves.Volts[net])),
         .. circuit.Elements.OfType<Resistor>().SelectMany(resistor => OfPart(ReadingGroup.Resistors, resistor, resistor.From, resistor.To)),
         .. circuit.Elements.OfType<Capacitor>().SelectMany(capacitor => OfPart(ReadingGroup.Capacitors, capacitor, capacitor.From, capacitor.To)),
         .. circuit.Elements.OfType<Inductor>().SelectMany(inductor => OfPart(ReadingGroup.Inductors, inductor, inductor.From, inductor.To)),
@@ -81,8 +114,8 @@ internal sealed class AcReadings(Circuit circuit, Excitation excitation, AcWaves
         [Voltage(group, element.Name, from, to), Current(group, element.Name, readings => readings.Through(element))];
 
     private static Definition Voltage(ReadingGroup group, string name, Terminal from, Terminal to) =>
-        new(new(group, $"V({name})", "Voltage", "V"), readings => readings.Between(from, to));
+        new(name, new(group, $"V({name})", "Voltage", "V"), readings => readings.Between(from, to));
 
     private static Definition Current(ReadingGroup group, string name, Func<AcReadings, Complex[]> of) =>
-        new(new(group, $"I({name})", "Current", "A"), of);
+        new(name, new(group, $"I({name})", "Current", "A"), of);
 }

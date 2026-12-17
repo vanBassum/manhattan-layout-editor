@@ -1,3 +1,4 @@
+using System.Numerics;
 using Manhattan.Application.Designs;
 using Manhattan.Application.Drafts;
 using Manhattan.Application.Drawings;
@@ -36,13 +37,15 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
         var stretches = StretchesOf(design, measured);
         var limits = LimitsOf(design, measured);
         var measurement = ViewOf(measured, limits?.Summary, draft.Version.Number, design, draft.Edits);
+        var things = measured.Readings is { } readings ? MeasuredThing.Of(readings) : [];
         return new(
             measurement,
             BenchView.Of(draft.Version.Number, draft.Design),
-            measurement.Readings is { } readings ? MeasuredThing.Of(readings) : [],
-            measured.Readings is { } volts ? MeasuredStretch.Of(design, measured.Circuit, volts, stretches) : [],
+            things,
+            MeasuredStretch.Of(design, measured.Circuit, things, stretches),
             limits?.Checks ?? [],
-            DrawingView.Of(ReadingsDrawing.Of(design, measured.Readings, stretches, ExceededIn(limits?.Summary))));
+            DrawingView.Of(ReadingsDrawing.Of(
+                design, measured.Readings is { } toDraw ? DrawnReadings.Of(toDraw) : null, stretches, ExceededIn(limits?.Summary))));
     }
 
     /// <summary>The schematic with what was measured in it. Refused when nothing could be measured.</summary>
@@ -50,7 +53,7 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
     {
         var measured = await MeasureAsync(design, cancellationToken);
         return measured.Readings is { } readings
-            ? ReadingsDrawing.Of(design, readings, StretchesOf(design, measured), ExceededIn(LimitsOf(design, measured)?.Summary))
+            ? ReadingsDrawing.Of(design, DrawnReadings.Of(readings), StretchesOf(design, measured), ExceededIn(LimitsOf(design, measured)?.Summary))
             : throw new DomainException(
                 $"Nothing was measured. {measured.Problem ?? string.Join(' ', measured.Circuit.Gaps.Select(gap => gap.Message))}");
     }
@@ -119,7 +122,7 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
         }
 
         var ampsInto = PinCurrents.Of(measured.Circuit, solution).GroupBy(current => current.At.Pin, current => current.Amps)
-            .ToDictionary(pin => pin.Key, pin => pin.Sum());
+            .ToDictionary(pin => pin.Key, pin => new Complex(pin.Sum(), 0));
         return WireCurrents.Of(design, ampsInto);
     }
 }

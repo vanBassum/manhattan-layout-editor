@@ -231,7 +231,7 @@ flowchart LR
 - **Een meetwaarde wordt op het scherm nooit groter dan 13 pixels**, dus bij inzoomen komt er ruimte vrij. [`ReadingsDrawing`](../backend/src/Manhattan.Application/Drawings/ReadingsDrawing.cs) zoekt voor elke waarde de grootste maat waarop ze niets bedekt (`FitsUpTo`). Wie tekent, laat haar weg zolang ze groter zou zijn.
 - **Stroom en spanning staan bij de pijlen op de draden.** Elke pijl heeft zijn stroom, en elk net heeft één spanning. Is daarvoor bij geen pijl plek, dan staat ze bij een andere draad van dat net. Bij ruimtegebrek verdwijnt de stroom aan de tweede kant van een weerstand het eerst, want die is gelijk aan de eerste.
 - **Een draad is verdeeld in stukken zonder aftakking** ([`MeasuredStretch`](../backend/src/Manhattan.Application/Simulation/MeasuredStretch.cs)), met overal dezelfde stroom. Aanwijzen gaat per stuk, niet per net. Een *trace* is iets anders: een curve in een grafiek.
-- **De pijlen op de draden volgen uit de stromen van de pinnen.** [`WireCurrents`](../backend/src/Manhattan.Domain/Simulation/WireCurrents.cs) telt per draadstuk op wat er doorheen moet. Waar dat niet vastligt, zoals in een lus van draden, komt geen pijl.
+- **De pijlen op de draden volgen uit de stromen van de pinnen.** [`WireCurrents`](../backend/src/Manhattan.Domain/Simulation/WireCurrents.cs) telt per draadstuk op wat er doorheen moet. Waar dat niet vastligt, zoals in een lus van draden, komt geen pijl. Hij rekent met complexe getallen; een gelijkstroom is er een zonder imaginair deel.
 - **Elke meetwaarde heeft een vaste naam**, zoals `Ic(Q2)`, `I(R12)` of `VOUT` ([`MeasuredThing`](../backend/src/Manhattan.Application/Simulation/MeasuredThing.cs)). De details in de viewer gebruiken die vorm, dus ze weten niets van soorten onderdelen.
 - **Elk antwoord wordt op één plek beoordeeld**: [`Measurement`](../backend/src/Manhattan.Application/Simulation/Measurement.cs). Alle instrumenten gebruiken die.
 - **Een nieuwe analyse** is een klasse naast [`OperatingPoint`](../backend/src/Manhattan.Application/Simulation/OperatingPoint.cs), met een endpoint en een MCP-tool, en een regel in [`analysis.ts`](../frontend/src/viewer/simulation/analysis.ts).
@@ -285,6 +285,10 @@ flowchart LR
 - **Complexe getallen blijven in de backend.** Een resultaat bevat per kanaal alle vijf de grootheden, dus een andere kiezen vraagt geen nieuwe meting.
 - **De −3 dB-punten rekent de backend uit**, met de referentie uit het verzoek. Het resultaat zegt welke dat was, dus de viewer toont nooit punten van een andere. Een andere referentie kiezen meet vanzelf opnieuw.
 - **Een amplitude telt nooit als belasting.** `LimitChecker` krijgt ze niet.
+- **Eén punt in het schema bekijken** is dezelfde trace opnieuw meten ([`AcPoint`](../backend/src/Manhattan.Application/Simulation/AcPoint.cs)), net als bij een sweep. Het verzoek noemt de exacte frequentie, de trace en de `inputs` van het resultaat. Past een daarvan niet, dan wordt het geweigerd. Een test bewaakt dat elke waarde exact die van de curve is.
+- **In het schema staan dan alleen amplitudes, zonder pijlen**, want de stroom gaat heen en weer. [`DrawnReadings`](../backend/src/Manhattan.Application/Drawings/DrawnReadings.cs) zegt wat een meting in het schema schrijft, voor beide analyses.
+- **De fase van een stroom heeft een richting nodig.** In een onderdeel is dat van pin 1 naar pin 2, bij een transistor de collector en de basis in. Bij een draad noemt `CurrentInto` het onderdeel.
+- **De mini-Bodeplots komen met het punt mee** (`AcShape`), met circa 40 punten. De hoogste, de laagste en het gekozen punt zitten er altijd bij, zodat een scherpe resonantie niet wegvalt.
 - **[`TimeBudget`](../backend/src/Manhattan.Application/Simulation/TimeBudget.cs) en [`CircuitInputs`](../backend/src/Manhattan.Application/Simulation/CircuitInputs.cs)** deelt deze meting met de sweep.
 
 ### Component limits

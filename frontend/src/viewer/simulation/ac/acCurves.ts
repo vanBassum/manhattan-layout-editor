@@ -12,6 +12,7 @@ import {
   rowOf,
   type ShownChannel,
 } from "@/viewer/simulation/channels/channelChart"
+import type { PickedPoint } from "@/viewer/simulation/sweep/miniCurves"
 
 interface Options {
   result: AcResult
@@ -71,6 +72,19 @@ const calloutsOf = (result: AcResult, channels: AcChannel[]): ChartCallout[] =>
         : []
     }).flat()
   )
+
+/** Where in the result a point is, such as "1.259 kHz, C1 2.2 µF". */
+export const describePoint = (
+  { frequencies, traces }: AcResult,
+  point: PickedPoint
+) =>
+  [
+    quantity(frequencies[point.x], "Hz"),
+    traces &&
+      `${traces.name} ${rowOf(traces.values[point.trace], traces.unit)}`,
+  ]
+    .filter(Boolean)
+    .join(", ")
 
 /** The largest value of each channel, without its sign. Null when it was not measured. */
 export const sizesOf = (

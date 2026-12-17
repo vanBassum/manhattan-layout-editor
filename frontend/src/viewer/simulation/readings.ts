@@ -16,6 +16,17 @@ export const thingsOf = (
       : thing.part === part
   )
 
+/** An amplitude with its phase, such as "802 mV ∠ 0.81 °". Only the amplitude of what has no phase. */
+export const withPhase = (
+  value: number,
+  unit: string,
+  phase: number | null | undefined
+): string =>
+  phase == null
+    ? quantity(value, unit)
+    : // Never "-0".
+      `${quantity(value, unit)} ∠ ${quantity(Number(phase.toFixed(2)) + 0, "°")}`
+
 /** A reading as people read it. Not everything has a value at every moment. */
-export const textOf = ({ value, unit, text }: NamedReading): string =>
-  text ?? (value === null ? "–" : quantity(value, unit))
+export const textOf = ({ value, unit, text, phase }: NamedReading): string =>
+  text ?? (value === null ? "–" : withPhase(value, unit, phase))

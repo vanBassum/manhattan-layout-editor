@@ -15,18 +15,12 @@ namespace Manhattan.Application.Simulation;
 internal sealed record AcResponse(
     double?[]? Gain, double?[] Magnitude, double?[] Phase, double?[] UnwrappedPhase, double?[] GroupDelay, PhaseTurn? LargestTurn)
 {
-    /// <summary>
-    /// As a part of the largest amplitude in the circuit. Below this it is the rounding of the simulator, so a net that has no
-    /// signal, such as a supply, gets no phase.
-    /// </summary>
-    private const double Silence = 1e-15;
-
     /// <param name="reference">What it is divided by. Null to look at it by itself.</param>
     public static AcResponse Of(AcReadings at, AcReadings beside, string reading, string? reference)
     {
         var (here, next) = (Ratio(at, reading, reference), Ratio(beside, reading, reference));
         var isGain = reference is not null && at.UnitOf(reading) == at.UnitOf(reference);
-        var phase = Array.ConvertAll(here, value => value is { } ratio && ratio != Complex.Zero ? DegreesOf(ratio) : (double?)null);
+        var phase = Array.ConvertAll(here, value => value is { } ratio && ratio != Complex.Zero ? AcCurrents.DegreesOf(ratio) : (double?)null);
         var (unwrapped, turn) = Unwrap(phase, at);
         return new(
             isGain ? Array.ConvertAll(here, value => value is { } ratio && ratio != Complex.Zero ? 20 * Math.Log10(ratio.Magnitude) : (double?)null) : null,
@@ -44,25 +38,13 @@ internal sealed record AcResponse(
     /// <returns>Null where one of both has no signal.</returns>
     private static Complex?[] Ratio(AcReadings readings, string reading, string? reference)
     {
-        var above = Audible(readings, reading);
+        var above = readings.Audible(reading);
         if (reference is null)
         {
             return above;
         }
 
-        return [.. above.Zip(Audible(readings, reference), (a, b) => a / b)];
-    }
-
-    private static Complex?[] Audible(AcReadings readings, string name)
-    {
-        var (values, loudest) = (readings.Of(name), readings.LoudestOf(readings.UnitOf(name)));
-        return [.. values.Zip(loudest, (value, most) => value.Magnitude > Silence * most ? value : (Complex?)null)];
-    }
-
-    private static double DegreesOf(Complex value)
-    {
-        var degrees = value.Phase * 180 / Math.PI;
-        return degrees <= -180 ? 180 : degrees;
+        return [.. above.Zip(readings.Audible(reference), (a, b) => a / b)];
     }
 
     private static (double?[] Degrees, PhaseTurn? Largest) Unwrap(double?[] phase, AcReadings at)

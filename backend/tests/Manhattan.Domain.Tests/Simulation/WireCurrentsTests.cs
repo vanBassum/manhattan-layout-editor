@@ -1,3 +1,4 @@
+using System.Numerics;
 using Manhattan.Domain.Designs;
 using Manhattan.Domain.Schematics;
 using Manhattan.Domain.Simulation;
@@ -12,7 +13,7 @@ public sealed class WireCurrentsTests
         .AddPart(new("R2", "resistor") { Position = new(0, 10) })
         .AddPart(new("R3", "resistor") { Position = new(0, 20) });
 
-    private static readonly Dictionary<PinId, double> Amps = new() { [new("R1", "2")] = -3, [new("R2", "2")] = 1, [new("R3", "2")] = 2 };
+    private static readonly Dictionary<PinId, Complex> Amps = new() { [new("R1", "2")] = -3, [new("R2", "2")] = 1, [new("R3", "2")] = 2 };
 
     private static string[] Currents(Design design) =>
         [.. WireCurrents.Of(design, Amps).Select(stretch => stretch.Current).OfType<WireCurrent>().OrderBy(current => current.From).Select(current => $"{current.From} > {current.To}: {current.Amps}")];
@@ -24,6 +25,16 @@ public sealed class WireCurrentsTests
     public void A_current_divides_where_a_pin_takes_its_share()
     {
         Assert.Equal(["(2, 0) > (2, 10): 3", "(2, 10) > (2, 20): 2"], Currents(Wired([(2, 0), (2, 20)])));
+    }
+
+    [Fact]
+    public void Signals_that_are_out_of_step_add_up_with_their_phase()
+    {
+        var amps = new Dictionary<PinId, Complex> { [new("R1", "2")] = new(-3, -4), [new("R2", "2")] = 3, [new("R3", "2")] = new(0, 4) };
+
+        var currents = WireCurrents.Of(Wired([(2, 0), (2, 20)]), amps).Select(stretch => stretch.Current!.Amps);
+
+        Assert.Equal([4, 5], currents.Order());
     }
 
     [Fact]
