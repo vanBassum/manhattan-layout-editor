@@ -58,7 +58,7 @@ public sealed class TransientAnalysis(IProjectRepository projects, ICircuitSimul
             TransientData.Of(setup),
             problem ?? (time is null ? PreparedTransient.WithoutTime(design, setup) : PreparedTransient.ProblemIn(channels, readings)),
             circuit.Gaps,
-            PreparedTransient.InputsOf(circuit, setup),
+            PreparedTransient.InputsOf(circuit, setup, new(design)),
             time,
             problem is null && setup.ActiveTraces is { } traces ? SweepAxisValues.Of(traces) : null,
             SweepOption.OverTime(design),
@@ -100,7 +100,8 @@ public sealed class TransientAnalysis(IProjectRepository projects, ICircuitSimul
             prepared = PreparedTransient.Of(loaded.Number, design, new(from ?? prepared.Time.Start, to ?? prepared.Time.Stop, prepared.Inputs));
         }
 
-        return (await MeasureAsync(prepared, PointsToRead, cancellationToken).LastAsync(cancellationToken)).Result!;
+        var result = (await MeasureAsync(prepared, PointsToRead, cancellationToken).LastAsync(cancellationToken)).Result!;
+        return result with { Limits = result.Limits?.ToRead() };
     }
 
     /// <summary>

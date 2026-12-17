@@ -4,11 +4,25 @@ using System.Text.RegularExpressions;
 namespace Manhattan.Domain.Simulation;
 
 /// <summary>
-/// The value of a part as a number: "4k7", "2.2uF", "2R2", "80 Ω", "1mA". A capital M is mega, as it is written on parts.
+/// How values are written. The value of a part as a number: "4k7", "2.2uF", "2R2", "80 Ω", "1mA". A capital M is mega, as it is written on parts.
 /// It can have as many decimals as a step of a sweep.
 /// </summary>
 public static partial class Quantity
 {
+    private static readonly (double Scale, string Prefix)[] Prefixes =
+        [(1e9, "G"), (1e6, "M"), (1e3, "k"), (1, ""), (1e-3, "m"), (1e-6, "µ"), (1e-9, "n"), (1e-12, "p")];
+
+    /// <summary>Three digits that count, with the prefix that fits, such as "438 µA". The viewer does the same with what it writes.</summary>
+    public static string Text(double value, string unit)
+    {
+        const int digits = 3;
+        var rounded = double.Parse(value.ToString($"E{digits - 1}", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+        var (scale, prefix) = Prefixes.FirstOrDefault(prefix => Math.Abs(rounded) >= prefix.Scale);
+        return prefix is null
+            ? $"0 {unit}"
+            : $"{(rounded / scale).ToString($"G{digits}", CultureInfo.InvariantCulture)} {prefix}{unit}";
+    }
+
     /// <param name="unit">The unit it may be written with: "Ω", "F", "H" or "A".</param>
     /// <returns>Null when it cannot be read.</returns>
     public static double? Parse(string text, string unit)

@@ -1,4 +1,3 @@
-using Manhattan.Application.Drawings;
 using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Simulation;
@@ -99,5 +98,5 @@ internal sealed record TransientMeasurement(
         return null;
     }
 
-    private static string Time(double seconds) => Measured.Text(seconds, "s");
+    private static string Time(double seconds) => Quantity.Text(seconds, "s");
 }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Manhattan.Application.Limits;
 using Manhattan.Domain;
 using Manhattan.Domain.Designs;
 using Manhattan.Domain.Simulation;
@@ -21,14 +22,16 @@ public sealed record PreparedTransient
 
     internal string Inputs { get; }
 
+    internal LimitChecker Limits { get; }
+
     /// <summary>The part of the result to give. Null for all of it.</summary>
     internal TransientWindow? Window { get; }
 
     internal int Traces => Setup.ActiveTraces?.Count ?? 1;
 
     private PreparedTransient(
-        int version, Design design, TransientSetup setup, TransientTime time, IReadOnlyList<AvailableReading> readings, string inputs, TransientWindow? window) =>
-        (Version, Design, Setup, Time, Readings, Inputs, Window) = (version, design, setup, time, readings, inputs, window);
+        int version, Design design, TransientSetup setup, TransientTime time, IReadOnlyList<AvailableReading> readings, string inputs, LimitChecker limits, TransientWindow? window) =>
+        (Version, Design, Setup, Time, Readings, Inputs, Limits, Window) = (version, design, setup, time, readings, inputs, limits, window);
 
     /// <summary>Refused when it cannot be measured.</summary>
     internal static PreparedTransient Of(int version, Design design, TransientWindow? window = null)
@@ -51,9 +54,10 @@ public sealed record PreparedTransient
             throw new DomainException(problem);
         }
 
-        var inputs = InputsOf(first, setup);
+        var limits = new LimitChecker(design);
+        var inputs = InputsOf(first, setup, limits);
         return window is null || (window.Inputs == inputs && window.From < window.To)
-            ? new(version, design, setup, time, [.. channels.Select(channel => channel.Reading).Distinct().Select(name => readings.First(reading => reading.Name == name))], inputs, window)
+            ? new(version, design, setup, time, [.. channels.Select(channel => channel.Reading).Distinct().Select(name => readings.First(reading => reading.Name == name))], inputs, limits, window)
             : throw new DomainException(window.Inputs == inputs
                 ? "The part to look at has to end after it begins."
                 : "The circuit or the settings changed since this was measured. Run the measurement again.");
@@ -64,12 +68,13 @@ public sealed record PreparedTransient
         ? Setup.At(Design, point.Trace)
         : throw new DomainException("The circuit or the settings changed since this moment was measured. Run the measurement again.");
 
-    internal static string InputsOf(Circuit first, TransientSetup setup) => CircuitInputs.CodeOf(
+    internal static string InputsOf(Circuit first, TransientSetup setup, LimitChecker limits) => CircuitInputs.CodeOf(
         first,
         [
             .. setup.Signals.Where(signal => signal.Waveform is not null).Select(signal => string.Create(CultureInfo.InvariantCulture, $"{signal}")),
             string.Create(CultureInfo.InvariantCulture, $"{setup.Start:R} {setup.Stop:R} {setup.MaxStep:R} {setup.From} {setup.Method} {setup.IsVerified}"),
             $"{setup.ActiveTraces}",
+            .. limits.Inputs,
         ]);
 
     internal TransientRequest ToRequest() => new(Time.Stop, Time.MaxStep, Setup.Method, Tolerances.OverTime);

@@ -1,5 +1,5 @@
 using System.Numerics;
-using Manhattan.Application.Drawings;
+using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Simulation;
 
@@ -85,6 +85,6 @@ internal sealed record PhaseTurn(double FromHertz, double ToHertz, double Degree
     private const double Doubtful = 90;
 
     public string? Warning => Math.Abs(Degrees) > Doubtful
-        ? $"The phase turns {Math.Abs(Degrees):0}° between {Measured.Text(FromHertz, "Hz")} and {Measured.Text(ToHertz, "Hz")}. Use more points to see what happens there."
+        ? $"The phase turns {Math.Abs(Degrees):0}° between {Quantity.Text(FromHertz, "Hz")} and {Quantity.Text(ToHertz, "Hz")}. Use more points to see what happens there."
         : null;
 }

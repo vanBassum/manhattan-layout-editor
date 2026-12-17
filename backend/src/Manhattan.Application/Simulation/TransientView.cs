@@ -47,7 +47,9 @@ public sealed record TransientResult(
     [property: Description("What the curves of every trace are of, in order.")] IReadOnlyList<TransientChannel> Readings,
     [property: Description("One for every value of the parameter, in order.")] IReadOnlyList<TransientTrace> Curves,
     [property: Description("The traces without an answer that can be trusted. They have no points.")] IReadOnlyList<FailedTrace> Failed,
-    [property: Description("With the balance of the step where the currents add up the least well. Null when nothing was measured.")] TransientMethod? Method);
+    [property: Description("With the balance of the step where the currents add up the least well. Null when nothing was measured.")] TransientMethod? Method,
+    [property: Description("How the parts stand against what they can take, over all of the time from start to stop. Null when only a part was asked for.")]
+    TransientLimits? Limits);
 
 public sealed record TransientChannel(string Reading, string Unit);
 

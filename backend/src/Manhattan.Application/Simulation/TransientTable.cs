@@ -1,4 +1,5 @@
-using Manhattan.Application.Drawings;
+using Manhattan.Application.Limits;
+using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Simulation;
 
@@ -8,6 +9,7 @@ internal sealed class TransientTable(PreparedTransient prepared, int mostPoints)
 {
     private readonly List<TransientTrace> _traces = [];
     private readonly List<FailedTrace> _failed = [];
+    private readonly TransientLimitsBuilder? _limits = prepared.Window is null ? new(prepared.Limits.Coverage) : null;
     private TransientMethod? _method;
 
     public int Count => _traces.Count;
@@ -34,6 +36,7 @@ internal sealed class TransientTable(PreparedTransient prepared, int mostPoints)
         var (stricter, why) = StricterOf(verification);
         var others = stricter is null ? null : CurvesOf(stricter);
         var places = TransientSummary.Of(seconds, curves, mostPoints);
+        _limits?.Add(Count, solution.Seconds, first, prepared.Limits.Check(measured.Driven, solution, first));
         _traces.Add(new(
             seconds.Length,
             places.Count < seconds.Length,
@@ -66,7 +69,8 @@ internal sealed class TransientTable(PreparedTransient prepared, int mostPoints)
         [.. prepared.Readings.Select(reading => new TransientChannel(reading.Name, reading.Unit))],
         _traces,
         _failed,
-        _method);
+        _method,
+        _limits?.ToResult());
 
     private void Skip(string reason)
     {
@@ -116,13 +120,13 @@ internal sealed class TransientTable(PreparedTransient prepared, int mostPoints)
         List<string> warnings = [];
         if (accuracy is { IsPoor: true })
         {
-            warnings.Add($"The error is about {Measured.Text(accuracy.Within, unit)}, more than 1% of how far the curve goes. Use a smaller Max step.");
+            warnings.Add($"The error is about {Quantity.Text(accuracy.Within, unit)}, more than 1% of how far the curve goes. Use a smaller Max step.");
         }
 
         if (known.Count == curve.Length && NumericRinging.In(seconds, Array.ConvertAll(curve, value => value!.Value), LeastOf(unit)) is { } ringing)
         {
-            warnings.Add($"From {Measured.Text(ringing.From, "s")} to {Measured.Text(ringing.To, "s")} it goes back and forth at every step, by up to "
-                + $"{Measured.Text(ringing.Size, unit)}. The calculation does that and not the circuit: use the method Gear.");
+            warnings.Add($"From {Quantity.Text(ringing.From, "s")} to {Quantity.Text(ringing.To, "s")} it goes back and forth at every step, by up to "
+                + $"{Quantity.Text(ringing.Size, unit)}. The calculation does that and not the circuit: use the method Gear.");
         }
 
         return new(

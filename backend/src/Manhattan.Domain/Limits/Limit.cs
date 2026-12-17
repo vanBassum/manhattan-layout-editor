@@ -23,7 +23,7 @@ public sealed record PowerCondition(double Celsius, ThermalReference Of, double?
 public sealed record PulseCondition(double? Seconds, double? DutyCycle);
 
 /// <summary>The most that a part can take of one thing, as its maker says.</summary>
-public sealed record Limit
+public sealed partial record Limit
 {
     /// <summary>What a simulator leaves over is no reason to warn: a millionth of the limit, and a millionth of a volt, ampere or watt.</summary>
     private const double Slack = 1e-6;
@@ -88,10 +88,12 @@ public sealed record Limit
     public LimitVerdict Judge(double actual, double celsius)
     {
         var (allowed, doubt) = AllowedAt(celsius);
-        return actual > (allowed * (1 + Slack)) + Slack
+        return IsTooMuch(actual, allowed)
             ? new(LimitOutcome.Exceeded, allowed, null)
             : new(doubt is null ? LimitOutcome.Within : LimitOutcome.Unknown, allowed, doubt);
     }
+
+    private static bool IsTooMuch(double actual, double allowed) => actual > (allowed * (1 + Slack)) + Slack;
 
     /// <returns>No more than this is allowed. With a doubt it can also be less.</returns>
     private (double Allowed, string? Doubt) AllowedAt(double celsius)

@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
-using Manhattan.Application.Drawings;
+using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Simulation;
 
@@ -35,7 +35,7 @@ public sealed record Cutoff(double Gain, double Hertz, double Level, IReadOnlyLi
         {
             if (!(at >= known[0].Hertz && at <= known[^1].Hertz))
             {
-                return (null, $"The gain at {Measured.Text(at, "Hz")} was not measured, so there is nothing to find a −3 dB point with.");
+                return (null, $"The gain at {Quantity.Text(at, "Hz")} was not measured, so there is nothing to find a −3 dB point with.");
             }
 
             var after = Math.Max(1, known.FindIndex(point => point.Hertz >= at));
@@ -59,7 +59,7 @@ public sealed record Cutoff(double Gain, double Hertz, double Level, IReadOnlyLi
         var less = top.Gain - end.Gain;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"No −3 dB point {side} {Measured.Text(top.Hertz, "Hz")}: at {Measured.Text(end.Hertz, "Hz")} the gain is {(less >= 0 ? "only " : "")}{Math.Abs(less):0.##} dB {(less >= 0 ? "lower" : "higher")}.");
+            $"No −3 dB point {side} {Quantity.Text(top.Hertz, "Hz")}: at {Quantity.Text(end.Hertz, "Hz")} the gain is {(less >= 0 ? "only " : "")}{Math.Abs(less):0.##} dB {(less >= 0 ? "lower" : "higher")}.");
     }
 
     /// <summary>On a straight line between two points, in dB over the logarithm of the frequency.</summary>

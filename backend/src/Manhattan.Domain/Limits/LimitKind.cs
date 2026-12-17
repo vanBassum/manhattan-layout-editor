@@ -60,9 +60,9 @@ public static class LimitKinds
         Behavior.Npn or Behavior.Pnp =>
         [
             LimitKind.CollectorEmitterVoltage, LimitKind.CollectorBaseVoltage, LimitKind.EmitterBaseVoltage,
-            LimitKind.CollectorCurrent, LimitKind.BaseCurrent, LimitKind.Power,
+            LimitKind.CollectorCurrent, LimitKind.PeakCollectorCurrent, LimitKind.BaseCurrent, LimitKind.PeakBaseCurrent, LimitKind.Power,
         ],
-        Behavior.Diode => [LimitKind.ReverseVoltage, LimitKind.ForwardCurrent, LimitKind.Power],
+        Behavior.Diode => [LimitKind.ReverseVoltage, LimitKind.ForwardCurrent, LimitKind.PeakForwardCurrent, LimitKind.Power],
         Behavior.Resistor => [LimitKind.Power, LimitKind.Voltage],
         Behavior.Trimmer => [LimitKind.Power, LimitKind.Voltage, LimitKind.WiperCurrent],
         Behavior.Capacitor => definition.IsPolarized ? [LimitKind.Voltage, LimitKind.ReverseVoltage] : [LimitKind.Voltage],

@@ -1,5 +1,4 @@
 using System.Numerics;
-using Manhattan.Application.Drawings;
 using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Simulation;
@@ -39,7 +38,7 @@ internal sealed record AcMeasurement(Measurement? AtRest, AcSolution? Solution =
             : new(
                 atRest,
                 Balance: balance,
-                Problem: $"The answer of the simulator is wrong: the small currents on {balance.Net} do not add up at {Measured.Text(balance.Hertz, "Hz")}.");
+                Problem: $"The answer of the simulator is wrong: the small currents on {balance.Net} do not add up at {Quantity.Text(balance.Hertz, "Hz")}.");
 
         string? ProblemIn(AcWaves waves, IReadOnlyList<double> asked, double factor)
         {

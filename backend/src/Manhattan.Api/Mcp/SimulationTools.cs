@@ -94,7 +94,9 @@ internal sealed class SimulationTools(
         + "set_transient_channels as temporary edits. The measurement starts at rest, so the first part can be the circuit settling. Every curve has its "
         + "lowest and highest value with their time, over all steps. Of the steps themselves there are about 200 at most: steps says how many there "
         + "were, and with from and to you get a part in detail. The accuracy is an indication of the error and no guarantee. Look at the warnings, and "
-        + "at notVerified. A trace that could not be measured to the end has no curves, and failed says why. An oscillation that does not start by itself "
+        + "at notVerified. A trace that could not be measured to the end has no curves, and failed says why. Limits says "
+        + "which parts get more than they can take: a voltage at any moment, a power and a continuous current on average over a period, and a peak "
+        + "current only for pulses that its datasheet gives it for. What is unknown there is not safe, and the reason says what is missing. An oscillation that does not start by itself "
         + "in the simulator can still be there in reality, so no oscillation here does not prove that the circuit is stable.")]
     public async Task<TransientResult> MeasureTransient(
         [Description(Project)] string project,

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Manhattan.Domain.Designs;
 using Manhattan.Domain.Geometry;
 using Manhattan.Domain.Library;
@@ -125,7 +124,7 @@ internal static class ReadingsDrawing
         {
             var net = connectivity.NetAt(current.From);
             Reading CurrentAt(PlacedArrow arrow) => new(
-                new(default, readings.CurrentTexts?[index] ?? Measured.Text(current.Amps, "A"), TextSize, Ink.Current) { Net = net, Stretch = index, Layer = Layer.Currents },
+                new(default, readings.CurrentTexts?[index] ?? Quantity.Text(current.Amps, "A"), TextSize, Ink.Current) { Net = net, Stretch = index, Layer = Layer.Currents },
                 arrow.Sides);
             var arrow = new[] { 0.5, 0.35, 0.65, 0.2, 0.8 }.Select(part => new PlacedArrow(net, current, part)).MinBy(arrow =>
                 (2 * places.CostOf(Arrow(arrow))) + (places.RoomFor(CurrentAt(arrow), TextSize) is null ? 1 : 0))!;
@@ -323,23 +322,5 @@ internal static class ReadingsDrawing
         private static IEnumerable<(Rect Space, int Cost)> SpaceOf(DrawingItem item) => item is PathItem { Closed: false } path
             ? path.Lines.SelectMany(line => line.Zip(line.Skip(1), (start, end) => (Rect.Around([start, end])!.Value.Inflate(0.05), 1)))
             : [(Rect.Around([.. item.Extent])!.Value, item is TextItem ? TextOverText : 1)];
-    }
-}
-
-/// <summary>Measured values as people read them.</summary>
-internal static class Measured
-{
-    private static readonly (double Scale, string Prefix)[] Prefixes =
-        [(1e9, "G"), (1e6, "M"), (1e3, "k"), (1, ""), (1e-3, "m"), (1e-6, "µ"), (1e-9, "n"), (1e-12, "p")];
-
-    /// <summary>Three digits that count, with the prefix that fits, such as "438 µA". The viewer does the same with what it writes.</summary>
-    public static string Text(double value, string unit)
-    {
-        const int digits = 3;
-        var rounded = double.Parse(value.ToString($"E{digits - 1}", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
-        var (scale, prefix) = Prefixes.FirstOrDefault(prefix => Math.Abs(rounded) >= prefix.Scale);
-        return prefix is null
-            ? $"0 {unit}"
-            : $"{(rounded / scale).ToString($"G{digits}", CultureInfo.InvariantCulture)} {prefix}{unit}";
     }
 }

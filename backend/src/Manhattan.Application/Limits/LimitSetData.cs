@@ -43,7 +43,7 @@ public sealed record LimitSetData
 public sealed record LimitData
 {
     [Description("collectorEmitterVoltage: VCEO. collectorBaseVoltage: VCBO. emitterBaseVoltage: VEBO. collectorCurrent, baseCurrent and "
-        + "forwardCurrent: the continuous ones, never a peak or pulse. reverseVoltage: of a diode, or of an electrolytic capacitor the "
+        + "forwardCurrent: the continuous ones. peakCollectorCurrent, peakBaseCurrent and peakForwardCurrent: for a pulse, ICM, IBM and IFRM. reverseVoltage: of a diode, or of an electrolytic capacitor the "
         + "wrong way around. voltage: across a resistor, trimmer or capacitor. wiperCurrent: of a trimmer. power: what it can dissipate.")]
     public required LimitKind Kind { get; init; }
 
@@ -53,22 +53,35 @@ public sealed record LimitData
     [Description("For a power, and only for that: for which temperature it is given.")]
     public PowerConditionData? At { get; init; }
 
+    [Description("For a peak, and only for that: for which pulses it is given. Without it nothing can be said about a real pulse.")]
+    public PulseConditionData? Pulse { get; init; }
+
     [Description("What else the datasheet says about it, such as \"Base open\".")]
     public string? Condition { get; init; }
 
     [Description("The page of the datasheet.")]
     public int? Page { get; init; }
 
-    internal Limit ToLimit() => new(Kind, Max, At?.ToCondition(), Condition, Page);
+    internal Limit ToLimit() => new(Kind, Max, At?.ToCondition(), Condition, Page, Pulse is null ? null : new(Pulse.Seconds, Pulse.DutyCycle));
 
     internal static LimitData Of(Limit limit) => new()
     {
         Kind = limit.Kind,
         Max = limit.Max,
         At = limit.At is { } at ? PowerConditionData.From(at) : null,
+        Pulse = limit.Pulse is { } pulse ? new() { Seconds = pulse.Seconds, DutyCycle = pulse.DutyCycle } : null,
         Condition = limit.Condition,
         Page = limit.Page,
     };
+}
+
+public sealed record PulseConditionData
+{
+    [Description("How long a pulse takes at most, in s: tp. Null when the datasheet does not say.")]
+    public double? Seconds { get; init; }
+
+    [Description("The part of the time that there is a pulse at most, in percent. Null when the datasheet does not say.")]
+    public double? DutyCycle { get; init; }
 }
 
 public sealed record PowerConditionData

@@ -5463,6 +5463,30 @@
         },
         "additionalProperties": false
       },
+      "ExceededPoints": {
+        "required": [
+          "seconds",
+          "actual"
+        ],
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "actual": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "ExceededRange": {
         "required": [
           "from",
@@ -5506,6 +5530,35 @@
               "$ref": "#/components/schemas/LimitUse"
             },
             "description": "The same for every point from the first to the last. Null when only the worst was asked for."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ExceededTime": {
+        "required": [
+          "from",
+          "to",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "number",
+            "format": "double"
+          },
+          "to": {
+            "type": "number",
+            "format": "double"
+          },
+          "points": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExceededPoints"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -6177,7 +6230,7 @@
         "type": "object",
         "properties": {
           "kind": {
-            "description": "collectorEmitterVoltage: VCEO. collectorBaseVoltage: VCBO. emitterBaseVoltage: VEBO. collectorCurrent, baseCurrent and forwardCurrent: the continuous ones, never a peak or pulse. reverseVoltage: of a diode, or of an electrolytic capacitor the wrong way around. voltage: across a resistor, trimmer or capacitor. wiperCurrent: of a trimmer. power: what it can dissipate.",
+            "description": "collectorEmitterVoltage: VCEO. collectorBaseVoltage: VCBO. emitterBaseVoltage: VEBO. collectorCurrent, baseCurrent and forwardCurrent: the continuous ones. peakCollectorCurrent, peakBaseCurrent and peakForwardCurrent: for a pulse, ICM, IBM and IFRM. reverseVoltage: of a diode, or of an electrolytic capacitor the wrong way around. voltage: across a resistor, trimmer or capacitor. wiperCurrent: of a trimmer. power: what it can dissipate.",
             "$ref": "#/components/schemas/LimitKind"
           },
           "max": {
@@ -6193,6 +6246,17 @@
               {
                 "description": "For a power, and only for that: for which temperature it is given.",
                 "$ref": "#/components/schemas/PowerConditionData"
+              }
+            ]
+          },
+          "pulse": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "For a peak, and only for that: for which pulses it is given. Without it nothing can be said about a real pulse.",
+                "$ref": "#/components/schemas/PulseConditionData"
               }
             ]
           },
@@ -7039,6 +7103,28 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PulseConditionData": {
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "How long a pulse takes at most, in s: tp. Null when the datasheet does not say.",
+            "format": "double"
+          },
+          "dutyCycle": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The part of the time that there is a pulse at most, in percent. Null when the datasheet does not say.",
+            "format": "double"
           }
         },
         "additionalProperties": false
@@ -8369,6 +8455,132 @@
         },
         "additionalProperties": false
       },
+      "TransientLimitCheck": {
+        "required": [
+          "part",
+          "kind",
+          "unit",
+          "reading",
+          "actual",
+          "allowed",
+          "share",
+          "outcome",
+          "reason",
+          "seconds",
+          "trace",
+          "isAverage",
+          "times",
+          "stretches"
+        ],
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LimitKind"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "reading": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "actual": {
+            "type": "number",
+            "description": "The most at any moment, or the average over the last period when isAverage is true. Never below 0.",
+            "format": "double"
+          },
+          "allowed": {
+            "type": "number",
+            "description": "The most that is allowed at the temperature of the trace, which is taken as that of the air.",
+            "format": "double"
+          },
+          "share": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The actual value as a part of what is allowed. Null when nothing is allowed.",
+            "format": "double"
+          },
+          "outcome": {
+            "description": "unknown: it cannot be said, for the reason. That is not the same as within.",
+            "$ref": "#/components/schemas/LimitOutcome"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "seconds": {
+            "type": "number",
+            "description": "When there is the most, in s.",
+            "format": "double"
+          },
+          "trace": {
+            "type": "integer",
+            "description": "The place of the trace, from 0.",
+            "format": "int32"
+          },
+          "isAverage": {
+            "type": "boolean"
+          },
+          "times": {
+            "type": "integer",
+            "description": "How many times it is exceeded in this trace.",
+            "format": "int32"
+          },
+          "stretches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExceededTime"
+            },
+            "description": "When it is exceeded: the first ones, or all of them for a graph. For an average this is the period that it is of."
+          }
+        },
+        "additionalProperties": false
+      },
+      "TransientLimits": {
+        "required": [
+          "exceeded",
+          "unknown",
+          "within",
+          "coverage"
+        ],
+        "type": "object",
+        "properties": {
+          "exceeded": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransientLimitCheck"
+            },
+            "description": "What is exceeded, for every trace apart."
+          },
+          "unknown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransientLimitCheck"
+            },
+            "description": "Of which it cannot be said in some trace, with the reason. Each limit once, for the trace with the most."
+          },
+          "within": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransientLimitCheck"
+            },
+            "description": "What stays within its limit in every trace. Each limit once, for the trace with the most."
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/LimitCoverage"
+          }
+        },
+        "additionalProperties": false
+      },
       "TransientMethod": {
         "required": [
           "simulator",
@@ -8490,7 +8702,8 @@
           "readings",
           "curves",
           "failed",
-          "method"
+          "method",
+          "limits"
         ],
         "type": "object",
         "properties": {
@@ -8548,6 +8761,17 @@
               {
                 "description": "With the balance of the step where the currents add up the least well. Null when nothing was measured.",
                 "$ref": "#/components/schemas/TransientMethod"
+              }
+            ]
+          },
+          "limits": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "How the parts stand against what they can take, over all of the time from start to stop. Null when only a part was asked for.",
+                "$ref": "#/components/schemas/TransientLimits"
               }
             ]
           }

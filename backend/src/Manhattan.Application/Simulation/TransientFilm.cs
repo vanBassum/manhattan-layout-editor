@@ -160,7 +160,7 @@ public sealed record TransientFilm(
     }
 
     private static string Longest(IEnumerable<double?> values, string unit) =>
-        values.Select(value => Measured.Text(value ?? 0, unit)).MaxBy(text => TextItem.WidthOf(text, 1))!;
+        values.Select(value => Quantity.Text(value ?? 0, unit)).MaxBy(text => TextItem.WidthOf(text, 1))!;
 }
 
 /// <param name="Values">In every frame. Null where there is none.</param>
@@ -189,7 +189,7 @@ public sealed record FilmedReading(
             [.. frames.Select(k => Short(curve[k]))],
             Short(part.Min()),
             Short(part.Max()),
-            Short(TimeAverage.Of(times, part)),
+            Array.Exists(part, value => value is null) ? null : Short(TimeAverage.Of(times, k => part[k]!.Value, times[0], times[^1])),
             hasShape ? new([.. places.Select(k => times[k])], [.. places.Select(k => Short(part[k]))]) : null);
     }
 

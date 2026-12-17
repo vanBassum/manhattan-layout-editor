@@ -1,4 +1,5 @@
 using Manhattan.Application.Simulation;
+using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Drawings;
 
@@ -13,16 +14,16 @@ internal sealed record DrawnReadings(
     IReadOnlyList<string>? CurrentTexts = null)
 {
     public static DrawnReadings Of(OperatingPointReadings readings) => new(
-        [.. readings.Nets.Select(net => (net.Net, Measured.Text(net.Volts, "V")))],
+        [.. readings.Nets.Select(net => (net.Net, Quantity.Text(net.Volts, "V")))],
         [
-            .. readings.Transistors.Select(transistor => (transistor.Reference, Measured.Text(transistor.Watts, "W"))),
-            .. readings.Diodes.Select(diode => (diode.Reference, Measured.Text(diode.Watts, "W"))),
+            .. readings.Transistors.Select(transistor => (transistor.Reference, Quantity.Text(transistor.Watts, "W"))),
+            .. readings.Diodes.Select(diode => (diode.Reference, Quantity.Text(diode.Watts, "W"))),
         ],
         HasDirection: true);
 
     /// <summary>The amplitudes of a small signal.</summary>
     public static DrawnReadings Of(IReadOnlyList<MeasuredThing> things) => new(
-        [.. from thing in things where thing.Group == ReadingGroup.Nets from reading in thing.Readings select (thing.Name, Measured.Text(reading.Value ?? 0, "V"))],
+        [.. from thing in things where thing.Group == ReadingGroup.Nets from reading in thing.Readings select (thing.Name, Quantity.Text(reading.Value ?? 0, "V"))],
         [],
         HasDirection: false);
 }
