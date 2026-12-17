@@ -83,11 +83,11 @@ test("the gain and the phase are read at a frequency, with round numbers", async
   pointAt(0.5)
   const table = screen.getByRole("tooltip")
   expect(table).toHaveTextContent("Frequency 1 kHz")
-  expect(table).toHaveTextContent("Gain OUT / IN-3.01 dB")
+  expect(table).toHaveTextContent("Gain OUT / IN-3.0103 dB")
   expect(table).toHaveTextContent("Phase OUT / IN-45 °")
 
   pointAt(0.525)
-  expect(screen.getByRole("tooltip")).toHaveTextContent("Frequency 1.259 kHz")
+  expect(screen.getByRole("tooltip")).toHaveTextContent("Frequency 1.2589 kHz")
   expect(screen.getByRole("button", { name: "Axis Gain" })).toBeVisible()
   expect(screen.getByRole("button", { name: "Axis Phase" })).toBeVisible()
 })
@@ -109,7 +109,7 @@ test("a third unit waits until an axis is free, and then comes by itself", async
   expect(within(channel("CH3")).queryByRole("status")).toBeNull()
   pointAt(0.5)
   expect(screen.getByRole("tooltip")).toHaveTextContent(
-    "Group delay OUT / IN79.58 µs"
+    "Group delay OUT / IN79.577 µs"
   )
   // Every quantity of a ratio comes with the first measurement.
   expect(
@@ -201,7 +201,7 @@ test("−3 dB points show when somebody asks for them, from the reference that w
   await waitFor(() =>
     expect(callouts()).toEqual([
       "0 dB = -3.01 dB at 1 kHz",
-      "−3 dB at 1.732 kHz",
+      "−3 dB at 1.73 kHz",
     ])
   )
   expect(screen.getByRole("list", { name: "Notes" })).toHaveTextContent(
@@ -357,7 +357,7 @@ test("a part and a wire tell the phase too, with a small Bode plot", async () =>
   await user.click(await (await drawing()).findByText("R1 10k"))
 
   const part = screen.getByRole("region", { name: "Probe on R1" })
-  expect(part).toHaveTextContent("Current707.1 µA ∠ 45 °")
+  expect(part).toHaveTextContent("Current707.11 µA ∠ 45 °")
   const bode = within(part).getByRole("img", {
     name: "I(R1) against Frequency",
   })
@@ -370,9 +370,9 @@ test("a part and a wire tell the phase too, with a small Bode plot", async () =>
   })
   await user.click(group.querySelector("[data-wire] path")!)
   const wire = screen.getByRole("region", { name: "Probe on OUT" })
-  expect(wire).toHaveTextContent("Voltage707.1 mV ∠ -45 °")
+  expect(wire).toHaveTextContent("Voltage707.11 mV ∠ -45 °")
   // The other way around than in the part, so it says which way.
-  expect(wire).toHaveTextContent("Current707.1 µA ∠ -135 ° into R1")
+  expect(wire).toHaveTextContent("Current707.11 µA ∠ -135 ° into R1")
   expect(within(wire).getAllByRole("img")).toHaveLength(2)
 
   // At rest there is no phase, and no Bode plot.

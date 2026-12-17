@@ -74,6 +74,21 @@ internal static class SchematicDrawing
         });
     }
 
+    /// <summary>
+    /// The symbol again, to lay over itself with its lines in another colour. The lines to its pins stay as they are, and so
+    /// does what is filled.
+    /// </summary>
+    public static IEnumerable<DrawingItem> Outline(Part part, Ink ink)
+    {
+        var pins = part.PinEnds.Select(pin => (Point)pin.End).ToHashSet();
+        return Symbol(part).Where(item => item is not TextItem).Select(item => item switch
+        {
+            PathItem { Fill: not Ink.Symbol } path when !path.Extent.Any(pins.Contains) => path with { Stroke = ink },
+            CircleItem { Fill: not Ink.Symbol } circle => circle with { Stroke = ink },
+            _ => item,
+        });
+    }
+
     /// <summary>The text turns with the symbol but stays upright, so it can come to grow the other way.</summary>
     private static TextItem TextInSymbol(SymbolText text, SymbolPlacement placement)
     {

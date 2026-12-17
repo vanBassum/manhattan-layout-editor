@@ -1,6 +1,6 @@
 import { areAllNamed, placesOf } from "@/chart/calloutPlaces"
-import { halosOf, haloWidth } from "@/chart/halo"
 import { minorTicksOf, ticksOf } from "@/chart/layout"
+import { flag as flagSize, hasRoom, placesOfLimits } from "@/chart/limitPlaces"
 import { positionOf } from "@/chart/range"
 import type { Axis, Sight } from "@/chart/sight"
 import { axisTitle, tickText } from "@/chart/ticks"
@@ -38,10 +38,11 @@ const box = { left: 80, right: 80, top: 84, bottom: 60 }
 const ink = "#1f2328"
 const faint = "#e3e7eb"
 const fainter = "#f1f3f5"
+const warning = "#e08a00"
 
 /** What is in sight, as a picture that can be made larger without loss. The data has to be in the colours for light. */
 export function svgOf(
-  { x, scales, curves, callouts = [] }: ChartData,
+  { x, scales, curves, callouts = [], limits = [] }: ChartData,
   sight: Sight,
   { title, hasGrid }: { title: string; hasGrid: boolean }
 ): string {
@@ -63,6 +64,12 @@ export function svgOf(
   ) =>
     `<text x="${round(left)}" y="${round(top)}" text-anchor="${anchor}" fill="${fill}" ${more}>${escaped(content)}</text>`
 
+  const { areas, flags, said } = placesOfLimits(
+    limits,
+    x,
+    (value) => leftOf(value) - box.left,
+    right - box.left
+  )
   const parts: string[] = []
   if (hasGrid) {
     for (const tick of minorTicksOf(sight.x.range, sight.x.isLog)) {
@@ -75,7 +82,10 @@ export function svgOf(
     if (hasGrid) {
       parts.push(line([left, box.top], [left, bottom], faint))
     }
-    parts.push(text(tickText(tick, x.unit), left, bottom + 20))
+    const value = tickText(tick, x.unit)
+    if (hasRoom(value, left - box.left, said)) {
+      parts.push(text(value, left, bottom + 20))
+    }
   }
   parts.push(
     text(axisTitle(x), (box.left + right) / 2, height - 14, {
@@ -113,7 +123,7 @@ export function svgOf(
   })
   parts.push(line([box.left, bottom], [right, bottom], ink))
 
-  const pathOf = (curve: ChartCurve, thickness: number) => {
+  const pathOf = (curve: ChartCurve) => {
     const axis = sight.y[curve.scale]
     const points = curve.values.map((value, k) =>
       value === null || (axis.isLog && value <= 0)
@@ -130,15 +140,34 @@ export function svgOf(
       .map((point) => `M${point}h0`)
       .join("")
     return (
-      `<path d="${path}" stroke="${curve.color}" stroke-width="${thickness}" stroke-linejoin="round" fill="none"/>` +
+      `<path d="${path}" stroke="${curve.color}" stroke-width="2" stroke-linejoin="round" fill="none"/>` +
       (dots &&
-        `<path d="${dots}" stroke="${curve.color}" stroke-width="${Math.max(thickness, 6)}" stroke-linecap="round"/>`)
+        `<path d="${dots}" stroke="${curve.color}" stroke-width="6" stroke-linecap="round"/>`)
     )
   }
-  const drawn = [
-    ...halosOf(curves, false).map((halo) => pathOf(halo, haloWidth)),
-    ...curves.map((curve) => pathOf(curve, 2)),
-  ]
+  const starts = flags.flatMap(({ left, x }) => [
+    line(
+      [box.left + left, box.top],
+      [box.left + left, bottom],
+      warning
+    ).replace("/>", ' stroke-dasharray="4 3"/>'),
+    x === null
+      ? ""
+      : text(x, box.left + left, bottom + 20, { more: 'font-weight="600"' }),
+  ])
+  const names = flags.flatMap(({ text: name, flag }) => {
+    if (!flag) {
+      return []
+    }
+    const left = box.left + flag.left
+    const top = box.top + 6 + flag.lane * flagSize.lane
+    return [
+      `<rect x="${round(left)}" y="${top}" width="${round(flag.width)}" height="${flagSize.height}" rx="5" fill="#ffffff" stroke="${warning}"/>`,
+      text(name, left + flag.width / 2, top + 16, {
+        more: 'font-weight="600"',
+      }),
+    ]
+  })
 
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" font-family="Inter, Arial, sans-serif" font-size="12">`,
@@ -155,9 +184,15 @@ export function svgOf(
           ' stroke-width="3"/>'
         ) + text(name, left + 21, top, { anchor: "start" })
     ),
+    ...areas.map(
+      ({ left, width }) =>
+        `<rect x="${round(box.left + left)}" y="${box.top}" width="${round(width)}" height="${bottom - box.top}" fill="#fff8e8"/>`
+    ),
     ...parts,
+    ...starts,
     `<g clip-path="url(#plot)">`,
-    ...drawn,
+    ...curves.map((curve) => pathOf(curve)),
+    ...names,
     ...placesOf(callouts, curves, sight).map(
       ({ callout, curve: { color }, across, up }) => {
         const top = bottom - up * (bottom - box.top)

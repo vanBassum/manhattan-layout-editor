@@ -223,6 +223,8 @@ sequenceDiagram
 
 ## Scherm
 
+> Schema, kaartje en grafiek zien er sinds 17 december 2026 anders uit dan hieronder: zie [architectuur](architectuur.md#component-limits).
+
 ### Schema
 
 - **Een overschreden onderdeel krijgt een zacht amberkleurig vlak achter het symbool**, met een klein driehoekje. Het symbool zelf verandert niet.

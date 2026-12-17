@@ -1,5 +1,11 @@
-import type { ChartCurve, ChartData, ChartMark } from "@/chart/types"
-import { tooMuch } from "@/viewer/simulation/limits/limits"
+import type {
+  ChartCurve,
+  ChartData,
+  ChartLimit,
+  ChartMark,
+} from "@/chart/types"
+import { preciseQuantity } from "@/components/quantity"
+import { nameOfLimit, tooMuch } from "@/viewer/simulation/limits/limits"
 import {
   chartOfChannels,
   rowOf,
@@ -37,15 +43,6 @@ export function chartOf({
             : own
           : null
       },
-      warnedOf: (trace: number) =>
-        result.limits.exceeded
-          .filter((limit) => limit.reading === reading)
-          .flatMap(({ ranges }) => ranges)
-          .filter(({ from }) => Math.floor(from / length) === trace)
-          .map(({ from, to }): [number, number] => [
-            from % length,
-            to % length,
-          ]),
     }
   })
   return {
@@ -55,7 +52,8 @@ export function chartOf({
       values: result.x.values,
     },
     ...chartOfChannels(measured, result.traces, hiddenTraces, isDark),
-    marks: [...marksOf(result), ...warningsOf(result, hiddenTraces)],
+    marks: marksOf(result),
+    limits: limitsOf(result, hiddenTraces),
   }
 }
 
@@ -66,7 +64,7 @@ function marksOf({ failed, x, traces }: SweepResult): ChartMark[] {
     const index = point % x.values.length
     const trace = traces?.values[Math.floor(point / x.values.length)]
     const text =
-      trace === undefined ? reason : `${trace} ${traces!.unit}: ${reason}`
+      trace === undefined ? reason : `${rowOf(trace, traces!.unit)}: ${reason}`
     reasons.set(index, [...(reasons.get(index) ?? []), text])
   }
   const most = 3
@@ -77,10 +75,10 @@ function marksOf({ failed, x, traces }: SweepResult): ChartMark[] {
 }
 
 /** Where parts get more than they can take, also those that no channel shows. Not of a trace that is hidden. */
-const warningsOf = (
+const limitsOf = (
   { limits, x, traces }: SweepResult,
   hiddenTraces: ReadonlySet<number>
-): ChartMark[] =>
+): ChartLimit[] =>
   limits.exceeded.flatMap((limit) =>
     limit.ranges.flatMap((range) => {
       const length = x.values.length
@@ -89,14 +87,13 @@ const warningsOf = (
         ? []
         : [
             {
-              index: range.from % length,
+              name: nameOfLimit(limit),
+              unit: limit.unit,
+              row: trace === undefined ? null : rowOf(trace, traces!.unit),
+              from: range.from % length,
               to: range.to % length,
-              text: [
-                trace === undefined ? "" : `${rowOf(trace, traces!.unit)}, `,
-                `${limit.part}: `,
-                tooMuch(limit, range, range.from === range.to ? "" : "up to "),
-              ].join(""),
-              isWarning: true,
+              uses: range.points ?? [],
+              about: `${limit.part}: ${tooMuch(limit, range, range.from === range.to ? "" : "up to ")}`,
             },
           ]
     })
@@ -134,7 +131,7 @@ export const pointOf = ({ x }: SweepResult, index: number): PickedPoint => ({
 /** Where in the sweep a point is, such as "RV1 41 %, 75 °C". */
 export const describePoint = ({ x, traces }: SweepResult, point: PickedPoint) =>
   [
-    `${x.name} ${x.values[point.x]} ${x.unit}`,
+    `${x.name} ${preciseQuantity(x.values[point.x], x.unit)}`,
     traces &&
       `${traces.name} ${rowOf(traces.values[point.trace], traces.unit)}`,
   ]

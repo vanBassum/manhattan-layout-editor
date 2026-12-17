@@ -8,7 +8,13 @@ public sealed record SweepLimits(
     [property: Description("The limits that are exceeded somewhere.")] IReadOnlyList<SweepExceedance> Exceeded,
     [property: Description("The limits that are known, and of which it still cannot be said at some points. Each with the first reason.")]
     IReadOnlyList<UnknownLimit> Unknown,
-    LimitCoverage Coverage);
+    LimitCoverage Coverage)
+{
+    internal SweepLimits WithoutPoints() => this with
+    {
+        Exceeded = [.. Exceeded.Select(limit => limit with { Ranges = [.. limit.Ranges.Select(range => range with { Points = null })] })],
+    };
+}
 
 /// <param name="Reading">The reading that it is about, such as "P(Q5)". Null when there is none.</param>
 public sealed record SweepExceedance(
@@ -20,7 +26,12 @@ public sealed record ExceededRange(
     [property: Description("That of the last one.")] int To,
     [property: Description("That of the worst one.")] int Worst,
     double Actual,
-    double Allowed);
+    double Allowed,
+    [property: Description("The same for every point from the first to the last. Null when only the worst was asked for.")]
+    IReadOnlyList<LimitUse>? Points);
+
+/// <summary>What a part has at a point, and what it may have there.</summary>
+public sealed record LimitUse(double Actual, double Allowed);
 
 public sealed record UnknownLimit(string Part, LimitKind Kind, string Reason);
 
@@ -28,7 +39,7 @@ public sealed record UnknownLimit(string Part, LimitKind Kind, string Reason);
 /// <param name="traceLength">How many points there are in a trace. A range never goes on in the next one.</param>
 internal sealed class SweepLimitsBuilder(int traceLength, LimitCoverage coverage)
 {
-    private readonly Dictionary<(string Part, LimitKind Kind), (LimitCheck First, List<ExceededRange> Ranges)> _exceeded = [];
+    private readonly Dictionary<(string Part, LimitKind Kind), (LimitCheck First, List<OpenRange> Ranges)> _exceeded = [];
     private readonly Dictionary<(string Part, LimitKind Kind), string> _unknown = [];
 
     public void Add(int point, IReadOnlyList<LimitCheck> checks)
@@ -47,7 +58,8 @@ internal sealed class SweepLimitsBuilder(int traceLength, LimitCoverage coverage
     }
 
     public SweepLimits ToResult() => new(
-        [.. _exceeded.Values.Select(entry => new SweepExceedance(entry.First.Part, entry.First.Kind, entry.First.Unit, entry.First.Reading, entry.Ranges))],
+        [.. _exceeded.Values.Select(entry => new SweepExceedance(
+            entry.First.Part, entry.First.Kind, entry.First.Unit, entry.First.Reading, [.. entry.Ranges.Select(range => range.ToResult())]))],
         [.. _unknown.Select(entry => new UnknownLimit(entry.Key.Part, entry.Key.Kind, entry.Value))],
         coverage);
 
@@ -58,15 +70,24 @@ internal sealed class SweepLimitsBuilder(int traceLength, LimitCoverage coverage
             entry = _exceeded[(check.Part, check.Kind)] = (check, []);
         }
 
-        var own = new ExceededRange(point, point, point, check.Actual, check.Allowed);
-        if (entry.Ranges is not [.., var last] || last.To != point - 1 || point % traceLength == 0)
+        if (entry.Ranges is not [.., var last] || last.Next != point || point % traceLength == 0)
         {
-            entry.Ranges.Add(own);
-            return;
+            last = new(point, []);
+            entry.Ranges.Add(last);
         }
 
-        // Multiplied crosswise, as what is allowed can be 0.
-        var isWorse = own.Actual * last.Allowed > last.Actual * own.Allowed;
-        entry.Ranges[^1] = (isWorse ? own : last) with { From = last.From, To = point };
+        last.Points.Add(new(check.Actual, check.Allowed));
+    }
+
+    private sealed record OpenRange(int From, List<LimitUse> Points)
+    {
+        public int Next => From + Points.Count;
+
+        public ExceededRange ToResult()
+        {
+            // Multiplied crosswise, as what is allowed can be 0.
+            var worst = Points.Aggregate((worst, point) => point.Actual * worst.Allowed > worst.Actual * point.Allowed ? point : worst);
+            return new(From, Next - 1, From + Points.FindIndex(point => ReferenceEquals(point, worst)), worst.Actual, worst.Allowed, Points);
+        }
     }
 }

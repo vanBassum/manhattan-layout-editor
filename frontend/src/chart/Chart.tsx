@@ -14,6 +14,7 @@ import {
   groupOf,
   type ChartCurve,
   type ChartData,
+  type ChartLimit,
   type ChartPoint,
   type ChartScale,
   type ChartStyle,
@@ -23,6 +24,8 @@ import {
 import { CursorTable } from "@/chart/CursorTable"
 import { CurveCanvas } from "@/chart/CurveCanvas"
 import { boxOf, type PlotBox } from "@/chart/layout"
+import { limitsOf, placesOfLimits } from "@/chart/limitPlaces"
+import { LimitAreas, LimitFlags, LimitTable } from "@/chart/Limits"
 import {
   isUsable,
   nearestIndex,
@@ -58,11 +61,10 @@ interface Props {
   isOld?: boolean
 }
 
+const noLimits: ChartLimit[] = []
+
 /** How close the mouse has to be to a curve to make it stand out, in pixels. */
 const litWithin = 16
-
-/** More does not read at a glance. */
-const maxMarksRead = 5
 
 /** A hand is never quite still: closer than this, in pixels, is a click and not a drag. */
 const dragFrom = 4
@@ -81,7 +83,7 @@ export function Chart({
   onPick,
   isOld = false,
 }: Props) {
-  const { x, scales, curves, marks } = data
+  const { x, scales, curves, marks, limits = noLimits } = data
   const element = useRef<HTMLDivElement>(null)
   const size = useElementSize(element)
   const isDark = useIsDark()
@@ -98,6 +100,8 @@ export function Chart({
     width: Math.max(1, size.width - box.left - box.right),
     height: Math.max(1, size.height - box.top - box.bottom),
   }
+
+  const plotWidth = plot?.width ?? 0
 
   const changeX = (change: (range: Range) => Range) => {
     const next = change(sight.x.range)
@@ -218,6 +222,18 @@ export function Chart({
   const isNear =
     nearest !== null && Math.abs(nearest.top - pointer!.y) < litWithin
   const lit = pointedAt ?? (isNear ? groupOf(nearest.curve) : null)
+  const litRow = curves.some(({ row }) => row === lit) ? lit : null
+  const placedLimits = useMemo(
+    () =>
+      placesOfLimits(
+        limitsOf(limits, litRow),
+        x,
+        (value) => positionOf(value, sight.x.range, sight.x.isLog) * plotWidth,
+        plotWidth
+      ),
+    [limits, litRow, x, sight.x, plotWidth]
+  )
+  const limitProps = plot && { box, plot, placed: placedLimits }
   const mark = !isOld && picked && placeOf(picked.point)
   /** Where a point is on the screen. Null when it is not in sight. */
   function placeOf({ curve: id, index }: ChartPoint) {
@@ -270,8 +286,9 @@ export function Chart({
         onPointerCancel={() => (drag.current = null)}
         onPointerLeave={() => setPointer(null)}
       >
-        {size && plot && (
+        {size && plot && limitProps && (
           <>
+            <LimitAreas {...limitProps} />
             <CurveCanvas
               x={x}
               scales={scales}
@@ -284,6 +301,7 @@ export function Chart({
               hasPoints={style.hasPoints}
               isDark={isDark}
               lit={lit}
+              taken={placedLimits.said}
             />
             {axisAreas(data, box, plot).map(({ id, name, ...place }) => (
               <button
@@ -310,35 +328,9 @@ export function Chart({
                 }}
               />
             ))}
+            <LimitFlags {...limitProps} />
             {marks
-              .filter(({ isWarning }) => isWarning)
-              .map(({ index: from, to = from, text }) => {
-                const [left, right] = [from, to].map((at) =>
-                  Math.min(
-                    Math.max(leftOf(x.values[at]), box.left),
-                    box.left + plot.width
-                  )
-                )
-                return (
-                  <div
-                    key={`${from} ${text}`}
-                    title={text}
-                    data-warning
-                    hidden={left === right && !isInside(leftOf(x.values[from]))}
-                    className="absolute h-1 rounded-full bg-warning"
-                    style={{
-                      left: left - 2,
-                      width: right - left + 4,
-                      top: box.top + plot.height - 4,
-                    }}
-                  />
-                )
-              })}
-            {marks
-              .filter(
-                ({ isWarning, index }) =>
-                  !isWarning && isInside(leftOf(x.values[index]))
-              )
+              .filter(({ index }) => isInside(leftOf(x.values[index])))
               .map(({ index: at, text }) => (
                 <div
                   key={at}
@@ -458,21 +450,16 @@ export function Chart({
                   nearestRow={nearest?.curve.row ?? null}
                 />
                 {marks
-                  .filter(
-                    ({ index: from, to = from }) => from <= index && index <= to
-                  )
-                  .slice(0, maxMarksRead)
-                  .map(({ text, isWarning }) => (
-                    <p
-                      key={text}
-                      className={cn(
-                        "max-w-64 pt-1",
-                        isWarning ? "text-warning" : "text-destructive"
-                      )}
-                    >
+                  .filter((mark) => mark.index === index)
+                  .map(({ text }) => (
+                    <p key={text} className="max-w-64 pt-1 text-destructive">
                       {text}
                     </p>
                   ))}
+                <LimitTable
+                  limits={limitsOf(limits, nearest?.curve.row ?? null)}
+                  index={index}
+                />
               </Reading>
             )}
           </>

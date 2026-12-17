@@ -2,6 +2,7 @@ import { useMemo, useState } from "react"
 
 import { MiniChart } from "@/chart/MiniChart"
 import { HelpHint } from "@/components/HelpHint"
+import { preciseQuantity } from "@/components/quantity"
 import { SelectMenu } from "@/components/SelectMenu"
 import { Choice } from "@/drafts/Choice"
 import { isBlocked } from "@/drafts/useDraft"
@@ -204,7 +205,6 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
         {part && (
           <ReadingList
             things={thingsOf(things, { part: part.reference, net: null })}
-            checks={checks}
             isFresh={isFresh}
           />
         )}
@@ -213,6 +213,7 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
             part={limited}
             limits={limits}
             checks={checks}
+            isOpen={isOpen}
             temperature={operatingPoint.data?.measurement.temperature}
           />
         )}
@@ -221,15 +222,15 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
         )}
         {wire && (
           <>
-            <Field name="Voltage">
+            <Field name="Voltage" isRight>
               {wire.volts === null
                 ? "–"
-                : withPhase(wire.volts, "V", wire.voltsPhase)}
+                : withPhase(wire.volts, "V", wire.voltsPhase, preciseQuantity)}
             </Field>
-            <Field name="Current">
+            <Field name="Current" isRight>
               {wire.amps === null
                 ? "Depends on how it is wired"
-                : withPhase(wire.amps, "A", wire.ampsPhase)}
+                : withPhase(wire.amps, "A", wire.ampsPhase, preciseQuantity)}
               {wire.ampsPhase != null && ` into ${wire.currentInto}`}
             </Field>
           </>
@@ -440,6 +441,12 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
           probes={{
             wires: wires ?? [],
             about,
+            isWarned: (subject) =>
+              subject.kind === "part" &&
+              (atRest?.checks ?? []).some(
+                ({ part, outcome }) =>
+                  part === subject.part && outcome === "exceeded"
+              ),
             open: cards,
             onChange: changeCards,
           }}

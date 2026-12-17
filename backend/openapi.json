@@ -5130,7 +5130,8 @@
           "to",
           "worst",
           "actual",
-          "allowed"
+          "allowed",
+          "points"
         ],
         "type": "object",
         "properties": {
@@ -5156,6 +5157,16 @@
           "allowed": {
             "type": "number",
             "format": "double"
+          },
+          "points": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/LimitUse"
+            },
+            "description": "The same for every point from the first to the last. Null when only the worst was asked for."
           }
         },
         "additionalProperties": false
@@ -5557,7 +5568,6 @@
           "current",
           "power",
           "warning",
-          "warningArea",
           null
         ]
       },
@@ -5891,6 +5901,24 @@
               "$ref": "#/components/schemas/PartLimits"
             },
             "description": "Every part that can have limits."
+          }
+        },
+        "additionalProperties": false
+      },
+      "LimitUse": {
+        "required": [
+          "actual",
+          "allowed"
+        ],
+        "type": "object",
+        "properties": {
+          "actual": {
+            "type": "number",
+            "format": "double"
+          },
+          "allowed": {
+            "type": "number",
+            "format": "double"
           }
         },
         "additionalProperties": false

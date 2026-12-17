@@ -174,7 +174,7 @@ public sealed class AcPointTests(NgspiceFixture ngspice)
 
         Assert.DoesNotContain(items, item => item is DrawnPath { Layer: Layer.Currents });
         var texts = items.OfType<DrawnText>().ToList();
-        Assert.Equal(["1.333 V", "2 V"], texts.Where(text => text.Layer == Layer.Voltages).Select(text => text.Text).Order());
+        Assert.Equal(["1.33 V", "2 V"], texts.Where(text => text.Layer == Layer.Voltages).Select(text => text.Text).Order());
         Assert.Contains(texts, text => text is { Layer: Layer.Currents, Text: "667 µA" });
         Assert.DoesNotContain(texts, text => text.Layer == Layer.Powers);
     }

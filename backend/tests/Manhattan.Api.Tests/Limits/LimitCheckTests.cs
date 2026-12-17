@@ -146,8 +146,8 @@ public sealed class LimitCheckTests(NgspiceFixture ngspice)
             .SetSweep(new(new(new(SweepKind.Trimmer, "RV1"), 0, 100, 1), new(new(SweepKind.Temperature), 25, 75, 25)));
         var projects = new OneDesign(design);
 
-        var result = await new SweepRunner(projects, new OperatingPoint(projects, await NgspiceAsync()), TimeProvider.System)
-            .MeasureAsync(Guid.Empty, null, [], ["P(Q5)"], Token);
+        var sweep = new SweepRunner(projects, new OperatingPoint(projects, await NgspiceAsync()), TimeProvider.System);
+        var result = await sweep.MeasureAsync(Guid.Empty, null, [], ["P(Q5)"], Token);
 
         Assert.Empty(result.Failed);
         var exceeded = Assert.Single(result.Limits.Exceeded);
@@ -157,6 +157,14 @@ public sealed class LimitCheckTests(NgspiceFixture ngspice)
         Assert.Equal(0.759, range.Actual, 1e-3);
         Assert.Equal(0.75, range.Allowed, 1e-12);
         Assert.Equal(result.Columns.Single().Values[243]!.Value, range.Actual, 1e-9);
+        Assert.Null(range.Points);
+
+        // Somebody who looks at a graph wants to know it at every point.
+        var whole = (await sweep.MeasureAsync(await sweep.PrepareAsync(Guid.Empty, null, [], Token), Token).LastAsync(Token)).Result!;
+        var points = whole.Limits.Exceeded.Single().Ranges.Single().Points!;
+        Assert.Equal(2, points.Count);
+        Assert.Equal(whole.Columns.Single(column => column.Name == "P(Q5)").Values[242]!.Value, points[0].Actual, 1e-9);
+        Assert.Equal(new(range.Actual, range.Allowed), points[1]);
     }
 
     [Fact]

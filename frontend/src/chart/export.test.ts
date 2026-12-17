@@ -58,6 +58,33 @@ test("a picture is one that any program can read, with what is in sight", () => 
   expect(svg).not.toContain("NaN")
 })
 
+test("a picture shows where something gets too much", () => {
+  const limited: ChartData = {
+    ...data,
+    limits: [
+      {
+        name: "Q5",
+        unit: "W",
+        row: "25 °C",
+        from: 1,
+        to: 2,
+        uses: [
+          { actual: 0.8, allowed: 0.75 },
+          { actual: 0.9, allowed: 0.75 },
+        ],
+        about: "",
+      },
+    ],
+  }
+  const svg = svgOf(limited, sightOf(limited, {}, style), {
+    title: "",
+    hasGrid: false,
+  })
+
+  expect(svg).toContain(">Q5 · 750 mW<")
+  expect(svg).not.toContain("NaN")
+})
+
 test("what has a name on the screen has it in the picture too", () => {
   const named: ChartData = {
     ...data,

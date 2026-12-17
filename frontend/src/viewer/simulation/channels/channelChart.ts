@@ -15,8 +15,6 @@ export interface ShownChannel {
 export interface MeasuredChannel extends ShownChannel {
   /** Of one trace. Null when it was not measured. */
   valuesOf: (trace: number) => (number | null)[] | null
-  /** Where it is too high for something. */
-  warnedOf?: (trace: number) => [from: number, to: number][]
 }
 
 export interface TraceValues {
@@ -64,9 +62,8 @@ export const unitsWithAxis = (channels: ShownChannel[]): string[] =>
 export const isWaiting = ({ look, unit }: ShownChannel, units: string[]) =>
   !look.isHidden && unit !== undefined && !units.includes(unit)
 
-/** How a trace is called. Nobody writes a capacitor without a prefix. All digits count: two traces never have one name. */
-export const rowOf = (value: number, unit: string) =>
-  unit === "F" ? exactQuantity(value, unit) : `${value} ${unit}`
+/** How a trace is called. All digits count: two traces never have one name. */
+export const rowOf = exactQuantity
 
 /** A curve for every channel and every trace that is in sight, with the scales they are on. */
 export function chartOfChannels(
@@ -105,7 +102,6 @@ export function chartOfChannels(
               column: title,
               columnColor: color,
               row: trace === null ? null : rowOf(trace, traces!.unit),
-              warned: channel.warnedOf?.(k),
             },
           ]
         : []

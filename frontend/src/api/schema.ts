@@ -1411,6 +1411,8 @@ export interface components {
             actual: number;
             /** Format: double */
             allowed: number;
+            /** @description The same for every point from the first to the last. Null when only the worst was asked for. */
+            points: null | components["schemas"]["LimitUse"][];
         };
         /** @description The small signal, on top of the direct voltage or current of one source. All other sources have none. */
         ExcitationData: {
@@ -1531,7 +1533,7 @@ export interface components {
             amps: number;
         };
         /** @enum {unknown} */
-        Ink: "background" | "grid" | "ruler" | "rulerText" | "text" | "mutedText" | "symbol" | "symbolBody" | "wire" | "netName" | "copper" | "planeCopper" | "copperText" | "lead" | "lightBody" | "darkBody" | "blueBody" | "metal" | "bodyText" | "good" | "problem" | "unused" | "voltage" | "current" | "power" | "warning" | "warningArea" | null;
+        Ink: "background" | "grid" | "ruler" | "rulerText" | "text" | "mutedText" | "symbol" | "symbolBody" | "wire" | "netName" | "copper" | "planeCopper" | "copperText" | "lead" | "lightBody" | "darkBody" | "blueBody" | "metal" | "bodyText" | "good" | "problem" | "unused" | "voltage" | "current" | "power" | "warning" | null;
         /** @description Names the net at a point. Labels with the same name are one net, wherever they are. */
         LabelData: {
             name: string;
@@ -1642,6 +1644,12 @@ export interface components {
             sets: components["schemas"]["NamedLimitSet"][];
             /** @description Every part that can have limits. */
             parts: components["schemas"]["PartLimits"][];
+        };
+        LimitUse: {
+            /** Format: double */
+            actual: number;
+            /** Format: double */
+            allowed: number;
         };
         Me: {
             email: string;

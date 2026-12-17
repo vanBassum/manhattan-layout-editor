@@ -3,7 +3,11 @@ import { useState, type SubmitEvent } from "react"
 import { useParams } from "react-router"
 
 import { useApi } from "@/api/ApiContext"
-import { parseNumber, parseQuantity, quantity } from "@/components/quantity"
+import {
+  parseNumber,
+  parseQuantity,
+  exactQuantity,
+} from "@/components/quantity"
 import { SelectMenu } from "@/components/SelectMenu"
 import { Button } from "@/components/ui/button"
 import {
@@ -345,7 +349,7 @@ function fieldsOf(name: string, set: LimitSet): Fields {
     packages: set.packages?.join(", ") ?? "",
     source: set.source,
     url: set.url ?? "",
-    max: byKind(({ kind, max }) => quantity(max, kinds[kind].unit)),
+    max: byKind(({ kind, max }) => exactQuantity(max, kinds[kind].unit)),
     condition: byKind(({ condition }) => condition ?? ""),
     page: byKind(({ page }) => (page ? `${page}` : "")),
     celsius: at ? `${at.celsius}` : "",

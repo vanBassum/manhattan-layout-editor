@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 
 import type { ChartCurve } from "@/chart/types"
-import { quantity } from "@/components/quantity"
+import { preciseQuantity } from "@/components/quantity"
 
 /** More does not read at a glance. */
 const maxRows = 10
@@ -23,7 +23,7 @@ export function ValueTable({ title, curves, index, nearestRow }: Props) {
   const valueOf = (row: string | null, column: string) => {
     const curve = curves.find((c) => c.row === row && c.column === column)
     const value = curve?.values[index]
-    return value == null ? "–" : quantity(value, curve!.unit)
+    return value == null ? "–" : preciseQuantity(value, curve!.unit)
   }
   const isGrid = allRows.some((row) => row !== null)
 

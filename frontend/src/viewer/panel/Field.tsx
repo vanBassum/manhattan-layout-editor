@@ -1,3 +1,4 @@
+import { cn } from "cn"
 import type { ReactNode } from "react"
 
 import { HelpHint, type Help } from "@/components/HelpHint"
@@ -6,10 +7,13 @@ import { HelpHint, type Help } from "@/components/HelpHint"
 export function Field({
   name,
   help,
+  isRight = false,
   children,
 }: {
   name: string
   help?: Help
+  /** Values below each other that are there to read. */
+  isRight?: boolean
   children: ReactNode
 }) {
   return (
@@ -18,7 +22,14 @@ export function Field({
         {name}
         {help && <HelpHint {...help} />}
       </span>
-      <div className="min-w-0 flex-1 wrap-break-word">{children}</div>
+      <div
+        className={cn(
+          "min-w-0 flex-1 wrap-break-word",
+          isRight && "text-right tabular-nums"
+        )}
+      >
+        {children}
+      </div>
     </div>
   )
 }

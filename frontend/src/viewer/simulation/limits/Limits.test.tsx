@@ -118,12 +118,16 @@ test("pointing at a part tells how much of its limits it uses", async () => {
   await user.hover(screen.getByText("R1 10k"))
 
   const card = await screen.findByRole("dialog", { name: "R1" })
-  await waitFor(() => expect(card).toHaveTextContent("Power10 mW125 %"))
-  expect(card).toHaveTextContent(
-    "Too much power 10 mW, 8 mW allowed in air of 25 °C"
-  )
+  await waitFor(() => expect(card).toHaveTextContent("Power10 mW"))
+  expect(card).toHaveTextContent("Power limit exceeded10 / 8 mW125 %")
   expect(card).toHaveTextContent("Limits: Vishay MRS25")
-  expect(card).toHaveTextContent("Not checked: Vmax")
+
+  // There is more to say in a card that stays.
+  expect(card).not.toHaveTextContent("Not checked")
+  await user.click(screen.getByText("R1 10k"))
+  const probe = screen.getByRole("region", { name: "Probe on R1" })
+  expect(probe).toHaveTextContent("In air of 25 °C.")
+  expect(probe).toHaveTextContent("Not checked: Vmax")
 })
 
 test("what cannot be said is never shown as good", async () => {
@@ -180,15 +184,30 @@ test("a graph marks where it is too much, also when no channel shows it", async 
   await screen.findByRole("button", { name: "Measurement: Valid" })
 
   const chart = screen.getByRole("group", { name: "Parameter sweep" })
-  expect(chart.querySelectorAll("[data-warning]")).toHaveLength(1)
+  expect(chart.querySelectorAll("[data-limit-area]")).toHaveLength(1)
+  expect(chart.querySelector("[data-limit]")).toHaveTextContent("R1 · 5 mW8 V")
   expect(chart.querySelectorAll("[data-mark]")).toHaveLength(0)
   const pointAt = (part: number) =>
     fireEvent.pointerMove(chart, { clientX: 68 + part * 712, clientY: 100 })
   pointAt(1)
   expect(screen.getByRole("tooltip")).toHaveTextContent(
-    "R1: power up to 8.264 mW, 5 mW allowed"
+    "Limits at cursorR18.26 / 5 mW165 %"
   )
   pointAt(0.5)
-  expect(screen.getByRole("tooltip")).not.toHaveTextContent("allowed")
+  expect(screen.getByRole("tooltip")).not.toHaveTextContent("Limits")
   expect(section()).toHaveTextContent("at IN 10 V")
+})
+
+test("a limit that somebody changes starts with all of its digits", async () => {
+  await open()
+  await addLimits("12.3456 mW")
+  await screen.findByText("1 of 2 parts have limits")
+
+  await user.click(
+    within(section()).getByRole("button", { name: /^Metal film/ })
+  )
+
+  expect(
+    screen.getByRole("textbox", { name: "Max in W of Power" })
+  ).toHaveValue("12.3456 mW")
 })

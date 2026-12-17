@@ -30,6 +30,13 @@ export const kinds: Record<
   power: { name: "Power", symbol: "Ptot", unit: "W" },
 }
 
+/** Short, for in a graph, such as "Q1" for its power and "Q1 VCEO" for anything else. */
+export const nameOfLimit = ({
+  part,
+  kind,
+}: Pick<LimitCheck, "part" | "kind">) =>
+  kind === "power" ? part : `${part} ${kinds[kind].symbol}`
+
 /** Such as "power 759 mW, 750 mW allowed". */
 export const tooMuch = (
   { kind, unit }: Pick<LimitCheck, "kind" | "unit">,

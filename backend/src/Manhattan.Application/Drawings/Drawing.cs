@@ -140,7 +140,4 @@ public enum Ink
 
     /// <summary>Something to look at that is no mistake in the drawing.</summary>
     Warning,
-
-    /// <summary>Behind what that is about.</summary>
-    WarningArea,
 }

@@ -2,7 +2,7 @@ import { isUsable, type Range } from "@/chart/range"
 import { canBeLogX, type Sight } from "@/chart/sight"
 import type { ChartData, ChartStyle, ChartView } from "@/chart/types"
 import type { ScreenPoint } from "@/components/cardPlace"
-import { parseQuantity, quantity } from "@/components/quantity"
+import { parseQuantity, exactQuantity } from "@/components/quantity"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTitle } from "@/components/ui/popover"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -85,7 +85,7 @@ export function AxisMenu({
         <div className="flex-1">
           <ValueField
             label={`${label} ${name.toLowerCase()}`}
-            value={quantity(range[end], unit)}
+            value={exactQuantity(range[end], unit)}
             isUnsaved={false}
             accepts={(text) => rangeWith(text) !== null}
             onSet={(text) => setRange(rangeWith(text) ?? undefined)}

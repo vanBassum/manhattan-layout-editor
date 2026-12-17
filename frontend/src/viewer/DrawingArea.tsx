@@ -45,6 +45,8 @@ export interface Probes {
   wires: WireStretch[]
   /** What to say about something. In a card that stays open it can have something to set. */
   about: (subject: CardSubject, isOpen: boolean) => ReactNode
+  /** Whether there is something wrong with it. */
+  isWarned: (subject: CardSubject) => boolean
   /** Those that stay open: a click opens one, and another click closes it. */
   open: OpenCard[]
   onChange: ChangeCards
@@ -179,6 +181,10 @@ export function DrawingArea({
               key={hovered.reference}
               title={hovered.reference}
               subtitle={hovered.value || hovered.component}
+              isWarned={probes.isWarned({
+                kind: "part",
+                part: hovered.reference,
+              })}
               place={(card) =>
                 placeBeside(onScreen(view.view, hovered.area!), card, view.size)
               }
@@ -210,6 +216,7 @@ export function DrawingArea({
             wires={probes.wires}
             view={view}
             about={probes.about}
+            isWarned={probes.isWarned}
           />
         )}
         {/* On top of the drawing, so that it stays where it is. */}

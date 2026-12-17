@@ -821,6 +821,10 @@ function sweepResult(
                   worst: last.k,
                   actual: last.actual,
                   allowed: last.allowed,
+                  points: exceeded.map(({ actual, allowed }) => ({
+                    actual,
+                    allowed,
+                  })),
                 },
               ],
             },

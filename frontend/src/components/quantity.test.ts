@@ -4,12 +4,19 @@ import {
   exactQuantity,
   parseNumber,
   parseQuantity,
+  preciseQuantity,
   quantity,
+  usedOf,
 } from "@/components/quantity"
 
 test.each([
-  [0.0004383359, "A", "438.3 µA"],
-  [-0.001743435, "V", "-1.743 mV"],
+  [0.0004383359, "A", "438 µA"],
+  [-0.001743435, "V", "-1.74 mV"],
+  [123.456, "W", "123 W"],
+  [12.345, "W", "12.3 W"],
+  [0.23, "W", "230 mW"],
+  [0.000001234, "A", "1.23 µA"],
+  [123456, "Hz", "123 kHz"],
   [11.99996, "V", "12 V"],
   [0.00099999, "A", "1 mA"],
   [4700, "Ω", "4.7 kΩ"],
@@ -38,11 +45,21 @@ test("a value is read with a prefix and a unit, or without", () => {
 })
 
 test("a frequency gets the prefix that fits, and a level, an angle or a ratio none", () => {
-  expect(quantity(1258.925411794167, "Hz")).toBe("1.259 kHz")
+  expect(quantity(1258.925411794167, "Hz")).toBe("1.26 kHz")
   expect(quantity(2.4e9, "Hz")).toBe("2.4 GHz")
   expect(quantity(-0.6, "dB")).toBe("-0.6 dB")
   expect(quantity(0.02, "%")).toBe("0.02 %")
   expect(quantity(0.5, "")).toBe("0.5")
+})
+
+test("who points at a value reads more of it", () => {
+  expect(preciseQuantity(0.0004383359, "A")).toBe("438.34 µA")
+  expect(preciseQuantity(54.72, "V")).toBe("54.72 V")
+})
+
+test("what is used and what is allowed share their unit when they can", () => {
+  expect(usedOf(0.925, 0.25, "W")).toBe("925 / 250 mW")
+  expect(usedOf(3.55, 0.5, "W")).toBe("3.55 W / 500 mW")
 })
 
 test("a value to change keeps all of its digits", () => {

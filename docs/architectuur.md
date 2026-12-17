@@ -311,6 +311,9 @@ flowchart LR
 - **Een set kent geen onderdelen.** Het onderdeel noemt de set. Zo kan een set ongewijzigd naar een gedeelde bibliotheek.
 - **De temperatuur van de meetopstelling telt als luchttemperatuur.** Een vermogen loopt daarmee recht af tot `ZeroAt`.
 - **De backend leest geen datasheets.** Dat doet de AI, en die geeft bron en pagina mee.
+- **In het schema** krijgt het symbool een amberkleurige lijn en zijn naam een driehoekje, in de laag `limits`. Het kaartje toont bij aanwijzen alleen wat te veel of onzeker is. Een kaartje dat blijft staan, toont alle limieten.
+- **In een grafiek** staat een stippellijn met een label waar het te veel wordt, en een licht gearceerd gebied tot waar het duurt ([`limitPlaces.ts`](../frontend/src/chart/limitPlaces.ts), ook voor de afbeelding). Met meerdere traces heeft een limiet één label, bij de eerste trace die eroverheen gaat; wijs je een trace aan, dan gelden alleen die van die trace.
+- **`ExceededRange.Points` zegt het voor elk punt** en is er alleen voor de viewer. De AI krijgt het ergste punt, want elk getal per punt maakt het antwoord langer.
 - **Een nieuwe soort limiet** is een waarde in `LimitKind`, met zijn eenheid en onderdelen, en een regel in `LimitChecker`.
 
 ## Live meekijken
@@ -419,6 +422,7 @@ flowchart LR
 - **De positie is een punt van de tekening** dat in het midden ligt, met de schaal. Zo klopt ze ook in een venster van een andere grootte. Zolang je niet zelf zoomt of schuift, blijft alles in beeld.
 - **Een tekening en een meting horen bij een versie en wat daarop niet bewaard is.** Dat samen is de sleutel van de query, dus een antwoord dat te laat komt, raakt nooit op het scherm. Tot een nieuwe meting er is, staat er geen getal, ook geen oud.
 - **Een weergave die iets over een onderdeel of draad te zeggen heeft**, geeft `probes` mee. De tekening regelt dan zelf het aanwijzen, oplichten en de plaats van het kaartje. Klikken selecteert dan niet, maar laat het kaartje open staan, als een meetprobe. De browser onthoudt ze. Een kaartje bij een draad onthoudt een punt op die draad, want de volgorde van de stukken is bij elke meting anders.
+- **Elk gemeten getal gaat door [`quantity.ts`](../frontend/src/components/quantity.ts)**: drie cijfers die tellen, met het voorvoegsel dat past. Wie iets aanwijst of een cursor zet, leest er vijf (`preciseQuantity`). Wat je instelt houdt al zijn cijfers (`exactQuantity`), en een CSV ook. `Measured.Text` doet in de backend hetzelfde voor het schema.
 - **Elke keuzelijst is een [`SelectMenu`](../frontend/src/components/SelectMenu.tsx)**, zodat je er altijd in kunt zoeken door te typen. Alleen een menu met acties, zoals Export, is een `DropdownMenu`.
 - **Zet iets anders een instelling**, zoals de sweep, dan komt er een [`Overridden`](../frontend/src/components/Overridden.tsx) omheen. Die legt over het veld waardoor het komt. De eigen waarde blijft staan.
 - **Uitleg bij een instelling** is een `Help` in [`help.tsx`](../frontend/src/viewer/simulation/help.tsx): één of twee zinnen, met eventueel een figuur. `Field` en `PanelSection` zetten er een `i` voor neer.

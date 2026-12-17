@@ -1,5 +1,5 @@
 import type { Schemas } from "@/api/client"
-import { quantity } from "@/components/quantity"
+import { preciseQuantity, quantity } from "@/components/quantity"
 
 /** A part or a net with what was measured of it. */
 export type Thing = Schemas["MeasuredThing"]
@@ -20,13 +20,14 @@ export const thingsOf = (
 export const withPhase = (
   value: number,
   unit: string,
-  phase: number | null | undefined
+  phase: number | null | undefined,
+  write = quantity
 ): string =>
   phase == null
-    ? quantity(value, unit)
+    ? write(value, unit)
     : // Never "-0".
-      `${quantity(value, unit)} ∠ ${quantity(Number(phase.toFixed(2)) + 0, "°")}`
+      `${write(value, unit)} ∠ ${write(Number(phase.toFixed(2)) + 0, "°")}`
 
-/** A reading as people read it. Not everything has a value at every moment. */
+/** A reading for who points at it. Not everything has a value at every moment. */
 export const textOf = ({ value, unit, phase }: NamedReading): string =>
-  value === null ? "–" : withPhase(value, unit, phase)
+  value === null ? "–" : withPhase(value, unit, phase, preciseQuantity)

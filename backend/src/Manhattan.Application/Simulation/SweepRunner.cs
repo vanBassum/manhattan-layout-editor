@@ -84,7 +84,11 @@ public sealed class SweepRunner(IProjectRepository projects, IPointAnalysis anal
         }
 
         var result = (await MeasureAsync(prepared, cancellationToken).LastAsync(cancellationToken)).Result!;
-        return result with { Columns = [.. result.Columns.Where(column => names.Contains(column.Name))] };
+        return result with
+        {
+            Columns = [.. result.Columns.Where(column => names.Contains(column.Name))],
+            Limits = result.Limits.WithoutPoints(),
+        };
     }
 
     /// <returns>How far it is after every group, and the result with the last one.</returns>

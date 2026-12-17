@@ -1,11 +1,10 @@
 import { ExternalLink, TriangleAlert } from "lucide-react"
 
-import { quantity } from "@/components/quantity"
+import { usedOf } from "@/components/quantity"
 import { Field } from "@/viewer/panel/Field"
 import {
   kinds,
   shareOf,
-  tooMuch,
   type LimitCheck,
   type LimitsView,
   type PartLimits,
@@ -16,73 +15,105 @@ interface Props {
   limits: LimitsView
   /** Of this part, when there is a measurement. */
   checks: LimitCheck[]
+  /** Whether the card stays: then there is room for all of them, and not only for what is too much or in doubt. */
+  isOpen: boolean
   /** Of the air, in °C. */
   temperature: number | undefined
 }
 
-/** What there is to say about the limits of a part, apart from how much of them its readings use. */
-export function LimitNotes({ part, limits, checks, temperature }: Props) {
+/** How a part stands against what it can take. */
+export function LimitNotes({
+  part,
+  limits,
+  checks,
+  isOpen,
+  temperature,
+}: Props) {
   const set = limits.sets.find(({ name }) => name === part.set)?.set
   const exceeded = checks.filter(({ outcome }) => outcome === "exceeded")
-  // The others are behind the readings that they are about.
-  const unread = checks.filter(
-    ({ reading, outcome }) => reading === null && outcome !== "exceeded"
-  )
+  const others = checks.filter(({ outcome }) => outcome !== "exceeded")
   const unknown = checks.filter(({ outcome }) => outcome === "unknown")
+  if (!set && !part.warning && !isOpen) {
+    return null
+  }
   return (
-    <div className="mt-1 space-y-1 border-t pt-1.5">
-      {unread.map((check) => (
-        <Field key={check.kind} name={kinds[check.kind].symbol}>
-          <span className="tabular-nums">
-            {quantity(check.actual, check.unit)}{" "}
-            <span className="text-muted-foreground">{shareOf(check)}</span>
-          </span>
-        </Field>
-      ))}
+    <div className="mt-1 space-y-1.5 border-t pt-1.5">
       {exceeded.map((check) => (
-        <Warning key={check.kind}>
-          Too much {tooMuch(check, check)}
-          {check.kind === "power" &&
-            temperature !== undefined &&
-            ` in air of ${temperature} °C`}
-        </Warning>
+        <Exceeded key={check.kind} check={check} />
       ))}
+      {isOpen && others.length > 0 && (
+        <div className="*:min-h-5.5">
+          {others.map((check) => (
+            <Field key={check.kind} name={kinds[check.kind].symbol} isRight>
+              {usedOf(check.actual, check.allowed, check.unit)}{" "}
+              <span className="inline-block min-w-9 text-muted-foreground">
+                {shareOf(check)}
+                {check.outcome === "unknown" && " ?"}
+              </span>
+            </Field>
+          ))}
+        </div>
+      )}
       {unknown.map(({ kind, reason }) => (
         <p key={kind} className="text-muted-foreground">
           Not certain for the {kinds[kind].name.toLowerCase()}. {reason}
         </p>
       ))}
       {part.warning && <Warning>{part.warning}</Warning>}
+      {isOpen && checks.length > 0 && temperature !== undefined && (
+        <p className="text-muted-foreground">In air of {temperature} °C.</p>
+      )}
+      {isOpen && part.assumption && (
+        <p className="text-muted-foreground">{part.assumption}</p>
+      )}
+      {isOpen && set && part.notSet.length > 0 && (
+        <p className="text-muted-foreground">
+          Not checked: {part.notSet.map((k) => kinds[k].symbol).join(", ")}
+        </p>
+      )}
       {set ? (
-        <>
-          <p className="text-muted-foreground">
-            Limits:{" "}
-            {set.url ? (
-              <a
-                href={set.url}
-                target="_blank"
-                rel="noreferrer"
-                className="text-primary underline-offset-2 hover:underline"
-              >
-                {set.source}
-                <ExternalLink className="ml-0.5 inline size-3 align-[-1px]" />
-              </a>
-            ) : (
-              set.source
-            )}
-          </p>
-          {part.assumption && (
-            <p className="text-muted-foreground">{part.assumption}</p>
-          )}
-          {part.notSet.length > 0 && (
-            <p className="text-muted-foreground">
-              Not checked: {part.notSet.map((k) => kinds[k].symbol).join(", ")}
-            </p>
-          )}
-        </>
+        set.url ? (
+          <a
+            href={set.url}
+            target="_blank"
+            rel="noreferrer"
+            title={set.source}
+            className="block text-primary underline-offset-2 hover:underline"
+          >
+            Datasheet
+            <ExternalLink className="ml-1 inline size-3 align-[-1px]" />
+          </a>
+        ) : (
+          <p className="text-muted-foreground">Limits: {set.source}</p>
+        )
       ) : (
         !part.warning && <p className="text-muted-foreground">No limits set</p>
       )}
+    </div>
+  )
+}
+
+/** The bar is all that it gets, with a line at what is allowed of that. */
+function Exceeded({ check }: { check: LimitCheck }) {
+  const { kind, actual, allowed, unit } = check
+  return (
+    <div className="space-y-1">
+      <p className="font-medium text-warning">
+        {kinds[kind].name} limit exceeded
+      </p>
+      <p className="flex justify-between gap-2 tabular-nums">
+        {usedOf(actual, allowed, unit)}
+        <span className="font-semibold text-warning">{shareOf(check)}</span>
+      </p>
+      <div
+        aria-hidden
+        className="relative my-1.5 h-1.5 rounded-full bg-warning-line"
+      >
+        <div
+          className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
+          style={{ left: `${(100 * allowed) / actual}%` }}
+        />
+      </div>
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import { xText } from "@/chart/ticks"
 import type { ChartCurve, ChartX } from "@/chart/types"
 import { Key } from "@/chart/ValueTable"
-import { quantity } from "@/components/quantity"
+import { preciseQuantity } from "@/components/quantity"
 
 interface Props {
   x: ChartX
@@ -17,7 +17,7 @@ export function CursorTable({ x, curves, at: [a, b] }: Props) {
     const difference = from == null || to == null ? null : to - from
     return [from, to, difference].map((value, k) => (
       <td key={k} className="pl-3 text-right whitespace-nowrap">
-        {value == null ? "–" : quantity(value, unit)}
+        {value == null ? "–" : preciseQuantity(value, unit)}
       </td>
     ))
   }
@@ -39,7 +39,7 @@ export function CursorTable({ x, curves, at: [a, b] }: Props) {
           {[x.values[a], x.values[b], x.values[b] - x.values[a]].map(
             (value, k) => (
               <td key={k} className="pl-3 text-right whitespace-nowrap">
-                {xText(x, Number(value.toPrecision(6)))}
+                {xText(x, value)}
               </td>
             )
           )}

@@ -80,7 +80,7 @@ test("a sweep is measured when somebody asks for it, and read at its points", as
   const table = screen.getByRole("tooltip")
   expect(table).toHaveTextContent("IN 5 V")
   // 1k of 11k.
-  expect(table).toHaveTextContent("OUT454.5 mV")
+  expect(table).toHaveTextContent("OUT454.55 mV")
 })
 
 test("a second parameter gives a trace for each of its values, to show and hide", async () => {
@@ -96,12 +96,12 @@ test("a second parameter gives a trace for each of its values, to show and hide"
   expect(screen.getByLabelText("Position of RV1").closest("[inert]")).toBeNull()
   await run()
   pointAt(1)
-  expect(screen.getByRole("tooltip")).toHaveTextContent("75 °C984.1 mV")
+  expect(screen.getByRole("tooltip")).toHaveTextContent("75 °C984.09 mV")
 
   await user.click(button("View"))
   await user.click(await screen.findByRole("checkbox", { name: "75 °C" }))
   pointAt(1)
-  expect(screen.getByRole("tooltip")).toHaveTextContent("50 °C959.1 mV")
+  expect(screen.getByRole("tooltip")).toHaveTextContent("50 °C959.09 mV")
   expect(screen.getByRole("tooltip")).not.toHaveTextContent("75 °C")
 })
 
@@ -150,10 +150,10 @@ test("another channel needs no new measurement, and what it shows can be without
 
   await choose(/^Reading of CH1/, "I(R1)")
   pointAt(1)
-  expect(screen.getByRole("tooltip")).toHaveTextContent("I(R1)-909.1 µA")
+  expect(screen.getByRole("tooltip")).toHaveTextContent("I(R1)-909.09 µA")
   await user.click(button("Absolute value of CH1"))
   pointAt(1)
-  expect(screen.getByRole("tooltip")).toHaveTextContent("|I(R1)|909.1 µA")
+  expect(screen.getByRole("tooltip")).toHaveTextContent("|I(R1)|909.09 µA")
 
   expect(backend.measurements).toHaveLength(0)
   expect(screen.queryByText(old)).toBeNull()
@@ -238,7 +238,7 @@ test("two cursors tell the difference, and stay where they were put", async () =
     "IN2 V7 V5 V"
   )
   expect(within(table).getByRole("row", { name: /^OUT/ })).toHaveTextContent(
-    "OUT181.8 mV636.4 mV454.5 mV"
+    "OUT181.82 mV636.36 mV454.55 mV"
   )
 
   cleanup()
@@ -425,7 +425,7 @@ test("a probe has a small graph of the sweep, with the point that is looked at, 
     name: "|I(R1)| against IN",
   })
   expect(graph.querySelector("circle")).not.toBeNull()
-  expect(probe()).toHaveTextContent("0 A – 909.1 µA")
+  expect(probe()).toHaveTextContent("0 A – 909 µA")
 
   await user.click(sweepSwitch())
   expect(await within(probe()).findByText("1 mA")).toBeVisible()

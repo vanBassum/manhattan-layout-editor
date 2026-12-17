@@ -19,6 +19,7 @@ interface Props {
   wires: WireStretch[]
   view: View
   about: (subject: CardSubject, isOpen: boolean) => ReactNode
+  isWarned: (subject: CardSubject) => boolean
 }
 
 /** The cards that stay open, each with a line to what it is about. */
@@ -29,6 +30,7 @@ export function ProbeCards({
   wires,
   view: { view, size },
   about,
+  isWarned,
 }: Props) {
   const shown = cards.flatMap((card) => {
     const name = titleOf(card.subject, design.parts, wires)
@@ -71,6 +73,7 @@ export function ProbeCards({
           key={keyOf(card.subject)}
           title={title}
           subtitle={subtitle}
+          isWarned={isWarned(card.subject)}
           at={at}
           onMove={(dx, dy) =>
             onChange((all) =>

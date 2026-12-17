@@ -14,7 +14,6 @@ namespace Manhattan.Application.Drawings;
 internal static class ReadingsDrawing
 {
     private const double TextSize = 0.62;
-    private const double WarningMargin = 0.35;
 
     /// <summary>The sizes to look for room at, the largest first.</summary>
     private static readonly double[] Sizes = [TextSize, 0.52, 0.44, 0.37, 0.31, 0.26, 0.2];
@@ -36,46 +35,31 @@ internal static class ReadingsDrawing
             size => AtPart(design.Parts[text.Part], NamesOf(text.Part, schematic), size)));
 
         // What is placed first has the first choice. The powers are last: they are hidden until somebody asks for them.
-        var signs = exceeded.SelectMany(part => WarningSign(design.Parts[part])).ToList();
+        var signs = exceeded.SelectMany(part => NamesOf(part, schematic).Take(1).Select(WarningSign)).ToList();
         var places = new FreePlaces([.. schematic.Items, .. signs]);
         return Drawing.Of(
         [
-            .. exceeded.Select(part => WarningArea(design.Parts[part])),
             .. schematic.Items,
+            .. exceeded.SelectMany(part => SchematicDrawing.Outline(design.Parts[part], Ink.Warning).Showing(part).On(Layer.Limits)),
             .. signs,
             .. OnWires(design, readings, stretches, places),
             .. places.PutAll(AtParts(Ink.Power, Layer.Powers, readings.Powers.Select(power => (power.Part, Measured.Text(power.Watts, "W"))))),
         ]);
     }
 
-    /// <summary>Behind the symbol, so that nothing of that gets another colour.</summary>
-    private static PathItem WarningArea(Part part) => new([[.. part.SymbolArea.Inflate(WarningMargin).Corners]], Closed: true)
+    /// <summary>A triangle behind the name of the part, also for who does not see all colours.</summary>
+    private static PathItem WarningSign(TextItem name)
     {
-        Fill = Ink.WarningArea,
-        Part = part.Reference,
-        Layer = Layer.Limits,
-    };
-
-    /// <summary>At the corner of the area, also for who does not see all colours.</summary>
-    private static DrawingItem[] WarningSign(Part part)
-    {
-        const double height = 0.8;
-        var area = part.SymbolArea.Inflate(WarningMargin);
-        var top = new Point(area.X + area.Width, area.Y - (height / 2));
-        return
-        [
-            new PathItem([[top, top + new Point(height * 0.6, height), top + new Point(height * -0.6, height)]], Closed: true)
-            {
-                Fill = Ink.Warning,
-                Part = part.Reference,
-                Layer = Layer.Limits,
-            },
-            new TextItem(top + new Point(0, height * 0.88), "!", height * 0.75, Ink.Background, TextAnchor.Middle)
-            {
-                Part = part.Reference,
-                Layer = Layer.Limits,
-            },
-        ];
+        const double height = 0.44;
+        const double halfWidth = 0.26;
+        var bottom = name.Position + new Point(TextItem.WidthOf(name.Text, name.Size) + 0.2 + halfWidth, 0);
+        return new([[bottom + new Point(0, -height), bottom + new Point(halfWidth, 0), bottom + new Point(-halfWidth, 0)]], Closed: true)
+        {
+            Stroke = Ink.Warning,
+            StrokeWidth = 0.07,
+            Part = name.Part,
+            Layer = Layer.Limits,
+        };
     }
 
     /// <summary>The texts that say which part it is, from top to bottom.</summary>
@@ -135,7 +119,7 @@ internal static class ReadingsDrawing
         {
             var net = connectivity.NetAt(current.From);
             Reading CurrentAt(PlacedArrow arrow) => new(
-                new(default, Measured.Text(current.Amps, "A", digits: 3), TextSize, Ink.Current) { Net = net, Stretch = index, Layer = Layer.Currents },
+                new(default, Measured.Text(current.Amps, "A"), TextSize, Ink.Current) { Net = net, Stretch = index, Layer = Layer.Currents },
                 arrow.Sides);
             var arrow = new[] { 0.5, 0.35, 0.65, 0.2, 0.8 }.Select(part => new PlacedArrow(net, current, part)).MinBy(arrow =>
                 (2 * places.CostOf(Arrow(arrow))) + (places.RoomFor(CurrentAt(arrow), TextSize) is null ? 1 : 0))!;
@@ -342,9 +326,10 @@ internal static class Measured
     private static readonly (double Scale, string Prefix)[] Prefixes =
         [(1e9, "G"), (1e6, "M"), (1e3, "k"), (1, ""), (1e-3, "m"), (1e-6, "µ"), (1e-9, "n"), (1e-12, "p")];
 
-    /// <summary>With the prefix that fits, such as "438.3 µA".</summary>
-    public static string Text(double value, string unit, int digits = 4)
+    /// <summary>Three digits that count, with the prefix that fits, such as "438 µA". The viewer does the same with what it writes.</summary>
+    public static string Text(double value, string unit)
     {
+        const int digits = 3;
         var rounded = double.Parse(value.ToString($"E{digits - 1}", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
         var (scale, prefix) = Prefixes.FirstOrDefault(prefix => Math.Abs(rounded) >= prefix.Scale);
         return prefix is null

@@ -36,8 +36,6 @@ export interface ChartCurve {
   column: string
   columnColor: string
   row: string | null
-  /** The places of its values where it is too high for something, from the first to the last of each. */
-  warned?: [from: number, to: number][]
 }
 
 /** Curves with the same one light up together: those of the same row, or else a curve by itself. */
@@ -50,16 +48,29 @@ export interface ChartData {
   scales: ChartScale[]
   curves: ChartCurve[]
   marks: ChartMark[]
+  limits?: ChartLimit[]
   callouts?: ChartCallout[]
 }
 
-/** Something to know about a value of x, or about all of them up to another one. */
+/** Something to know about a value of x. */
 export interface ChartMark {
   index: number
-  to?: number
   text: string
-  /** Nothing is wrong with the curves there. */
-  isWarning?: boolean
+}
+
+/** Values of x after each other where something gets more than it can take. Nothing is wrong with the curves there. */
+export interface ChartLimit {
+  /** What it is too much for. The same in every row. */
+  name: string
+  unit: string
+  /** Of the curves that it goes with. Null: there are no rows. */
+  row: string | null
+  from: number
+  to: number
+  /** For every value of x from the first to the last. */
+  uses: { actual: number; allowed: number }[]
+  /** All of it in a sentence. */
+  about: string
 }
 
 /** A place on a curve that has a name, also between two of its values. Without x it is a level that goes all along. */

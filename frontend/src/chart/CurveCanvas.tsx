@@ -11,7 +11,7 @@ import {
 import type { Sight } from "@/chart/sight"
 import { axisTitle, tickText } from "@/chart/ticks"
 import { minorTicksOf, ticksOf, type PlotBox } from "@/chart/layout"
-import { halosOf, haloWidth } from "@/chart/halo"
+import { hasRoom, type PlacedLimits } from "@/chart/limitPlaces"
 
 interface Props {
   x: ChartX
@@ -26,6 +26,8 @@ interface Props {
   isDark: boolean
   /** The group of curves that stands out. Null: all of them. */
   lit: string | null
+  /** Where something else is written along the horizontal axis, in pixels from its start. */
+  taken: PlacedLimits["said"]
 }
 
 /** The curves and axes. This is the only place that knows about uPlot. */
@@ -41,10 +43,11 @@ export function CurveCanvas({
   hasPoints,
   isDark,
   lit,
+  taken,
 }: Props) {
   const element = useRef<HTMLDivElement>(null)
   const plot = useRef<uPlot | null>(null)
-  const latest = useRef({ sight, lit })
+  const latest = useRef({ sight, lit, taken })
 
   // Another one is needed when an axis becomes logarithmic, and not when its range changes.
   const logs = JSON.stringify({
@@ -54,8 +57,8 @@ export function CurveCanvas({
 
   // Before the next one: a new plot starts with these.
   useEffect(() => {
-    latest.current = { sight, lit }
-  }, [sight, lit])
+    latest.current = { sight, lit, taken }
+  }, [sight, lit, taken])
   useEffect(() => {
     if (plot.current) {
       show(plot.current, sight)
@@ -94,13 +97,15 @@ export function CurveCanvas({
       border: { show: true, stroke: ink, width: 1 },
       splits: (_, __, from, to) =>
         ticksOf([from, to], isLog, side === 2 ? 10 : 8, step),
-      values: (_, splits) => splits.map((value) => tickText(value, unit)),
+      values: (plot, splits) =>
+        splits.map((value) => {
+          const text = tickText(value, unit)
+          return side !== 2 ||
+            hasRoom(text, plot.valToPos(value, scale), latest.current.taken)
+            ? text
+            : ""
+        }),
     })
-    // First, so that they are behind the curves.
-    const drawn = [
-      ...halosOf(curves, isDark).map((halo) => ({ ...halo, isHalo: true })),
-      ...curves.map((curve) => ({ ...curve, isHalo: false })),
-    ]
     const own = new uPlot(
       {
         width,
@@ -140,13 +145,13 @@ export function CurveCanvas({
         ],
         series: [
           {},
-          ...drawn.map(({ color, scale, values, isHalo }): uPlot.Series => ({
+          ...curves.map(({ color, scale, values }): uPlot.Series => ({
             scale,
             stroke: color,
-            width: isHalo ? haloWidth : 2,
+            width: 2,
             points: {
               show: true,
-              size: isHalo ? haloWidth : 6,
+              size: 6,
               fill: color,
               // A point without neighbours has no line to show it.
               filter: (_, __, show) =>
@@ -154,7 +159,7 @@ export function CurveCanvas({
                   ? null
                   : values.flatMap((value, k) =>
                       value !== null &&
-                      ((hasPoints && !isHalo) ||
+                      (hasPoints ||
                         (values[k - 1] == null && values[k + 1] == null))
                         ? [k]
                         : []
@@ -165,7 +170,7 @@ export function CurveCanvas({
       },
       [
         x.values,
-        ...drawn.map(({ values, scale }) =>
+        ...curves.map(({ values, scale }) =>
           isLog.y.includes(scale)
             ? values.map((value) =>
                 value !== null && value > 0 ? value : null
@@ -189,17 +194,17 @@ export function CurveCanvas({
     if (plot.current) {
       light(plot.current, curves, lit)
     }
-  }, [curves, lit])
+  }, [curves, lit, taken])
 
   return <div ref={element} aria-hidden className="pointer-events-none" />
 }
 
 function light(plot: uPlot, curves: ChartCurve[], lit: string | null) {
-  const drawn = [...curves.filter(({ warned }) => warned?.length), ...curves]
-  drawn.forEach((curve, k) => {
+  curves.forEach((curve, k) => {
     plot.series[k + 1].alpha = lit === null || groupOf(curve) === lit ? 1 : 0.15
   })
-  plot.redraw(false)
+  // With the axes, as what is written along those changes too.
+  plot.redraw(false, true)
 }
 
 const labelSize = 20

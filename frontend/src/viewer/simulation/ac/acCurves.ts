@@ -1,5 +1,5 @@
 import type { ChartCallout, ChartData } from "@/chart/types"
-import { quantity } from "@/components/quantity"
+import { preciseQuantity, quantity } from "@/components/quantity"
 import {
   cutoffOf,
   keyOf,
@@ -79,7 +79,7 @@ export const describePoint = (
   point: PickedPoint
 ) =>
   [
-    quantity(frequencies[point.x], "Hz"),
+    preciseQuantity(frequencies[point.x], "Hz"),
     traces &&
       `${traces.name} ${rowOf(traces.values[point.trace], traces.unit)}`,
   ]
