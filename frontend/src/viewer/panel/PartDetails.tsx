@@ -6,7 +6,7 @@ import type { DesignPart, DesignPin } from "@/viewer/design"
 import { Field } from "@/viewer/panel/Field"
 import { KindBadge } from "@/viewer/panel/KindBadge"
 import { ListButton } from "@/viewer/panel/ListButton"
-import { ValueField } from "@/viewer/panel/ValueField"
+import { ValueField } from "@/components/ValueField"
 import type { Selection } from "@/viewer/selection"
 
 interface Props {

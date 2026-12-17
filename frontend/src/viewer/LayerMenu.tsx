@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/popover"
 import type { DrawingName } from "@/viewer/design"
 import { layersOf, useLayers, viewOfLayer } from "@/viewer/layers"
-import { ToolButton } from "@/viewer/ToolButton"
+import { ToolButton } from "@/components/ToolButton"
 
 /** Shows, hides and fades the layers of the drawing. */
 export function LayerMenu({ name }: { name: DrawingName }) {

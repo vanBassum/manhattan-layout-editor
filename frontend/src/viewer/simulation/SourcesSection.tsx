@@ -14,6 +14,7 @@ import { partsOf } from "@/viewer/edits"
 import { Field } from "@/viewer/panel/Field"
 import { PanelSection } from "@/viewer/panel/PanelSection"
 import { setterOf, sweptText, type BenchProps } from "@/viewer/simulation/bench"
+import { sourcesHelp } from "@/viewer/simulation/help"
 import { NumberField } from "@/viewer/simulation/NumberField"
 
 /** The voltages on the circuit, from outside. */
@@ -37,14 +38,14 @@ export function SourcesSection(props: BenchProps) {
   })
 
   return (
-    <PanelSection id="sources" title="Sources">
+    <PanelSection id="sources" title="Sources" help={sourcesHelp}>
       {bench.sources.map(({ net, volts }) => {
         const pending = draft?.pendingOf({ type: "set_source", net, volts })
         const edit = pending?.change.edit
         const isSwept = props.swept?.has(`set_source ${net}`)
         return (
           <Field key={net} name={net}>
-            <div className="flex items-center gap-1 py-0.5">
+            <div className="flex items-center gap-1">
               <NumberField
                 label={`Voltage of ${net}`}
                 value={edit?.type === "set_source" ? edit.volts : volts}

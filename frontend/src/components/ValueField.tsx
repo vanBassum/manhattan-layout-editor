@@ -61,7 +61,9 @@ export function ValueField({
         title={isUnsaved ? "Not saved" : undefined}
         className={cn("read-only:opacity-60", isUnsaved && "border-primary")}
       />
-      {unit && <span className="text-muted-foreground">{unit}</span>}
+      {unit && (
+        <span className="w-5 shrink-0 text-muted-foreground">{unit}</span>
+      )}
     </div>
   )
 }

@@ -1,0 +1,59 @@
+import { expect, test } from "vitest"
+
+import { csvOf, svgOf } from "@/chart/export"
+import { sightOf } from "@/chart/sight"
+import type { ChartData, ChartStyle } from "@/chart/types"
+
+const style: ChartStyle = {
+  isLogX: false,
+  logScales: [],
+  hasGrid: true,
+  hasPoints: false,
+}
+
+const data: ChartData = {
+  x: { label: "RV1", unit: "%", values: [0, 50, 100] },
+  scales: [{ id: "a", label: "Current", unit: "A" }],
+  curves: [
+    {
+      id: "1",
+      scale: "a",
+      color: "#112233",
+      unit: "A",
+      values: [0.001, null, 0.003],
+      column: "|Ic(Q2)|",
+      columnColor: "#112233",
+      row: "25 °C",
+    },
+  ],
+  marks: [],
+}
+
+test("the values go out as they are, and what was not measured stays empty", () => {
+  expect(csvOf(data, ".")).toBe(
+    '\ufeff"RV1 (%)","|Ic(Q2)| 25 °C (A)"\r\n0,0.001\r\n50,\r\n100,0.003\r\n'
+  )
+  expect(csvOf(data, ",")).toContain("0;0,001\r\n50;\r\n100;0,003")
+})
+
+test("a picture is one that any program can read, with what is in sight", () => {
+  const title = "Amp <1> & 2"
+  const svg = svgOf(data, sightOf(data, {}, style), { title, hasGrid: true })
+
+  const picture = new DOMParser().parseFromString(svg, "image/svg+xml")
+  expect(picture.querySelector("parsererror")).toBeNull()
+  const texts = [...picture.querySelectorAll("text")].map((t) => t.textContent)
+  expect(texts).toEqual(
+    expect.arrayContaining([
+      title,
+      "|Ic(Q2)| 25 °C",
+      "RV1 (%)",
+      "Current",
+      "3 mA",
+      "100",
+    ])
+  )
+  // Two points apart from each other: no line between them.
+  expect(svg).not.toMatch(/stroke="#112233"[^>]*d="[^"]*L/)
+  expect(svg).not.toContain("NaN")
+})

@@ -40,10 +40,10 @@ const button = (name: string | RegExp) => screen.getByRole("button", { name })
 const chart = () => screen.getByRole("group", { name: "Parameter sweep" })
 const isValid = () =>
   screen.findByRole("button", { name: "Measurement: Valid" })
-const old = /The circuit or the sweep changed/
+const old = /The circuit or the settings changed/
 
 async function run() {
-  await user.click(button("Run sweep"))
+  await user.click(button("Run"))
   await isValid()
 }
 
@@ -90,7 +90,8 @@ test("a second parameter gives a trace for each of its values, to show and hide"
   pointAt(1)
   expect(screen.getByRole("tooltip")).toHaveTextContent("75 °C984.1 mV")
 
-  await user.click(screen.getByRole("checkbox", { name: "75 °C" }))
+  await user.click(button("View"))
+  await user.click(await screen.findByRole("checkbox", { name: "75 °C" }))
   pointAt(1)
   expect(screen.getByRole("tooltip")).toHaveTextContent("50 °C959.1 mV")
   expect(screen.getByRole("tooltip")).not.toHaveTextContent("75 °C")
@@ -179,18 +180,18 @@ test("it says how far it is, and can be stopped", async () => {
   await open()
   backend.holdMeasurements()
 
-  await user.click(button("Run sweep"))
+  await user.click(button("Run"))
   expect(await screen.findByText("0 of 11")).toBeVisible()
   await user.click(button("Cancel"))
 
-  expect(button("Run sweep")).toBeEnabled()
+  expect(button("Run")).toBeEnabled()
   expect(screen.getByText("Run the sweep to see its curves.")).toBeVisible()
 })
 
 test("a point without an answer is marked, and says why", async () => {
   backend.failedPoints = [5]
   await open()
-  await user.click(button("Run sweep"))
+  await user.click(button("Run"))
   await screen.findByRole("button", { name: "Measurement: 1 of 11 failed" })
 
   expect(chart().querySelectorAll("[data-mark]")).toHaveLength(1)
@@ -207,7 +208,7 @@ test("what cannot be swept says why and cannot run", async () => {
   await change("X-axis to", "-5")
 
   expect(await screen.findByText("IN has to go up.")).toBeVisible()
-  expect(button("Run sweep")).toBeDisabled()
+  expect(button("Run")).toBeDisabled()
 })
 
 test("two cursors tell the difference, and stay where they were put", async () => {
@@ -247,4 +248,80 @@ test("the wheel looks closer at what is under the mouse, until Fit", async () =>
   await user.click(button("Fit"))
   pointAt(1)
   expect(screen.getByRole("tooltip")).toHaveTextContent("IN 10 V")
+})
+
+test("Ctrl+Enter runs with what is being typed", async () => {
+  await open()
+  const field = screen.getByRole("textbox", { name: "X-axis to" })
+  await user.clear(field)
+  await user.type(field, "5{Control>}{Enter}{/Control}")
+
+  await isValid()
+  pointAt(1)
+  expect(screen.getByRole("tooltip")).toHaveTextContent("IN 5 V")
+})
+
+test("a click on Run counts what was typed just before it", async () => {
+  await open()
+  const field = screen.getByRole("textbox", { name: "X-axis to" })
+  await user.clear(field)
+  await user.type(field, "5")
+
+  await run()
+  pointAt(1)
+  expect(screen.getByRole("tooltip")).toHaveTextContent("IN 5 V")
+})
+
+test("the parameters change places, with steps that are of use there", async () => {
+  await open()
+  expect(button("Swap x-axis and traces")).toBeDisabled()
+  await choose(/^Traces parameter/, "Temperature")
+  await screen.findByText(/4 traces/)
+
+  await user.click(button("Swap x-axis and traces"))
+
+  await screen.findByText("38 points × 11 traces = 418 simulations")
+  expect(screen.getByRole("textbox", { name: "X-axis step" })).toHaveValue("2")
+  await user.click(button("Undo"))
+  await screen.findByText("11 points × 4 traces = 44 simulations")
+})
+
+test("a right click on an axis sets its range and how it is spread", async () => {
+  await open()
+  await run()
+
+  fireEvent.contextMenu(button("Axis IN"))
+  expect(
+    await screen.findByRole("button", { name: "Logarithmic" })
+  ).toBeDisabled()
+  await change("IN to", "4")
+  await user.click(button("Fit this axis"))
+  await change("IN from", "8")
+  await user.keyboard("{Escape}")
+  pointAt(0)
+  expect(screen.getByRole("tooltip")).toHaveTextContent("IN 8 V")
+
+  fireEvent.contextMenu(button("Axis Voltage"))
+  // Once it is open it takes the focus, and that is the end of what is typed before.
+  await waitFor(() =>
+    expect(
+      screen.getByText("Voltage", { selector: "h2" }).parentElement
+    ).toContainElement(document.activeElement as HTMLElement)
+  )
+  await change("Voltage to", "500m")
+  expect(screen.getByRole("textbox", { name: "Voltage to" })).toHaveValue(
+    "500 mV"
+  )
+  await user.click(button("Logarithmic"))
+  expect(
+    screen.getByText(/have no place on a logarithmic axis/)
+  ).toBeInTheDocument()
+})
+
+test("an i beside a setting tells what it is", async () => {
+  await open()
+
+  await user.click(button("Help: Step"))
+
+  expect(await screen.findByText(/misses a peak/)).toBeInTheDocument()
 })

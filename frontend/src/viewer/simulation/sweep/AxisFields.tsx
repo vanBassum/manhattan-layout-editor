@@ -1,4 +1,5 @@
 import { Field } from "@/viewer/panel/Field"
+import { rangeHelp } from "@/viewer/simulation/help"
 import { NumberField } from "@/viewer/simulation/NumberField"
 import { SelectMenu } from "@/viewer/simulation/SelectMenu"
 import {
@@ -54,28 +55,31 @@ export function AxisFields({
 
   return (
     <>
-      <div className="pb-1">
-        <SelectMenu
-          label={`${label} parameter`}
-          value={axis ? keyOf(axis) : none}
-          fallback={axis ? nameOf(axis) : "None"}
-          options={
-            use === "traces"
-              ? [{ value: none, name: "None" }, ...choices]
-              : choices
-          }
-          onChange={
-            onChange &&
-            ((key) => {
-              const option = options.find((o) => keyOf(o) === key)
-              onChange(option ? axisOf(option, use) : null)
-            })
-          }
-        />
-      </div>
+      <Field name="Parameter">
+        {/* As wide as the fields under it, which have a unit behind them. */}
+        <div className="mr-6 py-1">
+          <SelectMenu
+            label={`${label} parameter`}
+            value={axis ? keyOf(axis) : none}
+            fallback={axis ? nameOf(axis) : "None"}
+            options={
+              use === "traces"
+                ? [{ value: none, name: "None" }, ...choices]
+                : choices
+            }
+            onChange={
+              onChange &&
+              ((key) => {
+                const option = options.find((o) => keyOf(o) === key)
+                onChange(option ? axisOf(option, use) : null)
+              })
+            }
+          />
+        </div>
+      </Field>
       {axis &&
         (["from", "to", "step"] as const).map((part) => (
-          <Field key={part} name={names[part]}>
+          <Field key={part} name={names[part]} help={rangeHelp[part]}>
             <NumberField
               label={`${label} ${part}`}
               value={axis[part]}

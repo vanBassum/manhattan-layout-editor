@@ -19,7 +19,6 @@ interface Props {
   sizes: (number | null)[]
   /** The reading of the channel whose axis is on the left. */
   first: string | null
-  isLog: boolean
   isDark: boolean
   /** Null when nothing can be changed. */
   onChange: ((channels: SweepChannel[]) => void) | null
@@ -37,7 +36,6 @@ export function ChannelsPanel({
   readings,
   sizes,
   first,
-  isLog,
   isDark,
   onChange,
   onLook,
@@ -49,22 +47,19 @@ export function ChannelsPanel({
   const free = readings.find(({ name }) => !isUsed(name))
 
   return (
-    <section aria-label="Channels" className="shrink-0 border-t">
-      <button
-        type="button"
+    <section
+      aria-label="Channels"
+      className="flex max-h-64 shrink-0 items-start gap-2 overflow-y-auto border-t p-2"
+    >
+      <IconButton
+        label={isOpen ? "Fold the channels" : "Unfold the channels"}
         aria-expanded={isOpen}
+        className="mt-1.5 text-muted-foreground"
         onClick={() => changeIsOpen((open) => !open)}
-        className="flex h-9 items-center gap-1.5 px-3 text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >
-        <ChevronDown
-          className={cn(
-            "size-3.5 text-muted-foreground",
-            !isOpen && "-rotate-90"
-          )}
-        />
-        Channels
-      </button>
-      <div className="flex max-h-64 flex-wrap items-start gap-2 overflow-y-auto px-3 pb-3">
+        <ChevronDown className={cn(!isOpen && "-rotate-90")} />
+      </IconButton>
+      <div className="flex min-w-0 flex-1 flex-wrap gap-2">
         {channels.map((channel, k) => (
           <ChannelCard
             key={channel.reading}
@@ -77,7 +72,6 @@ export function ChannelsPanel({
             size={sizes[k]}
             isFirst={first === channel.reading}
             isOpen={isOpen}
-            isLog={isLog}
             isDark={isDark}
             onChange={
               onChange &&
@@ -90,22 +84,23 @@ export function ChannelsPanel({
             onFirst={() => onFirst(channel.reading)}
           />
         ))}
-        {channels.length < maxChannels && free && (
-          <IconButton
-            label="Add a channel"
-            variant="outline"
-            disabled={!onChange}
-            onClick={() =>
-              onChange?.([
-                ...channels,
-                { reading: free.name, isAbsolute: isCollector(free.name) },
-              ])
-            }
-          >
-            <Plus />
-          </IconButton>
-        )}
       </div>
+      {channels.length < maxChannels && free && (
+        <IconButton
+          label="Add a channel"
+          variant="outline"
+          className="mt-1.5"
+          disabled={!onChange}
+          onClick={() =>
+            onChange?.([
+              ...channels,
+              { reading: free.name, isAbsolute: isCollector(free.name) },
+            ])
+          }
+        >
+          <Plus />
+        </IconButton>
+      )}
     </section>
   )
 }

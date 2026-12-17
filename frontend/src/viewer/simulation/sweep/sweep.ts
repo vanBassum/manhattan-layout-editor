@@ -1,4 +1,5 @@
 import type { Schemas } from "@/api/client"
+import { stepOf } from "@/chart/layout"
 
 export type SweepData = Schemas["SweepData"]
 export type SweepAxis = Schemas["SweepAxisData"]
@@ -66,3 +67,23 @@ export const titleOf = ({ reading, isAbsolute }: SweepChannel) =>
 
 /** The current of a PNP is below 0. To compare it with an NPN, only its size counts. */
 export const isCollector = (reading: string) => reading.startsWith("Ic(")
+
+/**
+ * The two parameters in each other's place, over the same ranges. A curve needs a lot of points and the traces have to stay
+ * apart, so a step that is of no use in its new place becomes another one.
+ */
+export function swapped({ x, traces, ...sweep }: SweepData): SweepData {
+  if (!traces) {
+    return { x, traces, ...sweep }
+  }
+  const count = ({ from, to, step }: SweepAxis) => (to - from) / step
+  const withCount = (axis: SweepAxis, about: number) =>
+    axis.to > axis.from
+      ? { ...axis, step: stepOf((axis.to - axis.from) / about) }
+      : axis
+  return {
+    ...sweep,
+    x: count(traces) < 20 ? withCount(traces, 60) : traces,
+    traces: count(x) > 12 ? withCount(x, 12) : x,
+  }
+}

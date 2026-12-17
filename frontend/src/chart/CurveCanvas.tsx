@@ -2,22 +2,29 @@ import { useEffect, useRef } from "react"
 import uPlot from "uplot"
 import "uplot/dist/uPlot.min.css"
 
-import { quantity } from "@/components/quantity"
-import type { ChartCurve, ChartScale, ChartX } from "@/chart/types"
-import type { Range } from "@/chart/range"
+import {
+  groupOf,
+  type ChartCurve,
+  type ChartScale,
+  type ChartX,
+} from "@/chart/types"
+import type { Sight } from "@/chart/sight"
+import { axisTitle, tickText } from "@/chart/ticks"
 import { ticksOf, type PlotBox } from "@/chart/layout"
 
 interface Props {
   x: ChartX
   scales: ChartScale[]
   curves: ChartCurve[]
-  ranges: { x: Range; y: Record<string, Range> }
+  sight: Sight
   width: number
   height: number
   box: PlotBox
   hasGrid: boolean
   hasPoints: boolean
   isDark: boolean
+  /** The group of curves that stands out. Null: all of them. */
+  lit: string | null
 }
 
 /** The curves and axes. This is the only place that knows about uPlot. */
@@ -25,33 +32,49 @@ export function CurveCanvas({
   x,
   scales,
   curves,
-  ranges,
+  sight,
   width,
   height,
   box,
   hasGrid,
   hasPoints,
   isDark,
+  lit,
 }: Props) {
   const element = useRef<HTMLDivElement>(null)
   const plot = useRef<uPlot | null>(null)
-  const latest = useRef(ranges)
+  const latest = useRef({ sight, lit })
+
+  // Another one is needed when an axis becomes logarithmic, and not when its range changes.
+  const logs = JSON.stringify({
+    x: sight.x.isLog,
+    y: scales.filter(({ id }) => sight.y[id].isLog).map(({ id }) => id),
+  })
 
   // Before the next one: a new plot starts with these.
   useEffect(() => {
-    latest.current = ranges
-    if (plot.current) {
-      show(plot.current, ranges)
-    }
-  }, [ranges])
-
-  // Anything but the ranges makes a new one. That takes a few milliseconds, and leaves nothing to keep in step.
+    latest.current = { sight, lit }
+  }, [sight, lit])
   useEffect(() => {
+    if (plot.current) {
+      show(plot.current, sight)
+    }
+  }, [sight])
+
+  // Anything but the sight makes a new one. That takes a few milliseconds, and leaves nothing to keep in step.
+  useEffect(() => {
+    const isLog = JSON.parse(logs) as { x: boolean; y: string[] }
     const ink = isDark ? "#9aa3ad" : "#626b75"
     const line = isDark ? "#272b32" : "#e9ecf0"
     const axis = (
       scale: string,
-      { label, unit, isLog, color, step }: Partial<ChartScale>,
+      {
+        label,
+        unit,
+        color,
+        step,
+      }: Pick<ChartScale, "label" | "unit" | "color" | "step">,
+      isLog: boolean,
       side: uPlot.Axis.Side,
       size: number
     ): uPlot.Axis => ({
@@ -59,7 +82,7 @@ export function CurveCanvas({
       side,
       size: size - labelSize,
       labelSize,
-      label: hasPrefix(unit) || !unit ? label : `${label} (${unit})`,
+      label: axisTitle({ label, unit }),
       labelFont: "500 12px Inter Variable, sans-serif",
       font: "11px Inter Variable, sans-serif",
       stroke: color ?? ink,
@@ -68,8 +91,8 @@ export function CurveCanvas({
       ticks: { stroke: line, width: 1, size: 5 },
       border: { show: true, stroke: ink, width: 1 },
       splits: (_, __, from, to) =>
-        ticksOf([from, to], isLog ?? false, side === 2 ? 10 : 8, step),
-      values: (_, splits) => splits.map((value) => tickText(value, unit ?? "")),
+        ticksOf([from, to], isLog, side === 2 ? 10 : 8, step),
+      values: (_, splits) => splits.map((value) => tickText(value, unit)),
     })
     const own = new uPlot(
       {
@@ -79,19 +102,20 @@ export function CurveCanvas({
         legend: { show: false },
         cursor: { show: false },
         scales: {
-          x: scaleOf(x.isLog),
+          x: scaleOf(isLog.x),
           ...Object.fromEntries(
-            scales.map((scale) => [scale.id, scaleOf(scale.isLog)])
+            scales.map(({ id }) => [id, scaleOf(isLog.y.includes(id))])
           ),
         },
         axes: [
-          axis("x", x, 2, box.bottom),
+          axis("x", x, isLog.x, 2, box.bottom),
           ...scales
             .slice(0, 2)
             .map((scale, k) =>
               axis(
                 scale.id,
                 scale,
+                isLog.y.includes(scale.id),
                 k === 0 ? 3 : 1,
                 k === 0 ? box.left : box.right
               )
@@ -99,11 +123,10 @@ export function CurveCanvas({
         ],
         series: [
           {},
-          ...curves.map(({ color, scale, isFaded, values }): uPlot.Series => ({
+          ...curves.map(({ color, scale, values }): uPlot.Series => ({
             scale,
             stroke: color,
             width: 2,
-            alpha: isFaded ? 0.15 : 1,
             points: {
               show: true,
               size: 6,
@@ -126,7 +149,7 @@ export function CurveCanvas({
       [
         x.values,
         ...curves.map(({ values, scale }) =>
-          scales.find(({ id }) => id === scale)?.isLog
+          isLog.y.includes(scale)
             ? values.map((value) =>
                 value !== null && value > 0 ? value : null
               )
@@ -135,15 +158,30 @@ export function CurveCanvas({
       ] as uPlot.AlignedData,
       element.current!
     )
-    show(own, latest.current)
+    show(own, latest.current.sight)
+    light(own, curves, latest.current.lit)
     plot.current = own
     return () => {
       own.destroy()
       plot.current = null
     }
-  }, [x, scales, curves, width, height, box, hasGrid, hasPoints, isDark])
+  }, [logs, x, scales, curves, width, height, box, hasGrid, hasPoints, isDark])
+
+  // Only another shade: the curves stay where they are, so this is fast enough to follow the mouse.
+  useEffect(() => {
+    if (plot.current) {
+      light(plot.current, curves, lit)
+    }
+  }, [curves, lit])
 
   return <div ref={element} aria-hidden className="pointer-events-none" />
+}
+
+function light(plot: uPlot, curves: ChartCurve[], lit: string | null) {
+  curves.forEach((curve, k) => {
+    plot.series[k + 1].alpha = lit === null || groupOf(curve) === lit ? 1 : 0.15
+  })
+  plot.redraw(false)
 }
 
 const labelSize = 20
@@ -155,17 +193,10 @@ const scaleOf = (isLog: boolean): uPlot.Scale => ({
   range: (_, from, to) => [from, to],
 })
 
-const show = (plot: uPlot, { x, y }: Props["ranges"]) =>
+const show = (plot: uPlot, { x, y }: Sight) =>
   plot.batch(() => {
-    plot.setScale("x", { min: x[0], max: x[1] })
-    for (const [id, [min, max]] of Object.entries(y)) {
-      plot.setScale(id, { min, max })
+    plot.setScale("x", { min: x.range[0], max: x.range[1] })
+    for (const [id, { range }] of Object.entries(y)) {
+      plot.setScale(id, { min: range[0], max: range[1] })
     }
   })
-
-/** A percentage or a temperature is never written as "20 m%". */
-const hasPrefix = (unit: string | undefined) =>
-  unit !== undefined && ["V", "A", "W", "Ω", "Hz", "s"].includes(unit)
-
-const tickText = (value: number, unit: string) =>
-  hasPrefix(unit) ? quantity(value, unit) : `${Number(value.toPrecision(6))}`

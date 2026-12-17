@@ -1,0 +1,195 @@
+import { cn } from "cn"
+import {
+  Crosshair,
+  Download,
+  Eye,
+  Grid2x2,
+  Maximize,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react"
+import type { ReactNode } from "react"
+
+import { canBeLogX } from "@/chart/sight"
+import type { ChartData, ChartStyle } from "@/chart/types"
+import { ToolButton } from "@/components/ToolButton"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+
+interface Props {
+  style: ChartStyle
+  onStyleChange: (update: (style: ChartStyle) => ChartStyle) => void
+  data: ChartData | null
+  hasCursors: boolean
+  onCursors: () => void
+  onFit: () => void
+  /** By a factor, above 1 to see more. */
+  onZoom: (factor: number) => void
+  /** Null when there is nothing to export. */
+  exports: {
+    png: () => void
+    svg: () => void
+    csv: (decimal: "." | ",") => void
+  } | null
+  viewMenu?: ReactNode
+  tools?: ReactNode
+}
+
+export function ChartToolbar({
+  style,
+  onStyleChange,
+  data,
+  hasCursors,
+  onCursors,
+  onFit,
+  onZoom,
+  exports,
+  viewMenu,
+  tools,
+}: Props) {
+  const change = (update: Partial<ChartStyle>) =>
+    onStyleChange((current) => ({ ...current, ...update }))
+  const scales = data?.scales.map(({ id }) => id) ?? []
+  const isLogY =
+    scales.length > 0 && scales.every((id) => style.logScales.includes(id))
+  return (
+    <div
+      role="toolbar"
+      aria-label="Graph"
+      className="no-scrollbar flex shrink-0 items-center overflow-x-auto rounded-lg border bg-card p-1.5 md:gap-0.5"
+    >
+      <ToolButton name="Fit" onClick={onFit}>
+        <Maximize />
+      </ToolButton>
+      <ToolButton name="Zoom out" onClick={() => onZoom(1.4)}>
+        <ZoomOut />
+      </ToolButton>
+      <ToolButton name="Zoom in" onClick={() => onZoom(1 / 1.4)}>
+        <ZoomIn />
+      </ToolButton>
+      <ToolButton
+        name="Cursors"
+        aria-pressed={hasCursors}
+        className={cn(hasCursors && "bg-accent text-accent-foreground")}
+        disabled={!data}
+        onClick={onCursors}
+      >
+        <Crosshair />
+      </ToolButton>
+      {tools && (
+        <>
+          <Divider />
+          {tools}
+        </>
+      )}
+      <div className="ml-auto" />
+      <Divider />
+      <ToolButton
+        name="Grid"
+        aria-pressed={style.hasGrid}
+        className={cn(!style.hasGrid && "text-muted-foreground")}
+        onClick={() => change({ hasGrid: !style.hasGrid })}
+      >
+        <Grid2x2 />
+      </ToolButton>
+      <Popover>
+        <PopoverTrigger
+          render={<ToolButton name="View">{<Eye />}</ToolButton>}
+        />
+        <PopoverContent align="end" className="w-60 gap-1">
+          <Check
+            text="Logarithmic y-axis"
+            isOn={isLogY}
+            isPossible={scales.length > 0}
+            onToggle={() =>
+              onStyleChange((current) => ({
+                ...current,
+                logScales: [
+                  ...current.logScales.filter((id) => !scales.includes(id)),
+                  ...(isLogY ? [] : scales),
+                ],
+              }))
+            }
+          />
+          <Check
+            text="Logarithmic x-axis"
+            isOn={style.isLogX}
+            isPossible={data !== null && canBeLogX(data)}
+            onToggle={() => change({ isLogX: !style.isLogX })}
+          />
+          <Check
+            text="A dot on every point"
+            isOn={style.hasPoints}
+            isPossible
+            onToggle={() => change({ hasPoints: !style.hasPoints })}
+          />
+          <p className="pb-1 text-muted-foreground">
+            Right-click an axis to set its range.
+          </p>
+          {viewMenu}
+        </PopoverContent>
+      </Popover>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          disabled={!exports}
+          render={<ToolButton name="Export">{<Download />}</ToolButton>}
+        />
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuItem onClick={exports?.png}>
+            Picture (PNG)
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={exports?.svg}>
+            Picture (SVG)
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => exports?.csv(".")}>
+            Values (CSV)
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => exports?.csv(",")}>
+            Values (CSV with decimal comma)
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  )
+}
+
+function Check({
+  text,
+  isOn,
+  isPossible,
+  onToggle,
+}: {
+  text: string
+  isOn: boolean
+  isPossible: boolean
+  onToggle: () => void
+}) {
+  return (
+    <label
+      className={cn(
+        "flex min-h-7 items-center gap-2",
+        isPossible ? "cursor-pointer" : "text-muted-foreground"
+      )}
+    >
+      <input
+        type="checkbox"
+        checked={isOn}
+        disabled={!isPossible}
+        onChange={onToggle}
+        className="size-4 accent-primary"
+      />
+      {text}
+    </label>
+  )
+}
+
+const Divider = () => <div className="mx-1 h-9 w-px bg-border" />

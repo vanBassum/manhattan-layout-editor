@@ -2,6 +2,7 @@ import { Collapsible } from "@base-ui/react/collapsible"
 import { ChevronDown } from "lucide-react"
 import type { ReactNode } from "react"
 
+import { HelpHint, type Help } from "@/components/HelpHint"
 import { useStored } from "@/settings/useStored"
 
 interface Props {
@@ -10,6 +11,7 @@ interface Props {
   title: string
   /** What is in it in one word or number, also to see when it is closed. */
   badge?: ReactNode
+  help?: Help
   isOpenAtFirst?: boolean
   children: ReactNode
 }
@@ -19,6 +21,7 @@ export function PanelSection({
   id,
   title,
   badge,
+  help,
   isOpenAtFirst = true,
   children,
 }: Props) {
@@ -30,12 +33,17 @@ export function PanelSection({
       render={<section aria-label={title} />}
       className="border-b text-[13px]"
     >
-      <h3>
-        <Collapsible.Trigger className="group flex min-h-9 w-full items-center gap-1 px-3 text-left font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset">
+      <h3 className="flex items-center">
+        <Collapsible.Trigger className="group flex min-h-9 min-w-0 flex-1 items-center gap-1 px-3 text-left font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset">
           <ChevronDown className="size-3.5 shrink-0 -rotate-90 text-muted-foreground group-data-panel-open:rotate-0" />
           <span className="flex-1">{title}</span>
           {badge}
         </Collapsible.Trigger>
+        {help && (
+          <span className="pr-3">
+            <HelpHint {...help} />
+          </span>
+        )}
       </h3>
       <Collapsible.Panel className="px-3.5 pb-3">{children}</Collapsible.Panel>
     </Collapsible.Root>

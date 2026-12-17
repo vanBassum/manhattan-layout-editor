@@ -12,7 +12,7 @@ import { useLayers } from "@/viewer/layers"
 import type { Selected, Selection } from "@/viewer/selection"
 import { Toolbar, type Step } from "@/viewer/Toolbar"
 import { useGridLines } from "@/viewer/useGridLines"
-import { useShortcuts } from "@/viewer/useShortcuts"
+import { useShortcuts } from "@/components/useShortcuts"
 
 interface Props {
   projectId: string

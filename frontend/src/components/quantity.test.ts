@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 
-import { parseNumber, quantity } from "@/components/quantity"
+import { parseNumber, parseQuantity, quantity } from "@/components/quantity"
 
 test.each([
   [0.0004383359, "A", "438.3 µA"],
@@ -22,4 +22,12 @@ test.each([
   ["12 V", null],
 ])("%s is read as %s", (text, value) => {
   expect(parseNumber(text)).toBe(value)
+})
+
+test("a value is read with a prefix and a unit, or without", () => {
+  expect(
+    ["60m", "60 mA", "0,06", "-2.2 µA", "5u", "1 A", "1 V", "x"].map((text) =>
+      parseQuantity(text, "A")
+    )
+  ).toEqual([0.06, 0.06, 0.06, -2.2e-6, 5e-6, 1, null, null])
 })

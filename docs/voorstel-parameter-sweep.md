@@ -237,7 +237,7 @@ Een algemene interface voor "een meting in een sweep" maken we pas bij de tweede
 | Eén en twee parameters, alle vijf soorten | Logaritmische stappen en losse lijsten met waarden | Drie parameters |
 | Grafiek met zoom, pan, hover en cursors | Een gemeten waarde op de x-as | Wachtrij en opgeslagen taken |
 | Lineaire en log-assen | Meer dan één bewaarde sweep per project | Resultaten bewaren in de database |
-| Kanalen, traces, automatische en handmatige schaal | Uitvoer als CSV of afbeelding | Formules als kanaal, zoals `Ic(Q2) − Ic(Q5)` |
+| Kanalen, traces, automatische en handmatige schaal | Alle meetwaarden als CSV, ook zonder kanaal | Formules als kanaal, zoals `Ic(Q2) − Ic(Q5)` |
 | REST met voortgang, MCP | De grafiek als screenshot voor de AI | Een raamwerk voor instrumenten |
 
 ## Volgorde van bouwen
@@ -268,3 +268,8 @@ Op 17 december 2026:
 - **Geen compressie.** .NET zet die bij een stream bewust uit. Een gewone sweep is 0,5 MB, dus dat omzeilen is het niet waard.
 - **De eenheid staat bij de getallen op de as**, zoals `20 mA`, en niet in de titel. Dan klopt ze ook na zoomen.
 - **Een resultaat heeft een code van alles waar het van afhangt** (`inputs`). Daaraan ziet de viewer of het nog geldt. Save maakt een resultaat daardoor niet oud, en een ander kanaal ook niet.
+- **Run staat naast Save**, met Ctrl+Enter.
+- **De traces staan onder View** en de kanalen hebben geen kop, zodat de grafiek alle ruimte krijgt. Er is dus ook geen kleurbalk bij veel traces.
+- **Lineair of logaritmisch kies je per as**, met een rechtsklik.
+- **Export naar PNG, SVG en CSV** zit er al in.
+- **De parameters kunnen van plaats wisselen.** De stap past zich dan aan: een curve heeft veel punten nodig, en traces juist weinig.

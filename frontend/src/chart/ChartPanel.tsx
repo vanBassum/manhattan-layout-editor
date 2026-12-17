@@ -1,0 +1,207 @@
+import { useMemo, type ReactNode } from "react"
+
+import { Chart } from "@/chart/Chart"
+import { ChartToolbar } from "@/chart/ChartToolbar"
+import { csvOf, download, pngOf, svgOf } from "@/chart/export"
+import { zoomed } from "@/chart/range"
+import { sightOf } from "@/chart/sight"
+import type { ChartData, ChartStyle, ChartView } from "@/chart/types"
+import { useIsDark } from "@/settings/useIsDark"
+import { useStored } from "@/settings/useStored"
+import { useShortcuts } from "@/components/useShortcuts"
+
+interface Props {
+  /** Under this name the browser remembers how somebody looks at it: one for each project and analysis. */
+  storageKey: string
+  label: string
+  /** Of a picture, and of the files that are made of it. */
+  title: string
+  /** The curves in the colours for dark or for light. Null as long as there is nothing to see. It has to be stable. */
+  dataFor: ((isDark: boolean) => ChartData) | null
+  /** Whether the curves are of something else than what is set now. They can be looked at, and not be read. */
+  isOld: boolean
+  /** In place of the curves as long as there are none. */
+  placeholder: ReactNode
+  /** Above the curves. */
+  messages?: ReactNode
+  /** Under the curves: what can be shown. */
+  children?: ReactNode
+  /** More for the menu View. */
+  viewMenu?: ReactNode
+  /** The group of curves that is pointed at in there. */
+  pointedAt?: string | null
+  /** More buttons for the toolbar. */
+  tools?: ReactNode
+  undo?: () => void
+  redo?: () => void
+}
+
+/** The same for every chart, so that a logarithmic current stays that when there are other curves. */
+const plain: ChartStyle = {
+  isLogX: false,
+  logScales: [],
+  hasGrid: true,
+  hasPoints: false,
+}
+
+/** A view is of one range of x. With another one it means nothing. */
+interface StoredView extends ChartView {
+  of: string
+}
+
+const nothing: ChartView = {}
+
+/**
+ * A chart with everything that can be done with it: the same for every analysis, so that nobody has to learn it twice.
+ * An analysis only says which curves there are.
+ */
+export function ChartPanel({
+  storageKey,
+  label,
+  title,
+  dataFor,
+  isOld,
+  placeholder,
+  messages,
+  children,
+  viewMenu,
+  pointedAt,
+  tools,
+  undo,
+  redo,
+}: Props) {
+  const isDark = useIsDark()
+  const [style, changeStyle] = useStored(`${storageKey}.style`, plain)
+  const [stored, changeStored] = useStored<StoredView | null>(
+    `${storageKey}.view`,
+    null
+  )
+  const data = useMemo(() => dataFor?.(isDark) ?? null, [dataFor, isDark])
+
+  const subject = data ? subjectOf(data) : ""
+  const view: ChartView = stored?.of === subject ? stored : nothing
+  const changeView = (update: (view: ChartView) => ChartView) =>
+    changeStored((current) => ({
+      ...update(current?.of === subject ? current : nothing),
+      of: subject,
+    }))
+  const sight = useMemo(
+    () => data && sightOf(data, view, style),
+    [data, view, style]
+  )
+
+  const fit = () => changeView(({ cursors }) => ({ cursors }))
+  useShortcuts({ undo, redo, escape: () => {}, fit })
+
+  const svg = () => {
+    // On paper, whatever the screen looks like.
+    const onLight = dataFor!(false)
+    return svgOf(onLight, sightOf(onLight, view, style), {
+      title,
+      hasGrid: style.hasGrid,
+    })
+  }
+  const hasGaps =
+    data &&
+    data.curves.some(
+      ({ scale, values }) =>
+        style.logScales.includes(scale) &&
+        values.some((value) => value !== null && value <= 0)
+    )
+
+  return (
+    <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 md:order-2">
+      <ChartToolbar
+        style={style}
+        onStyleChange={changeStyle}
+        data={data}
+        hasCursors={view.cursors !== undefined}
+        onCursors={() =>
+          changeView(({ cursors, ...current }) =>
+            cursors || !data
+              ? current
+              : {
+                  ...current,
+                  cursors: [
+                    valueAt(data.x.values, 1 / 3),
+                    valueAt(data.x.values, 2 / 3),
+                  ],
+                }
+          )
+        }
+        onFit={fit}
+        onZoom={(factor) =>
+          sight &&
+          changeView((current) => ({
+            ...current,
+            x: zoomed(sight.x.range, 0.5, factor, sight.x.isLog),
+          }))
+        }
+        exports={
+          data && !isOld
+            ? {
+                png: async () => download(`${title}.png`, await pngOf(svg())),
+                svg: () =>
+                  download(
+                    `${title}.svg`,
+                    new Blob([svg()], { type: "image/svg+xml" })
+                  ),
+                csv: (decimal) =>
+                  download(
+                    `${title}.csv`,
+                    new Blob([csvOf(data, decimal)], { type: "text/csv" })
+                  ),
+              }
+            : null
+        }
+        viewMenu={viewMenu}
+        tools={tools}
+      />
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
+        {messages}
+        {isOld && (
+          <p
+            role="status"
+            className="shrink-0 border-b bg-muted px-3 py-1.5 text-[13px]"
+          >
+            The circuit or the settings changed. Run it again to read the
+            curves.
+          </p>
+        )}
+        <div className="relative min-h-40 flex-1">
+          {data && sight ? (
+            <Chart
+              label={label}
+              data={data}
+              sight={sight}
+              onViewChange={changeView}
+              style={style}
+              onStyleChange={changeStyle}
+              cursors={view.cursors}
+              pointedAt={pointedAt}
+              isOld={isOld}
+            />
+          ) : (
+            <p className="absolute inset-0 grid place-items-center text-[13px] text-muted-foreground">
+              {placeholder}
+            </p>
+          )}
+        </div>
+        {hasGaps && (
+          <p className="shrink-0 px-3 pb-1.5 text-xs text-muted-foreground">
+            Values of 0 and below have no place on a logarithmic axis: they are
+            gaps.
+          </p>
+        )}
+        {children}
+      </div>
+    </main>
+  )
+}
+
+const subjectOf = ({ x }: ChartData) =>
+  [x.label, x.unit, x.values[0], x.values.at(-1)].join(" ")
+
+/** The value that is this part of the way. */
+const valueAt = (values: number[], part: number) =>
+  values[Math.round(part * (values.length - 1))]

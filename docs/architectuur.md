@@ -329,7 +329,7 @@ flowchart LR
 | [src/viewer/simulation](../frontend/src/viewer/simulation) | De weergave Simulation, met de meetopstelling rechts. `SimulationPage` kiest het instrument. |
 | [src/viewer/canvas](../frontend/src/viewer/canvas) | De tekening met raster en linialen, zoomen, schuiven en aanklikken |
 | [src/viewer/panel](../frontend/src/viewer/panel) | De panelen naast de tekening: onderdelen links, eigenschappen, controles en geschiedenis rechts |
-| [src/viewer/simulation/sweep](../frontend/src/viewer/simulation/sweep) | De Parameter Sweep: instellingen, uitvoeren, traces en kanalen. `curves.ts` maakt van een resultaat wat de grafiek toont. |
+| [src/viewer/simulation/sweep](../frontend/src/viewer/simulation/sweep) | De Parameter Sweep: instellingen, traces en kanalen. `curves.ts` maakt van een resultaat wat de grafiek toont. |
 | [src/chart](../frontend/src/chart) | De grafiek voor alle analyses: assen, zoomen, aflezen en cursors. Ze weet niet waar de curves over gaan. |
 | [src/components](../frontend/src/components) | Bouwstenen, met die van shadcn/ui in `ui` |
 
@@ -342,12 +342,33 @@ flowchart LR
 - **De positie is een punt van de tekening** dat in het midden ligt, met de schaal. Zo klopt ze ook in een venster van een andere grootte. Zolang je niet zelf zoomt of schuift, blijft alles in beeld.
 - **Een tekening en een meting horen bij een versie en wat daarop niet bewaard is.** Dat samen is de sleutel van de query, dus een antwoord dat te laat komt, raakt nooit op het scherm. Tot een nieuwe meting er is, staat er geen getal, ook geen oud.
 - **Een weergave die iets over een onderdeel te zeggen heeft**, geeft `aboutPart` mee. De tekening regelt dan zelf het aanwijzen, oplichten en de plaats van het kaartje.
-- **Alleen [`CurveCanvas`](../frontend/src/chart/CurveCanvas.tsx) kent uPlot.** Wat eroverheen ligt, zoals cursors en de tabel, is gewone React.
+- **Uitleg bij een instelling** is een `Help` in [`help.tsx`](../frontend/src/viewer/simulation/help.tsx): één of twee zinnen, met eventueel een figuur. `Field` en `PanelSection` zetten er een `i` voor neer.
+- **Een analyse die even duurt** gebruikt [`RunButton`](../frontend/src/viewer/simulation/RunButton.tsx). Die staat naast Save, werkt met Ctrl+Enter en toont de voortgang.
 - **Een nieuwe weergave** is een regel in [`views.ts`](../frontend/src/shell/views.ts) en een route in `App.tsx`. Tabs en balk werken dan vanzelf.
 - **Licht en donker** staan samen in elke kleur (`light-dark()` in `index.css` en `inks.ts`). Alleen `data-theme` op de pagina kiest.
 - **Zoomen verandert alleen de `transform`** van de tekening. De lijst zelf wordt dan niet opnieuw getekend.
 - **Een wijziging** gaat via `useDraft` en noemt de versie die op het scherm staat. Een weigering toont de tekst van de backend, bij het veld of bij Save.
 - **De tests** bedienen de hele pagina zoals een gebruiker, tegen een kleine nagemaakte backend met de gegenereerde types ([`FakeBackend`](../frontend/src/test/FakeBackend.ts)).
+
+### De grafiek, voor elke analyse gelijk
+
+[`ChartPanel`](../frontend/src/chart/ChartPanel.tsx) is de hele grafiek met alles wat je ermee kunt doen. Een analyse geeft alleen curves, en wat eronder en in View komt. Zo werkt elke analyzer hetzelfde.
+
+| Doen | Gevolg |
+|---|---|
+| Wiel, of wiel boven een as | Zoomt horizontaal, of alleen die as |
+| Slepen | Verschuift |
+| F of Fit | Alles in beeld |
+| Muis in de grafiek | Tabel met alle waarden. Dicht bij een curve licht zijn trace op en vervaagt de rest. |
+| Rechtsklik op een as | Bereik, lineair of logaritmisch, en passend maken |
+| Cursors | Twee lijnen om te verslepen, ook met de pijltjes, met het verschil in X en Y |
+| View | Assen, punten, en welke traces je ziet |
+| Export | PNG, SVG of CSV van wat er te zien is |
+
+- **De browser onthoudt** zoom, assen en cursors per project en analyse (`storageKey`).
+- **Er staat geen legenda**, zodat de grafiek alle ruimte krijgt. De tabel bij de muis zegt welke curve welke is; een geëxporteerd plaatje heeft wel een legenda.
+- **Een plaatje is altijd licht en even groot**, zodat je twee metingen naast elkaar kunt leggen.
+- **Alleen [`CurveCanvas`](../frontend/src/chart/CurveCanvas.tsx) kent uPlot.** Wat eroverheen ligt, zoals cursors en de tabel, is gewone React. Een SVG tekenen we zelf, want uPlot kan alleen pixels.
 
 ## Van endpoint naar frontend
 

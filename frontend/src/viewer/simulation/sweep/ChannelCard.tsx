@@ -36,7 +36,6 @@ interface Props {
   /** Whether its axis is on the left. */
   isFirst: boolean
   isOpen: boolean
-  isLog: boolean
   isDark: boolean
   /** With null the channel goes. Null when nothing can be changed. */
   onChange: ((channel: SweepChannel | null) => void) | null
@@ -62,7 +61,6 @@ export function ChannelCard({
   size,
   isFirst,
   isOpen,
-  isLog,
   isDark,
   onChange,
   onLook,
@@ -70,12 +68,12 @@ export function ChannelCard({
 }: Props) {
   const { reading, isAbsolute } = channel
   const unit = readings.find((r) => r.name === reading)?.unit
-  const isOwnScale = look.perDivision !== null && !isLog
+  const isOwnScale = look.perDivision !== null
   return (
     <div
       role="group"
       aria-label={name}
-      className="w-80 rounded-lg border border-t-[3px] p-2 text-[13px]"
+      className="min-w-72 flex-1 rounded-lg border border-t-[3px] p-2 text-[13px]"
       style={{ borderTopColor: colorOf(look.hue, isDark) }}
     >
       <div className="flex items-center gap-1">
@@ -127,7 +125,7 @@ export function ChannelCard({
         </p>
       )}
       {isOpen && (
-        <div className="grid grid-cols-[1fr_1fr_auto_auto] items-end gap-2 pt-2">
+        <div className="flex flex-wrap items-center gap-2 pt-2">
           <Labelled text="Scale">
             <SelectMenu
               label={`Scale of ${name}`}
@@ -139,21 +137,16 @@ export function ChannelCard({
                   name: `${quantity(step, unit ?? "")}/div`,
                 })),
               ]}
-              onChange={
-                isLog
-                  ? null
-                  : (next) =>
-                      onLook({
-                        perDivision: next === "auto" ? null : Number(next),
-                      })
+              onChange={(next) =>
+                onLook({ perDivision: next === "auto" ? null : Number(next) })
               }
             />
           </Labelled>
-          <Labelled text={`Offset${unit ? ` (${unit})` : ""}`}>
+          <Labelled text="Offset">
             <NumberField
               label={`Offset of ${name}`}
               value={look.offset}
-              unit=""
+              unit={unit ?? ""}
               isUnsaved={false}
               onSet={isOwnScale ? (offset) => onLook({ offset }) : null}
             />
@@ -196,9 +189,9 @@ function stepsFor(size: number | null, current: number | null): number[] {
 
 function Labelled({ text, children }: { text: string; children: ReactNode }) {
   return (
-    <div className="min-w-0">
-      <p className="pb-0.5 text-[11px] text-muted-foreground">{text}</p>
-      {children}
+    <div className="flex min-w-28 flex-1 items-center gap-1.5">
+      <span className="text-muted-foreground">{text}</span>
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   )
 }

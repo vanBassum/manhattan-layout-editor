@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import type { DrawingName } from "@/viewer/design"
-import { ToolButton } from "@/viewer/ToolButton"
+import { ToolButton } from "@/components/ToolButton"
 import { useGridLines } from "@/viewer/useGridLines"
 
 const choices = [2, 4, 5, 6, 8, 10]

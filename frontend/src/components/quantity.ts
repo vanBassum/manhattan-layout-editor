@@ -22,3 +22,19 @@ export function parseNumber(text: string): number | null {
   const number = Number(text.trim().replace(",", ".").replace("−", "-"))
   return text.trim() !== "" && Number.isFinite(number) ? number : null
 }
+
+/** A value with its prefix and perhaps its unit, such as "60m", "60 mA" or "0,06". Null when it is none. */
+export function parseQuantity(text: string, unit: string): number | null {
+  const trimmed = text.trim()
+  const bare =
+    unit !== "" && trimmed.endsWith(unit)
+      ? trimmed.slice(0, -unit.length).trim()
+      : trimmed
+  const prefix = prefixes.find(
+    ([, name]) => name !== "" && bare.replace(/u$/, "µ").endsWith(name)
+  )
+  const number = parseNumber(prefix ? bare.slice(0, -1) : bare)
+  return number === null
+    ? null
+    : Number((number * (prefix?.[0] ?? 1)).toPrecision(12))
+}

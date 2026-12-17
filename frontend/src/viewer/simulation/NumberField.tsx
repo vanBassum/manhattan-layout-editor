@@ -1,4 +1,4 @@
-import { ValueField } from "@/viewer/panel/ValueField"
+import { ValueField } from "@/components/ValueField"
 import { parseNumber } from "@/components/quantity"
 
 interface Props {

@@ -5,7 +5,6 @@ export interface ChartX {
   label: string
   unit: string
   values: number[]
-  isLog: boolean
 }
 
 /** A vertical scale. Curves with the same one can be compared by how high they are. */
@@ -15,8 +14,7 @@ export interface ChartScale {
   unit: string
   /** When it belongs to one curve. */
   color?: string
-  isLog: boolean
-  /** Left out: so that every curve on it fits. */
+  /** Left out: so that every curve on it fits. Not for a logarithmic axis. */
   range?: Range
   /** The distance between two lines. Left out: what reads easily. */
   step?: number
@@ -34,8 +32,18 @@ export interface ChartCurve {
   column: string
   columnColor: string
   row: string | null
-  /** It steps back for the others. */
-  isFaded?: boolean
+}
+
+/** Curves with the same one light up together: those of the same row, or else a curve by itself. */
+export const groupOf = ({ row, column }: ChartCurve) => row ?? column
+
+/** Everything there is to see in a chart. */
+export interface ChartData {
+  x: ChartX
+  /** The first two have an axis, on the left and on the right. */
+  scales: ChartScale[]
+  curves: ChartCurve[]
+  marks: ChartMark[]
 }
 
 /** Something to know about a value of x. */
@@ -51,4 +59,14 @@ export interface ChartView {
   y?: Record<string, Range>
   /** Two values of x to compare. */
   cursors?: [number, number]
+}
+
+/** How a chart is drawn. This stays when it gets other curves. */
+export interface ChartStyle {
+  isLogX: boolean
+  /** The ids of the scales on which every factor of ten is as long as the next. */
+  logScales: string[]
+  hasGrid: boolean
+  /** A dot on every value. */
+  hasPoints: boolean
 }

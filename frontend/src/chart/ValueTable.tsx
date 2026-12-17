@@ -46,12 +46,19 @@ export function ValueTable({ title, curves, index, nearestRow }: Props) {
         <tbody>
           {isGrid
             ? rows.map((row) => (
-                <tr key={row} data-nearest={row === nearestRow || undefined}>
-                  <th className="text-left font-normal text-muted-foreground [[data-nearest]>&]:font-semibold [[data-nearest]>&]:text-foreground">
+                <tr
+                  key={row}
+                  data-nearest={row === nearestRow || undefined}
+                  className="data-nearest:bg-accent"
+                >
+                  <th className="rounded-l py-0.5 pl-1 text-left font-normal text-muted-foreground [[data-nearest]>&]:text-foreground">
                     {row}
                   </th>
                   {columns.map((c) => (
-                    <td key={c.column} className="pl-3 text-right">
+                    <td
+                      key={c.column}
+                      className="pl-3 text-right last:rounded-r last:pr-1"
+                    >
                       {valueOf(row, c.column)}
                     </td>
                   ))}

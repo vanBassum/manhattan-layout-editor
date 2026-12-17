@@ -1,0 +1,57 @@
+import type { Help } from "@/components/HelpHint"
+import { StepFigure, TrimmerFigure } from "@/viewer/simulation/figures"
+
+/** What there is to know about the settings beside the drawing. */
+
+export const sourcesHelp: Help = {
+  title: "Sources",
+  text: "A direct voltage between a net and ground, in place of your power supply. An input that only has a capacitor on it needs one too, of 0 V.",
+}
+
+export const trimmersHelp = (percent: number | null): Help => ({
+  title: "Trimmers",
+  text: "How far the wiper is from pin 1. With a multimeter: the resistance from pin 1 to the wiper, as a part of the whole.",
+  figure: <TrimmerFigure percent={percent ?? 50} />,
+})
+
+export const temperatureHelp: Help = {
+  title: "Temperature",
+  text: "All parts have this temperature. Nothing warms itself up, so a circuit that runs away does not show here.",
+  facts: [
+    ["Lowest", "-55 °C"],
+    ["Highest", "175 °C"],
+  ],
+}
+
+export const modelsHelp: Help = {
+  title: "Models",
+  text: "How a transistor or diode behaves, as its maker describes it. One model counts for all parts with that value. Paste a .model from a SPICE library.",
+}
+
+export const xAxisHelp: Help = {
+  title: "X-axis",
+  text: "What changes along the graph. The circuit is measured again for every value. Your design keeps the value it has.",
+}
+
+export const tracesHelp: Help = {
+  title: "Traces",
+  text: "A second parameter. The whole curve is measured again for each of its values, such as for every temperature. A few values read best.",
+  facts: [["At most", "50 traces"]],
+}
+
+export const rangeHelp = {
+  from: {
+    title: "From",
+    text: "The first value that is measured.",
+  },
+  to: {
+    title: "To",
+    text: "The last value. When the steps do not end there, the sweep stops at the last one before it.",
+  },
+  step: {
+    title: "Step",
+    text: "How far two points are apart. Between them the graph has a straight line, so a step that is too large misses a peak.",
+    figure: <StepFigure />,
+    facts: [["At most", "5000 points in all"]],
+  },
+} satisfies Record<"from" | "to" | "step", Help>

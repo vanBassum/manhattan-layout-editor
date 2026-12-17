@@ -7,6 +7,7 @@ import { UnsavedDot } from "@/drafts/UnsavedDot"
 import { ListButton } from "@/viewer/panel/ListButton"
 import { PanelSection } from "@/viewer/panel/PanelSection"
 import type { BenchProps } from "@/viewer/simulation/bench"
+import { modelsHelp } from "@/viewer/simulation/help"
 import { ModelDialog } from "@/viewer/simulation/ModelDialog"
 
 const kinds: Record<Schemas["ModelKind"], string> = {
@@ -24,6 +25,7 @@ export function ModelsSection({ bench, draft }: BenchProps) {
     <PanelSection
       id="models"
       title="Models"
+      help={modelsHelp}
       isOpenAtFirst={false}
       badge={
         <span

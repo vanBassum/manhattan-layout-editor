@@ -1,3 +1,6 @@
+import { ArrowUpDown } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
 import { Choice } from "@/drafts/Choice"
 import { isBlocked } from "@/drafts/useDraft"
 import { HistorySection } from "@/viewer/panel/HistorySection"
@@ -5,11 +8,13 @@ import { PanelSection } from "@/viewer/panel/PanelSection"
 import { SidePanel } from "@/viewer/panel/SidePanel"
 import { ProjectLayout } from "@/viewer/ProjectLayout"
 import type { AnalysisPageProps } from "@/viewer/simulation/analysis"
+import { tracesHelp, xAxisHelp } from "@/viewer/simulation/help"
 import { ModelsSection } from "@/viewer/simulation/ModelsSection"
 import { SourcesSection } from "@/viewer/simulation/SourcesSection"
 import { AxisFields } from "@/viewer/simulation/sweep/AxisFields"
-import { RunButton } from "@/viewer/simulation/sweep/RunButton"
+import { RunButton } from "@/viewer/simulation/RunButton"
 import {
+  swapped,
   sweptBy,
   type SweepChannel,
   type SweepData,
@@ -55,7 +60,8 @@ export function SweepPage({ project, analysisMenu }: AnalysisPageProps) {
     : setup.problem
       ? [setup.problem]
       : setup.missing.map(({ message }) => message)
-  const canRun = isFresh && !isStuck && problems.length === 0
+  // Leaving a field by the click on Run changes the sweep. Then nothing is known of it yet, and the backend says it.
+  const canRun = version !== undefined && !isStuck && problems.length === 0
 
   const axis = {
     options: setup?.options ?? [],
@@ -77,7 +83,7 @@ export function SweepPage({ project, analysisMenu }: AnalysisPageProps) {
           {analysisMenu}
           {sweep && (
             <>
-              <PanelSection id="sweep.x" title="X-axis">
+              <PanelSection id="sweep.x" title="X-axis" help={xAxisHelp}>
                 <AxisFields
                   {...axis}
                   label="X-axis"
@@ -87,7 +93,19 @@ export function SweepPage({ project, analysisMenu }: AnalysisPageProps) {
                   onChange={change && ((x) => x && change({ x }))}
                 />
               </PanelSection>
-              <PanelSection id="sweep.traces" title="Traces">
+              <div className="flex justify-center border-b py-1">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={!change || !sweep.traces}
+                  title="The steps become those for a curve and for a few traces"
+                  onClick={() => change?.(swapped(sweep))}
+                >
+                  <ArrowUpDown />
+                  Swap x-axis and traces
+                </Button>
+              </div>
+              <PanelSection id="sweep.traces" title="Traces" help={tracesHelp}>
                 <AxisFields
                   {...axis}
                   label="Traces"
@@ -110,19 +128,11 @@ export function SweepPage({ project, analysisMenu }: AnalysisPageProps) {
                 ))}
             </div>
           )}
-          <RunButton
-            points={
-              canRun && setup.x
-                ? {
-                    x: setup.x.values.length,
-                    traces: setup.traces?.values.length ?? 1,
-                  }
-                : null
-            }
-            progress={run.progress}
-            onRun={canRun ? () => run.start(version!, changes) : null}
-            onCancel={run.cancel}
-          />
+          {isFresh && !isStuck && setup.x && (
+            <p className="border-b px-3 py-2 text-center text-xs text-muted-foreground">
+              {sizeOf(setup.x.values.length, setup.traces?.values.length ?? 1)}
+            </p>
+          )}
           {bench && (
             <>
               <SourcesSection {...bench} />
@@ -145,6 +155,12 @@ export function SweepPage({ project, analysisMenu }: AnalysisPageProps) {
         </SidePanel>
       }
     >
+      <RunButton
+        progress={run.progress}
+        canRun={canRun}
+        onRun={() => run.start(version!, changes)}
+        onCancel={run.cancel}
+      />
       <SweepChart
         project={project}
         channels={sweep?.channels ?? noChannels}
@@ -158,3 +174,8 @@ export function SweepPage({ project, analysisMenu }: AnalysisPageProps) {
     </ProjectLayout>
   )
 }
+
+const sizeOf = (points: number, traces: number) =>
+  traces > 1
+    ? `${points} points × ${traces} traces = ${points * traces} simulations`
+    : `${points} simulations`

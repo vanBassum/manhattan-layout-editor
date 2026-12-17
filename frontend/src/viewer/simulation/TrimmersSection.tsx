@@ -2,6 +2,7 @@ import { Choice } from "@/drafts/Choice"
 import { Field } from "@/viewer/panel/Field"
 import { PanelSection } from "@/viewer/panel/PanelSection"
 import { setterOf, sweptText, type BenchProps } from "@/viewer/simulation/bench"
+import { trimmersHelp } from "@/viewer/simulation/help"
 import { NumberField } from "@/viewer/simulation/NumberField"
 import { TrimmerSlider } from "@/viewer/simulation/TrimmerSlider"
 
@@ -11,7 +12,11 @@ export function TrimmersSection(props: BenchProps) {
   const change = setterOf(props)
 
   return (
-    <PanelSection id="trimmers" title="Trimmers">
+    <PanelSection
+      id="trimmers"
+      title="Trimmers"
+      help={trimmersHelp(bench.trimmers[0].percent)}
+    >
       {bench.trimmers.map(({ reference, value, percent: measured }) => {
         const pending = draft?.pendingOf({
           type: "set_trimmer",

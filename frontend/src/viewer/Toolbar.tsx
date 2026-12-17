@@ -5,7 +5,7 @@ import type { View } from "@/viewer/canvas/useView"
 import type { DrawingName } from "@/viewer/design"
 import { GridMenu } from "@/viewer/GridMenu"
 import { LayerMenu } from "@/viewer/LayerMenu"
-import { ToolButton } from "@/viewer/ToolButton"
+import { ToolButton } from "@/components/ToolButton"
 
 /** A step through the history, and what it is about. */
 export interface Step {

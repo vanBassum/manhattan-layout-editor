@@ -1,0 +1,217 @@
+import { ticksOf } from "@/chart/layout"
+import { positionOf } from "@/chart/range"
+import type { Axis, Sight } from "@/chart/sight"
+import { axisTitle, tickText } from "@/chart/ticks"
+import type { ChartCurve, ChartData } from "@/chart/types"
+
+/** The values of every curve, a row for each value of x. A value that is not there is left empty. */
+export function csvOf({ x, curves }: ChartData, decimal: "." | ","): string {
+  const separator = decimal === "," ? ";" : ","
+  const number = (value: number | null) =>
+    value === null ? "" : `${value}`.replace(".", decimal)
+  const text = (value: string) => `"${value.replaceAll('"', '""')}"`
+  const rows = [
+    [
+      text(`${x.label} (${x.unit})`),
+      ...curves.map((curve) =>
+        text(`${nameOf(curve)}${curve.unit && ` (${curve.unit})`}`)
+      ),
+    ],
+    ...x.values.map((value, k) => [
+      number(value),
+      ...curves.map(({ values }) => number(values[k])),
+    ]),
+  ]
+  // The mark at the start tells Excel that µ and ° are in UTF-8.
+  return `\ufeff${rows.map((row) => row.join(separator)).join("\r\n")}\r\n`
+}
+
+const nameOf = ({ column, row }: ChartCurve) =>
+  row === null ? column : `${column} ${row}`
+
+/** Always the same size, so that pictures of two measurements can be laid beside each other. */
+export const pictureSize = { width: 1200, height: 675 }
+
+const box = { left: 80, right: 80, top: 84, bottom: 60 }
+const ink = "#1f2328"
+const faint = "#e3e7eb"
+
+/** What is in sight, as a picture that can be made larger without loss. The data has to be in the colours for light. */
+export function svgOf(
+  { x, scales, curves }: ChartData,
+  sight: Sight,
+  { title, hasGrid }: { title: string; hasGrid: boolean }
+): string {
+  const { width, height } = pictureSize
+  const right = width - box.right
+  const bottom = height - box.bottom
+  const leftOf = (value: number) =>
+    box.left +
+    positionOf(value, sight.x.range, sight.x.isLog) * (right - box.left)
+  const topOf = (value: number, { range, isLog }: Axis) =>
+    bottom - positionOf(value, range, isLog) * (bottom - box.top)
+  const line = (from: number[], to: number[], stroke: string) =>
+    `<path d="M${from.map(round).join(" ")}L${to.map(round).join(" ")}" stroke="${stroke}" fill="none"/>`
+  const text = (
+    content: string,
+    left: number,
+    top: number,
+    { anchor = "middle", fill = ink, more = "" } = {}
+  ) =>
+    `<text x="${round(left)}" y="${round(top)}" text-anchor="${anchor}" fill="${fill}" ${more}>${escaped(content)}</text>`
+
+  const parts: string[] = []
+  for (const tick of ticksOf(sight.x.range, sight.x.isLog, 10)) {
+    const left = leftOf(tick)
+    if (hasGrid) {
+      parts.push(line([left, box.top], [left, bottom], faint))
+    }
+    parts.push(text(tickText(tick, x.unit), left, bottom + 20))
+  }
+  parts.push(
+    text(axisTitle(x), (box.left + right) / 2, height - 14, {
+      more: 'font-weight="600"',
+    })
+  )
+  scales.slice(0, 2).forEach((scale, k) => {
+    const axis = sight.y[scale.id]
+    const isLeft = k === 0
+    const fill = scale.color ?? ink
+    for (const tick of ticksOf(axis.range, axis.isLog, 8, scale.step)) {
+      const top = topOf(tick, axis)
+      if (hasGrid && isLeft) {
+        parts.push(line([box.left, top], [right, top], faint))
+      }
+      parts.push(
+        text(
+          tickText(tick, scale.unit),
+          isLeft ? box.left - 8 : right + 8,
+          top + 4,
+          { anchor: isLeft ? "end" : "start", fill }
+        )
+      )
+    }
+    const side = isLeft ? 16 : width - 8
+    const middle = (box.top + bottom) / 2
+    parts.push(
+      text(axisTitle(scale), side, middle, {
+        fill,
+        more: `font-weight="600" transform="rotate(-90 ${side} ${middle})"`,
+      })
+    )
+    const edge = isLeft ? box.left : right
+    parts.push(line([edge, box.top], [edge, bottom], ink))
+  })
+  parts.push(line([box.left, bottom], [right, bottom], ink))
+
+  const drawn = curves.map((curve) => {
+    const axis = sight.y[curve.scale]
+    const points = curve.values.map((value, k) =>
+      value === null || (axis.isLog && value <= 0)
+        ? null
+        : `${round(leftOf(x.values[k]))} ${round(topOf(value, axis))}`
+    )
+    const path = points
+      .map((point, k) => point && `${points[k - 1] ? "L" : "M"}${point}`)
+      .filter(Boolean)
+      .join("")
+    // A point without neighbours is a line without length: its round end makes it a dot.
+    const dots = points
+      .filter((point, k) => point && !points[k - 1] && !points[k + 1])
+      .map((point) => `M${point}h0`)
+      .join("")
+    return (
+      `<path d="${path}" stroke="${curve.color}" stroke-width="2" stroke-linejoin="round" fill="none"/>` +
+      (dots &&
+        `<path d="${dots}" stroke="${curve.color}" stroke-width="6" stroke-linecap="round"/>`)
+    )
+  })
+
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" font-family="Inter, Arial, sans-serif" font-size="12">`,
+    `<rect width="100%" height="100%" fill="#ffffff"/>`,
+    `<clipPath id="plot"><rect x="${box.left}" y="${box.top}" width="${right - box.left}" height="${bottom - box.top}"/></clipPath>`,
+    text(title, box.left, 24, {
+      anchor: "start",
+      more: 'font-size="16" font-weight="600"',
+    }),
+    ...legendOf(curves, right - box.left).map(
+      ({ name, color, left, top }) =>
+        line([left, top - 4], [left + 16, top - 4], color).replace(
+          "/>",
+          ' stroke-width="3"/>'
+        ) + text(name, left + 21, top, { anchor: "start" })
+    ),
+    ...parts,
+    `<g clip-path="url(#plot)">`,
+    ...drawn,
+    "</g></svg>",
+  ].join("\n")
+}
+
+/** A name for every curve. When those do not fit, only for the first and the last of each column. */
+function legendOf(curves: ChartCurve[], width: number) {
+  const place = (shown: ChartCurve[]) => {
+    let left = box.left
+    let top = 46
+    return shown.map((curve) => {
+      const name = nameOf(curve)
+      const length = 36 + name.length * 7
+      if (left + length > box.left + width) {
+        left = box.left
+        top += 17
+      }
+      const item = { name, color: curve.color, left, top }
+      left += length
+      return item
+    })
+  }
+  const all = place(curves)
+  const isFull = all.some(({ top }) => top > box.top - 10)
+  return isFull
+    ? place(
+        [...new Set(curves.map(({ column }) => column))].flatMap((column) => {
+          const own = curves.filter((curve) => curve.column === column)
+          return own.length > 1 ? [own[0], own[own.length - 1]] : own
+        })
+      )
+    : all
+}
+
+const round = (value: number) => Math.round(value * 100) / 100
+
+const escaped = (text: string) =>
+  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+
+/** The same picture in pixels, with two for each of its own so that it stays sharp. */
+export async function pngOf(svg: string): Promise<Blob> {
+  const image = new Image()
+  const source = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }))
+  try {
+    image.src = source
+    await image.decode()
+    const canvas = document.createElement("canvas")
+    canvas.width = 2 * pictureSize.width
+    canvas.height = 2 * pictureSize.height
+    canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height)
+    return await new Promise((resolve, reject) =>
+      canvas.toBlob(
+        (blob) =>
+          blob ? resolve(blob) : reject(new Error("The picture was not made.")),
+        "image/png"
+      )
+    )
+  } finally {
+    URL.revokeObjectURL(source)
+  }
+}
+
+export function download(name: string, content: Blob) {
+  const link = document.createElement("a")
+  link.href = URL.createObjectURL(content)
+  // Not every system takes these in the name of a file.
+  link.download = name.replace(/[\\/:*?"<>|]/g, "-")
+  link.click()
+  // The browser takes it after the click, and not during it.
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
+}

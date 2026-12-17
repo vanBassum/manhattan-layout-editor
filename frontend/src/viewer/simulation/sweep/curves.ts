@@ -1,4 +1,9 @@
-import type { ChartCurve, ChartMark, ChartScale } from "@/chart/types"
+import type {
+  ChartCurve,
+  ChartData,
+  ChartMark,
+  ChartScale,
+} from "@/chart/types"
 import { colorOf, shadeOf } from "@/chart/palette"
 import type { Look } from "@/viewer/simulation/sweep/looks"
 import {
@@ -15,11 +20,8 @@ interface Options {
   channels: SweepChannel[]
   looks: Look[]
   hiddenTraces: ReadonlySet<number>
-  /** The value of the second parameter that is pointed at. */
-  pointedAt: number | null
   /** The reading of the channel whose axis comes first. */
   first: string | null
-  isLog: boolean
   isDark: boolean
 }
 
@@ -29,11 +31,9 @@ export function chartOf({
   channels,
   looks,
   hiddenTraces,
-  pointedAt,
   first,
-  isLog,
   isDark,
-}: Options) {
+}: Options): ChartData {
   const length = result.x.values.length
   const traces = result.traces?.values ?? [null]
   const isFirst = (channel: SweepChannel) => Number(channel.reading === first)
@@ -51,7 +51,7 @@ export function chartOf({
   for (const { channel, look, column } of shown) {
     const { unit, values } = column!
     const color = colorOf(look.hue, isDark)
-    const isOwn = look.perDivision !== null && !isLog
+    const isOwn = look.perDivision !== null
     const scale = isOwn ? `own ${channel.reading}` : `auto ${unit}`
     if (isOwn) {
       const step = look.perDivision!
@@ -60,7 +60,6 @@ export function chartOf({
         label: titleOf(channel),
         unit,
         color,
-        isLog,
         step,
         range: [look.offset, look.offset + divisions * step],
       })
@@ -69,7 +68,6 @@ export function chartOf({
         id: scale,
         label: kinds[unit] ?? "Value",
         unit,
-        isLog,
       })
     }
     traces.forEach((trace, k) => {
@@ -87,13 +85,24 @@ export function chartOf({
           : own,
         column: titleOf(channel),
         columnColor: color,
-        row: trace === null ? null : `${trace} ${result.traces!.unit}`,
-        isFaded: pointedAt !== null && trace !== pointedAt,
+        row: trace === null ? null : rowOf(trace, result.traces!.unit),
       })
     })
   }
-  return { scales: [...scales.values()], curves, marks: marksOf(result) }
+  return {
+    x: {
+      label: result.x.name,
+      unit: result.x.unit,
+      values: result.x.values,
+    },
+    scales: [...scales.values()],
+    curves,
+    marks: marksOf(result),
+  }
 }
+
+/** How a trace is called in the table. */
+export const rowOf = (value: number, unit: string) => `${value} ${unit}`
 
 const kinds: Record<string, string> = {
   A: "Current",

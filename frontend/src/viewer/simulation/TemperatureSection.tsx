@@ -2,6 +2,7 @@ import { Choice } from "@/drafts/Choice"
 import { Field } from "@/viewer/panel/Field"
 import { PanelSection } from "@/viewer/panel/PanelSection"
 import { setterOf, sweptText, type BenchProps } from "@/viewer/simulation/bench"
+import { temperatureHelp } from "@/viewer/simulation/help"
 import { NumberField } from "@/viewer/simulation/NumberField"
 
 export function TemperatureSection(props: BenchProps) {
@@ -14,7 +15,7 @@ export function TemperatureSection(props: BenchProps) {
   })
   const edit = pending?.change.edit
   return (
-    <PanelSection id="temperature" title="Temperature">
+    <PanelSection id="temperature" title="Temperature" help={temperatureHelp}>
       <Field name="All parts">
         <NumberField
           label="Temperature"

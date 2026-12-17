@@ -8,26 +8,28 @@ import {
   type ReactNode,
 } from "react"
 
-import type {
-  ChartCurve,
-  ChartMark,
-  ChartScale,
-  ChartView,
-  ChartX,
+import { AxisMenu, xAxis } from "@/chart/AxisMenu"
+import {
+  groupOf,
+  type ChartData,
+  type ChartScale,
+  type ChartStyle,
+  type ChartView,
+  type ChartX,
 } from "@/chart/types"
 import { CursorTable } from "@/chart/CursorTable"
 import { CurveCanvas } from "@/chart/CurveCanvas"
-import { boxOf } from "@/chart/layout"
+import { boxOf, type PlotBox } from "@/chart/layout"
 import {
   isUsable,
   nearestIndex,
   positionOf,
-  rangeOf,
   shifted,
   valueAt,
   zoomed,
   type Range,
 } from "@/chart/range"
+import type { Sight } from "@/chart/sight"
 import { useWheel } from "@/chart/useWheel"
 import { ValueTable } from "@/chart/ValueTable"
 import { placeNear, type ScreenPoint } from "@/components/cardPlace"
@@ -36,54 +38,44 @@ import { useIsDark } from "@/settings/useIsDark"
 
 interface Props {
   label: string
-  x: ChartX
-  /** The first two have an axis, on the left and on the right. */
-  scales: ChartScale[]
-  /** Those that are in sight. */
-  curves: ChartCurve[]
-  marks?: ChartMark[]
-  view: ChartView
+  data: ChartData
+  sight: Sight
   onViewChange: (update: (view: ChartView) => ChartView) => void
-  hasGrid?: boolean
-  /** A dot on every value. */
-  hasPoints?: boolean
+  style: ChartStyle
+  onStyleChange: (update: (style: ChartStyle) => ChartStyle) => void
+  cursors: [number, number] | undefined
+  /** The group of curves that is pointed at somewhere else. */
+  pointedAt?: string | null
   /** It is there to look at, but it cannot be read any more. */
   isOld?: boolean
 }
 
+/** How close the mouse has to be to a curve to make it stand out, in pixels. */
+const litWithin = 16
+
 /** Curves to zoom and move around in, and to read. It does not know what they are about. */
 export function Chart({
   label,
-  x,
-  scales,
-  curves,
-  marks = [],
-  view,
+  data,
+  sight,
   onViewChange,
-  hasGrid = true,
-  hasPoints = false,
+  style,
+  onStyleChange,
+  cursors: placed,
+  pointedAt = null,
   isOld = false,
 }: Props) {
+  const { x, scales, curves, marks } = data
   const element = useRef<HTMLDivElement>(null)
   const size = useElementSize(element)
   const isDark = useIsDark()
   const [pointer, setPointer] = useState<ScreenPoint | null>(null)
   const drag = useRef<ScreenPoint | null>(null)
 
-  const fitted = useMemo(() => fit(x, scales, curves), [x, scales, curves])
-  const ranges = useMemo(() => {
-    const usable = (range: Range | undefined, isLog: boolean) =>
-      range && isUsable(range, isLog) ? range : undefined
-    return {
-      x: usable(view.x, x.isLog) ?? fitted.x,
-      y: Object.fromEntries(
-        scales.map(({ id, isLog }) => [
-          id,
-          usable(view.y?.[id], isLog) ?? fitted.y[id],
-        ])
-      ),
-    }
-  }, [view.x, view.y, x, scales, fitted])
+  /** The axis that is being set, and where the mouse asked for that. */
+  const [menu, setMenu] = useState<{ axis: string; at: ScreenPoint } | null>(
+    null
+  )
 
   const box = useMemo(() => boxOf(scales.length), [scales.length])
   const plot = size && {
@@ -92,8 +84,8 @@ export function Chart({
   }
 
   const changeX = (change: (range: Range) => Range) => {
-    const next = change(ranges.x)
-    if (isUsable(next, x.isLog)) {
+    const next = change(sight.x.range)
+    if (isUsable(next, sight.x.isLog)) {
       onViewChange((current) => ({ ...current, x: next }))
     }
   }
@@ -102,10 +94,11 @@ export function Chart({
     change: (range: Range, isLog: boolean) => Range
   ) => {
     const next = which
-      .map(({ id, isLog }) => ({
+      .map(({ id }) => ({ id, ...sight.y[id] }))
+      .map(({ id, range, isLog }) => ({
         id,
         isLog,
-        range: change(ranges.y[id], isLog),
+        range: change(range, isLog),
       }))
       .filter(({ range, isLog }) => isUsable(range, isLog))
     onViewChange((current) => ({
@@ -133,7 +126,7 @@ export function Chart({
       )
     } else {
       changeX((range) =>
-        zoomed(range, (at.x - box.left) / plot.width, factor, x.isLog)
+        zoomed(range, (at.x - box.left) / plot.width, factor, sight.x.isLog)
       )
     }
   })
@@ -151,14 +144,17 @@ export function Chart({
       return
     }
     drag.current = at
-    changeX((range) => shifted(range, (from.x - at.x) / plot.width, x.isLog))
+    changeX((range) =>
+      shifted(range, (from.x - at.x) / plot.width, sight.x.isLog)
+    )
     changeY(scales, (range, isLog) =>
       shifted(range, (at.y - from.y) / plot.height, isLog)
     )
   }
 
   const leftOf = (value: number) =>
-    box.left + positionOf(value, ranges.x, x.isLog) * (plot?.width ?? 0)
+    box.left +
+    positionOf(value, sight.x.range, sight.x.isLog) * (plot?.width ?? 0)
   const isInside = (left: number) =>
     plot !== null && left >= box.left - 1 && left <= box.left + plot.width + 1
 
@@ -167,20 +163,24 @@ export function Chart({
   const index = isRead
     ? nearestIndex(
         x.values,
-        valueAt((pointer.x - box.left) / plot.width, ranges.x, x.isLog),
-        x.isLog
+        valueAt(
+          (pointer.x - box.left) / plot.width,
+          sight.x.range,
+          sight.x.isLog
+        ),
+        sight.x.isLog
       )
     : null
   const shown = index !== null && isInside(leftOf(x.values[index]))
   const dots =
     index !== null && shown && plot
       ? curves.flatMap((curve) => {
-          const scale = scales.find(({ id }) => id === curve.scale)
+          const { range, isLog } = sight.y[curve.scale]
           const value = curve.values[index]
-          if (!scale || value == null || (scale.isLog && value <= 0)) {
+          if (value == null || (isLog && value <= 0)) {
             return []
           }
-          const height = positionOf(value, ranges.y[scale.id], scale.isLog)
+          const height = positionOf(value, range, isLog)
           return height >= 0 && height <= 1
             ? [{ curve, top: box.top + (1 - height) * plot.height }]
             : []
@@ -195,7 +195,12 @@ export function Chart({
           : best,
       null
     )
-  const cursors = isOld ? undefined : view.cursors
+  const lit =
+    pointedAt ??
+    (nearest && Math.abs(nearest.top - pointer!.y) < litWithin
+      ? groupOf(nearest.curve)
+      : null)
+  const cursors = isOld ? undefined : placed
   const moveCursor = (which: 0 | 1, value: number) =>
     onViewChange((current) => {
       const next: [number, number] = [...(current.cursors ?? [value, value])]
@@ -204,135 +209,175 @@ export function Chart({
     })
 
   return (
-    <div
-      ref={element}
-      role="group"
-      aria-label={label}
-      className={cn(
-        "relative size-full touch-none overflow-hidden select-none",
-        isOld && "opacity-40"
-      )}
-      onPointerDown={(event) => {
-        if (event.button === 0) {
-          event.currentTarget.setPointerCapture(event.pointerId)
-          drag.current = pointOf(event)
-          setPointer(null)
-        }
-      }}
-      onPointerMove={onPointerMove}
-      onPointerUp={(event) => {
-        drag.current = null
-        setPointer(pointOf(event))
-      }}
-      onPointerCancel={() => (drag.current = null)}
-      onPointerLeave={() => setPointer(null)}
-    >
-      {size && plot && (
-        <>
-          <CurveCanvas
-            x={x}
-            scales={scales}
-            curves={curves}
-            ranges={ranges}
-            width={size.width}
-            height={size.height}
-            box={box}
-            hasGrid={hasGrid}
-            hasPoints={hasPoints}
-            isDark={isDark}
-          />
-          {marks
-            .filter((mark) => isInside(leftOf(x.values[mark.index])))
-            .map(({ index: at, text }) => (
-              <div
-                key={at}
-                title={text}
-                data-mark
-                className="absolute h-2 w-0.5 -translate-x-1/2 bg-destructive"
-                style={{
-                  left: leftOf(x.values[at]),
-                  top: box.top + plot.height - 8,
+    <>
+      <div
+        ref={element}
+        role="group"
+        aria-label={label}
+        className={cn(
+          "relative size-full touch-none overflow-hidden select-none",
+          isOld && "opacity-40"
+        )}
+        onPointerDown={(event) => {
+          if (event.button === 0) {
+            event.currentTarget.setPointerCapture(event.pointerId)
+            drag.current = pointOf(event)
+            setPointer(null)
+          }
+        }}
+        onPointerMove={onPointerMove}
+        onPointerUp={(event) => {
+          drag.current = null
+          setPointer(pointOf(event))
+        }}
+        onPointerCancel={() => (drag.current = null)}
+        onPointerLeave={() => setPointer(null)}
+      >
+        {size && plot && (
+          <>
+            <CurveCanvas
+              x={x}
+              scales={scales}
+              curves={curves}
+              sight={sight}
+              width={size.width}
+              height={size.height}
+              box={box}
+              hasGrid={style.hasGrid}
+              hasPoints={style.hasPoints}
+              isDark={isDark}
+              lit={lit}
+            />
+            {axisAreas(data, box, plot).map(({ id, name, ...place }) => (
+              <button
+                key={id}
+                type="button"
+                aria-label={`Axis ${name}`}
+                title="Right-click to set this axis"
+                className="absolute rounded outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                style={place}
+                onContextMenu={(event) => {
+                  event.preventDefault()
+                  setMenu({
+                    axis: id,
+                    at: { x: event.clientX, y: event.clientY },
+                  })
+                }}
+                onClick={(event) => {
+                  // With the keyboard there is no right button.
+                  if (event.detail === 0) {
+                    const { left, top } =
+                      event.currentTarget.getBoundingClientRect()
+                    setMenu({ axis: id, at: { x: left, y: top } })
+                  }
                 }}
               />
             ))}
-          {index !== null && shown && (
-            <div
-              className="pointer-events-none absolute w-px bg-muted-foreground/60"
-              style={{
-                left: leftOf(x.values[index]),
-                top: box.top,
-                height: plot.height,
-              }}
-            />
-          )}
-          {dots.map(({ curve, top }) => (
-            <div
-              key={curve.id}
-              className="pointer-events-none absolute size-2.5 -translate-1/2 rounded-full border-2 bg-card"
-              style={{
-                left: leftOf(x.values[index!]),
-                top,
-                borderColor: curve.color,
-                opacity: curve.isFaded ? 0.15 : 1,
-              }}
-            />
-          ))}
-          {cursors?.map((value, which) => (
-            <Cursor
-              key={which}
-              name={which === 0 ? "A" : "B"}
-              value={value}
-              x={x}
-              left={leftOf(value)}
-              isShown={isInside(leftOf(value))}
-              top={box.top}
-              height={plot.height}
-              valueUnder={(clientX) => {
-                const { left } = element.current!.getBoundingClientRect()
-                return valueAt(
-                  (clientX - left - box.left) / plot.width,
-                  ranges.x,
-                  x.isLog
-                )
-              }}
-              onMove={(next) => moveCursor(which as 0 | 1, next)}
-            />
-          ))}
-          {cursors && (
-            <div
-              className="pointer-events-none absolute max-h-[70%] overflow-hidden rounded-lg bg-popover/95 px-2.5 py-2 text-xs shadow-md ring-1 ring-foreground/10"
-              style={{ right: box.right + 8, top: box.top + 8 }}
-            >
-              <CursorTable
+            {marks
+              .filter((mark) => isInside(leftOf(x.values[mark.index])))
+              .map(({ index: at, text }) => (
+                <div
+                  key={at}
+                  title={text}
+                  data-mark
+                  className="absolute h-2 w-0.5 -translate-x-1/2 bg-destructive"
+                  style={{
+                    left: leftOf(x.values[at]),
+                    top: box.top + plot.height - 8,
+                  }}
+                />
+              ))}
+            {index !== null && shown && (
+              <div
+                className="pointer-events-none absolute w-px bg-muted-foreground/60"
+                style={{
+                  left: leftOf(x.values[index]),
+                  top: box.top,
+                  height: plot.height,
+                }}
+              />
+            )}
+            {nearest && (
+              <div
+                className="pointer-events-none absolute size-3 -translate-1/2 rounded-full border-2 bg-card"
+                style={{
+                  left: leftOf(x.values[index!]),
+                  top: nearest.top,
+                  borderColor: nearest.curve.color,
+                }}
+              />
+            )}
+            {cursors?.map((value, which) => (
+              <Cursor
+                key={which}
+                name={which === 0 ? "A" : "B"}
+                value={value}
                 x={x}
-                curves={curves}
-                at={[
-                  nearestIndex(x.values, cursors[0], x.isLog),
-                  nearestIndex(x.values, cursors[1], x.isLog),
-                ]}
+                isLog={sight.x.isLog}
+                left={leftOf(value)}
+                isShown={isInside(leftOf(value))}
+                top={box.top}
+                height={plot.height}
+                valueUnder={(clientX) => {
+                  const { left } = element.current!.getBoundingClientRect()
+                  return valueAt(
+                    (clientX - left - box.left) / plot.width,
+                    sight.x.range,
+                    sight.x.isLog
+                  )
+                }}
+                onMove={(next) => moveCursor(which as 0 | 1, next)}
               />
-            </div>
-          )}
-          {index !== null && shown && pointer && curves.length > 0 && (
-            <Reading at={pointer} space={size}>
-              <ValueTable
-                title={`${x.label} ${x.values[index]} ${x.unit}`}
-                curves={curves}
-                index={index}
-                nearestRow={nearest?.curve.row ?? null}
-              />
-              {marks
-                .filter((mark) => mark.index === index)
-                .map(({ text }) => (
-                  <p key={text} className="max-w-64 pt-1 text-destructive">
-                    {text}
-                  </p>
-                ))}
-            </Reading>
-          )}
-        </>
+            ))}
+            {cursors && (
+              <div
+                className="pointer-events-none absolute max-h-[70%] overflow-hidden rounded-lg bg-popover/95 px-2.5 py-2 text-xs shadow-md ring-1 ring-foreground/10"
+                style={{ right: box.right + 8, top: box.top + 8 }}
+              >
+                <CursorTable
+                  x={x}
+                  curves={curves}
+                  at={[
+                    nearestIndex(x.values, cursors[0], sight.x.isLog),
+                    nearestIndex(x.values, cursors[1], sight.x.isLog),
+                  ]}
+                />
+              </div>
+            )}
+            {index !== null && shown && pointer && curves.length > 0 && (
+              <Reading at={pointer} space={size}>
+                <ValueTable
+                  title={`${x.label} ${x.values[index]} ${x.unit}`}
+                  curves={curves}
+                  index={index}
+                  nearestRow={nearest?.curve.row ?? null}
+                />
+                {marks
+                  .filter((mark) => mark.index === index)
+                  .map(({ text }) => (
+                    <p key={text} className="max-w-64 pt-1 text-destructive">
+                      {text}
+                    </p>
+                  ))}
+              </Reading>
+            )}
+          </>
+        )}
+      </div>
+      {/* Beside it and not in it: what the mouse does in the menu is not meant for the curves. */}
+      {menu && (
+        <AxisMenu
+          key={menu.axis}
+          at={menu.at}
+          axis={menu.axis}
+          data={data}
+          sight={sight}
+          onViewChange={onViewChange}
+          onStyleChange={onStyleChange}
+          onClose={() => setMenu(null)}
+        />
       )}
-    </div>
+    </>
   )
 }
 
@@ -371,6 +416,7 @@ function Cursor({
   name,
   value,
   x,
+  isLog,
   left,
   isShown,
   top,
@@ -381,6 +427,7 @@ function Cursor({
   name: string
   value: number
   x: ChartX
+  isLog: boolean
   left: number
   isShown: boolean
   top: number
@@ -388,7 +435,7 @@ function Cursor({
   valueUnder: (clientX: number) => number
   onMove: (value: number) => void
 }) {
-  const index = nearestIndex(x.values, value, x.isLog)
+  const index = nearestIndex(x.values, value, isLog)
   const step = (by: number) =>
     onMove(x.values[Math.max(0, Math.min(index + by, x.values.length - 1))])
 
@@ -425,7 +472,7 @@ function Cursor({
         if (event.buttons !== 0) {
           event.stopPropagation()
           onMove(
-            x.values[nearestIndex(x.values, valueUnder(event.clientX), x.isLog)]
+            x.values[nearestIndex(x.values, valueUnder(event.clientX), isLog)]
           )
         }
       }}
@@ -438,20 +485,26 @@ function Cursor({
   )
 }
 
-function fit(x: ChartX, scales: ChartScale[], curves: ChartCurve[]) {
-  const all: Range = [x.values[0], x.values[x.values.length - 1]]
-  const y = Object.fromEntries(
-    scales.map(({ id, isLog, range }) => [
-      id,
-      range && !isLog
-        ? range
-        : rangeOf(
-            curves
-              .filter(({ scale }) => scale === id)
-              .flatMap(({ values }) => values.filter((v) => v !== null)),
-            isLog
-          ),
-    ])
-  )
-  return { x: isUsable(all, x.isLog) ? all : rangeOf(x.values, x.isLog), y }
-}
+/** The places of the axes, around the curves. */
+const axisAreas = (
+  { x, scales }: ChartData,
+  box: PlotBox,
+  plot: { width: number; height: number }
+) => [
+  {
+    id: xAxis,
+    name: x.label,
+    left: box.left,
+    top: box.top + plot.height,
+    width: plot.width,
+    height: box.bottom,
+  },
+  ...scales.slice(0, 2).map(({ id, label }, k) => ({
+    id,
+    name: label,
+    left: k === 0 ? 0 : box.left + plot.width,
+    top: box.top,
+    width: k === 0 ? box.left : box.right,
+    height: plot.height,
+  })),
+]
