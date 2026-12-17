@@ -296,7 +296,7 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
 
         var after = await CallAsync(mcp, "get_limits", new { project = "Test" });
         Assert.Equal("""["voltage"]""", PartOf(after, "R1").GetProperty("notSet").GetRawText());
-        Assert.Contains("in TO-92, and the limits for that are of TO-126", PartOf(after, "Q1").GetProperty("warning").GetString(), StringComparison.Ordinal);
+        Assert.Contains("in TO-92, and its limits are for TO-126", PartOf(after, "Q1").GetProperty("warning").GetString(), StringComparison.Ordinal);
 
         var measured = await CallAsync(mcp, "measure_operating_point", new { project = "Test" });
         Assert.Equal("valid", measured.GetProperty("status").GetString());

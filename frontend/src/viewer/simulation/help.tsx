@@ -28,6 +28,11 @@ export const modelsHelp: Help = {
   text: "How a transistor or diode behaves, as its maker describes it. One model counts for all parts with that value. Paste a .model from a SPICE library.",
 }
 
+export const limitsHelp: Help = {
+  title: "Limits",
+  text: "The most that a part can take, from its datasheet. They only warn: a measurement is as valid with something exceeded, and the simulator goes on as if the part can take it. The temperature below counts as that of the air. A safe operating area and parts that warm up are not checked, so within its limits is not the same as safe.",
+}
+
 export const xAxisHelp: Help = {
   title: "X-axis",
   text: "What changes along the graph. The circuit is measured again for every value. Your design keeps the value it has.",

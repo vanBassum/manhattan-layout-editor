@@ -2,7 +2,7 @@
 
 Manhattan controleert straks of een onderdeel binnen de grenzen van zijn datasheet blijft. Dit voorstel beschrijft welke grenzen dat zijn, waar ze staan, hoe elke meting ze gebruikt, en wat we nog niet doen.
 
-**Status:** voorstel, nog niets gebouwd. Er zijn [vijf keuzes](#wat-ik-van-je-nodig-heb). Dit komt vóór de [AC-analyse](voorstel-ac-analyse.md), die is goedgekeurd en wacht.
+**Status:** goedgekeurd en gebouwd op 17 december 2026, met [alle vijf de keuzes](#besloten). Daar staat ook wat er strenger werd. Hoe het in elkaar zit, staat in [architectuur.md](architectuur.md#component-limits). Dit kwam vóór de [AC-analyse](voorstel-ac-analyse.md), die is goedgekeurd en wacht.
 
 ## Het voorstel in het kort
 
@@ -95,8 +95,11 @@ flowchart LR
 ```yaml
 limits:
   - name: BD139
+    value: BD139
+    manufacturer: onsemi
+    packages: [TO-126]
     source: { title: "onsemi BD139/D rev. 3", url: "https://…/bd139-d.pdf" }
-    values:
+    limits:
       - { kind: collectorEmitterVoltage, max: 80, condition: "Base open", page: 1 }
       - { kind: collectorCurrent, max: 1.5, condition: "DC", page: 1 }
       - { kind: power, max: 1.25, page: 1,
@@ -105,7 +108,7 @@ limits:
 
 ### Welke set hoort bij een onderdeel?
 
-Eén regel: **de set met de gekozen naam, en anders die met de naam van zijn waarde.**
+Eén regel: **de set die gekozen is, en anders de enige set voor zijn waarde én zijn behuizing.** Bij twijfel geldt er geen, met een [waarschuwing](#besloten).
 
 | Onderdeel | Gekozen | Waarde | Set |
 |---|---|---|---|
@@ -302,10 +305,26 @@ In de sectie staan eerst de overschrijdingen, dan de sets en dan de onderdelen z
 
 Daarna volgt de AC-analyse.
 
-## Wat ik van je nodig heb
+## Besloten
 
-1. **Sets met een naam, via de waarde of via een keuze?** Voorstel: ja. Het alternatief, alleen via de waarde, werkt niet voor weerstanden en condensatoren.
-2. **Vermogen nu al corrigeren voor temperatuur?** Voorstel: ja. Het is één rechte lijn, en zonder die lijn mist de controle Q5 in jouw eigen project.
-3. **De temperatuur van de meetopstelling als luchttemperatuur nemen?** Voorstel: ja. Het staat erbij in het kaartje.
-4. **Amber met een driehoekje in plaats van oranje?** Voorstel: ja, omdat oranje al stroom betekent.
-5. **Limieten per project bewaren, zonder gedeelde bibliotheek?** Voorstel: ja, zoals de SPICE-modellen. Een gedeelde bibliotheek is later voor beide tegelijk zinvol.
+1. **Sets met een naam, via de waarde of via een keuze?** Ja.
+2. **Vermogen nu al corrigeren voor temperatuur?** Ja.
+3. **De temperatuur van de meetopstelling als luchttemperatuur nemen?** Ja.
+4. **Amber met een driehoekje in plaats van oranje?** Ja.
+5. **Limieten per project bewaren, zonder gedeelde bibliotheek?** Ja.
+
+Daarbij kwamen drie aanscherpingen.
+
+**Automatisch koppelen let op fabrikant en behuizing.** Een set voor een waarde moet beide noemen. Daarna geldt:
+
+| Situatie | Wat er gebeurt |
+|---|---|
+| Precies één set past bij waarde en behuizing | Die geldt. Er staat bij dat de fabrikant van het onderdeel niet bekend is. |
+| De behuizing is een andere, zoals TO-92 in plaats van TO-126 | Geen limieten, met een waarschuwing |
+| Het onderdeel staat niet op de print | Geen limieten, met een waarschuwing: de behuizing is onbekend |
+| Sets van twee fabrikanten passen allebei | Geen limieten, met een waarschuwing: kies er een |
+| Iemand koos een set die er niet bij lijkt te horen | Die geldt, met een waarschuwing |
+
+**De behuizing van de BD139 in "Sziklai demo" is verkeerd**, en die van de BD140 ook. Beide staan in TO-92, omdat een transistor die behuizing krijgt als je er geen kiest. Manhattan waarschuwt daar nu voor zodra er limieten zijn.
+
+**Een set kent het ontwerp niet.** Het onderdeel noemt de set, en nooit andersom. Verplaatsen naar een gedeelde bibliotheek is daardoor een kopie maken.

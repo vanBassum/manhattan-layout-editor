@@ -36,7 +36,7 @@ public sealed class AppliedLimitsTests
 
         Assert.Null(applied.Set);
         Assert.Equal(
-            "Q5 is a bd139 in TO-92, and the limits for that are of TO-126. Correct its footprint, or choose its limits.", applied.Warning);
+            "Q5 is a bd139 in TO-92, and its limits are for TO-126. Correct its footprint, or choose its limits.", applied.Warning);
     }
 
     [Fact]

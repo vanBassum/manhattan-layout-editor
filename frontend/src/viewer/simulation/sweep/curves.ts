@@ -5,6 +5,7 @@ import type {
   ChartScale,
 } from "@/chart/types"
 import { colorOf, shadeOf } from "@/chart/palette"
+import { tooMuch } from "@/viewer/simulation/limits/limits"
 import type { PickedPoint } from "@/viewer/simulation/sweep/miniCurves"
 import type { Look } from "@/viewer/simulation/sweep/looks"
 import {
@@ -47,6 +48,13 @@ export function chartOf({
     .filter(({ look, column }) => column && !look.isHidden)
     .sort((a, b) => isFirst(b.channel) - isFirst(a.channel))
 
+  const warnedOf = (reading: string, trace: number) =>
+    result.limits.exceeded
+      .filter((limit) => limit.reading === reading)
+      .flatMap(({ ranges }) => ranges)
+      .filter(({ from }) => Math.floor(from / length) === trace)
+      .map(({ from, to }): [number, number] => [from % length, to % length])
+
   const scales = new Map<string, ChartScale>()
   const curves: ChartCurve[] = []
   for (const { channel, look, column } of shown) {
@@ -87,6 +95,7 @@ export function chartOf({
         column: titleOf(channel),
         columnColor: color,
         row: trace === null ? null : rowOf(trace, result.traces!.unit),
+        warned: warnedOf(channel.reading, k),
       })
     })
   }
@@ -98,7 +107,7 @@ export function chartOf({
     },
     scales: [...scales.values()],
     curves,
-    marks: marksOf(result),
+    marks: [...marksOf(result), ...warningsOf(result, hiddenTraces)],
   }
 }
 
@@ -128,6 +137,32 @@ function marksOf({ failed, x, traces }: SweepResult): ChartMark[] {
   }))
 }
 
+/** Where parts get more than they can take, also those that no channel shows. Not of a trace that is hidden. */
+const warningsOf = (
+  { limits, x, traces }: SweepResult,
+  hiddenTraces: ReadonlySet<number>
+): ChartMark[] =>
+  limits.exceeded.flatMap((limit) =>
+    limit.ranges.flatMap((range) => {
+      const length = x.values.length
+      const trace = traces?.values[Math.floor(range.from / length)]
+      return trace !== undefined && hiddenTraces.has(trace)
+        ? []
+        : [
+            {
+              index: range.from % length,
+              to: range.to % length,
+              text: [
+                trace === undefined ? "" : `${rowOf(trace, traces!.unit)}, `,
+                `${limit.part}: `,
+                tooMuch(limit, range, range.from === range.to ? "" : "up to "),
+              ].join(""),
+              isWarning: true,
+            },
+          ]
+    })
+  )
+
 /** The largest value of each channel, without its sign. Null when it was not measured. */
 export const sizesOf = (
   result: SweepResult | null,
@@ -147,6 +182,12 @@ export const traceOf = ({ traces }: SweepResult, { row }: ChartCurve) =>
   traces
     ? traces.values.findIndex((value) => rowOf(value, traces.unit) === row)
     : 0
+
+/** The point at a place in the columns. */
+export const pointOf = ({ x }: SweepResult, index: number): PickedPoint => ({
+  x: index % x.values.length,
+  trace: Math.floor(index / x.values.length),
+})
 
 /** Where in the sweep a point is, such as "RV1 41 %, 75 °C". */
 export const describePoint = ({ x, traces }: SweepResult, point: PickedPoint) =>

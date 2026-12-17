@@ -11,6 +11,7 @@ import {
 import type { Sight } from "@/chart/sight"
 import { axisTitle, tickText } from "@/chart/ticks"
 import { ticksOf, type PlotBox } from "@/chart/layout"
+import { halosOf, haloWidth } from "@/chart/halo"
 
 interface Props {
   x: ChartX
@@ -94,6 +95,11 @@ export function CurveCanvas({
         ticksOf([from, to], isLog, side === 2 ? 10 : 8, step),
       values: (_, splits) => splits.map((value) => tickText(value, unit)),
     })
+    // First, so that they are behind the curves.
+    const drawn = [
+      ...halosOf(curves, isDark).map((halo) => ({ ...halo, isHalo: true })),
+      ...curves.map((curve) => ({ ...curve, isHalo: false })),
+    ]
     const own = new uPlot(
       {
         width,
@@ -123,13 +129,13 @@ export function CurveCanvas({
         ],
         series: [
           {},
-          ...curves.map(({ color, scale, values }): uPlot.Series => ({
+          ...drawn.map(({ color, scale, values, isHalo }): uPlot.Series => ({
             scale,
             stroke: color,
-            width: 2,
+            width: isHalo ? haloWidth : 2,
             points: {
               show: true,
-              size: 6,
+              size: isHalo ? haloWidth : 6,
               fill: color,
               // A point without neighbours has no line to show it.
               filter: (_, __, show) =>
@@ -137,7 +143,7 @@ export function CurveCanvas({
                   ? null
                   : values.flatMap((value, k) =>
                       value !== null &&
-                      (hasPoints ||
+                      ((hasPoints && !isHalo) ||
                         (values[k - 1] == null && values[k + 1] == null))
                         ? [k]
                         : []
@@ -148,7 +154,7 @@ export function CurveCanvas({
       },
       [
         x.values,
-        ...curves.map(({ values, scale }) =>
+        ...drawn.map(({ values, scale }) =>
           isLog.y.includes(scale)
             ? values.map((value) =>
                 value !== null && value > 0 ? value : null
@@ -178,7 +184,8 @@ export function CurveCanvas({
 }
 
 function light(plot: uPlot, curves: ChartCurve[], lit: string | null) {
-  curves.forEach((curve, k) => {
+  const drawn = [...curves.filter(({ warned }) => warned?.length), ...curves]
+  drawn.forEach((curve, k) => {
     plot.series[k + 1].alpha = lit === null || groupOf(curve) === lit ? 1 : 0.15
   })
   plot.redraw(false)

@@ -32,6 +32,8 @@ export interface ChartCurve {
   column: string
   columnColor: string
   row: string | null
+  /** The places of its values where it is too high for something, from the first to the last of each. */
+  warned?: [from: number, to: number][]
 }
 
 /** Curves with the same one light up together: those of the same row, or else a curve by itself. */
@@ -46,10 +48,13 @@ export interface ChartData {
   marks: ChartMark[]
 }
 
-/** Something to know about a value of x. */
+/** Something to know about a value of x, or about all of them up to another one. */
 export interface ChartMark {
   index: number
+  to?: number
   text: string
+  /** Nothing is wrong with the curves there. */
+  isWarning?: boolean
 }
 
 /** A point of a curve. */

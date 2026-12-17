@@ -23,6 +23,8 @@
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
   --color-destructive-soft: var(--destructive-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -71,6 +73,8 @@
   --good-soft: light-dark(#e6f4ea, #1d3324);
   --destructive: light-dark(#c90f0f, #ff6b6b);
   --destructive-soft: light-dark(#fde8e8, #3d1f1f);
+  --warning: light-dark(#946200, #f0bf4c);
+  --warning-soft: light-dark(#ffedb8, #4d3c10);
   --border: light-dark(#dde1e6, #30353d);
   --input: light-dark(#c7cdd4, #434a54);
   --ring: var(--primary);

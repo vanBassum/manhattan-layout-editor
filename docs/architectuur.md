@@ -49,12 +49,14 @@ flowchart LR
   library["Library<br/>eigen kopie van elke<br/>gebruikte component"]
   wiring["Wiring<br/>draden en labels"]
   bench["Bench<br/>bronnen, trimmerstanden,<br/>temperatuur, modellen"]
+  limits["LimitSets<br/>wat onderdelen<br/>aankunnen"]
   board["Board<br/>koper per net, snijbreedte,<br/>netlijst van de print"]
   design --> parts
   design --> library
   design --> wiring
   design --> board
   design --> bench
+  design --> limits
 ```
 
 | Map | Wat erin zit |
@@ -64,6 +66,7 @@ flowchart LR
 | [Boards](../backend/src/Manhattan.Domain/Boards) | Eilanden, aansluitdraden en wat er mis is (`BoardAnalysis`) |
 | [Library](../backend/src/Manhattan.Domain/Library) | Componenten met symbool en behuizingen, en de ingebouwde bibliotheek |
 | [Simulation](../backend/src/Manhattan.Domain/Simulation) | De meetopstelling (`Bench`), SPICE-modellen, en het schema als elektrische schakeling (`Circuit`) |
+| [Limits](../backend/src/Manhattan.Domain/Limits) | Wat een onderdeel aankan volgens zijn datasheet (`LimitSet`), en welke set voor welk onderdeel geldt |
 | [Geometry](../backend/src/Manhattan.Domain/Geometry) | Punten, rechthoeken en gebieden (`Region`) |
 
 **De regels die je moet kennen**
@@ -158,7 +161,7 @@ flowchart LR
 | Oude versie terugzetten | Nieuwe versie met die inhoud, dus ook weer ongedaan te maken |
 | Project verwijderen | Het gaat in de prullenbak, met alle versies |
 
-In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 4 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
+In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 5 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
 
 ## De MCP-server
 
@@ -167,9 +170,9 @@ Staat op `/api/mcp`. De tools staan in [Mcp](../backend/src/Manhattan.Api/Mcp) e
 | Doel | Tools |
 |---|---|
 | Projecten | `list_projects`, `create_project`, `duplicate_project`, `rename_project`, `delete_project`, `undelete_project` |
-| Lezen | `get_schematic`, `get_board`, `get_bench`, `screenshot`, `list_components`, `get_component` |
+| Lezen | `get_schematic`, `get_board`, `get_bench`, `get_limits`, `screenshot`, `list_components`, `get_component` |
 | Wijzigen | `edit_design`, met alle soorten bewerkingen |
-| Meten | `measure_operating_point` |
+| Meten | `measure_operating_point`, `measure_sweep` |
 | Geschiedenis | `undo`, `redo`, `list_versions`, `restore_version` |
 
 - **Een project** is zijn naam of zijn id. Een naam die twee keer voorkomt, geeft een fout met de id's.
@@ -248,6 +251,26 @@ flowchart LR
 - **Een punt zonder betrouwbaar antwoord is `null`** in elke kolom, met de reden in `failed`. De grafiek heeft daar een gat.
 - **Het antwoord is een stream**: eerst hoever hij is, en bij de laatste melding het resultaat. Verbreken stopt de meting. Na 60 seconden stopt hij zelf, met wat er dan is.
 - **`inputs` is een code van alles waar het resultaat van afhangt.** Verschilt die van de huidige opstelling, dan is het resultaat oud: vervaagd en niet af te lezen.
+
+### Component limits
+
+Elke meting zegt welke onderdelen meer krijgen dan ze aankunnen. Het waarom staat in [het voorstel](voorstel-component-limits.md).
+
+```mermaid
+flowchart LR
+  solution["Solution<br/>gecontroleerd werkpunt"] --> checker["LimitChecker"]
+  design["Design<br/>sets en keuzes"] --> checker
+  checker --> outcome["within, exceeded<br/>of unknown"]
+```
+
+- **Drie dingen blijven gescheiden**: of de berekening klopt (`MeasurementStatus`), of het onderdeel het aankan (limieten), en of het model te vertrouwen is (nog niet gebouwd). Een overschrijding verandert de status van een meting nooit.
+- **[`LimitChecker`](../backend/src/Manhattan.Application/Limits/LimitChecker.cs) is de enige die controleert.** Een nieuwe analyse geeft hem echte spanningen en stromen, als `Solution`. Een amplitude uit een AC-analyse is dat niet. Voor een sweep zet de analyse de `Solution` in `PointResult.State`.
+- **`unknown` is nooit hetzelfde als goed.** Bijvoorbeeld een vermogen dat voor de temperatuur van de behuizing geldt. De viewer toont daarom nergens een groen vinkje.
+- **[`AppliedLimits`](../backend/src/Manhattan.Domain/Limits/AppliedLimits.cs) kiest de set**: de gekozen, of de enige die bij waarde en behuizing past. Bij twijfel geldt er geen, met een waarschuwing.
+- **Een set kent geen onderdelen.** Het onderdeel noemt de set. Zo kan een set ongewijzigd naar een gedeelde bibliotheek.
+- **De temperatuur van de meetopstelling telt als luchttemperatuur.** Een vermogen loopt daarmee recht af tot `ZeroAt`.
+- **De backend leest geen datasheets.** Dat doet de AI, en die geeft bron en pagina mee.
+- **Een nieuwe soort limiet** is een waarde in `LimitKind`, met zijn eenheid en onderdelen, en een regel in `LimitChecker`.
 
 ## Live meekijken
 
@@ -340,6 +363,7 @@ flowchart LR
 | [src/viewer/canvas](../frontend/src/viewer/canvas) | De tekening met raster en linialen, zoomen, schuiven en aanklikken |
 | [src/viewer/panel](../frontend/src/viewer/panel) | De panelen naast de tekening: onderdelen links, eigenschappen, controles en geschiedenis rechts |
 | [src/viewer/simulation/sweep](../frontend/src/viewer/simulation/sweep) | De sweep: instellingen, traces en kanalen. `curves.ts` maakt van een resultaat wat de grafiek toont. |
+| [src/viewer/simulation/limits](../frontend/src/viewer/simulation/limits) | De limieten: de sectie, het venster en wat er op een kaartje staat. Welke limiet bij welk onderdeel hoort, zegt de backend. |
 | [src/chart](../frontend/src/chart) | De grafiek voor alle analyses: assen, zoomen, aflezen en cursors. Ze weet niet waar de curves over gaan. |
 | [src/components](../frontend/src/components) | Bouwstenen, met die van shadcn/ui in `ui` |
 
