@@ -7,15 +7,8 @@ import { colorOf, hues } from "@/chart/palette"
 import { IconButton } from "@/components/IconButton"
 import { quantity } from "@/components/quantity"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { NumberField } from "@/viewer/simulation/NumberField"
-import { SelectMenu } from "@/viewer/simulation/SelectMenu"
+import { SelectMenu } from "@/components/SelectMenu"
 import type { Look } from "@/viewer/simulation/sweep/looks"
 import {
   isCollector,
@@ -73,7 +66,7 @@ export function ChannelCard({
     <div
       role="group"
       aria-label={name}
-      className="min-w-72 flex-1 rounded-lg border border-t-[3px] p-2 text-[13px]"
+      className="w-96 max-w-full rounded-lg border border-t-[3px] p-2 text-[13px]"
       style={{ borderTopColor: colorOf(look.hue, isDark) }}
     >
       <div className="flex items-center gap-1">
@@ -125,7 +118,7 @@ export function ChannelCard({
         </p>
       )}
       {isOpen && (
-        <div className="flex flex-wrap items-center gap-2 pt-2">
+        <div className="flex items-center gap-2 pt-2">
           <Labelled text="Scale">
             <SelectMenu
               label={`Scale of ${name}`}
@@ -189,7 +182,7 @@ function stepsFor(size: number | null, current: number | null): number[] {
 
 function Labelled({ text, children }: { text: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-28 flex-1 items-center gap-1.5">
+    <div className="flex min-w-0 flex-1 items-center gap-1.5">
       <span className="text-muted-foreground">{text}</span>
       <div className="min-w-0 flex-1">{children}</div>
     </div>
@@ -214,27 +207,21 @@ function HueMenu({
     />
   )
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button variant="outline" aria-label={label} className="px-1.5">
-            {swatch(hue)}
-          </Button>
-        }
-      />
-      <DropdownMenuContent align="end" className="w-36">
-        <DropdownMenuRadioGroup
-          value={hue}
-          onValueChange={(next: number) => onChange(next)}
-        >
-          {hues.map(({ name }, k) => (
-            <DropdownMenuRadioItem key={name} value={k} closeOnClick>
-              {swatch(k)}
-              {name}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <SelectMenu
+      label={label}
+      value={`${hue}`}
+      options={hues.map(({ name }, k) => ({
+        value: `${k}`,
+        name,
+        icon: swatch(k),
+      }))}
+      onChange={(next) => onChange(Number(next))}
+      align="end"
+      trigger={
+        <Button variant="outline" className="px-1.5">
+          {swatch(hue)}
+        </Button>
+      }
+    />
   )
 }

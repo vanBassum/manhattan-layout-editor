@@ -54,8 +54,8 @@ async function change(label: string, value: string) {
 }
 
 async function choose(menu: RegExp, option: string) {
-  await user.click(button(menu))
-  await user.click(await screen.findByRole("menuitemradio", { name: option }))
+  await user.click(screen.getByRole("combobox", { name: menu }))
+  await user.click(await screen.findByRole("option", { name: option }))
 }
 
 /** The chart is 800 wide, with the curves from 68 to 780. */
@@ -82,10 +82,12 @@ test("a second parameter gives a trace for each of its values, to show and hide"
 
   await choose(/^Traces parameter/, "Temperature")
   await screen.findByText("11 points × 4 traces = 44 simulations")
-  expect(screen.getByRole("textbox", { name: "Temperature" })).toHaveAttribute(
-    "readonly"
-  )
+  expect(
+    screen.getByRole("textbox", { name: "Temperature" }).closest("[inert]")
+  ).not.toBeNull()
+  // Over the source of x and the temperature, and not over the trimmer.
   expect(screen.getAllByText("Set by the sweep")).toHaveLength(2)
+  expect(screen.getByLabelText("Position of RV1").closest("[inert]")).toBeNull()
   await run()
   pointAt(1)
   expect(screen.getByRole("tooltip")).toHaveTextContent("75 °C984.1 mV")
@@ -282,8 +284,15 @@ test("the parameters change places, with steps that are of use there", async () 
 
   await screen.findByText("38 points × 11 traces = 418 simulations")
   expect(screen.getByRole("textbox", { name: "X-axis step" })).toHaveValue("2")
-  await user.click(button("Undo"))
+  expect(screen.getByText(/The swap changed the step from/)).toHaveTextContent(
+    "from 25 °C to 2 °C: a curve needs more points."
+  )
+
+  // Back, with everything as it was.
+  await user.click(button("Swap x-axis and traces"))
   await screen.findByText("11 points × 4 traces = 44 simulations")
+  expect(screen.getByRole("textbox", { name: "Traces step" })).toHaveValue("25")
+  expect(screen.queryByText(/The swap changed/)).toBeNull()
 })
 
 test("a right click on an axis sets its range and how it is spread", async () => {

@@ -51,14 +51,6 @@ export function ChannelsPanel({
       aria-label="Channels"
       className="flex max-h-64 shrink-0 items-start gap-2 overflow-y-auto border-t p-2"
     >
-      <IconButton
-        label={isOpen ? "Fold the channels" : "Unfold the channels"}
-        aria-expanded={isOpen}
-        className="mt-1.5 text-muted-foreground"
-        onClick={() => changeIsOpen((open) => !open)}
-      >
-        <ChevronDown className={cn(!isOpen && "-rotate-90")} />
-      </IconButton>
       <div className="flex min-w-0 flex-1 flex-wrap gap-2">
         {channels.map((channel, k) => (
           <ChannelCard
@@ -85,22 +77,33 @@ export function ChannelsPanel({
           />
         ))}
       </div>
-      {channels.length < maxChannels && free && (
+      <div
+        className={cn("flex gap-1", isOpen ? "flex-col" : "flex-row-reverse")}
+      >
         <IconButton
-          label="Add a channel"
-          variant="outline"
-          className="mt-1.5"
-          disabled={!onChange}
-          onClick={() =>
-            onChange?.([
-              ...channels,
-              { reading: free.name, isAbsolute: isCollector(free.name) },
-            ])
-          }
+          label={isOpen ? "Fold the channels" : "Unfold the channels"}
+          aria-expanded={isOpen}
+          className="text-muted-foreground"
+          onClick={() => changeIsOpen((open) => !open)}
         >
-          <Plus />
+          <ChevronDown className={cn(!isOpen && "-rotate-90")} />
         </IconButton>
-      )}
+        {channels.length < maxChannels && free && (
+          <IconButton
+            label="Add a channel"
+            variant="outline"
+            disabled={!onChange}
+            onClick={() =>
+              onChange?.([
+                ...channels,
+                { reading: free.name, isAbsolute: isCollector(free.name) },
+              ])
+            }
+          >
+            <Plus />
+          </IconButton>
+        )}
+      </div>
     </section>
   )
 }

@@ -1,6 +1,7 @@
 import { ArrowUpDown } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/IconButton"
+import { useStored } from "@/settings/useStored"
 import { Choice } from "@/drafts/Choice"
 import { isBlocked } from "@/drafts/useDraft"
 import { HistorySection } from "@/viewer/panel/HistorySection"
@@ -14,8 +15,10 @@ import { SourcesSection } from "@/viewer/simulation/SourcesSection"
 import { AxisFields } from "@/viewer/simulation/sweep/AxisFields"
 import { RunButton } from "@/viewer/simulation/RunButton"
 import {
+  stepBeforeSwap,
   swapped,
   sweptBy,
+  type SwappedAxis,
   type SweepChannel,
   type SweepData,
 } from "@/viewer/simulation/sweep/sweep"
@@ -26,6 +29,7 @@ import { TemperatureSection } from "@/viewer/simulation/TemperatureSection"
 import { TrimmersSection } from "@/viewer/simulation/TrimmersSection"
 
 const noChannels: SweepChannel[] = []
+const noMemory: SwappedAxis[] = []
 
 /** The operating point while one or two parameters change, as curves. It is measured when somebody asks for it. */
 export function SweepPage({ project, analysisMenu }: AnalysisPageProps) {
@@ -53,6 +57,16 @@ export function SweepPage({ project, analysisMenu }: AnalysisPageProps) {
           })
       : null
 
+  // Remembered for as long as it counts, also when the page is opened again.
+  const [memory, remember] = useStored(`sweep.swap.${id}`, noMemory)
+  function swap() {
+    if (change && sweep) {
+      const next = swapped(sweep, memory)
+      remember(() => next.memory)
+      change(next.sweep)
+    }
+  }
+
   const isOld =
     result !== null && (isStuck || (isFresh && setup.inputs !== result.inputs))
   const problems = !isFresh
@@ -68,7 +82,11 @@ export function SweepPage({ project, analysisMenu }: AnalysisPageProps) {
     isUnsaved: pending !== undefined,
   }
   const bench = setup &&
-    sweep && { bench: setup.bench, draft, swept: sweptBy(sweep) }
+    sweep && {
+      bench: setup.bench,
+      draft,
+      overrides: { targets: sweptBy(sweep), by: "Set by the sweep" },
+    }
 
   return (
     <ProjectLayout
@@ -89,31 +107,44 @@ export function SweepPage({ project, analysisMenu }: AnalysisPageProps) {
                   label="X-axis"
                   use="x"
                   axis={sweep.x}
+                  stepBefore={stepBeforeSwap(sweep.x, memory)}
                   values={isFresh ? setup.x?.values : undefined}
                   onChange={change && ((x) => x && change({ x }))}
                 />
               </PanelSection>
-              <div className="flex justify-center border-b py-1">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={!change || !sweep.traces}
-                  title="The steps become those for a curve and for a few traces"
-                  onClick={() => change?.(swapped(sweep))}
-                >
-                  <ArrowUpDown />
-                  Swap x-axis and traces
-                </Button>
-              </div>
-              <PanelSection id="sweep.traces" title="Traces" help={tracesHelp}>
+              <PanelSection
+                id="sweep.traces"
+                title="Traces"
+                help={tracesHelp}
+                action={
+                  <IconButton
+                    label="Swap x-axis and traces"
+                    size="icon-sm"
+                    className="text-muted-foreground"
+                    disabled={!change || !sweep.traces}
+                    onClick={swap}
+                  >
+                    <ArrowUpDown />
+                  </IconButton>
+                }
+              >
                 <AxisFields
                   {...axis}
                   label="Traces"
                   use="traces"
                   axis={sweep.traces ?? null}
+                  stepBefore={stepBeforeSwap(sweep.traces, memory)}
                   values={isFresh ? setup.traces?.values : undefined}
                   onChange={change && ((traces) => change({ traces }))}
                 />
+                {isFresh && !isStuck && setup.x && (
+                  <p className="pt-1.5 text-xs text-muted-foreground">
+                    {sizeOf(
+                      setup.x.values.length,
+                      setup.traces?.values.length ?? 1
+                    )}
+                  </p>
+                )}
               </PanelSection>
             </>
           )}
@@ -127,11 +158,6 @@ export function SweepPage({ project, analysisMenu }: AnalysisPageProps) {
                   </p>
                 ))}
             </div>
-          )}
-          {isFresh && !isStuck && setup.x && (
-            <p className="border-b px-3 py-2 text-center text-xs text-muted-foreground">
-              {sizeOf(setup.x.values.length, setup.traces?.values.length ?? 1)}
-            </p>
           )}
           {bench && (
             <>

@@ -3,13 +3,8 @@ import { cn } from "cn"
 import { useEffect, useRef } from "react"
 import { Link, useLocation, useNavigate } from "react-router"
 
+import { SelectMenu } from "@/components/SelectMenu"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { useElementSize } from "@/components/useElementSize"
 import { UnsavedDot } from "@/drafts/UnsavedDot"
 import { useChanges } from "@/drafts/useDraft"
@@ -87,23 +82,23 @@ export function ProjectTabs() {
         </div>
       ))}
       {rest.length > 0 && (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={<Button variant="ghost" className="mb-px px-2" />}
-            aria-label={`${rest.length} more open projects`}
-          >
-            +{rest.length}
-            <ChevronDown />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            {rest.map(({ id, name }) => (
-              <DropdownMenuItem key={id} render={<Link to={addressOf(id)} />}>
-                <span className="truncate">{name}</span>
-                <Unsaved projectId={id} />
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <SelectMenu
+          label={`${rest.length} more open projects`}
+          value={null}
+          options={rest.map(({ id, name }) => ({
+            value: id,
+            name,
+            icon: <Unsaved projectId={id} />,
+          }))}
+          onChange={(id) => void navigate(addressOf(id))}
+          align="end"
+          trigger={
+            <Button variant="ghost" className="mb-px px-2">
+              +{rest.length}
+              <ChevronDown />
+            </Button>
+          }
+        />
       )}
     </nav>
   )

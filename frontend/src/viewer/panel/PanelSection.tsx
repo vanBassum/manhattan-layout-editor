@@ -12,6 +12,8 @@ interface Props {
   /** What is in it in one word or number, also to see when it is closed. */
   badge?: ReactNode
   help?: Help
+  /** A button in its heading, also there when it is closed. */
+  action?: ReactNode
   isOpenAtFirst?: boolean
   children: ReactNode
 }
@@ -22,6 +24,7 @@ export function PanelSection({
   title,
   badge,
   help,
+  action,
   isOpenAtFirst = true,
   children,
 }: Props) {
@@ -39,6 +42,7 @@ export function PanelSection({
           <span className="flex-1">{title}</span>
           {badge}
         </Collapsible.Trigger>
+        {action}
         {help && (
           <span className="pr-3">
             <HelpHint {...help} />

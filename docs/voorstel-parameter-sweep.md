@@ -272,4 +272,4 @@ Op 17 december 2026:
 - **De traces staan onder View** en de kanalen hebben geen kop, zodat de grafiek alle ruimte krijgt. Er is dus ook geen kleurbalk bij veel traces.
 - **Lineair of logaritmisch kies je per as**, met een rechtsklik.
 - **Export naar PNG, SVG en CSV** zit er al in.
-- **De parameters kunnen van plaats wisselen.** De stap past zich dan aan: een curve heeft veel punten nodig, en traces juist weinig.
+- **De parameters kunnen van plaats wisselen.** De stap past zich dan aan: een curve heeft veel punten nodig, en traces juist weinig. Dat staat er dan bij, en nog eens wisselen geeft de oude stap terug.

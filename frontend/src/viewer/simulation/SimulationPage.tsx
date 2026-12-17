@@ -1,7 +1,7 @@
 import { useStored } from "@/settings/useStored"
 import { analyses, type Analysis } from "@/viewer/simulation/analysis"
 import { OperatingPointPage } from "@/viewer/simulation/OperatingPointPage"
-import { SelectMenu } from "@/viewer/simulation/SelectMenu"
+import { SelectMenu } from "@/components/SelectMenu"
 import { SweepPage } from "@/viewer/simulation/sweep/SweepPage"
 import { useProject } from "@/viewer/useProject"
 

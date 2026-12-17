@@ -1,7 +1,7 @@
 import { Field } from "@/viewer/panel/Field"
 import { rangeHelp } from "@/viewer/simulation/help"
 import { NumberField } from "@/viewer/simulation/NumberField"
-import { SelectMenu } from "@/viewer/simulation/SelectMenu"
+import { SelectMenu } from "@/components/SelectMenu"
 import {
   axisOf,
   keyOf,
@@ -17,6 +17,8 @@ interface Props {
   axis: SweepAxis | null
   options: SweepOption[]
   isUnsaved: boolean
+  /** What the step was before a swap changed it. Null when it did not. */
+  stepBefore: number | null
   /** What it comes to, when it can be done. */
   values: number[] | undefined
   onChange: ((axis: SweepAxis | null) => void) | null
@@ -42,6 +44,7 @@ export function AxisFields({
   axis,
   options,
   isUnsaved,
+  stepBefore,
   values,
   onChange,
 }: Props) {
@@ -91,6 +94,26 @@ export function AxisFields({
             />
           </Field>
         ))}
+      {axis && stepBefore !== null && (
+        <p
+          role="status"
+          className="my-1 rounded-md border border-primary/40 bg-accent px-2 py-1.5 text-accent-foreground"
+        >
+          The swap changed the step from{" "}
+          <strong>
+            {stepBefore} {unit}
+          </strong>{" "}
+          to{" "}
+          <strong>
+            {axis.step} {unit}
+          </strong>
+          :{" "}
+          {use === "x"
+            ? "a curve needs more points."
+            : "so many traces cannot be told apart."}{" "}
+          Swap again to get it back.
+        </p>
+      )}
       {axis && last !== undefined && last !== axis.to && (
         <p className="text-muted-foreground">
           The last value is {last} {unit}: the steps do not end at {axis.to}.

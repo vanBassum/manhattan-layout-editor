@@ -68,22 +68,66 @@ export const titleOf = ({ reading, isAbsolute }: SweepChannel) =>
 /** The current of a PNP is below 0. To compare it with an NPN, only its size counts. */
 export const isCollector = (reading: string) => reading.startsWith("Ic(")
 
+/** An axis as a swap left it. It counts as long as nobody changed the axis since. */
+export interface SwappedAxis {
+  axis: SweepAxis
+  /** What its step was before. */
+  step: number
+  /** Whether the swap gave it back the step from before another swap. */
+  isRestored: boolean
+}
+
+const isSameAxis = (a: SweepAxis, b: SweepAxis) =>
+  keyOf(a) === keyOf(b) &&
+  a.from === b.from &&
+  a.to === b.to &&
+  a.step === b.step
+
+const before = (axis: SweepAxis, memory: SwappedAxis[]) =>
+  memory.find((other) => isSameAxis(other.axis, axis))
+
+/** The step that a swap took away from this axis. Null when it left the step alone, or when somebody changed the axis since. */
+export function stepBeforeSwap(
+  axis: SweepAxis | null | undefined,
+  memory: SwappedAxis[]
+): number | null {
+  const swap = axis && before(axis, memory)
+  return !swap || swap.isRestored || swap.step === axis.step ? null : swap.step
+}
+
 /**
  * The two parameters in each other's place, over the same ranges. A curve needs a lot of points and the traces have to stay
- * apart, so a step that is of no use in its new place becomes another one.
+ * apart, so a step that is of no use in its new place becomes another one. Swapping again gives back the step it had.
  */
-export function swapped({ x, traces, ...sweep }: SweepData): SweepData {
+export function swapped(
+  { x, traces, ...sweep }: SweepData,
+  memory: SwappedAxis[]
+): { sweep: SweepData; memory: SwappedAxis[] } {
   if (!traces) {
-    return { x, traces, ...sweep }
+    return { sweep: { x, traces, ...sweep }, memory }
+  }
+  const next: SwappedAxis[] = []
+  const placed = (axis: SweepAxis, isUsable: boolean, about: number) => {
+    const earlier = before(axis, memory)
+    const step =
+      earlier?.step ??
+      (isUsable || axis.to <= axis.from
+        ? axis.step
+        : stepOf((axis.to - axis.from) / about))
+    next.push({
+      axis: { ...axis, step },
+      step: axis.step,
+      isRestored: earlier !== undefined && !earlier.isRestored,
+    })
+    return { ...axis, step }
   }
   const count = ({ from, to, step }: SweepAxis) => (to - from) / step
-  const withCount = (axis: SweepAxis, about: number) =>
-    axis.to > axis.from
-      ? { ...axis, step: stepOf((axis.to - axis.from) / about) }
-      : axis
   return {
-    ...sweep,
-    x: count(traces) < 20 ? withCount(traces, 60) : traces,
-    traces: count(x) > 12 ? withCount(x, 12) : x,
+    sweep: {
+      ...sweep,
+      x: placed(traces, count(traces) >= 20, 60),
+      traces: placed(x, count(x) <= 12, 12),
+    },
+    memory: next,
   }
 }
