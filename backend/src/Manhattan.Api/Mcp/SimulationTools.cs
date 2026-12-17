@@ -10,7 +10,8 @@ namespace Manhattan.Api.Mcp;
 
 /// <summary>What a design is measured with, and a tool for every instrument.</summary>
 [McpServerToolType]
-internal sealed class SimulationTools(ProjectCatalog catalog, DesignReader designs, OperatingPoint operatingPoint, SweepRunner sweep, AcAnalysis ac)
+internal sealed class SimulationTools(
+    ProjectCatalog catalog, DesignReader designs, OperatingPoint operatingPoint, SweepRunner sweep, AcAnalysis ac, TransientAnalysis transient)
 {
     private const string Project = ProjectTools.ProjectParameter;
     private const string OldVersion = "The version to look at. Left out: the current one.";
@@ -18,7 +19,8 @@ internal sealed class SimulationTools(ProjectCatalog catalog, DesignReader desig
     [McpServerTool(Name = "get_bench", ReadOnly = true, OpenWorld = false)]
     [Description("What a design is measured with: the sources, how the trimmers are set, the temperature and the SPICE models, and what is "
         + "still missing before anything can be measured. It belongs to the design: change it with the edits set_source, set_trimmer, "
-        + "set_temperature, set_model, set_sweep, set_channels, set_ac and set_ac_channels of edit_design. What the parts can take is in get_limits.")]
+        + "set_temperature, set_model, set_sweep, set_channels, set_ac, set_ac_channels, set_transient and set_transient_channels of edit_design. "
+        + "What the parts can take is in get_limits.")]
     public async Task<BenchView> GetBench(
         [Description(Project)] string project,
         CancellationToken cancellationToken,
@@ -84,6 +86,25 @@ internal sealed class SimulationTools(ProjectCatalog catalog, DesignReader desig
         [Description("Give it to find where the gain is 3 dB less than at a reference. Left out: no −3 dB points.")]
         CutoffReference? cutoff = null) =>
         await ac.MeasureAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], cutoff, cancellationToken);
+
+    [McpServerTool(Name = "measure_transient", ReadOnly = true, OpenWorld = false)]
+    [Description("Measures what the circuit does over the time, with a sine, pulse, square, triangle or step on one or more of its sources: voltages, "
+        + "currents and power. It uses the setup and the channels of the design, as get_bench gives them in transient and transientChannels. Somebody has "
+        + "to choose the signals with set_transient: ask the user when it is not clear. To try something else, give set_transient and "
+        + "set_transient_channels as temporary edits. The measurement starts at rest, so the first part can be the circuit settling. Every curve has its "
+        + "lowest and highest value with their time, over all steps. Of the steps themselves there are about 200 at most: steps says how many there "
+        + "were, and with from and to you get a part in detail. The accuracy is an indication of the error and no guarantee. Look at the warnings, and "
+        + "at notVerified. A trace that could not be measured to the end has no curves, and failed says why. An oscillation that does not start by itself "
+        + "in the simulator can still be there in reality, so no oscillation here does not prove that the circuit is stable.")]
+    public async Task<TransientResult> MeasureTransient(
+        [Description(Project)] string project,
+        CancellationToken cancellationToken,
+        [Description(OldVersion)] int? version = null,
+        [Description("Edits as edit_design takes them, for this measurement only: nothing is saved.")]
+        IReadOnlyList<CircuitEdit>? temporary = null,
+        [Description("From when to give points, in s. The error is only given without from and to.")] double? from = null,
+        [Description("Until when to give points, in s.")] double? to = null) =>
+        await transient.MeasureAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], from, to, cancellationToken);
 
     private Task<Guid> FindAsync(string project, CancellationToken cancellationToken) =>
         catalog.FindAsync(project, deleted: false, cancellationToken);

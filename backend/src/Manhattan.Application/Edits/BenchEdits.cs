@@ -117,7 +117,7 @@ public sealed record SetChannels : CircuitEdit
 
     private List<Channel>? Chosen => Channels?.Select(channel => channel.ToChannel()).ToList();
 
-    private static Setting Of(IEnumerable<Channel>? channels) => new(
+    internal static Setting Of(IEnumerable<Channel>? channels) => new(
         channels is null ? "no choice" : string.Join(", ", channels.Select(channel => channel.IsAbsolute ? $"|{channel.Reading}|" : channel.Reading)));
 }
 
@@ -140,6 +140,43 @@ public sealed record SetAc : CircuitEdit
             + (ac.ActiveTraces is { } traces ? $", {traces}" : ""),
             $"{ac.Frequencies.Points} {ac.Frequencies.IsLogarithmic} {ac.Excitation?.Kind} {InText(ac.Excitation?.Amplitude ?? 0)} {InText(ac.Excitation?.Phase ?? 0)} "
             + $"{ac.Traces} {ac.Traces?.Parameter} {ac.HasTraces}");
+}
+
+[Description("Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the sources, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: the direct voltages stay those of set_source. What to look at is set with set_transient_channels.")]
+public sealed record SetTransient : CircuitEdit
+{
+    [Description("All of it: what is left out is gone. Null takes it away.")]
+    public required TransientData? Transient { get; init; }
+
+    public override Design Apply(Design design) => design.SetTransient(Transient?.ToSetup());
+
+    internal override Setting Setting => Of(Transient?.ToSetup());
+
+    internal override Setting SettingIn(Design design) => Of(design.Bench.Transient);
+
+    private static Setting Of(TransientSetup? transient) => transient is null
+        ? new("no signals")
+        : new(
+            (transient.Signals.IsEmpty ? "no signals" : $"signal on {string.Join(" and ", transient.Signals.Select(signal => signal.Subject))}")
+            + (transient.Stop is { } stop ? $", up to {InText(stop)} s" : "")
+            + (transient.ActiveTraces is { } traces ? $", {traces}" : ""),
+            $"{string.Join(' ', transient.Signals)} {InText(transient.Start)} {transient.MaxStep} {transient.From} {transient.Method} {transient.IsVerified} "
+            + $"{transient.Traces} {transient.Traces?.Parameter} {transient.HasTraces}");
+}
+
+[Description("Says what to look at over the time: at most 8 readings. It changes nothing about the circuit.")]
+public sealed record SetTransientChannels : CircuitEdit
+{
+    [Description("All of them, in order. Null leaves the choice to the viewer.")]
+    public required IReadOnlyList<ChannelData>? Channels { get; init; }
+
+    public override Design Apply(Design design) => design.SetTransientChannels(Chosen);
+
+    internal override Setting Setting => SetChannels.Of(Chosen);
+
+    internal override Setting SettingIn(Design design) => SetChannels.Of(design.Bench.TransientChannels);
+
+    private List<Channel>? Chosen => Channels?.Select(channel => channel.ToChannel()).ToList();
 }
 
 [Description("Says what to look at over the frequency: at most 8 readings or ratios. It changes nothing about the circuit.")]

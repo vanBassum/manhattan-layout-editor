@@ -32,10 +32,7 @@ internal sealed record StoredDesign(
     StoredBench? Bench = null,
     ImmutableArray<StoredLimitSet>? Limits = null)
 {
-    private const int CurrentFormat = 7;
-
-    /// <summary>It can be read, and is not written yet: so there is a version to go back to once it is.</summary>
-    private const int NextFormat = 8;
+    private const int CurrentFormat = 8;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -58,7 +55,7 @@ internal sealed record StoredDesign(
         try
         {
             var stored = JsonSerializer.Deserialize<StoredDesign>(json, Json)!;
-            return stored.Format is 1 or 2 or 3 or 4 or 5 or 6 or CurrentFormat or NextFormat
+            return stored.Format is 1 or 2 or 3 or 4 or 5 or 6 or 7 or CurrentFormat
                 ? stored.ToDesign()
                 : throw new NotSupportedException($"This design was stored in format {stored.Format}, which this version cannot read.");
         }
@@ -242,8 +239,8 @@ internal sealed record StoredBench(
     ImmutableArray<Channel>? Channels = null,
     StoredAc? Ac = null,
     ImmutableArray<AcChannel>? AcChannels = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] StoredTransient? Transient = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<Channel>? TransientChannels = null)
+    StoredTransient? Transient = null,
+    ImmutableArray<Channel>? TransientChannels = null)
 {
     public static StoredBench From(Bench bench) => new(
         bench.Sources,
@@ -253,7 +250,9 @@ internal sealed record StoredBench(
         bench.Sweep is { } sweep ? StoredSweep.From(sweep) : null,
         bench.Channels,
         bench.Ac is { } ac ? StoredAc.From(ac) : null,
-        bench.AcChannels);
+        bench.AcChannels,
+        bench.Transient is { } transient ? StoredTransient.Of(transient) : null,
+        bench.TransientChannels);
 
     public Bench ToBench()
     {
@@ -307,6 +306,10 @@ internal sealed record StoredTransient(
     StoredAxis? Traces,
     bool HasTraces)
 {
+    public static StoredTransient Of(TransientSetup setup) => new(
+        setup.Signals, setup.Start, setup.Stop, setup.MaxStep, setup.From, setup.Method, setup.IsVerified,
+        setup.Traces is null ? null : StoredAxis.Of(setup.Traces), setup.HasTraces);
+
     public TransientSetup ToTransient() => new(Signals, Start, Stop, MaxStep, From, Method, IsVerified, Traces?.ToAxis(), HasTraces);
 }
 

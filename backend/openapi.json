@@ -1676,6 +1676,130 @@
           }
         }
       }
+    },
+    "/api/projects/{id}/measurements/transient/setup": {
+      "post": {
+        "tags": [
+          "Simulation"
+        ],
+        "summary": "Everything to set the measurement over the time with, and what would be measured.",
+        "operationId": "GetTransientSetup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransientSetupView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/measurements/transient": {
+      "post": {
+        "tags": [
+          "Simulation"
+        ],
+        "summary": "Measures what the design does over the time. Says how far it is, and gives the result with the last event. Leaving stops it.",
+        "operationId": "MeasureTransient",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransientRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SseItemOfTransientProgress"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2526,7 +2650,9 @@
           "sweep",
           "channels",
           "ac",
-          "acChannels"
+          "acChannels",
+          "transient",
+          "transientChannels"
         ],
         "type": "object",
         "properties": {
@@ -2613,6 +2739,27 @@
               "$ref": "#/components/schemas/AcChannelData"
             },
             "description": "What to look at over the frequency. Null when nobody chose."
+          },
+          "transient": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The signals, and how long and how closely they are followed. Null when nobody set it.",
+                "$ref": "#/components/schemas/TransientData"
+              }
+            ]
+          },
+          "transientChannels": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ChannelData"
+            },
+            "description": "What to look at over the time. Null when nobody chose."
           }
         },
         "additionalProperties": false
@@ -2900,6 +3047,12 @@
             "$ref": "#/components/schemas/CircuitEditSetAcChannels"
           },
           {
+            "$ref": "#/components/schemas/CircuitEditSetTransient"
+          },
+          {
+            "$ref": "#/components/schemas/CircuitEditSetTransientChannels"
+          },
+          {
             "$ref": "#/components/schemas/CircuitEditSetLimits"
           },
           {
@@ -2918,6 +3071,8 @@
             "set_channels": "#/components/schemas/CircuitEditSetChannels",
             "set_ac": "#/components/schemas/CircuitEditSetAc",
             "set_ac_channels": "#/components/schemas/CircuitEditSetAcChannels",
+            "set_transient": "#/components/schemas/CircuitEditSetTransient",
+            "set_transient_channels": "#/components/schemas/CircuitEditSetTransientChannels",
             "set_limits": "#/components/schemas/CircuitEditSetLimits",
             "use_limits": "#/components/schemas/CircuitEditUseLimits"
           }
@@ -3144,6 +3299,59 @@
         },
         "additionalProperties": false,
         "description": "Sets the temperature of all parts for measurements. It is 25 °C when nobody sets it."
+      },
+      "CircuitEditSetTransient": {
+        "required": [
+          "transient",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_transient"
+            ],
+            "type": "string"
+          },
+          "transient": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "All of it: what is left out is gone. Null takes it away.",
+                "$ref": "#/components/schemas/TransientData"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the sources, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: the direct voltages stay those of set_source. What to look at is set with set_transient_channels."
+      },
+      "CircuitEditSetTransientChannels": {
+        "required": [
+          "channels",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_transient_channels"
+            ],
+            "type": "string"
+          },
+          "channels": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ChannelData"
+            },
+            "description": "All of them, in order. Null leaves the choice to the viewer."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says what to look at over the time: at most 8 readings. It changes nothing about the circuit."
       },
       "CircuitEditSetTrimmer": {
         "required": [
@@ -3552,6 +3760,12 @@
             "$ref": "#/components/schemas/DesignEditSetAcChannels"
           },
           {
+            "$ref": "#/components/schemas/DesignEditSetTransient"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditSetTransientChannels"
+          },
+          {
             "$ref": "#/components/schemas/DesignEditSetLimits"
           },
           {
@@ -3593,6 +3807,8 @@
             "set_channels": "#/components/schemas/DesignEditSetChannels",
             "set_ac": "#/components/schemas/DesignEditSetAc",
             "set_ac_channels": "#/components/schemas/DesignEditSetAcChannels",
+            "set_transient": "#/components/schemas/DesignEditSetTransient",
+            "set_transient_channels": "#/components/schemas/DesignEditSetTransientChannels",
             "set_limits": "#/components/schemas/DesignEditSetLimits",
             "use_limits": "#/components/schemas/DesignEditUseLimits"
           }
@@ -4381,6 +4597,59 @@
         },
         "additionalProperties": false,
         "description": "Sets the temperature of all parts for measurements. It is 25 °C when nobody sets it."
+      },
+      "DesignEditSetTransient": {
+        "required": [
+          "transient",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_transient"
+            ],
+            "type": "string"
+          },
+          "transient": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "All of it: what is left out is gone. Null takes it away.",
+                "$ref": "#/components/schemas/TransientData"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the sources, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: the direct voltages stay those of set_source. What to look at is set with set_transient_channels."
+      },
+      "DesignEditSetTransientChannels": {
+        "required": [
+          "channels",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_transient_channels"
+            ],
+            "type": "string"
+          },
+          "channels": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ChannelData"
+            },
+            "description": "All of them, in order. Null leaves the choice to the viewer."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says what to look at over the time: at most 8 readings. It changes nothing about the circuit."
       },
       "DesignEditSetTrimmer": {
         "required": [
@@ -5577,6 +5846,12 @@
           "power",
           "warning",
           null
+        ]
+      },
+      "IntegrationMethod": {
+        "enum": [
+          "trapezoidal",
+          "gear"
         ]
       },
       "LabelData": {
@@ -6855,6 +7130,96 @@
         },
         "additionalProperties": false
       },
+      "SignalData": {
+        "required": [
+          "kind",
+          "subject"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "voltage: the source on a net. current: a current source in the schematic.",
+            "$ref": "#/components/schemas/ExcitationKind"
+          },
+          "subject": {
+            "type": "string",
+            "description": "The net or the part, such as \"VIN\"."
+          },
+          "waveform": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "In absolute values. Null when the source keeps its direct voltage or current.",
+                "$ref": "#/components/schemas/WaveformData"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "What one source does from t = 0."
+      },
+      "SignalOption": {
+        "required": [
+          "kind",
+          "subject",
+          "rest",
+          "waveforms"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ExcitationKind"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "rest": {
+            "type": "number",
+            "format": "double"
+          },
+          "waveforms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WaveformData"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "SignalPreview": {
+        "required": [
+          "seconds",
+          "values",
+          "shortestEdge"
+        ],
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "shortestEdge": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
       "SignedOut": {
         "required": [
           "continueAt"
@@ -6982,6 +7347,40 @@
         },
         "additionalProperties": false
       },
+      "SseItemOfTransientProgress": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TransientProgress"
+          },
+          "eventType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "eventId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reconnectionInterval": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "StartPoint": {
+        "enum": [
+          "rest",
+          "firstLevel"
+        ]
+      },
       "SweepAxisData": {
         "required": [
           "kind",
@@ -6992,7 +7391,7 @@
         "type": "object",
         "properties": {
           "kind": {
-            "description": "voltage: the source on a net. supply: the sources on two nets, the value on subject and minus the value on opposite. current: a current source, in A. resistance: a resistor, in Ω. trimmer: its position in %. temperature: of all parts, in °C.",
+            "description": "voltage: the source on a net. supply: the sources on two nets, the value on subject and minus the value on opposite. current: a current source, in A. resistance: a resistor, in Ω. trimmer: its position in %. temperature: of all parts, in °C. capacitance: in F, not at rest. Only over the time: inductance, in H, and of the signal on subject signalVoltage or signalCurrent: its amplitude, half of what it goes up and down, or the size of a step; signalFrequency, in Hz; signalEdge, signalWidth and signalDelay, in s.",
             "$ref": "#/components/schemas/SweepKind"
           },
           "subject": {
@@ -7521,6 +7920,565 @@
         },
         "additionalProperties": false
       },
+      "TransientAccuracy": {
+        "required": [
+          "within",
+          "seconds",
+          "isPoor"
+        ],
+        "type": "object",
+        "properties": {
+          "within": {
+            "type": "number",
+            "description": "The largest difference anywhere, in the unit of the reading.",
+            "format": "double"
+          },
+          "seconds": {
+            "type": "number",
+            "description": "Where that is, in s.",
+            "format": "double"
+          },
+          "isPoor": {
+            "type": "boolean",
+            "description": "Whether it is more than 1% of what the curve goes up and down. Then a smaller max step is needed."
+          }
+        },
+        "additionalProperties": false
+      },
+      "TransientBalance": {
+        "required": [
+          "net",
+          "seconds",
+          "rest",
+          "allowed"
+        ],
+        "type": "object",
+        "properties": {
+          "net": {
+            "type": "string"
+          },
+          "seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "rest": {
+            "type": "number",
+            "format": "double"
+          },
+          "allowed": {
+            "type": "number",
+            "format": "double"
+          },
+          "isRight": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TransientChannel": {
+        "required": [
+          "reading",
+          "unit"
+        ],
+        "type": "object",
+        "properties": {
+          "reading": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TransientCurve": {
+        "required": [
+          "values",
+          "min",
+          "max",
+          "accuracy",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": [
+                "null",
+                "number"
+              ],
+              "format": "double"
+            }
+          },
+          "min": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The lowest of all steps, also of those that were left out.",
+                "$ref": "#/components/schemas/TransientExtreme"
+              }
+            ]
+          },
+          "max": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TransientExtreme"
+              }
+            ]
+          },
+          "accuracy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "About how large the error is: an indication, and no guarantee. Null when it was not checked.",
+                "$ref": "#/components/schemas/TransientAccuracy"
+              }
+            ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What can be wrong with the curve."
+          }
+        },
+        "additionalProperties": false
+      },
+      "TransientData": {
+        "required": [
+          "signals"
+        ],
+        "type": "object",
+        "properties": {
+          "signals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignalData"
+            },
+            "description": "At most one for a source, and as many sources as are needed at the same time. A source without one keeps its direct value."
+          },
+          "start": {
+            "type": "number",
+            "description": "From where the result is given, in s. It is always calculated from 0, so use it to leave out how the circuit settles.",
+            "format": "double"
+          },
+          "stop": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "In s. Null for three periods of every signal; it has to be given when no signal repeats.",
+            "format": "double"
+          },
+          "maxStep": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The longest step, in s. The simulator takes smaller ones where it has to. Null for one that fits the signals.",
+            "format": "double"
+          },
+          "startFrom": {
+            "description": "rest: every source is at its direct value before t = 0, and then goes to the first level of its signal in the time of an edge. firstLevel: as if every signal was at its first level forever, so that a coupling capacitor is already charged.",
+            "$ref": "#/components/schemas/StartPoint"
+          },
+          "method": {
+            "description": "trapezoidal: the most accurate. gear: less accurate, for when the result has an oscillation at every step that the circuit does not have.",
+            "$ref": "#/components/schemas/IntegrationMethod"
+          },
+          "isVerified": {
+            "type": "boolean",
+            "description": "Whether all of it is calculated once more with half the steps, to tell about how large the error is. Leave it on unless it takes too long."
+          },
+          "traces": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "A parameter: everything is measured for each of its values. Null for none.",
+                "$ref": "#/components/schemas/SweepAxisData"
+              }
+            ]
+          },
+          "hasTraces": {
+            "type": "boolean",
+            "description": "Whether the traces are measured. When it is off they only remember how they were set."
+          }
+        },
+        "additionalProperties": false,
+        "description": "How a circuit is measured over the time: the signals that come in, and how long and how closely it is followed. It never changes the design. At t = 0 the circuit is at rest, with every source at its direct voltage or current."
+      },
+      "TransientExtreme": {
+        "required": [
+          "value",
+          "seconds"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "format": "double"
+          },
+          "seconds": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TransientMethod": {
+        "required": [
+          "simulator",
+          "tolerances",
+          "balance"
+        ],
+        "type": "object",
+        "properties": {
+          "simulator": {
+            "type": "string"
+          },
+          "tolerances": {
+            "$ref": "#/components/schemas/Tolerances"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/TransientBalance"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TransientProgress": {
+        "required": [
+          "done",
+          "total",
+          "result"
+        ],
+        "type": "object",
+        "properties": {
+          "done": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "result": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TransientResult"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "TransientResult": {
+        "required": [
+          "version",
+          "transient",
+          "inputs",
+          "time",
+          "traces",
+          "readings",
+          "curves",
+          "failed",
+          "method"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "transient": {
+            "$ref": "#/components/schemas/TransientData"
+          },
+          "inputs": {
+            "type": "string"
+          },
+          "time": {
+            "description": "What was measured, in s. The steps are never longer than maxStep.",
+            "$ref": "#/components/schemas/TransientTime"
+          },
+          "traces": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The parameter of the traces. Null when there is only one.",
+                "$ref": "#/components/schemas/SweepAxisValues"
+              }
+            ]
+          },
+          "readings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransientChannel"
+            },
+            "description": "What the curves of every trace are of, in order."
+          },
+          "curves": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransientTrace"
+            },
+            "description": "One for every value of the parameter, in order."
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FailedTrace"
+            },
+            "description": "The traces without an answer that can be trusted. They have no points."
+          },
+          "method": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "With the balance of the step where the currents add up the least well. Null when nothing was measured.",
+                "$ref": "#/components/schemas/TransientMethod"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "TransientRunRequest": {
+        "required": [
+          "version",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftChange"
+            }
+          },
+          "window": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TransientWindow"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "TransientSetupView": {
+        "required": [
+          "bench",
+          "limits",
+          "transient",
+          "problem",
+          "missing",
+          "inputs",
+          "time",
+          "traces",
+          "options",
+          "sources",
+          "previews",
+          "readings",
+          "channels"
+        ],
+        "type": "object",
+        "properties": {
+          "bench": {
+            "$ref": "#/components/schemas/BenchView"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/LimitsView"
+          },
+          "transient": {
+            "$ref": "#/components/schemas/TransientData"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CircuitGap"
+            }
+          },
+          "inputs": {
+            "type": "string"
+          },
+          "time": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TransientTime"
+              }
+            ]
+          },
+          "traces": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SweepAxisValues"
+              }
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SweepOption"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignalOption"
+            }
+          },
+          "previews": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignalPreview"
+            }
+          },
+          "readings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvailableReading"
+            }
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelData"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "TransientTime": {
+        "required": [
+          "start",
+          "stop",
+          "maxStep"
+        ],
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "number",
+            "format": "double"
+          },
+          "stop": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxStep": {
+            "type": "number",
+            "format": "double"
+          },
+          "steps": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TransientTrace": {
+        "required": [
+          "steps",
+          "isSummary",
+          "seconds",
+          "curves",
+          "notVerified"
+        ],
+        "type": "object",
+        "properties": {
+          "steps": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isSummary": {
+            "type": "boolean",
+            "description": "Whether some steps were left out, because there are too many. The highest and the lowest of every stretch are always there."
+          },
+          "seconds": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "When every step is, in s."
+          },
+          "curves": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransientCurve"
+            },
+            "description": "One for every reading, in order. Empty for a trace that failed."
+          },
+          "notVerified": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why nothing is known about the error, although that was asked for. Null when it is known, or when checking is off."
+          }
+        },
+        "additionalProperties": false
+      },
+      "TransientWindow": {
+        "required": [
+          "from",
+          "to",
+          "inputs"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "number",
+            "format": "double"
+          },
+          "to": {
+            "type": "number",
+            "format": "double"
+          },
+          "inputs": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "TransistorReading": {
         "required": [
           "reference",
@@ -7646,6 +8604,249 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "WaveformData": {
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/WaveformDataSineData"
+          },
+          {
+            "$ref": "#/components/schemas/WaveformDataPulseData"
+          },
+          {
+            "$ref": "#/components/schemas/WaveformDataSquareData"
+          },
+          {
+            "$ref": "#/components/schemas/WaveformDataTriangleData"
+          },
+          {
+            "$ref": "#/components/schemas/WaveformDataStepData"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "sine": "#/components/schemas/WaveformDataSineData",
+            "pulse": "#/components/schemas/WaveformDataPulseData",
+            "square": "#/components/schemas/WaveformDataSquareData",
+            "triangle": "#/components/schemas/WaveformDataTriangleData",
+            "step": "#/components/schemas/WaveformDataStepData"
+          }
+        }
+      },
+      "WaveformDataPulseData": {
+        "required": [
+          "low",
+          "high",
+          "rise",
+          "fall",
+          "width",
+          "period",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "pulse"
+            ],
+            "type": "string"
+          },
+          "low": {
+            "type": "number",
+            "format": "double"
+          },
+          "high": {
+            "type": "number",
+            "format": "double"
+          },
+          "rise": {
+            "type": "number",
+            "format": "double"
+          },
+          "fall": {
+            "type": "number",
+            "format": "double"
+          },
+          "width": {
+            "type": "number",
+            "description": "How long it is high, without its edges.",
+            "format": "double"
+          },
+          "period": {
+            "type": "number",
+            "format": "double"
+          },
+          "delay": {
+            "type": "number",
+            "description": "How long it stays at its first level, in s.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false,
+        "description": "From low to high and back, again and again."
+      },
+      "WaveformDataSineData": {
+        "required": [
+          "offset",
+          "amplitude",
+          "hertz",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "sine"
+            ],
+            "type": "string"
+          },
+          "offset": {
+            "type": "number",
+            "format": "double"
+          },
+          "amplitude": {
+            "type": "number",
+            "description": "From the middle to the top.",
+            "format": "double"
+          },
+          "hertz": {
+            "type": "number",
+            "format": "double"
+          },
+          "phase": {
+            "type": "number",
+            "description": "How far it is in its period when the delay is over, in degrees.",
+            "format": "double"
+          },
+          "delay": {
+            "type": "number",
+            "description": "How long it stays at its first level, in s.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "WaveformDataSquareData": {
+        "required": [
+          "low",
+          "high",
+          "hertz",
+          "edge",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "square"
+            ],
+            "type": "string"
+          },
+          "low": {
+            "type": "number",
+            "format": "double"
+          },
+          "high": {
+            "type": "number",
+            "format": "double"
+          },
+          "hertz": {
+            "type": "number",
+            "format": "double"
+          },
+          "edge": {
+            "type": "number",
+            "description": "How long it takes to go up, and to go down.",
+            "format": "double"
+          },
+          "dutyCycle": {
+            "type": "number",
+            "description": "The part of a period that it is above the middle, in percent.",
+            "format": "double"
+          },
+          "delay": {
+            "type": "number",
+            "description": "How long it stays at its first level, in s.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "WaveformDataStepData": {
+        "required": [
+          "from",
+          "to",
+          "rise",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "step"
+            ],
+            "type": "string"
+          },
+          "from": {
+            "type": "number",
+            "format": "double"
+          },
+          "to": {
+            "type": "number",
+            "format": "double"
+          },
+          "rise": {
+            "type": "number",
+            "format": "double"
+          },
+          "delay": {
+            "type": "number",
+            "description": "How long it stays at its first level, in s.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false,
+        "description": "From one level to another, once."
+      },
+      "WaveformDataTriangleData": {
+        "required": [
+          "low",
+          "high",
+          "hertz",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "triangle"
+            ],
+            "type": "string"
+          },
+          "low": {
+            "type": "number",
+            "format": "double"
+          },
+          "high": {
+            "type": "number",
+            "format": "double"
+          },
+          "hertz": {
+            "type": "number",
+            "format": "double"
+          },
+          "symmetry": {
+            "type": "number",
+            "description": "The part of a period that it goes up, in percent. Close to 0 or 100 it is a sawtooth.",
+            "format": "double"
+          },
+          "delay": {
+            "type": "number",
+            "description": "How long it stays at its first level, in s.",
+            "format": "double"
           }
         },
         "additionalProperties": false

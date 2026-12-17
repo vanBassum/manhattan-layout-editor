@@ -121,7 +121,9 @@ internal sealed partial class NgspiceEngine(IConfiguration configuration, ILogge
         }
 
         LogNotSolved(output);
-        return $"The simulator found no {what} for this circuit.";
+        return output.Contains("can't allocate", StringComparison.Ordinal)
+            ? "The simulator ran out of memory. A larger Max step or an earlier Stop helps."
+            : $"The simulator found no {what} for this circuit.";
     }
 
     private Task<string?> RunInPlaceAsync(string netlist, CancellationToken cancellationToken) =>

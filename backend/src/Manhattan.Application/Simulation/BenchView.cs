@@ -18,7 +18,9 @@ public sealed record BenchView(
     [property: Description("How the parameters change in a sweep. Null when nobody set it; then measure_sweep makes a choice.")] SweepData? Sweep,
     [property: Description("What to look at in a graph. Null when nobody chose.")] IReadOnlyList<ChannelData>? Channels,
     [property: Description("How the answer to small signals is measured. Null when nobody set it.")] AcData? Ac,
-    [property: Description("What to look at over the frequency. Null when nobody chose.")] IReadOnlyList<AcChannelData>? AcChannels)
+    [property: Description("What to look at over the frequency. Null when nobody chose.")] IReadOnlyList<AcChannelData>? AcChannels,
+    [property: Description("The signals, and how long and how closely they are followed. Null when nobody set it.")] TransientData? Transient,
+    [property: Description("What to look at over the time. Null when nobody chose.")] IReadOnlyList<ChannelData>? TransientChannels)
 {
     internal static BenchView Of(int version, Design design)
     {
@@ -52,7 +54,9 @@ public sealed record BenchView(
             bench.Sweep is { } sweep ? SweepData.Of(sweep) : null,
             bench.Channels is { } channels ? [.. channels.Select(ChannelData.Of)] : null,
             bench.Ac is { } ac ? AcData.Of(ac) : null,
-            bench.AcChannels is { } acChannels ? [.. acChannels.Select(AcChannelData.Of)] : null);
+            bench.AcChannels is { } acChannels ? [.. acChannels.Select(AcChannelData.Of)] : null,
+            bench.Transient is { } transient ? TransientData.Of(transient) : null,
+            bench.TransientChannels is { } transientChannels ? [.. transientChannels.Select(ChannelData.Of)] : null);
     }
 
     private static IEnumerable<string> UsersOf(string value, Design design) => design.Parts.Values

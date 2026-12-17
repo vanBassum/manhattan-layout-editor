@@ -1,0 +1,153 @@
+using System.Runtime.CompilerServices;
+using Manhattan.Application.Drafts;
+using Manhattan.Application.Edits;
+using Manhattan.Application.Limits;
+using Manhattan.Application.Projects;
+using Manhattan.Domain;
+using Manhattan.Domain.Simulation;
+
+namespace Manhattan.Application.Simulation;
+
+/// <summary>Measures what a circuit does over the time, with signals on its sources.</summary>
+public sealed class TransientAnalysis(IProjectRepository projects, ICircuitSimulator simulator, TimeProvider clock)
+{
+    /// <summary>How many steps are done in one go. More is not faster, takes more memory, and says less often how far it is.</summary>
+    private const int GroupSteps = 50_000;
+
+    /// <summary>Of one trace to give to the viewer, which can ask for every step of a part.</summary>
+    private const int MostPoints = 20_000;
+
+    /// <summary>Of all traces and channels together.</summary>
+    private const int MostValues = 200_000;
+
+    /// <summary>With fewer a graph of many traces is too coarse, however many values it takes.</summary>
+    private const int LeastPoints = 2_000;
+
+    /// <summary>For who reads all numbers.</summary>
+    private const int PointsToRead = 200;
+
+    private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(60);
+
+    /// <param name="version">Left out: the current one.</param>
+    /// <param name="changes">What is not saved yet, how it is measured too.</param>
+    public async Task<TransientSetupView> GetSetupAsync(
+        Guid id, int? version, IReadOnlyList<DraftChange> changes, CancellationToken cancellationToken)
+    {
+        var draft = await Draft.LoadAsync(projects, id, version, changes, cancellationToken);
+        var design = draft.Design;
+        var setup = TransientSuggestion.SetupOf(design);
+        var (problem, start, time) = ((string?)null, design, (TransientTime?)null);
+        try
+        {
+            setup.Check(design);
+            start = setup.Over(design).First();
+            time = setup.TimeOf(design);
+        }
+        catch (DomainException refusal)
+        {
+            problem = refusal.Message;
+        }
+
+        var circuit = new Circuit(start);
+        var readings = TransientReadings.AvailableIn(circuit);
+        var channels = TransientSuggestion.ChannelsOf(design, setup, readings);
+        var sources = TransientSuggestion.OptionsOf(design, setup);
+        return new(
+            BenchView.Of(draft.Version.Number, design),
+            LimitsView.Of(draft.Version.Number, design),
+            TransientData.Of(setup),
+            problem ?? (time is null ? PreparedTransient.WithoutTime(design, setup) : PreparedTransient.ProblemIn(channels, readings)),
+            circuit.Gaps,
+            PreparedTransient.InputsOf(circuit, setup),
+            time,
+            problem is null && setup.ActiveTraces is { } traces ? SweepAxisValues.Of(traces) : null,
+            SweepOption.OverTime(design),
+            sources,
+            [
+                .. setup.Signals.Select(signal => SignalPreview.Of(
+                    signal,
+                    sources.FirstOrDefault(source => (source.Kind, source.Subject) == (signal.Kind, signal.Subject))?.Rest ?? 0,
+                    setup.From,
+                    time?.Stop)),
+            ],
+            readings,
+            [.. channels.Select(ChannelData.Of)]);
+    }
+
+    /// <inheritdoc cref="GetSetupAsync"/>
+    /// <param name="window">A part of the result to see every step of. Null for all of it.</param>
+    /// <returns>The measurement, ready to be done. Refused when that is not possible.</returns>
+    public async Task<PreparedTransient> PrepareAsync(
+        Guid id, int? version, IReadOnlyList<DraftChange> changes, TransientWindow? window, CancellationToken cancellationToken)
+    {
+        var draft = await Draft.LoadAsync(projects, id, version, changes, cancellationToken);
+        return PreparedTransient.Of(draft.Version.Number, draft.Design, window);
+    }
+
+    /// <param name="version">Left out: the current one.</param>
+    /// <param name="temporary">What is different for this measurement only. It makes no version.</param>
+    /// <param name="from">From when to give points, in s. Null for the start of the measurement.</param>
+    /// <param name="to">Until when. Null for the end.</param>
+    /// <returns>With a few points for each trace, for who reads all of them.</returns>
+    public async Task<TransientResult> MeasureAsync(
+        Guid id, int? version, IReadOnlyList<CircuitEdit> temporary, double? from, double? to, CancellationToken cancellationToken)
+    {
+        var (_, loaded) = await projects.LoadAsync(id, version, cancellationToken);
+        var design = temporary.Count > 0 ? DesignEdit.ApplyAll(loaded.Design, temporary) : loaded.Design;
+        var prepared = PreparedTransient.Of(loaded.Number, design);
+        if (from is not null || to is not null)
+        {
+            prepared = PreparedTransient.Of(loaded.Number, design, new(from ?? prepared.Time.Start, to ?? prepared.Time.Stop, prepared.Inputs));
+        }
+
+        return (await MeasureAsync(prepared, PointsToRead, cancellationToken).LastAsync(cancellationToken)).Result!;
+    }
+
+    /// <returns>How far it is after every group of traces, and the result with the last one.</returns>
+    public IAsyncEnumerable<TransientProgress> MeasureAsync(PreparedTransient prepared, CancellationToken cancellationToken) => MeasureAsync(
+        prepared,
+        Math.Clamp(MostValues / prepared.Traces / Math.Max(1, prepared.Readings.Count), LeastPoints, MostPoints),
+        cancellationToken);
+
+    private async IAsyncEnumerable<TransientProgress> MeasureAsync(
+        PreparedTransient prepared, int mostPoints, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var budget = new TimeBudget(clock, TimeLimit);
+        var (request, steps) = (prepared.ToRequest(), prepared.Time.Steps);
+
+        // Of a part all of it was checked before.
+        var isVerified = prepared.Setup.IsVerified && prepared.Window is null;
+        var table = new TransientTable(prepared, mostPoints);
+        foreach (var group in prepared.Setup.Over(prepared.Design).Chunk(Math.Max(1, GroupSteps / steps)))
+        {
+            yield return new(table.Count * steps, prepared.Traces * steps, null);
+            DrivenCircuit[] circuits = [.. group.Select(DrivenCircuit.Of)];
+            var answering = SolveAsync(circuits, request);
+
+            // It does not depend on the answer, so there is no need to wait for that.
+            var verifying = isVerified
+                ? SolveAsync(circuits, TransientAccuracy.Stricter(request, PartsIn(circuits[0].Circuit)))
+                : Task.FromResult<IReadOnlyList<TransientAnswer>?>(null);
+            await Task.WhenAll(answering, verifying);
+            if (await answering is not { } answers)
+            {
+                table.SkipRest($"Not measured: all of it took longer than {TimeLimit.TotalSeconds} seconds. A larger Max step or an earlier Stop helps.");
+                break;
+            }
+
+            var verifications = await verifying;
+            foreach (var (k, answer) in answers.Index())
+            {
+                var verification = !isVerified ? null : verifications?[k] ?? new(null, "Calculating it once more took too long.");
+                table.Add(TransientMeasurement.Of(circuits[k], request, answer), verification);
+            }
+        }
+
+        yield return new(prepared.Traces * steps, prepared.Traces * steps, table.ToResult());
+
+        Task<IReadOnlyList<TransientAnswer>?> SolveAsync(DrivenCircuit[] circuits, TransientRequest asked) =>
+            budget.DoWithinAsync(left => simulator.SolveTransientAsync(circuits, asked, left), cancellationToken);
+
+        HashSet<string> PartsIn(Circuit circuit) => [.. prepared.Readings.SelectMany(reading => TransientReadings.PartsOf(reading, circuit))];
+    }
+}

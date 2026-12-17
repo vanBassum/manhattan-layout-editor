@@ -37,11 +37,32 @@ public sealed record SweepOption(
 
     /// <summary>Those that change the answer to small signals: a capacitor does nothing at rest.</summary>
     internal static IReadOnlyList<SweepOption> OfSmallSignals(Design design) =>
+        [.. Of(design), .. OfParts(design, Behavior.Capacitor, SweepKind.Capacitance, "F")];
+
+    /// <summary>Those that change something over the time: what stores energy, and the signals.</summary>
+    internal static IReadOnlyList<SweepOption> OverTime(Design design) =>
     [
-        .. Of(design),
-        .. design.Parts.Values.Where(part => part.Definition.Behavior == Behavior.Capacitor)
-            .Select(part => Around(new(SweepKind.Capacitance, part.Reference), part, "F")).OfType<SweepOption>(),
+        .. from signal in design.Bench.Transient?.Signals ?? []
+           where signal.Waveform is not null
+           from option in OfSignal(design, signal)
+           select option,
+        .. OfSmallSignals(design),
+        .. OfParts(design, Behavior.Inductor, SweepKind.Inductance, "H"),
     ];
+
+    /// <summary>Whether a signal can have this value: a pulse has to fit in its period.</summary>
+    private static bool Fits(Design design, SweepOption option, decimal value)
+    {
+        try
+        {
+            option.Parameter.Set(design, value);
+            return true;
+        }
+        catch (DomainException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>The sweep of a design. As long as nobody set one: the first trimmer, or else the temperature.</summary>
     internal static Sweep SweepOf(Design design)
@@ -55,6 +76,34 @@ public sealed record SweepOption(
         return new(new(first.Parameter, first.From, first.To, first.Step), null, IsEnabled: false);
     }
 
+    private static IEnumerable<SweepOption> OfParts(Design design, Behavior behavior, SweepKind kind, string unit) =>
+        design.Parts.Values.Where(part => part.Definition.Behavior == behavior)
+            .Select(part => Around(new(kind, part.Reference), part, unit)).OfType<SweepOption>();
+
+    private static IEnumerable<SweepOption> OfSignal(Design design, Signal signal)
+    {
+        SweepKind[] kinds =
+        [
+            signal.Kind == ExcitationKind.Voltage ? SweepKind.SignalVoltage : SweepKind.SignalCurrent,
+            SweepKind.SignalFrequency, SweepKind.SignalEdge, SweepKind.SignalWidth, SweepKind.SignalDelay,
+        ];
+        foreach (var kind in kinds)
+        {
+            var parameter = new SweepParameter(kind, signal.Subject);
+            var value = signal.Waveform!.ValueOf(kind);
+            if (Around(parameter, Math.Abs(value ?? 0)) is { } around)
+            {
+                // What it is now is in the middle of half and twice that, and it always fits.
+                var now = around.From * 2;
+                yield return around with { From = Fits(design, around, around.From) ? around.From : now, To = Fits(design, around, around.To) ? around.To : now };
+            }
+            else if (value == 0 && kind == SweepKind.SignalDelay && Around(parameter, signal.Waveform.Cycle ?? (10 * signal.Waveform.StartEdge)) is { } cycle)
+            {
+                yield return cycle with { From = 0, To = cycle.From, Step = cycle.From / 10, TraceStep = cycle.From / 2 };
+            }
+        }
+    }
+
     private static SweepOption Over(SweepParameter parameter, decimal from, decimal to, decimal step, decimal traceStep) =>
         new(parameter.Kind, parameter.Subject, parameter.Opposite, parameter.Name, parameter.Unit, from, to, step, traceStep);
 
@@ -63,9 +112,11 @@ public sealed record SweepOption(
         : Over(parameter, Math.Min(0, volts), Math.Max(0, volts), Math.Abs(volts) / 50, Math.Abs(volts) / 4);
 
     /// <summary>From half to twice what it is now. Null when that is not known.</summary>
-    private static SweepOption? Around(SweepParameter parameter, Part part, string unit)
+    private static SweepOption? Around(SweepParameter parameter, Part part, string unit) => Around(parameter, Quantity.Parse(part.Value, unit));
+
+    private static SweepOption? Around(SweepParameter parameter, double? now)
     {
-        if (Quantity.Parse(part.Value, unit) is not (> 1e-15 and < 1e15 and var number))
+        if (now is not (> 1e-15 and < 1e15 and var number))
         {
             return null;
         }

@@ -22,6 +22,8 @@ WORKDIR /app
 COPY --from=backend /app ./
 COPY --from=frontend /frontend/dist ./wwwroot
 ENV Database__MigrateOnStartup=true
+# A measurement can never take all the memory of the server.
+ENV Simulation__Ngspice__0=prlimit Simulation__Ngspice__1=--as=1500000000 Simulation__Ngspice__2=ngspice
 USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Manhattan.Api.dll"]

@@ -315,6 +315,41 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
     }
 
     [Fact]
+    public async Task Measures_over_the_time_once_somebody_chose_a_signal()
+    {
+        await using var api = new ApiFactory(postgres, settings: await ngspice.SettingsAsync());
+        await using var mcp = await api.ConnectAssistantAsync();
+        await CallAsync(mcp, "create_project", new { name = "Test" });
+        await EditAsync(
+            mcp,
+            1,
+            new { type = "add_part", reference = "R1", component = "resistor", value = "1k", nets = new[] { new { pin = "1", net = "IN" }, new { pin = "2", net = "OUT" } } },
+            new { type = "add_part", reference = "C1", component = "capacitor", value = "1nF", nets = new[] { new { pin = "1", net = "OUT" }, new { pin = "2", net = "GND" } } },
+            new { type = "set_source", net = "IN", volts = 0 });
+        Assert.Contains("Choose a signal first, for IN.", TextOf(await TryAsync(mcp, "measure_transient", new { project = "Test" })), StringComparison.Ordinal);
+
+        await EditAsync(
+            mcp,
+            2,
+            new
+            {
+                type = "set_transient",
+                transient = new { signals = new[] { new { kind = "voltage", subject = "IN", waveform = new { type = "square", low = 0, high = 5, hertz = 1e5, edge = 1e-8 } } } },
+            },
+            new { type = "set_transient_channels", channels = new[] { new { reading = "I(C1)" } } });
+        var bench = await CallAsync(mcp, "get_bench", new { project = "Test" });
+        Assert.Equal("square", bench.GetProperty("transient").GetProperty("signals")[0].GetProperty("waveform").GetProperty("type").GetString());
+
+        var measured = await CallAsync(mcp, "measure_transient", new { project = "Test" });
+        var trace = measured.GetProperty("curves")[0];
+        Assert.InRange(trace.GetProperty("seconds").GetArrayLength(), 50, 220);
+        Assert.Equal(0.005, Assert.Single(trace.GetProperty("curves").EnumerateArray()).GetProperty("max").GetProperty("value").GetDouble(), 1e-4);
+
+        var part = await CallAsync(mcp, "measure_transient", new { project = "Test", from = 5e-6, to = 5.2e-6 });
+        Assert.InRange(part.GetProperty("curves")[0].GetProperty("seconds")[1].GetDouble(), 5e-6, 5.1e-6);
+    }
+
+    [Fact]
     public async Task Fills_in_what_parts_can_take_and_hears_which_get_too_much()
     {
         await using var api = new ApiFactory(postgres, settings: await ngspice.SettingsAsync());

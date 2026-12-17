@@ -91,6 +91,53 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
     }
 
     [Fact]
+    public async Task Measures_over_the_time_with_what_is_not_saved_and_gives_every_step_of_a_part()
+    {
+        var (api, project) = await StartAsync(Divider);
+        await using var _ = api;
+        var transient = new
+        {
+            type = "set_transient",
+            transient = new
+            {
+                signals = new[]
+                {
+                    new { kind = "voltage", subject = "IN", waveform = new { low = -4, type = "pulse", high = 4, rise = 1e-6, fall = 1e-6, width = 1e-5, period = 1e-3 } },
+                },
+                stop = 0.02,
+                maxStep = 5e-7,
+                traces = new { kind = "resistance", subject = "R2", from = 1000, to = 3000, step = 2000 },
+            },
+        };
+        var changes = new[] { new { edit = transient, madeOn = 2 } };
+
+        var setup = await project.SendAsync("/measurements/transient/setup", new { version = (int?)null, changes });
+        Assert.Equal(JsonValueKind.Null, setup.GetProperty("problem").ValueKind);
+        Assert.Equal(0.02, setup.GetProperty("time").GetProperty("stop").GetDouble());
+        Assert.Equal("pulse", setup.GetProperty("transient").GetProperty("signals")[0].GetProperty("waveform").GetProperty("type").GetString());
+
+        async Task<JsonElement> MeasureTransientAsync(object? window)
+        {
+            var answer = await project.PostAsync("/measurements/transient", new { version = (int?)null, changes, window });
+            var events = (await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Split('\n').Where(line => line.StartsWith("data: ", StringComparison.Ordinal))
+                .Select(line => JsonDocument.Parse(line[6..]).RootElement).ToList();
+            Assert.Equal([0, 40_000, 80_000], events.Select(progress => progress.GetProperty("done").GetInt32()));
+            return events[^1].GetProperty("result");
+        }
+
+        var result = await MeasureTransientAsync(null);
+        Assert.Equal(setup.GetProperty("inputs").GetString(), result.GetProperty("inputs").GetString());
+        var trace = result.GetProperty("curves")[1];
+        Assert.True(trace.GetProperty("isSummary").GetBoolean());
+        Assert.Equal((-2, 6), (ExtremeOf("min"), ExtremeOf("max"))); // from 12 V at rest to -4 V
+        double ExtremeOf(string name) => trace.GetProperty("curves")[1].GetProperty(name).GetProperty("value").GetDouble();
+
+        var part = (await MeasureTransientAsync(new { from = 0.002, to = 0.0021, inputs = result.GetProperty("inputs") })).GetProperty("curves")[1];
+        Assert.False(part.GetProperty("isSummary").GetBoolean());
+        Assert.Equal(2, (await project.GetAsync("/versions")).GetProperty("version").GetInt32());
+    }
+
+    [Fact]
     public async Task Measures_a_version_and_draws_what_it_measured()
     {
         var (api, project) = await StartAsync(Divider);

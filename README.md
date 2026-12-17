@@ -91,7 +91,7 @@ the application only starts with these settings:
 | `Auth__AllowedEmail` | Who may come in |
 | `Auth__Oidc__Authority`, `__ClientId`, `__ClientSecret` | The provider. It sends people back to `/api/auth/callback/oidc`, and to `/login?signedOut` after signing out |
 | `ReverseProxy__KnownNetworks__0` | The network of the reverse proxy, if there is one, and `__1`, … for more. Without it the address that a proxy passes on is not used, so all callers share one limit |
-| `Simulation__Ngspice__0`, `__1`, … | The command that runs ngspice, word by word. Left out: `ngspice`, which is in the image |
+| `Simulation__Ngspice__0`, `__1`, … | The command that runs ngspice, word by word. Left out: `ngspice`. The image puts a limit of 1.5 GB of memory in front of it |
 
 ## Check a change
 

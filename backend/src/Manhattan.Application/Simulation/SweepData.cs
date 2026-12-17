@@ -29,7 +29,9 @@ public sealed record SweepData
 public sealed record SweepAxisData
 {
     [Description("voltage: the source on a net. supply: the sources on two nets, the value on subject and minus the value on opposite. "
-        + "current: a current source, in A. resistance: a resistor, in Ω. trimmer: its position in %. temperature: of all parts, in °C.")]
+        + "current: a current source, in A. resistance: a resistor, in Ω. trimmer: its position in %. temperature: of all parts, in °C. "
+        + "capacitance: in F, not at rest. Only over the time: inductance, in H, and of the signal on subject signalVoltage or signalCurrent: its amplitude, half of "
+        + "what it goes up and down, or the size of a step; signalFrequency, in Hz; signalEdge, signalWidth and signalDelay, in s.")]
     public required SweepKind Kind { get; init; }
 
     [Description("The net or the part, such as \"V+\" or \"RV1\". Null for the temperature.")]

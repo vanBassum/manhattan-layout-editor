@@ -24,6 +24,10 @@ internal static class SimulationEndpoints
             .WithSummary("Measures how the design answers small signals. Says how far it is, and gives the result with the last event. Leaving stops it.");
         simulation.MapPost("/measurements/ac/point", MeasureAcPointAsync).WithName("MeasureAcPoint")
             .WithSummary("Everything in the circuit at one frequency of a result, and the schematic with that in it.");
+        simulation.MapPost("/measurements/transient/setup", GetTransientSetupAsync).WithName("GetTransientSetup")
+            .WithSummary("Everything to set the measurement over the time with, and what would be measured.");
+        simulation.MapPost("/measurements/transient", MeasureTransientAsync).WithName("MeasureTransient")
+            .WithSummary("Measures what the design does over the time. Says how far it is, and gives the result with the last event. Leaving stops it.");
     }
 
     private static async Task<Ok<DrawnOperatingPoint>> MeasureOperatingPointAsync(
@@ -57,7 +61,22 @@ internal static class SimulationEndpoints
     private static async Task<Ok<DrawnAcPoint>> MeasureAcPointAsync(
         Guid id, AcPointRequest request, AcAnalysis ac, CancellationToken cancellationToken) =>
         TypedResults.Ok(await ac.MeasureAndDrawAsync(id, request.Version, request.Changes, request.At, cancellationToken));
+
+    private static async Task<Ok<TransientSetupView>> GetTransientSetupAsync(
+        Guid id, DraftRequest request, TransientAnalysis transient, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await transient.GetSetupAsync(id, request.Version, request.Changes, cancellationToken));
+
+    private static async Task<ServerSentEventsResult<TransientProgress>> MeasureTransientAsync(
+        Guid id, TransientRunRequest request, TransientAnalysis transient, CancellationToken cancellationToken)
+    {
+        // What cannot be measured is refused here, before the stream starts.
+        var prepared = await transient.PrepareAsync(id, request.Version, request.Changes, request.Window, cancellationToken);
+        return TypedResults.ServerSentEvents(transient.MeasureAsync(prepared, cancellationToken));
+    }
 }
+
+/// <param name="Window">A part of a result to see every step of. Null for all of it.</param>
+internal sealed record TransientRunRequest(int? Version, IReadOnlyList<DraftChange> Changes, TransientWindow? Window = null);
 
 /// <param name="At">A point of a result.</param>
 internal sealed record AcPointRequest(int? Version, IReadOnlyList<DraftChange> Changes, AcPoint At);
