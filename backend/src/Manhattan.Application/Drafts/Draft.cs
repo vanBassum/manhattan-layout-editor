@@ -20,6 +20,11 @@ internal sealed record Draft(
     public static async Task<Draft> LoadAsync(
         IProjectRepository projects, Guid id, int? version, IReadOnlyList<DraftChange> changes, CancellationToken cancellationToken)
     {
+        if (changes.Any(change => change is null))
+        {
+            throw new DomainException("One of the changes is null. Leave it out, or say what to do.");
+        }
+
         var (project, saved) = await projects.LoadAsync(id, version, cancellationToken);
         var before = new Dictionary<int, Design> { [saved.Number] = saved.Design };
         var (design, edits, review) = (saved.Design, new List<CircuitEdit>(), new List<ReviewedChange>());

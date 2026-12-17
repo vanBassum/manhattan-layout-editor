@@ -18,6 +18,8 @@ export function useSave(projectId: string) {
   const store = useDraftStore()
   const queryClient = useQueryClient()
   return useMutation({
+    // One after the other: the second one then finds that there is nothing left to save.
+    scope: { id: `save ${projectId}` },
     mutationFn: async (): Promise<Pending[]> => {
       // With what another tab did a moment ago, and on top of what somebody else saved.
       await store.settled()

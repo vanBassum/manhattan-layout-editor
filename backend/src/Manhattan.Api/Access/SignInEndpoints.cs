@@ -52,7 +52,7 @@ internal static class SignInEndpoints
     }
 
     private static async Task<Ok<SignedOut>> SignOutAsync(
-        HttpContext context, IOptions<SignInSettings> settings, IOptionsMonitor<OpenIdConnectOptions> options)
+        HttpContext context, IOptions<SignInSettings> settings, IOptionsMonitor<OpenIdConnectOptions> options, ILogger<SignInSettings> log)
     {
         var idToken = (await context.AuthenticateAsync()).Properties?.GetString(SessionTicketStore.IdToken);
         await context.SignOutAsync();
@@ -62,15 +62,24 @@ internal static class SignInEndpoints
         }
 
         var oidc = options.Get(SignInSetup.OidcScheme);
-        var provider = await oidc.ConfigurationManager!.GetConfigurationAsync(context.RequestAborted);
-        return TypedResults.Ok(new SignedOut(provider.EndSessionEndpoint is { Length: > 0 } end
-            ? QueryHelpers.AddQueryString(end, new Dictionary<string, string?>
-            {
-                ["id_token_hint"] = idToken,
-                ["client_id"] = oidc.ClientId,
-                ["post_logout_redirect_uri"] = settings.Value.PublicOrigin + SignedOutPage,
-            })
-            : null));
+        try
+        {
+            var provider = await oidc.ConfigurationManager!.GetConfigurationAsync(context.RequestAborted);
+            return TypedResults.Ok(new SignedOut(provider.EndSessionEndpoint is { Length: > 0 } end
+                ? QueryHelpers.AddQueryString(end, new Dictionary<string, string?>
+                {
+                    ["id_token_hint"] = idToken,
+                    ["client_id"] = oidc.ClientId,
+                    ["post_logout_redirect_uri"] = settings.Value.PublicOrigin + SignedOutPage,
+                })
+                : null));
+        }
+        catch (InvalidOperationException problem)
+        {
+            // Here the session is over all the same.
+            log.LogError(problem, "The sign-in provider cannot be reached");
+            return TypedResults.Ok(new SignedOut(null));
+        }
     }
 }
 

@@ -120,6 +120,6 @@ internal static class OAuthEndpoints
     /// <remarks>Assistants send more than this, and that is fine.</remarks>
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Skip)]
     private sealed record Registration(
-        [property: JsonPropertyName("client_name")] string? ClientName,
-        [property: JsonPropertyName("redirect_uris")] string[]? RedirectUris);
+        [property: JsonPropertyName("client_name")] string? ClientName = null,
+        [property: JsonPropertyName("redirect_uris")] string[]? RedirectUris = null);
 }

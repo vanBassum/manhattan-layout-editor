@@ -238,6 +238,25 @@ test("Ctrl+S saves too, with what is still being typed", async () => {
   await drawn("R1 4k7")
 })
 
+test("holding Ctrl+S, or pressing it twice, saves once", async () => {
+  await open()
+  await user.click(await drawn("R1 10k"))
+  await setR1("4k7")
+  await drawn("R1 4k7")
+
+  const press = (repeat: boolean) =>
+    fireEvent.keyDown(window, { key: "s", ctrlKey: true, repeat })
+  press(false)
+  press(true)
+  press(false)
+  await waitFor(() => expect(backend.changes).not.toEqual([]))
+  // A second one that is refused says so only after its answer.
+  await act(() => new Promise((done) => setTimeout(done, 100)))
+
+  expect(backend.changes).toEqual(onlyEdit(1, "4k7"))
+  expect(screen.queryByRole("alert")).toBeNull()
+})
+
 test("what is not saved is still there after the browser closed, and can be discarded", async () => {
   await open()
   await user.click(await drawn("R1 10k"))

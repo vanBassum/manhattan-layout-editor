@@ -26,6 +26,7 @@ public interface IAiConnectionRepository
     /// <returns>False when the account has no such connection.</returns>
     Task<bool> RemoveAsync(Guid accountId, Guid id, CancellationToken cancellationToken);
 
-    /// <summary>Removes the clients from before that never got a connection.</summary>
-    Task RemoveUnusedClientsAsync(DateTimeOffset before, CancellationToken cancellationToken);
+    /// <summary>Removes the clients from before that never got a connection, and of the others all but the newest.</summary>
+    /// <param name="keep">How many of those without a connection may stay.</param>
+    Task RemoveUnusedClientsAsync(DateTimeOffset before, int keep, CancellationToken cancellationToken);
 }
