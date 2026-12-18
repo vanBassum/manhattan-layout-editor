@@ -373,7 +373,13 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
         };
         var spectrum = (await CallAsync(mcp, "measure_spectrum", new { project = "Test", temporary = new[] { longer } })).GetProperty("spectrum").GetProperty("traces")[0];
         Assert.Equal(10, spectrum.GetProperty("stretch").GetProperty("periods").GetInt32());
-        Assert.Equal(-9.54, spectrum.GetProperty("curves")[0].GetProperty("harmonics")[1].GetProperty("decibels").GetDouble(), 0.01);
+        var harmonics = spectrum.GetProperty("curves")[0].GetProperty("harmonics");
+        Assert.Equal(-9.54, harmonics[1].GetProperty("decibels").GetDouble(), 0.01);
+        Assert.False(harmonics[1].GetProperty("isBelowLimit").GetBoolean());
+
+        // A square has no even harmonics: what is said of the second is only the limit, and it says so.
+        Assert.True(harmonics[0].GetProperty("isBelowLimit").GetBoolean());
+        Assert.False(harmonics[0].TryGetProperty("rms", out _));
     }
 
     [Fact]

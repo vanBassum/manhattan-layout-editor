@@ -1688,6 +1688,8 @@ export interface components {
             rms: null | number;
             /** Format: double */
             decibels: number;
+            /** @description Whether it is too small to be told from an error in the calculation. Then decibels is that limit and no value: say "below" it. */
+            isBelowLimit?: boolean;
         };
         InductorReading: {
             reference: string;

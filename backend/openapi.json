@@ -6210,6 +6210,10 @@
           "decibels": {
             "type": "number",
             "format": "double"
+          },
+          "isBelowLimit": {
+            "type": "boolean",
+            "description": "Whether it is too small to be told from an error in the calculation. Then decibels is that limit and no value: say \"below\" it."
           }
         },
         "additionalProperties": false
