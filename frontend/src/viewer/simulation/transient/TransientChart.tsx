@@ -1,7 +1,5 @@
 import type { GraphFrame } from "@/viewer/simulation/analysisView"
 import { exportProblem } from "@/viewer/simulation/status"
-import { cn } from "cn"
-import { Ruler } from "lucide-react"
 import {
   useCallback,
   useEffect,
@@ -13,7 +11,6 @@ import {
 
 import { ChartPanel } from "@/chart/ChartPanel"
 import { nearestIndex, type Range } from "@/chart/range"
-import { ToolButton } from "@/components/ToolButton"
 import { useIsDark } from "@/settings/useIsDark"
 import { useStored } from "@/settings/useStored"
 import { VersionMessages } from "@/viewer/ProjectLayout"
@@ -30,7 +27,10 @@ import { noHidden } from "@/viewer/simulation/sweep/hiddenTraces"
 import { titleOf } from "@/viewer/simulation/sweep/sweep"
 import { SweepChannels } from "@/viewer/simulation/sweep/SweepChannels"
 import { legendOf, TracesList } from "@/viewer/simulation/sweep/TracesList"
-import { MeasurementBar } from "@/viewer/simulation/transient/MeasurementBar"
+import {
+  Measurements,
+  measurementsPanel,
+} from "@/viewer/simulation/transient/MeasurementList"
 import {
   describeMeasurement,
   measurementKinds,
@@ -67,9 +67,8 @@ interface Props {
   onNotice: GraphFrame["onNotice"]
 }
 
-const notChosen: { chosen: ChosenMeasurement[] | null; isHidden: boolean } = {
+const notChosen: { chosen: ChosenMeasurement[] | null } = {
   chosen: null,
-  isHidden: false,
 }
 
 export const looksKeyOf = (projectId: string) => `transient.looks.${projectId}`
@@ -298,6 +297,30 @@ export function TransientChart({
       everything={everything}
       lead={lead}
       panels={[
+        measurementsPanel(
+          <Measurements
+            kinds={measurementKinds}
+            help={measurementsHelp}
+            chosen={chosen}
+            channels={shown}
+            describe={(kind, reading) =>
+              describeMeasurement(
+                kind,
+                standing === "current"
+                  ? tracesInSight.map((trace) =>
+                      curveOf(run.result!, reading, trace)
+                    )
+                  : [],
+                shown.find(({ key }) => key === reading)?.unit ?? ""
+              )
+            }
+            isDark={isDark}
+            isMeasurable={run.result !== null}
+            onChange={(next) =>
+              changeMeasured((current) => ({ ...current, chosen: next }))
+            }
+          />
+        ),
         ...legendOf(
           result?.traces && (
             <TracesList
@@ -320,50 +343,8 @@ export function TransientChart({
       onProblem={exportProblem(onNotice)}
       undo={undo.take}
       redo={redo.take}
-      tools={
-        <>
-          <ToolButton
-            name="Measurements"
-            aria-pressed={!measured.isHidden}
-            className={cn(
-              !measured.isHidden && "bg-accent text-accent-foreground"
-            )}
-            onClick={() =>
-              changeMeasured((current) => ({
-                ...current,
-                isHidden: !current.isHidden,
-              }))
-            }
-          >
-            <Ruler />
-          </ToolButton>
-          <HistoryTools undo={undo} redo={redo} />
-        </>
-      }
+      tools={<HistoryTools undo={undo} redo={redo} />}
     >
-      {!measured.isHidden && run.result && (
-        <MeasurementBar
-          kinds={measurementKinds}
-          help={measurementsHelp}
-          chosen={chosen}
-          channels={shown}
-          describe={(kind, reading) =>
-            describeMeasurement(
-              kind,
-              standing === "current"
-                ? tracesInSight.map((trace) =>
-                    curveOf(run.result!, reading, trace)
-                  )
-                : [],
-              shown.find(({ key }) => key === reading)?.unit ?? ""
-            )
-          }
-          isDark={isDark}
-          onChange={(next) =>
-            changeMeasured((current) => ({ ...current, chosen: next }))
-          }
-        />
-      )}
       <SweepChannels
         channels={channels}
         shown={shown}

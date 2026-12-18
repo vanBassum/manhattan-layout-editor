@@ -1,10 +1,7 @@
 import { exportProblem } from "@/viewer/simulation/status"
-import { cn } from "cn"
-import { Ruler, Table2 } from "lucide-react"
 import { useCallback, useMemo, useState } from "react"
 
 import { ChartPanel } from "@/chart/ChartPanel"
-import { ToolButton } from "@/components/ToolButton"
 import { useIsDark } from "@/settings/useIsDark"
 import { useStored } from "@/settings/useStored"
 import { VersionMessages } from "@/viewer/ProjectLayout"
@@ -18,7 +15,10 @@ import { spectrumMeasurementsHelp } from "@/viewer/simulation/help"
 import { HistoryTools } from "@/viewer/simulation/HistoryTools"
 import { noHidden } from "@/viewer/simulation/sweep/hiddenTraces"
 import { legendOf, TracesList } from "@/viewer/simulation/sweep/TracesList"
-import { MeasurementBar } from "@/viewer/simulation/transient/MeasurementBar"
+import {
+  Measurements,
+  measurementsPanel,
+} from "@/viewer/simulation/transient/MeasurementList"
 import {
   chartOfSpectrum,
   sizesOfSpectrum,
@@ -26,7 +26,10 @@ import {
   unitAt,
   usualLook,
 } from "@/viewer/simulation/transient/spectrum/spectrum"
-import { HarmonicTable } from "@/viewer/simulation/transient/spectrum/HarmonicTable"
+import {
+  HarmonicTable,
+  harmonicsPanel,
+} from "@/viewer/simulation/transient/spectrum/HarmonicTable"
 import { SpectrumChannels } from "@/viewer/simulation/transient/spectrum/SpectrumChannels"
 import {
   describeSpectrum,
@@ -47,15 +50,13 @@ interface Props extends GraphFrame {
   looksKey: string
 }
 
-const noTable: { isShown: boolean; reading: string | null } = {
-  isShown: false,
+const noTable: { reading: string | null } = {
   reading: null,
 }
 
 const notChosen: {
   chosen: { reading: string; kind: SpectrumKind }[] | null
-  isHidden: boolean
-} = { chosen: null, isHidden: false }
+} = { chosen: null }
 
 /** Which frequencies the channels are made of. It is the same measurement as over the time. */
 export function SpectrumChart({
@@ -219,6 +220,57 @@ export function SpectrumChart({
       }
       lead={lead}
       panels={[
+        measurementsPanel(
+          <Measurements
+            kinds={spectrumKinds}
+            isProminent={true}
+            help={spectrumMeasurementsHelp}
+            chosen={chosen}
+            channels={measurable}
+            describe={(kind, reading) =>
+              describeSpectrum(
+                kind,
+                standing === "current" && result
+                  ? tracesInSight.map((trace) =>
+                      spectrumOf(result, reading, trace)
+                    )
+                  : [],
+                units.get(reading) ?? ""
+              )
+            }
+            isDark={isDark}
+            isMeasurable={hasCurves}
+            onChange={(next) =>
+              changeMeasured((current) => ({ ...current, chosen: next }))
+            }
+          />
+        ),
+        harmonicsPanel(
+          <HarmonicTable
+            channels={measurable}
+            reading={
+              measurable.some(({ key }) => key === table.reading)
+                ? table.reading!
+                : (output ?? measurable[0]?.key ?? "")
+            }
+            spectrumOf={(reading) =>
+              standing === "current" && result
+                ? spectrumOf(result, reading, trace)
+                : null
+            }
+            unitOf={(reading) => units.get(reading) ?? ""}
+            trace={
+              result?.traces
+                ? rowOf(result.traces.values[trace], result.traces.unit)
+                : null
+            }
+            isDark={isDark}
+            isMeasurable={hasCurves}
+            onReading={(reading) =>
+              changeTable((current) => ({ ...current, reading }))
+            }
+          />
+        ),
         ...legendOf(
           result?.traces && (
             <TracesList
@@ -239,89 +291,8 @@ export function SpectrumChart({
       onProblem={exportProblem(onNotice)}
       undo={undo.take}
       redo={redo.take}
-      tools={
-        <>
-          <ToolButton
-            name="Measurements"
-            aria-pressed={!measured.isHidden}
-            className={cn(
-              !measured.isHidden && "bg-accent text-accent-foreground"
-            )}
-            onClick={() =>
-              changeMeasured((current) => ({
-                ...current,
-                isHidden: !current.isHidden,
-              }))
-            }
-          >
-            <Ruler />
-          </ToolButton>
-          <ToolButton
-            name="Harmonics"
-            aria-pressed={table.isShown}
-            className={cn(table.isShown && "bg-accent text-accent-foreground")}
-            onClick={() =>
-              changeTable((current) => ({
-                ...current,
-                isShown: !current.isShown,
-              }))
-            }
-          >
-            <Table2 />
-          </ToolButton>
-          <HistoryTools undo={undo} redo={redo} />
-        </>
-      }
+      tools={<HistoryTools undo={undo} redo={redo} />}
     >
-      {!measured.isHidden && hasCurves && (
-        <MeasurementBar
-          kinds={spectrumKinds}
-          isProminent
-          help={spectrumMeasurementsHelp}
-          chosen={chosen}
-          channels={measurable}
-          describe={(kind, reading) =>
-            describeSpectrum(
-              kind,
-              standing === "current" && result
-                ? tracesInSight.map((trace) =>
-                    spectrumOf(result, reading, trace)
-                  )
-                : [],
-              units.get(reading) ?? ""
-            )
-          }
-          isDark={isDark}
-          onChange={(next) =>
-            changeMeasured((current) => ({ ...current, chosen: next }))
-          }
-        />
-      )}
-      {table.isShown && hasCurves && (
-        <HarmonicTable
-          channels={measurable}
-          reading={
-            measurable.some(({ key }) => key === table.reading)
-              ? table.reading!
-              : (output ?? measurable[0]?.key ?? "")
-          }
-          spectrumOf={(reading) =>
-            standing === "current" && result
-              ? spectrumOf(result, reading, trace)
-              : null
-          }
-          unitOf={(reading) => units.get(reading) ?? ""}
-          trace={
-            result?.traces
-              ? rowOf(result.traces.values[trace], result.traces.unit)
-              : null
-          }
-          isDark={isDark}
-          onReading={(reading) =>
-            changeTable((current) => ({ ...current, reading }))
-          }
-        />
-      )}
       {stretch && setup?.time && (
         <WindowStrip
           stretch={stretch}

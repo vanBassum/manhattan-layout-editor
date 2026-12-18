@@ -203,7 +203,7 @@ test("a power has no spectrum, and its channel says so", async () => {
   ).toBeVisible()
 })
 
-test("a table has every harmonic side by side, and says which are too small to know", async () => {
+test("a table has every harmonic below the other, and says which are too small to know", async () => {
   await measured()
   await toSpectrum()
   await user.click(button("Harmonics"))
@@ -211,13 +211,16 @@ test("a table has every harmonic side by side, and says which are too small to k
   const rows = within(screen.getByRole("region", { name: "Harmonics" }))
     .getAllByRole("row")
     .map(({ textContent }) => textContent)
-  const below = (text: string) => text.repeat(7)
+  const tooSmall = [4, 5, 6, 7, 8, 9, 10].map(
+    (n) => `H${n}${n} kHz< 10 µV< -100.0< 0.001`
+  )
   expect(rows).toEqual([
-    "H1H2H3H4H5H6H7H8H9H10THD",
-    "Frequency1 kHz2 kHz3 kHz4 kHz5 kHz6 kHz7 kHz8 kHz9 kHz10 kHz",
-    `RMS1 V1 mV10 mV${below("< 10 µV")}`,
-    `dBc0.0-60.0-40.0${below("< -100.0")}`,
-    `%1000.11${below("< 0.001")}1`,
+    "FrequencyRMSdBc%",
+    "H11 kHz1 V0.0100",
+    "H22 kHz1 mV-60.00.1",
+    "H33 kHz10 mV-40.01",
+    ...tooSmall,
+    "THD1 %",
   ])
   await choose(/^Channel of the harmonics/, "CH1 IN")
   expect(button("Harmonics")).toHaveAttribute("aria-pressed", "true")

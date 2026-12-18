@@ -1,5 +1,8 @@
 import { cn } from "cn"
+import { Table2 } from "lucide-react"
+import type { ReactElement } from "react"
 
+import type { Floating } from "@/chart/ChartPanel"
 import { colorOf } from "@/chart/palette"
 import { quantity } from "@/components/quantity"
 import { SelectMenu } from "@/components/SelectMenu"
@@ -16,6 +19,8 @@ interface Props {
   /** Which trace it is, when there are several. */
   trace: string | null
   isDark: boolean
+  /** False as long as there are no curves. */
+  isMeasurable: boolean
   onReading: (reading: string) => void
 }
 
@@ -28,7 +33,17 @@ interface Row {
   isBelow: boolean
 }
 
-/** The fundamental and every harmonic of one channel side by side, up to the tenth. */
+/** The fundamental and every harmonic of one channel, up to the tenth, in a window over the graph. */
+export function harmonicsPanel(table: ReactElement<Props>): Floating {
+  return {
+    title: "Harmonics",
+    icon: <Table2 />,
+    corner: "bottom-right",
+    isResizable: true,
+    content: table.props.isMeasurable ? table : null,
+  }
+}
+
 export function HarmonicTable({
   channels,
   reading,
@@ -43,85 +58,81 @@ export function HarmonicTable({
   const own = channels.find(({ key }) => key === reading)
   const rows = spectrum && rowsOf(spectrum)
   return (
-    <section
-      aria-label="Harmonics"
-      className="flex shrink-0 gap-4 border-t px-3 py-2 text-ui"
-    >
-      <div className="w-32 shrink-0 space-y-1">
-        <p className="font-semibold">Harmonics</p>
-        <SelectMenu
-          label="Channel of the harmonics"
-          value={reading}
-          options={channels.map(({ key }, k) => ({
-            value: key,
-            name: `CH${k + 1} ${key}`,
-          }))}
-          onChange={onReading}
-        />
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-2">
         {own && (
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span
-              className="size-2 rounded-full"
-              style={{ backgroundColor: colorOf(own.look.hue, isDark) }}
-            />
-            {trace ?? "This measurement"}
-          </p>
+          <span
+            className="size-2 shrink-0 rounded-full"
+            style={{ backgroundColor: colorOf(own.look.hue, isDark) }}
+          />
         )}
+        <div className="min-w-0 flex-1">
+          <SelectMenu
+            label="Channel of the harmonics"
+            value={reading}
+            options={channels.map(({ key }, k) => ({
+              value: key,
+              name: `CH${k + 1} ${key}`,
+            }))}
+            onChange={onReading}
+          />
+        </div>
       </div>
+      {trace && <p className="text-muted-foreground">{trace}</p>}
       {rows ? (
-        <table className="min-w-0 flex-1 text-right tabular-nums">
-          <thead>
+        <table className="w-full text-right tabular-nums">
+          <thead className="text-muted-foreground">
             <tr>
               <th />
-              {rows.map(({ number }) => (
-                <th key={number} className="font-semibold">
-                  H{number}
+              {lines.map(({ name }) => (
+                <th key={name} className="pl-3 font-normal">
+                  {name}
                 </th>
               ))}
-              {spectrum.distortion && <th className="font-semibold">THD</th>}
             </tr>
           </thead>
           <tbody>
-            {lines.map(({ name, write }) => (
-              <tr key={name}>
-                <th className="text-left text-xs font-normal text-muted-foreground">
-                  {name}
-                </th>
-                {rows.map((row) => (
-                  <td
-                    key={row.number}
-                    className={
-                      row.isBelow ? "text-muted-foreground" : undefined
-                    }
-                  >
+            {rows.map((row) => (
+              <tr
+                key={row.number}
+                className={row.isBelow ? "text-muted-foreground" : undefined}
+              >
+                <th className="text-left font-semibold">H{row.number}</th>
+                {lines.map(({ name, write }) => (
+                  <td key={name} className="pl-3 whitespace-nowrap">
                     {write(row, spectrum, unit)}
                   </td>
                 ))}
-                {spectrum.distortion && (
-                  <td
-                    className={cn(
-                      "font-semibold",
-                      spectrum.isSettled === false && "text-warning"
-                    )}
-                  >
-                    {name === "%" &&
-                      `${spectrum.distortion.isBelowLimit ? "< " : ""}${Number(
-                        spectrum.distortion.percent.toPrecision(3)
-                      )}`}
-                  </td>
-                )}
               </tr>
             ))}
           </tbody>
+          {spectrum.distortion && (
+            <tfoot>
+              <tr className="border-t">
+                <th className="text-left font-semibold">THD</th>
+                <td
+                  colSpan={lines.length}
+                  className={cn(
+                    "font-semibold",
+                    spectrum.isSettled === false && "text-warning"
+                  )}
+                >
+                  {`${spectrum.distortion.isBelowLimit ? "< " : ""}${Number(
+                    spectrum.distortion.percent.toPrecision(3)
+                  )} %`}
+                </td>
+              </tr>
+            </tfoot>
+          )}
         </table>
       ) : (
-        <p className="self-center text-muted-foreground">
+        <p className="text-muted-foreground">
           {spectrum
             ? "This has no harmonics: it has several signals, or none."
             : "–"}
         </p>
       )}
-    </section>
+    </div>
   )
 }
 
@@ -144,7 +155,7 @@ function rowsOf({ reference, harmonics, limit }: CurveSpectrum): Row[] | null {
 
 const below = (row: Row, text: string) => `${row.isBelow ? "< " : ""}${text}`
 
-/** One line for each; the harmonics are side by side. */
+/** One column for each; the harmonics are below each other. */
 const lines: {
   name: string
   write: (row: Row, spectrum: CurveSpectrum, unit: string) => string
