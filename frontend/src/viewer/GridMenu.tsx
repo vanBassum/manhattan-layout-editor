@@ -1,7 +1,7 @@
 import { Grid2x2 } from "lucide-react"
 
 import { SelectMenu } from "@/components/SelectMenu"
-import { ToolButton } from "@/components/ToolButton"
+import { ToolbarButton } from "@/components/Toolbar"
 import type { DrawingName } from "@/viewer/design"
 import { useGridLines } from "@/viewer/useGridLines"
 
@@ -21,7 +21,7 @@ export function GridMenu({ name }: { name: DrawingName }) {
       }))}
       onChange={(next) => changeLines(() => Number(next))}
       align="end"
-      trigger={<ToolButton name="Grid">{<Grid2x2 />}</ToolButton>}
+      trigger={<ToolbarButton name="Grid">{<Grid2x2 />}</ToolbarButton>}
     />
   )
 }

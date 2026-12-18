@@ -123,3 +123,19 @@ test("with more traces a measurement is from the lowest to the highest of those 
 
   expect(measurements()).toHaveTextContent("Rise820 ns – 1.64 µs")
 })
+
+test("the help of the oscilloscope lights up the knob that somebody is on", async () => {
+  await openWithSignal()
+  await run()
+  await settled()
+  const lit = () =>
+    screen.getByRole("dialog").querySelector("[aria-current] dt")?.textContent
+
+  await user.click(button("Help: Oscilloscope"))
+  const card = await screen.findByRole("dialog")
+  await user.click(within(card).getByRole("button", { name: "Keep open" }))
+  await user.click(position())
+  expect(lit()).toBe("Position")
+  await user.hover(timePerDivision())
+  expect(lit()).toBe("Time/div")
+})

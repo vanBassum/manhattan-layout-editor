@@ -9,14 +9,16 @@ import {
 } from "@/components/ui/popover"
 import type { DrawingName } from "@/viewer/design"
 import { layersOf, useLayers, viewOfLayer } from "@/viewer/layers"
-import { ToolButton } from "@/components/ToolButton"
+import { ToolbarButton } from "@/components/Toolbar"
 
 /** Shows, hides and fades the layers of the drawing. */
 export function LayerMenu({ name }: { name: DrawingName }) {
   const [views, changeLayer] = useLayers(name)
   return (
     <Popover>
-      <PopoverTrigger render={<ToolButton name="View">{<Eye />}</ToolButton>} />
+      <PopoverTrigger
+        render={<ToolbarButton name="View">{<Eye />}</ToolbarButton>}
+      />
       <PopoverContent align="end" className="w-72 gap-1">
         {layersOf[name].map(([layer, label]) => {
           const { isVisible, opacity } = viewOfLayer(views, layer)

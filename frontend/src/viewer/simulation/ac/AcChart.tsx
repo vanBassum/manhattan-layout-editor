@@ -21,7 +21,6 @@ import {
   type ShownChannel,
 } from "@/viewer/simulation/channels/channelChart"
 import { useLooks } from "@/viewer/simulation/channels/looks"
-import { HistoryTools } from "@/viewer/simulation/HistoryTools"
 import { PickedAbout } from "@/viewer/simulation/PickedAbout"
 import { traceOf } from "@/viewer/simulation/sweep/curves"
 import { noHidden } from "@/viewer/simulation/sweep/hiddenTraces"
@@ -171,9 +170,7 @@ export function AcChart({
         ),
       ]}
       onProblem={exportProblem(onNotice)}
-      undo={undo.take}
-      redo={redo.take}
-      tools={<HistoryTools undo={undo} redo={redo} />}
+      history={{ undo, redo }}
     >
       <AcChannels
         channels={channels}

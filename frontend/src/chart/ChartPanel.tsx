@@ -24,7 +24,8 @@ import {
   FloatingPanel,
   type Corner,
 } from "@/components/FloatingPanel"
-import { ToolButton } from "@/components/ToolButton"
+import { ToolbarButton } from "@/components/Toolbar"
+import { HistoryTools, type Step } from "@/viewer/HistoryTools"
 import { useIsDark } from "@/settings/useIsDark"
 import { useStored } from "@/settings/useStored"
 import { useShortcuts } from "@/components/useShortcuts"
@@ -96,12 +97,10 @@ interface Props {
   lead?: ReactNode
   /** Told why a file was not made, and null once one was. */
   onProblem?: (text: string | null) => void
-  /** Windows over the graph, each with its button before the tools. */
+  /** Windows over the graph, each with its button in the toolbar. */
   panels?: Floating[]
-  /** More buttons for the toolbar. */
-  tools?: ReactNode
-  undo?: () => void
-  redo?: () => void
+  /** Undo and redo of the design, in the toolbar and by their keys. */
+  history?: { undo: Step; redo: Step }
 }
 
 /** The same for every chart, so that a logarithmic current stays that when there are other curves. */
@@ -148,9 +147,7 @@ export function ChartPanel({
   lead,
   onProblem,
   panels = [],
-  tools,
-  undo,
-  redo,
+  history,
 }: Props) {
   const isDark = useIsDark()
   const canRead = standing === "current"
@@ -212,7 +209,12 @@ export function ChartPanel({
 
   const fit = () =>
     frame ? frame.fit() : changeView(({ cursors }) => ({ cursors }))
-  useShortcuts({ undo, redo, escape: () => {}, fit })
+  useShortcuts({
+    undo: history?.undo.take,
+    redo: history?.redo.take,
+    escape: () => {},
+    fit,
+  })
 
   /** A file that could not be made is told, and that it can be made again. */
   const tried = (make: () => Promise<void> | void) => async () => {
@@ -305,26 +307,17 @@ export function ChartPanel({
         }
         viewMenu={viewMenu}
         lead={lead}
-        tools={
-          <>
-            {panels.map((panel) => (
-              <ToolButton
-                key={panel.title}
-                name={panel.title}
-                aria-pressed={isShown(panel)}
-                className={
-                  isShown(panel)
-                    ? "bg-accent text-accent-foreground"
-                    : undefined
-                }
-                onClick={() => toggle(panel)}
-              >
-                {panel.icon}
-              </ToolButton>
-            ))}
-            {tools}
-          </>
-        }
+        history={history && <HistoryTools {...history} />}
+        tools={panels.map((panel) => (
+          <ToolbarButton
+            key={panel.title}
+            name={panel.title}
+            isPressed={isShown(panel)}
+            onClick={() => toggle(panel)}
+          >
+            {panel.icon}
+          </ToolbarButton>
+        ))}
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto rounded-lg border bg-card">
         {messages}

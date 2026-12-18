@@ -50,9 +50,12 @@ const HelpContext = createContext<Shared | null>(null)
  */
 export function ContextHelp({
   help,
+  side = "left",
   children,
 }: {
   help: SectionHelp
+  /** Where the card comes: left of the side panel, or under a bar over the graph. */
+  side?: "left" | "bottom"
   children: ReactNode
 }) {
   const [handle] = useState(() => Popover.createHandle<string | null>())
@@ -92,9 +95,9 @@ export function ContextHelp({
       >
         {({ payload }) => (
           <PopoverContent
-            side="left"
-            align="start"
-            sideOffset={10}
+            side={side}
+            align={side === "left" ? "start" : "end"}
+            sideOffset={side === "left" ? 10 : 4}
             anchor={anchor}
             className="max-h-[80vh] w-80 gap-0 overflow-y-auto p-0"
           >

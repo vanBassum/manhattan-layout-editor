@@ -267,9 +267,27 @@ export const momentHelp: Help = {
   ],
 }
 
-export const scopeHelp: Help = {
+export const scopeHelp: SectionHelp = {
   title: "Oscilloscope",
-  text: "How the measurement is shown. Nothing here changes the simulation. The trigger is the 0 of the time: the moment in the middle of the measurement at which a channel goes through the level. Scroll for more or less time, and drag the curves to move. A marker at the side is the 0 of its channel: drag it to move that curve. The offset of a channel is the value in the middle of the screen.",
+  text: "How the measurement is shown. Nothing here changes the simulation. Scroll for more or less time, and drag the curves to move. A marker at the side is the 0 of its channel: drag it to move that curve. The offset of a channel is the value in the middle of the screen.",
+  parts: [
+    {
+      name: "Time/div",
+      text: "How much time one of the 10 divisions across the screen is. − and + go a step down and up.",
+    },
+    {
+      name: "Position",
+      text: "Which time is in the middle of the screen, counted from the trigger, or from the start without one.",
+    },
+    {
+      name: "Trigger",
+      text: "The channel whose crossing of the level is the 0 of the time, on the rising or the falling edge: the moment in the middle of the measurement. Off counts the time from the start.",
+    },
+    {
+      name: "Level",
+      text: "Where the channel has to cross. Auto is halfway between its lowest and its highest value.",
+    },
+  ],
   facts: [
     ["Screen", "10 × 8 divisions"],
     ["Fit", "all of the simulation"],

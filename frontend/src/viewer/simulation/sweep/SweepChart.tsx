@@ -18,7 +18,6 @@ import {
   sizesOf,
   traceOf,
 } from "@/viewer/simulation/sweep/curves"
-import { HistoryTools } from "@/viewer/simulation/HistoryTools"
 import { PickedAbout } from "@/viewer/simulation/PickedAbout"
 import { noHidden } from "@/viewer/simulation/sweep/hiddenTraces"
 import type { PickedPoint } from "@/viewer/simulation/sweep/miniCurves"
@@ -157,9 +156,7 @@ export function SweepChart({
         ),
       ]}
       onProblem={exportProblem(onNotice)}
-      undo={undo.take}
-      redo={redo.take}
-      tools={<HistoryTools undo={undo} redo={redo} />}
+      history={{ undo, redo }}
     >
       <SweepChannels
         channels={channels}

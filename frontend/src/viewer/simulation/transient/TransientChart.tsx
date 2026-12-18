@@ -21,7 +21,6 @@ import {
 } from "@/viewer/simulation/channels/channelChart"
 import { useLooks } from "@/viewer/simulation/channels/looks"
 import { measurementsHelp } from "@/viewer/simulation/help"
-import { HistoryTools } from "@/viewer/simulation/HistoryTools"
 import { PickedAbout } from "@/viewer/simulation/PickedAbout"
 import { noHidden } from "@/viewer/simulation/sweep/hiddenTraces"
 import { titleOf } from "@/viewer/simulation/sweep/sweep"
@@ -346,9 +345,7 @@ export function TransientChart({
         ),
       ]}
       onProblem={exportProblem(onNotice)}
-      undo={undo.take}
-      redo={redo.take}
-      tools={<HistoryTools undo={undo} redo={redo} />}
+      history={{ undo, redo }}
     >
       <SweepChannels
         channels={channels}

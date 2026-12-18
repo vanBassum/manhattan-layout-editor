@@ -12,7 +12,6 @@ import {
 } from "@/viewer/simulation/channels/channelChart"
 import { useLooks, type Look } from "@/viewer/simulation/channels/looks"
 import { spectrumMeasurementsHelp } from "@/viewer/simulation/help"
-import { HistoryTools } from "@/viewer/simulation/HistoryTools"
 import { noHidden } from "@/viewer/simulation/sweep/hiddenTraces"
 import {
   failedTraces,
@@ -294,9 +293,7 @@ export function SpectrumChart({
         ),
       ]}
       onProblem={exportProblem(onNotice)}
-      undo={undo.take}
-      redo={redo.take}
-      tools={<HistoryTools undo={undo} redo={redo} />}
+      history={{ undo, redo }}
     >
       {stretch && setup?.time && (
         <WindowStrip
