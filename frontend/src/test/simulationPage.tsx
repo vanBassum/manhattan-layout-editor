@@ -51,9 +51,9 @@ export async function sweep(parameter: string) {
   await choose(/^Sweep parameter/, parameter)
 }
 
-/** Opens Simulation details until it has this fact, and closes it again. */
+/** Opens the status until its card has this fact, and closes it again. */
 export async function detail(name: string, value: string) {
-  await user.click(button("Simulation details"))
+  await user.click(screen.getByRole("button", { name: /^Measurement: / }))
   await waitFor(() =>
     expect(
       screen

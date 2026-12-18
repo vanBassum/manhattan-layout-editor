@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useCallback, useMemo, useState } from "react"
 
 import { SelectMenu } from "@/components/SelectMenu"
 import { Choice } from "@/drafts/Choice"
@@ -68,6 +68,21 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
   const hasGraph = !isAtRest || state.isEnabled
   const view: ResultView = hasGraph ? (chosenView ?? "graph") : "schematic"
   const isInSchematic = view === "schematic"
+
+  // What went wrong in the graph that is shown now, such as an export. Another graph has its own.
+  const shownGraph = `${analysis}.${view}`
+  const [graphNotices, changeGraphNotices] = useState<Record<string, Notice>>(
+    {}
+  )
+  const onNotice = useCallback(
+    (source: string, notice: Notice | null) =>
+      changeGraphNotices((all) => {
+        const rest = { ...all }
+        delete rest[`${shownGraph}.${source}`]
+        return notice ? { ...rest, [`${shownGraph}.${source}`]: notice } : rest
+      }),
+    [shownGraph]
+  )
 
   const sweep = useSweepView(
     project,
@@ -258,6 +273,9 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
     ...own,
     notices: [
       ...own.notices,
+      ...Object.entries(graphNotices)
+        .filter(([key]) => key.startsWith(`${shownGraph}.`))
+        .map(([, notice]) => notice),
       ...(point?.error
         ? [{ kind: "failed", text: point.error.message } as const]
         : []),
@@ -287,6 +305,7 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
         <ProjectLayout project={project} right={panel}>
           {(view === "spectrum" ? shown.spectrum! : shown.graph)({
             lead: viewButtons,
+            onNotice,
             onShowInSchematic: () => chooseView(() => "schematic"),
           })}
         </ProjectLayout>

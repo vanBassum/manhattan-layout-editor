@@ -80,7 +80,7 @@ test("too short a measurement has no spectrum, and a button makes it longer", as
   await user.click(
     within(told).getByRole("button", { name: "Set Stop to 30 ms" })
   )
-  expect(screen.getByRole("textbox", { name: "Stop" })).toHaveValue("30m")
+  expect(screen.getByRole("textbox", { name: "Stop" })).toHaveValue("30")
   await waitFor(() => expect(button("Run")).toBeEnabled())
   await user.click(button("Run"))
   await waitFor(() => expect(measurements().getByText("THD")).toBeVisible())
@@ -116,7 +116,7 @@ test("the window moves by whole periods, with the keyboard too", async () => {
   screen.getByRole("slider", { name: "End of the analysis window" }).focus()
   await user.keyboard("{ArrowLeft}")
   expect(await screen.findByText("10 ms – 29 ms")).toBeVisible()
-  expect(screen.getByRole("textbox", { name: "Ends at" })).toHaveValue("29m")
+  expect(screen.getByRole("textbox", { name: "Ends at" })).toHaveValue("29")
 
   const strip = screen.getByRole("slider", { name: "Analysis window" })
   strip.parentElement!.getBoundingClientRect = () => new DOMRect(0, 0, 800, 48)

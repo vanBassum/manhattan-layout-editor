@@ -6,6 +6,7 @@ import {
   backend,
   button,
   fill,
+  hasNotice,
   notice,
   sweep,
   user,
@@ -121,4 +122,25 @@ test("a file with values has every step, and not the summary", async () => {
   expect(windows()).toMatchObject([{ from: 0, to: 0.003, isComplete: true }])
   // Every µs of 3 ms, with the heading and the end.
   expect(written.split("\r\n")).toHaveLength(3001 + 2)
+})
+
+test("a file that was not made is told in the status, until one is made", async () => {
+  URL.createObjectURL = () => {
+    throw new Error("The disk is full.")
+  }
+  URL.revokeObjectURL = () => {}
+  await openWithSignal()
+  await run()
+  const exportValues = async () => {
+    await user.click(button("Export"))
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Values (CSV)" })
+    )
+  }
+  await exportValues()
+  await notice("Export and loadingNo file was made. The disk is full.")
+
+  URL.createObjectURL = () => "#"
+  await exportValues()
+  expect(await hasNotice("No file was made.")).toBe(false)
 })

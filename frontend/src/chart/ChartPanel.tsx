@@ -65,6 +65,8 @@ interface Props {
   everything?: () => Promise<ChartData | null>
   /** Buttons before the others in the toolbar. */
   lead?: ReactNode
+  /** Told why a file was not made, and null once one was. */
+  onProblem?: (text: string | null) => void
   /** More buttons for the toolbar. */
   tools?: ReactNode
   undo?: () => void
@@ -113,6 +115,7 @@ export function ChartPanel({
   busy,
   everything,
   lead,
+  onProblem,
   tools,
   undo,
   redo,
@@ -168,6 +171,16 @@ export function ChartPanel({
     frame ? frame.fit() : changeView(({ cursors }) => ({ cursors }))
   useShortcuts({ undo, redo, escape: () => {}, fit })
 
+  /** A file that could not be made is told, and that it can be made again. */
+  const tried = (make: () => Promise<void> | void) => async () => {
+    onProblem?.(null)
+    try {
+      await make()
+    } catch (problem) {
+      onProblem?.(`No file was made. ${(problem as Error).message}`)
+    }
+  }
+
   const svg = () => {
     // On paper, whatever the screen looks like.
     const onLight = dataFor!(false)
@@ -212,21 +225,25 @@ export function ChartPanel({
         exports={
           data && canRead
             ? {
-                png: async () => download(`${title}.png`, await pngOf(svg())),
-                svg: () =>
+                png: tried(async () =>
+                  download(`${title}.png`, await pngOf(svg()))
+                ),
+                svg: tried(() =>
                   download(
                     `${title}.svg`,
                     new Blob([svg()], { type: "image/svg+xml" })
-                  ),
-                csv: async (decimal) => {
-                  const all = everything ? await everything() : data
-                  if (all) {
-                    download(
-                      `${title}.csv`,
-                      new Blob([csvOf(all, decimal)], { type: "text/csv" })
-                    )
-                  }
-                },
+                  )
+                ),
+                csv: (decimal) =>
+                  tried(async () => {
+                    const all = everything ? await everything() : data
+                    if (all) {
+                      download(
+                        `${title}.csv`,
+                        new Blob([csvOf(all, decimal)], { type: "text/csv" })
+                      )
+                    }
+                  })(),
               }
             : null
         }

@@ -1,13 +1,21 @@
+import type { GraphFrame } from "@/viewer/simulation/analysisView"
+import { exportProblem } from "@/viewer/simulation/status"
 import { cn } from "cn"
 import { Ruler } from "lucide-react"
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react"
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 
 import { ChartPanel } from "@/chart/ChartPanel"
 import { nearestIndex, type Range } from "@/chart/range"
 import { ToolButton } from "@/components/ToolButton"
 import { useIsDark } from "@/settings/useIsDark"
 import { useStored } from "@/settings/useStored"
-import { ErrorBar } from "@/viewer/ErrorBar"
 import { VersionMessages } from "@/viewer/ProjectLayout"
 import {
   rowOf,
@@ -56,6 +64,7 @@ interface Props {
   onShowInSchematic: () => void
   /** Buttons before the others in the toolbar. */
   lead: ReactNode
+  onNotice: GraphFrame["onNotice"]
 }
 
 const notChosen: { chosen: ChosenMeasurement[] | null; isHidden: boolean } = {
@@ -73,6 +82,7 @@ export function TransientChart({
   onPick,
   onShowInSchematic,
   lead,
+  onNotice,
 }: Props) {
   const { id, history, undo, redo } = project
   const { channels, setup, run, detail, standing, problems } = state
@@ -156,10 +166,8 @@ export function TransientChart({
   const stretch = setup?.spectrum.stretch
 
   const [isWriting, setIsWriting] = useState(false)
-  const [writeError, setWriteError] = useState<string | null>(null)
   async function everything() {
     setIsWriting(true)
-    setWriteError(null)
     try {
       // The values as they were measured, whatever the coupling.
       return chartOf({
@@ -172,13 +180,19 @@ export function TransientChart({
         hiddenTraces,
         isDark: false,
       })
-    } catch (problem) {
-      setWriteError(`No file was made. ${(problem as Error).message}`)
-      return null
     } finally {
       setIsWriting(false)
     }
   }
+  const summaryOnly = detail.error
+    ? `This part only shows as a summary. ${detail.error.message}`
+    : null
+  useEffect(() => {
+    onNotice(
+      "detail",
+      summaryOnly === null ? null : { kind: "action", text: summaryOnly }
+    )
+  }, [onNotice, summaryOnly])
   // Only to know it when somebody picks a moment, so nothing has to be drawn for it.
   const sight = useRef<Range>([-Infinity, Infinity])
   const times = moment && result?.curves[moment.trace]?.seconds
@@ -198,14 +212,6 @@ export function TransientChart({
       messages={
         <>
           <VersionMessages project={project} />
-          {[
-            ...(detail.error
-              ? [`This part only shows as a summary. ${detail.error.message}`]
-              : []),
-            ...(writeError ? [writeError] : []),
-          ].map((message) => (
-            <ErrorBar key={message} message={message} />
-          ))}
           {result && (
             <ScopeBar scope={scope} channels={shown} isDark={isDark} />
           )}
@@ -307,6 +313,7 @@ export function TransientChart({
       }
       everything={everything}
       lead={lead}
+      onProblem={exportProblem(onNotice)}
       undo={undo.take}
       redo={redo.take}
       tools={

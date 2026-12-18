@@ -45,7 +45,7 @@ ontbreekt: voeg het toe.
 |---|---|---|
 | `Field` | Een naam met een instelling of feit erachter. Elke naam even breed, en aan het eind altijd plaats voor help of één knop (`action`), zodat de velden van een paneel op dezelfde plek beginnen en eindigen. | Er |
 | `ValueField` | Een tekstveld dat telt bij Enter en bij verlaten; Escape zet het terug. De eenheid staat rechts in het veld. `onClear` zet het terug op wat vanzelf gekozen wordt, dat de placeholder noemt (`Auto · 30 ms`). Alleen het veld met focus krijgt een kleur. | Er |
-| `NumberField` | Elk getal dat je instelt. De eenheid staat rechts in het veld (`Hz`, `s`, `V`, `Vpk`, `°`); de waarde krijgt het voorvoegsel dat hem kort maakt (`1k`, `200n`), behalve volts. Een voorvoegsel en de eenheid mag je typen: `20k`, `20 kHz` en `20000` zijn gelijk. Een piekwaarde heet `Vpk` of `Apk`. | Er |
+| `NumberField` | Elk getal dat je instelt. De eenheid staat rechts in het veld, met het voorvoegsel dat het getal kort maakt: `1` met `kHz`, `500` met `mV`, `200` met `ns`. Een getal alleen is in die eenheid; met een voorvoegsel of eenheid is het wat er staat, dus `20k`, `20 kHz` en `500 mV` kun je altijd typen. `Vpk` alleen waar de simulator een piekwaarde gebruikt (de sinus van een signaal); de AC-amplitude is een fasor en blijft `V`. | Er |
 | `SelectMenu` | Elke keuzelijst, met zoeken door te typen. Een optie met `why` is grijs en niet te kiezen. Een menu met acties is een `DropdownMenu`. | Er |
 | `ToggleGroup` (`variant="outline"`) | De segmented control | Er |
 | `Switch` | Aan of uit | Er |
@@ -62,7 +62,7 @@ ontbreekt: voeg het toe.
 | Component | Wat het is | Stand |
 |---|---|---|
 | `Report` ([`status.ts`](../frontend/src/viewer/simulation/status.ts)) | Wat een analyse over haar simulatie zegt, als gegevens: de status, de meldingen (`Notice`) en de details. Elke analyse maakt er een met een gewone functie (`acReport`, `sweepReport`, `transientReport`, `operatingPointReport`); er komt geen opgemaakte balk of eigen statusknop meer. | Er |
-| `SimulationStatus` | Naast Run en Save: `● Valid` met `⚠ 2` als er iets te bekijken is, en een paneel met alle meldingen per soort, met knoppen zoals `Show R1` of `Set Stop to 30 ms`. Daarnaast Simulation details: wat de instellingen opleveren (punten, stappen, bins), hoe het berekend is, de nauwkeurigheid en de rekentijd. | Er |
+| `SimulationStatus` | Naast Run en Save: `● Valid` met `⚠ 2` als er iets te bekijken is, `⌄`. Eén kaart met: Status (alleen als er meldingen zijn, per soort, met knoppen zoals `Show R1` of `Set Stop to 30 ms`), Simulation (wat de instellingen opleveren: punten, stappen, bins), Last run (simulator, versie, rekentijd) en Accuracy. Uitleg staat achter de ⓘ van een groep. Exportfouten komen hier ook, als Export and loading. | Er |
 | `ChannelCard` | Een kanaal: kleur, oogje, naam en weg; daaronder meting, Scale en Offset. Dicht alleen een label. | Er, compact in stap 5 |
 | `ChartPanel` | De grafiek van elke analyse | Er |
 | `RunButton` | Starten, voortgang, afbreken | Er |
@@ -92,7 +92,7 @@ backend zegt de rest als `input`-melding.
    grijs bij Traces.
 3. **Rechterkolom:** één veld per regel, alles uitgelijnd, eenheden rechts in het veld, Advanced dicht, en alleen wat
    bij de weergave hoort. Een dichte sectie zegt in het kort wat ze is.
-4. **Technische getallen** zoals aantallen punten en stappen staan in Simulation details, de uitleg in de help.
+4. **Technische getallen** zoals aantallen punten en stappen staan in de kaart van de status, de uitleg achter een ⓘ.
 5. **Sweep en traces:** elke analyse heeft een eigen X-as en optioneel traces over een parameter, met `RangeInput`.
 6. **Measurements, Harmonics, Cursors en Legend** zijn zwevende vensters, alleen als je ze aanzet. Het Analysis window
    blijft onder de grafiek.
@@ -106,7 +106,7 @@ Elke stap wordt bekeken voordat de volgende begint.
 | Stap | Wat |
 |---|---|
 | 1 | Tokens en de rechterkolom: `Field`, `ValueField` en `PanelSection` verbeterd en in `components`, de signalen één veld per regel, samenvattingen |
-| 2 | Meldingen als gegevens (`Report`), `SimulationStatus` met Simulation details; de vier statusknoppen en de balken weg |
+| 2 | Meldingen als gegevens (`Report`), `SimulationStatus` met één kaart voor meldingen en details; de vier statusknoppen en de balken weg |
 | 3 | `ContextHelp`: de help per sectie, met figuren die oplichten |
 | 4 | `FloatingPanel`, en daarin Measurements, Harmonics, Cursors en Legend |
 | 5 | Compacte `ChannelCard` en `RangeInput` |

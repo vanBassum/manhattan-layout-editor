@@ -48,11 +48,12 @@ export function sweepReport(
 
 function settingsOf({ setup, isFresh, isStuck }: SweepState): DetailGroup {
   if (!setup?.x || !isFresh || isStuck) {
-    return { facts: [] }
+    return { name: "Simulation", facts: [] }
   }
   const points = setup.x.values.length
   const traces = setup.traces?.values.length ?? 1
   return {
+    name: "Simulation",
     facts: [
       ["Points", `${points}`],
       ...(traces > 1
@@ -85,7 +86,7 @@ function lastRun(
         : []),
       ...tookFact(run.took),
     ],
-    texts: [
+    help: [
       `The currents on every net add up at ${total - failed.length} of ${total} points.`,
       "All parts have the same temperature, and nothing warms itself up. A circuit that runs away does not show here.",
     ],

@@ -1,6 +1,8 @@
 import { cn } from "cn"
-import { Gauge, TriangleAlert } from "lucide-react"
+import { ChevronDown, TriangleAlert } from "lucide-react"
+import type { ReactNode } from "react"
 
+import { HelpHint, type Help } from "@/components/HelpHint"
 import { Button } from "@/components/ui/button"
 import {
   Popover,
@@ -11,7 +13,6 @@ import {
 import {
   isWarning,
   kindNames,
-  type Details,
   type Notice,
   type NoticeKind,
   type Report,
@@ -32,6 +33,7 @@ const inks: Record<NoticeKind, string> = {
   uncertain: "text-warning",
   limit: "text-warning",
   note: "text-muted-foreground",
+  action: "text-destructive",
 }
 
 const order: NoticeKind[] = [
@@ -40,12 +42,13 @@ const order: NoticeKind[] = [
   "outdated",
   "uncertain",
   "limit",
+  "action",
   "note",
 ]
 
 /**
- * Beside Run and Save: whether the simulation can be trusted, with all that there is to know about it in one place,
- * and what it calculated.
+ * Beside Run and Save: whether the simulation can be trusted. Its card has what there is to look at, what was
+ * calculated, how the last run went and how accurate it is.
  */
 export function SimulationStatus({
   report,
@@ -59,65 +62,102 @@ export function SimulationStatus({
   const status = shownStatus(report, isBusy)
   const warnings = notices.filter(isWarning)
   const isBad = warnings.some(
-    ({ kind }) => kind === "failed" || kind === "input"
+    ({ kind }) => kind === "failed" || kind === "input" || kind === "action"
   )
+  const groups = details.groups.filter(({ facts }) => facts.length > 0)
   return (
-    <>
-      <Popover>
-        <PopoverTrigger
-          render={
-            <Button
-              variant="ghost"
-              aria-label={`Measurement: ${status.name}`}
-              className="font-normal text-muted-foreground"
-            >
+    <Popover>
+      <PopoverTrigger
+        render={
+          <Button
+            variant="ghost"
+            aria-label={`Measurement: ${status.name}`}
+            className="font-normal text-muted-foreground"
+          >
+            <span
+              className={cn("size-2 shrink-0 rounded-full", dots[status.look])}
+            />
+            {status.name}
+            {warnings.length > 0 && (
               <span
+                aria-label={`${warnings.length} to look at`}
                 className={cn(
-                  "size-2 shrink-0 rounded-full",
-                  dots[status.look]
+                  "flex items-center gap-0.5 pl-1.5 font-medium",
+                  isBad ? "text-destructive" : "text-warning"
                 )}
-              />
-              {status.name}
-              {warnings.length > 0 && (
-                <span
-                  aria-label={`${warnings.length} to look at`}
-                  className={cn(
-                    "flex items-center gap-0.5 pl-1.5 font-medium",
-                    isBad ? "text-destructive" : "text-warning"
-                  )}
-                >
-                  <TriangleAlert />
-                  {warnings.length}
-                </span>
-              )}
-            </Button>
-          }
-        />
-        <PopoverContent
-          align="end"
-          className="max-h-[70vh] w-96 gap-3 overflow-y-auto"
-        >
-          <PopoverTitle>{status.name}</PopoverTitle>
-          {notices.length === 0 ? (
-            <p className="text-muted-foreground">Nothing to report.</p>
-          ) : (
-            order.map((kind) => (
+              >
+                <TriangleAlert />
+                {warnings.length}
+              </span>
+            )}
+            <ChevronDown className="opacity-60" />
+          </Button>
+        }
+      />
+      <PopoverContent
+        align="end"
+        className="max-h-[70vh] w-96 gap-3 overflow-y-auto"
+      >
+        <PopoverTitle>{details.title}</PopoverTitle>
+        {(notices.length > 0 || retry) && (
+          <Group name="Status">
+            {order.map((kind) => (
               <Notices
                 key={kind}
                 kind={kind}
                 notices={notices.filter((notice) => notice.kind === kind)}
               />
-            ))
-          )}
-          {retry && (
-            <Button variant="outline" className="self-start" onClick={retry}>
-              Measure again
-            </Button>
-          )}
-        </PopoverContent>
-      </Popover>
-      <DetailsButton details={details} />
-    </>
+            ))}
+            {retry && (
+              <Button variant="outline" className="self-start" onClick={retry}>
+                Measure again
+              </Button>
+            )}
+          </Group>
+        )}
+        {groups.map(({ name, facts, help = [] }) => (
+          <Group
+            key={name}
+            name={name}
+            help={
+              help.length > 0
+                ? { title: name, text: help.join(" ") }
+                : undefined
+            }
+          >
+            <dl>
+              {facts.map(([fact, value]) => (
+                <div key={fact} className="flex gap-3 py-0.5">
+                  <dt className="text-muted-foreground">{fact}</dt>
+                  <dd className="ml-auto text-right tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </Group>
+        ))}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** One part of the card, with a name over it and what it means behind its i. */
+function Group({
+  name,
+  help,
+  children,
+}: {
+  name: string
+  help?: Help
+  children: ReactNode
+}) {
+  return (
+    <section aria-label={name} className="flex flex-col gap-1.5">
+      <h3 className="flex items-center gap-1 text-2xs font-medium tracking-wide text-muted-foreground uppercase">
+        {name}
+        {help && <HelpHint {...help} />}
+      </h3>
+      {children}
+    </section>
   )
 }
 
@@ -143,9 +183,7 @@ function Notices({ kind, notices }: { kind: NoticeKind; notices: Notice[] }) {
   }
   return (
     <section aria-label={kindNames[kind]}>
-      <h3 className="pb-0.5 text-2xs font-medium tracking-wide text-muted-foreground uppercase">
-        {kindNames[kind]}
-      </h3>
+      <h4 className="text-2xs text-muted-foreground">{kindNames[kind]}</h4>
       <ul className="space-y-1.5">
         {notices.map(({ text, traces, alike = [], actions = [] }) => (
           <li key={`${text} ${traces}`} className={inks[kind]}>
@@ -188,60 +226,5 @@ function Notices({ kind, notices }: { kind: NoticeKind; notices: Notice[] }) {
         ))}
       </ul>
     </section>
-  )
-}
-
-/** What the settings come to and how it was calculated: numbers that are not needed to set it. */
-function DetailsButton({ details: { title, groups } }: { details: Details }) {
-  const shown = groups.filter(
-    ({ facts, texts = [] }) => facts.length > 0 || texts.length > 0
-  )
-  return (
-    <Popover>
-      <PopoverTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Simulation details"
-            title="Simulation details"
-            className="text-muted-foreground"
-          >
-            <Gauge />
-          </Button>
-        }
-      />
-      <PopoverContent
-        align="end"
-        className="max-h-[70vh] w-96 gap-3 overflow-y-auto"
-      >
-        <PopoverTitle>{title}</PopoverTitle>
-        {shown.length === 0 && (
-          <p className="text-muted-foreground">Nothing is calculated yet.</p>
-        )}
-        {shown.map(({ name, facts, texts = [] }, k) => (
-          <section key={name ?? k} aria-label={name ?? "Settings"}>
-            {name && (
-              <h3 className="pb-0.5 text-2xs font-medium tracking-wide text-muted-foreground uppercase">
-                {name}
-              </h3>
-            )}
-            <dl>
-              {facts.map(([fact, value]) => (
-                <div key={fact} className="flex gap-3 py-0.5">
-                  <dt className="text-muted-foreground">{fact}</dt>
-                  <dd className="ml-auto text-right tabular-nums">{value}</dd>
-                </div>
-              ))}
-            </dl>
-            {texts.map((text) => (
-              <p key={text} className="pt-1 text-muted-foreground">
-                {text}
-              </p>
-            ))}
-          </section>
-        ))}
-      </PopoverContent>
-    </Popover>
   )
 }

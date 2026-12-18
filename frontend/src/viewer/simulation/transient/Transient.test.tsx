@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import { expect, test } from "vitest"
 
 import {
@@ -24,6 +24,21 @@ test("it can be measured once a source has a signal", async () => {
   expect(lastSettings().signals).toHaveLength(1)
   expect(button("Measurement: Valid")).toBeVisible()
   await detail("IN", "Sine, 10 V to 12 V")
+})
+
+test("the status card has only what there is: settings, the last run and its accuracy", async () => {
+  await openWithSignal()
+  await run()
+
+  await user.click(button("Measurement: Valid"))
+  const card = await screen.findByRole("dialog")
+  expect(within(card).queryByRole("region", { name: "Status" })).toBeNull()
+  for (const name of ["Simulation", "Last run", "Accuracy"]) {
+    expect(within(card).getByRole("region", { name })).toBeVisible()
+  }
+  // What it means is behind its i, not under it.
+  expect(card).not.toHaveTextContent("half the steps")
+  expect(within(card).getByLabelText("Help: Accuracy")).toBeVisible()
 })
 
 test("several sources have a signal at the same time, each with its own", async () => {
@@ -62,7 +77,7 @@ test("stop and max step fit the signals by themselves until somebody fills them 
   await detail("Steps", "3,000 or more")
 
   await fill("Stop", "5m")
-  expect(stop).toHaveValue("5m")
+  expect(stop).toHaveValue("5")
   await detail("Steps", "5,000 or more")
 
   await user.click(button("Stop by itself"))
@@ -125,19 +140,19 @@ test("rise and fall are one setting until somebody takes them apart", async () =
   await openWithSignal()
   await choose(/^Signal on IN/, "Square")
   const value = (name: string) => screen.getByRole("textbox", { name })
-  await waitFor(() => expect(value("Rise of IN")).toHaveValue("1µ"))
+  await waitFor(() => expect(value("Rise of IN")).toHaveValue("1"))
 
   await fill("Rise of IN", "200n")
-  expect(value("Fall of IN")).toHaveValue("200n")
+  expect(value("Fall of IN")).toHaveValue("200")
 
   const link = button("Rise and fall of IN are the same")
   await user.click(link)
   await fill("Fall of IN", "300n")
-  expect(value("Rise of IN")).toHaveValue("200n")
+  expect(value("Rise of IN")).toHaveValue("200")
   expect(link).toHaveAttribute("aria-pressed", "false")
 
   await user.click(link)
-  expect(value("Fall of IN")).toHaveValue("200n")
+  expect(value("Fall of IN")).toHaveValue("200")
 })
 
 test("the status says valid, and explains what is known of the error", async () => {

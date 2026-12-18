@@ -104,7 +104,7 @@ function groupsOf({
             ] as [string, string][])
           : []),
       ],
-      texts: ["Oscillation and parts that warm up do not show here."],
+      help: ["Oscillation and parts that warm up do not show here."],
     },
   ]
 }

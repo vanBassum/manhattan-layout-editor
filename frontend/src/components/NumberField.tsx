@@ -1,11 +1,16 @@
 import { ValueField } from "@/components/ValueField"
-import { exactQuantity, hasPrefix, parseQuantity } from "@/components/quantity"
+import {
+  exactQuantity,
+  hasPrefix,
+  parseNumber,
+  parseQuantity,
+} from "@/components/quantity"
 
 interface Props {
   label: string
   /** Null when there is none yet, or when it is chosen by itself: the placeholder then says what it is. */
   value: number | null
-  /** Shown at the right in the field, such as "Hz", "Vpk", "°" or "". */
+  /** Such as "Hz", "V", "Vpk", "°" or "". */
   unit: string
   placeholder?: string
   isUnsaved: boolean
@@ -17,9 +22,9 @@ interface Props {
 }
 
 /**
- * Every number that can be set. The unit stays at the right, in the field, and the value is written with the prefix
- * that makes it short, such as 4.7µ with F. A prefix can be typed, and the unit too: 20k, 20 kHz and 20000 are all the
- * same.
+ * Every number that can be set. The unit stays at the right, in the field, with the prefix that makes the number short:
+ * 1 with kHz, 500 with mV. A number alone is in that unit; with a prefix or a unit it is what it says, so 20k, 20 kHz
+ * and 500 mV can always be typed.
  */
 export function NumberField({
   value,
@@ -29,12 +34,18 @@ export function NumberField({
   onClear,
   ...props
 }: Props) {
-  const read = (text: string) => parseQuantity(text, unit)
+  const { number, shown, scale } = writtenOf(value, unit)
+  const read = (text: string) => {
+    const bare = parseNumber(text)
+    return bare !== null
+      ? Number((bare * scale).toPrecision(12))
+      : (parseQuantity(text, unit) ?? parseQuantity(text, baseOf(unit).base))
+  }
   return (
     <ValueField
       {...props}
-      unit={unit}
-      value={value === null ? "" : written(value, unit)}
+      unit={shown}
+      value={number}
       accepts={(text) =>
         text === "" ? onClear !== undefined : isAccepted(read(text), accepts)
       }
@@ -51,10 +62,29 @@ const isAccepted = (
   accepts: (value: number) => boolean
 ) => value !== null && accepts(value)
 
-/** Voltages are mostly written without a prefix, as people do: 0.6 V and not 600 mV. */
-function written(value: number, unit: string): string {
-  if (!hasPrefix(unit) || unit === "V") {
-    return `${Number(value.toPrecision(12))}`
+/** A peak value is written as its unit with pk after it: the prefix comes before both, as in mVpk. */
+function baseOf(unit: string) {
+  return unit.endsWith("pk") && unit !== "pk"
+    ? { base: unit.slice(0, -2), after: "pk" }
+    : { base: unit, after: "" }
+}
+
+/** The number, the unit with its prefix, and what that prefix is worth. */
+function writtenOf(value: number | null, unit: string) {
+  const { base, after } = baseOf(unit)
+  if (value === null || !hasPrefix(base)) {
+    return {
+      number: value === null ? "" : `${Number(value.toPrecision(12))}`,
+      shown: unit,
+      scale: 1,
+    }
   }
-  return exactQuantity(value, unit).slice(0, -unit.length).replace(" ", "")
+  // Such as "500 mV": the number, and the prefix with the unit.
+  const [number, withPrefix] = exactQuantity(value, base).split(" ")
+  const prefix = withPrefix.slice(0, -base.length)
+  return {
+    number,
+    shown: `${withPrefix}${after}`,
+    scale: prefix === "" ? 1 : (parseQuantity(`1${prefix}`, "") ?? 1),
+  }
 }

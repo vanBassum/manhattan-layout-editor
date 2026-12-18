@@ -62,7 +62,6 @@ export function transientReport(
     details: {
       title: isSpectrum ? "Spectrum" : "Transient",
       groups: [
-        signalsOf(state),
         settingsOf(state, isSpectrum),
         ...(result ? [lastRun(result, state), ...accuracyOf(result)] : []),
       ],
@@ -167,11 +166,9 @@ function spectrumNotices({ setup, run, standing, change }: TransientState) {
 }
 
 /** What the settings come to. The simulator takes more steps where it has to. */
-function settingsOf(
-  { setup, isFresh, isStuck }: TransientState,
-  isSpectrum: boolean
-): DetailGroup {
-  const facts: [string, string][] = []
+function settingsOf(state: TransientState, isSpectrum: boolean): DetailGroup {
+  const { setup, isFresh, isStuck } = state
+  const facts = signalsOf(state)
   const time = setup?.time
   if (setup && time && isFresh && !isStuck) {
     const traces = setup.traces?.values.length ?? 1
@@ -193,7 +190,7 @@ function settingsOf(
       ]
     )
   }
-  return { facts }
+  return { name: "Simulation", facts }
 }
 
 const stepsAtLeast = (steps: number) =>
@@ -218,7 +215,7 @@ function lastRun(result: TransientResult, { run }: TransientState) {
         : []),
       ...tookFact(run.took),
     ],
-    texts: [
+    help: [
       `The circuit was followed to the end, the sources did what was asked, and the currents on every net add up, for ${total - failed.length} of ${total} ${total === 1 ? "trace" : "traces"}.`,
       ...(curves.some(({ isSummary }) => isSummary)
         ? [
@@ -238,14 +235,14 @@ function accuracyOf(result: TransientResult): DetailGroup[] {
   }
   return [
     {
-      name: "How far the calculation can be off",
+      name: "Accuracy",
       facts: errors
         .slice(0, maxErrors)
         .map(({ reading, unit, within }) => [
           reading,
           `±${quantity(within, unit)}`,
         ]),
-      texts: [
+      help: [
         "Everything was calculated once more with half the steps. This is the largest difference of any value, at any moment.",
         ...(errors.length > maxErrors
           ? [
@@ -280,18 +277,15 @@ function sweepNotices({ transient }: TransientState): Notice[] {
 }
 
 /** What every source does from t = 0. */
-function signalsOf({ transient }: TransientState): DetailGroup {
-  return {
-    name: "From t = 0",
-    facts: (transient?.signals ?? []).flatMap((signal) =>
-      signal.waveform
-        ? [
-            [
-              signal.subject,
-              describe(signal.waveform, unitOfSource(signal)),
-            ] as [string, string],
-          ]
-        : []
-    ),
-  }
+function signalsOf({ transient }: TransientState): [string, string][] {
+  return (transient?.signals ?? []).flatMap((signal) =>
+    signal.waveform
+      ? [
+          [signal.subject, describe(signal.waveform, unitOfSource(signal))] as [
+            string,
+            string,
+          ],
+        ]
+      : []
+  )
 }

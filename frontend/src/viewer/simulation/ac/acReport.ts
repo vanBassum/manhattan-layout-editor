@@ -71,7 +71,7 @@ function settingsOf({ setup, ac, isFresh, isStuck }: AcState): DetailGroup {
   if (setup && ac?.excitation) {
     facts.push(["Signal", biasOf(ac.excitation, setup.bench)])
   }
-  return { facts }
+  return { name: "Simulation", facts }
 }
 
 function lastRun(
@@ -94,7 +94,7 @@ function lastRun(
         : []),
       ...tookFact(run.took),
     ],
-    texts: [
+    help: [
       `The operating point is right, every frequency has an answer, and the currents on every net add up, for ${total - failed.length} of ${total} ${total === 1 ? "trace" : "traces"}.`,
       "It is about small signals. Clipping, distortion and whether the circuit oscillates do not show here.",
     ],

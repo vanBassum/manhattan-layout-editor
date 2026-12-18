@@ -1,3 +1,4 @@
+import { exportProblem } from "@/viewer/simulation/status"
 import { cn } from "cn"
 import { Ruler, Table2 } from "lucide-react"
 import { useCallback, useMemo, useState } from "react"
@@ -57,7 +58,13 @@ const notChosen: {
 } = { chosen: null, isHidden: false }
 
 /** Which frequencies the channels are made of. It is the same measurement as over the time. */
-export function SpectrumChart({ project, state, looksKey, lead }: Props) {
+export function SpectrumChart({
+  project,
+  state,
+  looksKey,
+  lead,
+  onNotice,
+}: Props) {
   const { id, history, undo, redo } = project
   const { channels, setup, run, problems, changeSpectrum } = state
   const { result } = run
@@ -225,6 +232,7 @@ export function SpectrumChart({ project, state, looksKey, lead }: Props) {
         </>
       }
       lead={lead}
+      onProblem={exportProblem(onNotice)}
       undo={undo.take}
       redo={redo.take}
       tools={

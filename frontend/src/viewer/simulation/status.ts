@@ -19,6 +19,8 @@ export type NoticeKind =
   | "limit"
   /** To know before reading the curves. */
   | "note"
+  /** Something that was asked for did not work, such as an export. */
+  | "action"
 
 export const kindNames: Record<NoticeKind, string> = {
   failed: "Simulation",
@@ -27,6 +29,7 @@ export const kindNames: Record<NoticeKind, string> = {
   uncertain: "Accuracy",
   limit: "Component limits",
   note: "Notes",
+  action: "Export and loading",
 }
 
 export interface Notice {
@@ -52,9 +55,11 @@ export interface Details {
 }
 
 export interface DetailGroup {
-  name?: string
+  /** Simulation, Last run or Accuracy, so that every analysis has the same. */
+  name: string
   facts: [name: string, value: string][]
-  texts?: string[]
+  /** What the facts mean, behind an i. */
+  help?: string[]
 }
 
 /** All that an analysis has to say about the state of its simulation. */
@@ -133,4 +138,12 @@ export function noticesOfAnalysis({
 export const incomplete: Notice = {
   kind: "uncertain",
   text: "A channel looks at something that was not measured. Run measures it.",
+}
+
+/** What a graph tells when a file could not be made, for its notices. */
+export function exportProblem(
+  onNotice: (source: string, notice: Notice | null) => void
+) {
+  return (text: string | null) =>
+    onNotice("export", text === null ? null : { kind: "action", text })
 }

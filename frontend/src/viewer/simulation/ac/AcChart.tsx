@@ -1,3 +1,5 @@
+import type { GraphFrame } from "@/viewer/simulation/analysisView"
+import { exportProblem } from "@/viewer/simulation/status"
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 
 import { ChartPanel } from "@/chart/ChartPanel"
@@ -37,6 +39,7 @@ interface Props {
   onShowInSchematic: () => void
   /** Buttons before the others in the toolbar. */
   lead: ReactNode
+  onNotice: GraphFrame["onNotice"]
 }
 
 const bode: Partial<ChartStyle> = { isLogX: true }
@@ -49,6 +52,7 @@ export function AcChart({
   onPick,
   onShowInSchematic,
   lead,
+  onNotice,
 }: Props) {
   const { id, history, undo, redo } = project
   const { channels, setup, run, standing, problems, hasCutoffs } = state
@@ -157,6 +161,7 @@ export function AcChart({
         result && onPick({ curve: id, x: index, trace: traceOf(result, curve) })
       }
       lead={lead}
+      onProblem={exportProblem(onNotice)}
       undo={undo.take}
       redo={redo.take}
       tools={<HistoryTools undo={undo} redo={redo} />}

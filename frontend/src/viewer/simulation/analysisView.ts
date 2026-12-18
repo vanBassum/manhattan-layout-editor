@@ -7,7 +7,7 @@ import type { BenchProps } from "@/viewer/simulation/bench"
 import type { LimitNotes } from "@/viewer/simulation/limits/LimitNotes"
 import type { LimitFindings } from "@/viewer/simulation/limits/limits"
 import type { Thing } from "@/viewer/simulation/readings"
-import type { Report } from "@/viewer/simulation/status"
+import type { Notice, Report } from "@/viewer/simulation/status"
 import type { DesignPart, WireStretch } from "@/viewer/design"
 
 type DrawnItem = Schemas["DrawnItem"]
@@ -21,6 +21,8 @@ export type Measured =
 export interface GraphFrame {
   /** Comes first in its bar. */
   lead: ReactNode
+  /** Tells the status what went wrong in the graph itself, such as an export. Null when it went well again. */
+  onNotice: (source: string, notice: Notice | null) => void
   onShowInSchematic: () => void
 }
 
