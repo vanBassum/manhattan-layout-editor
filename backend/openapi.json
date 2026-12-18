@@ -2344,6 +2344,14 @@
                 "$ref": "#/components/schemas/AcMethod"
               }
             ]
+          },
+          "measured": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many frequencies were measured. When there are fewer here, the highest and the lowest of every stretch are always there.",
+            "format": "int32"
           }
         },
         "additionalProperties": false

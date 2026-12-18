@@ -79,8 +79,8 @@ internal sealed class SimulationTools(
     [Description("Measures how the circuit answers small signals around its operating point, over a range of frequencies: gain, magnitude, phase, "
         + "unwrapped phase and group delay. It uses the setup and the channels of the design, as get_bench gives them in ac and acChannels. Somebody "
         + "has to choose the source where the signal comes in (the excitation of set_ac): ask the user when it is not clear. To try something "
-        + "else, give set_ac and set_ac_channels as temporary edits. Every curve has a number for each frequency, so for a short answer ask for "
-        + "10 points per decade; look for a −3 dB point or a resonance with more. A trace without an answer that can be trusted has no curves, and "
+        + "else, give set_ac and set_ac_channels as temporary edits. Of the frequencies there are about 200 at most, with the highest and the lowest "
+        + "of every stretch: measured says how many there were, and with from and to you get a part in detail. A trace without an answer that can be trusted has no curves, and "
         + "failed says why. Warnings and notes say what to look out for. The measurement is linear: it does not see clipping, distortion or "
         + "whether the circuit oscillates, and an amplitude is never held against what a part can take.")]
     public async Task<AcResult> MeasureFrequencyResponse(
@@ -90,8 +90,10 @@ internal sealed class SimulationTools(
         [Description(TemporaryEdits)]
         IReadOnlyList<CircuitEdit>? temporary = null,
         [Description("Give it to find where the gain is 3 dB less than at a reference. Left out: no −3 dB points.")]
-        CutoffReference? cutoff = null) =>
-        await ac.MeasureAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], cutoff, cancellationToken);
+        CutoffReference? cutoff = null,
+        [Description("From which frequency to give points, in Hz.")] double? from = null,
+        [Description("Up to which frequency to give points, in Hz.")] double? to = null) =>
+        await ac.MeasureAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], cutoff, from, to, cancellationToken);
 
     [McpServerTool(Name = "measure_transient", ReadOnly = true, OpenWorld = false)]
     [Description("Measures what the circuit does over the time, with a sine, pulse, square, triangle or step on one or more of its sources: voltages, "

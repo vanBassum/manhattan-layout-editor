@@ -646,6 +646,11 @@ export interface components {
             failed: components["schemas"]["FailedTrace"][];
             cutoff: null | components["schemas"]["CutoffReference"];
             method: null | components["schemas"]["AcMethod"];
+            /**
+             * Format: int32
+             * @description How many frequencies were measured. When there are fewer here, the highest and the lowest of every stretch are always there.
+             */
+            measured?: null | number;
         };
         AcSetupView: {
             bench: components["schemas"]["BenchView"];

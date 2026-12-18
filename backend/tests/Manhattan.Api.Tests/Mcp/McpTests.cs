@@ -285,11 +285,19 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
 
         var measured = await CallAsync(mcp, "measure_frequency_response", new { project = "Test", cutoff = new { hertz = 10 } });
 
-        Assert.Equal(501, measured.GetProperty("frequencies").GetArrayLength());
+        // Of 501 frequencies a model gets a summary, with the ends; the −3 dB point is of all of them.
+        var frequencies = measured.GetProperty("frequencies").EnumerateArray().Select(frequency => frequency.GetDouble()).ToArray();
+        Assert.Equal(501, measured.GetProperty("measured").GetInt32());
+        Assert.InRange(frequencies.Length, 100, 220);
+        Assert.Equal([10, 1e6], [frequencies[0], frequencies[^1]]);
         var curves = Assert.Single(measured.GetProperty("responses").EnumerateArray()).GetProperty("traces")[0];
-        Assert.Equal(501, curves.GetProperty("gain").GetArrayLength());
+        Assert.Equal(frequencies.Length, curves.GetProperty("gain").GetArrayLength());
         Assert.False(curves.TryGetProperty("phase", out _));
         Assert.Equal(1001, Assert.Single(curves.GetProperty("cutoff").GetProperty("points").EnumerateArray()).GetDouble(), 0.5);
+
+        var detail = await CallAsync(mcp, "measure_frequency_response", new { project = "Test", from = 500, to = 2000 });
+        Assert.All(detail.GetProperty("frequencies").EnumerateArray(), frequency => Assert.InRange(frequency.GetDouble(), 500, 2000));
+        Assert.Equal(61, detail.GetProperty("frequencies").GetArrayLength());
 
         var tried = await CallAsync(mcp, "measure_frequency_response", new
         {

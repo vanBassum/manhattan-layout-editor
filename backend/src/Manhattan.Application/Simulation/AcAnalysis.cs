@@ -66,15 +66,21 @@ public sealed class AcAnalysis(IProjectRepository projects, ICircuitSimulator si
     /// <param name="version">Left out: the current one.</param>
     /// <param name="temporary">What is different for this measurement only. It makes no version.</param>
     /// <param name="cutoff">Null to look for no −3 dB points.</param>
-    /// <returns>Only the quantities that a channel looks at.</returns>
+    /// <param name="from">The lowest frequency to give, in Hz. Null: from the start.</param>
+    /// <param name="to">The highest frequency to give, in Hz. Null: to the end.</param>
+    /// <returns>Only the quantities that a channel looks at, at about <see cref="PointsToRead"/> frequencies at most.</returns>
     public async Task<AcResult> MeasureAsync(
-        Guid id, int? version, IReadOnlyList<CircuitEdit> temporary, CutoffReference? cutoff, CancellationToken cancellationToken)
+        Guid id, int? version, IReadOnlyList<CircuitEdit> temporary, CutoffReference? cutoff, double? from, double? to,
+        CancellationToken cancellationToken)
     {
         var (_, loaded) = await projects.LoadAsync(id, version, cancellationToken);
         var prepared = PreparedAc.Of(loaded.Number, temporary.Count > 0 ? DesignEdit.ApplyAll(loaded.Design, temporary) : loaded.Design);
         var result = (await MeasureAsync(prepared, cutoff, cancellationToken).LastAsync(cancellationToken)).Result!;
-        return AcTable.OnlyAsked(result, prepared.Channels);
+        return AcTable.Within(AcTable.OnlyAsked(result, prepared.Channels), from, to, PointsToRead);
     }
+
+    /// <summary>For a model to read: as many as a transient gives.</summary>
+    private const int PointsToRead = 200;
 
     /// <summary>
     /// Everything in the circuit at one frequency of a result, and the schematic with that in it. All of the trace is measured
