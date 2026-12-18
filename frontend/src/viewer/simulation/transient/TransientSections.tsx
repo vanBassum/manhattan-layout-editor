@@ -13,8 +13,8 @@ import { PanelSection } from "@/components/PanelSection"
 import {
   parameterSweepHelp,
   signalsHelp,
-  startFromHelp,
   timeHelp,
+  advancedHelp,
 } from "@/viewer/simulation/help"
 import { ParameterSweep } from "@/viewer/simulation/sweep/ParameterSweep"
 import { SpectrumSection } from "@/viewer/simulation/transient/spectrum/SpectrumSection"
@@ -144,7 +144,7 @@ export function TransientSections({ state, draft, isSpectrum }: Props) {
           />
         )}
         {signals.length > 0 && (
-          <Field name="Before" help={startFromHelp}>
+          <Field name="Before">
             <ToggleGroup
               aria-label="Before t = 0"
               variant="outline"
@@ -171,7 +171,7 @@ export function TransientSections({ state, draft, isSpectrum }: Props) {
       <PanelSection
         id="transient.time"
         title="Simulation time"
-        help={timeHelp.range}
+        help={timeHelp}
         summary={
           (transient.stop ?? time?.stop) === undefined
             ? undefined
@@ -202,6 +202,7 @@ export function TransientSections({ state, draft, isSpectrum }: Props) {
       <PanelSection
         id="transient.advanced"
         title="Advanced"
+        help={advancedHelp}
         isOpenAtFirst={false}
         badge={
           // What is not as usual has to be seen when it is closed.
@@ -210,7 +211,7 @@ export function TransientSections({ state, draft, isSpectrum }: Props) {
             .join(" · ") || undefined
         }
       >
-        <Field name="Method" help={timeHelp.method}>
+        <Field name="Method">
           <ToggleGroup
             aria-label="Method"
             variant="outline"
@@ -230,7 +231,7 @@ export function TransientSections({ state, draft, isSpectrum }: Props) {
             </ToggleGroupItem>
           </ToggleGroup>
         </Field>
-        <Field name="Check" help={timeHelp.check}>
+        <Field name="Check">
           <Switch
             aria-label="Accuracy check"
             checked={isVerified}

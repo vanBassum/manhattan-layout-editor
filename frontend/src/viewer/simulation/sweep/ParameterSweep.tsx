@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import type { Help } from "@/components/HelpHint"
+import type { SectionHelp } from "@/components/ContextHelp"
 import { Switch } from "@/components/ui/switch"
 import { PanelSection } from "@/components/PanelSection"
 import { AxisFields } from "@/viewer/simulation/sweep/AxisFields"
@@ -8,7 +8,7 @@ import type { SweepAxis, SweepOption } from "@/viewer/simulation/sweep/sweep"
 
 interface Props {
   id: string
-  help: Help
+  help: SectionHelp
   axis: SweepAxis | null
   /** Switched off it keeps what it changes. */
   isEnabled: boolean

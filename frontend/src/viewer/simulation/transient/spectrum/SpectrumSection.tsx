@@ -1,4 +1,3 @@
-import type { Help } from "@/components/HelpHint"
 import { quantity } from "@/components/quantity"
 import { SelectMenu } from "@/components/SelectMenu"
 import { NumberField } from "@/components/NumberField"
@@ -36,13 +35,12 @@ export function SpectrumSection({
 
   const field = (
     name: string,
-    help: Help,
     unit: string,
     value: number | null | undefined,
     automatic: number | null | undefined,
     onSet: (value: number | null) => void
   ) => (
-    <Field name={name} help={help}>
+    <Field name={name}>
       <NumberField
         label={name}
         value={value ?? null}
@@ -64,37 +62,22 @@ export function SpectrumSection({
     <PanelSection
       id="transient.spectrum"
       title="Spectrum"
-      help={spectrumHelp.section}
+      help={spectrumHelp}
       badge={isByHand ? "Manual" : undefined}
       summary={
         windowNames[spectrum.window ?? stretch?.window ?? "blackmanHarris"]
       }
     >
-      {field(
-        "Periods",
-        spectrumHelp.periods,
-        "",
-        spectrum.periods,
-        stretch?.periods,
-        (periods) => changeSpectrum?.({ periods })
+      {field("Periods", "", spectrum.periods, stretch?.periods, (periods) =>
+        changeSpectrum?.({ periods })
       )}
-      {field(
-        "Ends at",
-        spectrumHelp.endsAt,
-        "s",
-        spectrum.endsAt,
-        stretch?.to,
-        (endsAt) => changeSpectrum?.({ endsAt })
+      {field("Ends at", "s", spectrum.endsAt, stretch?.to, (endsAt) =>
+        changeSpectrum?.({ endsAt })
       )}
-      {field(
-        "Up to",
-        spectrumHelp.upTo,
-        "Hz",
-        spectrum.upTo,
-        stretch?.upTo,
-        (upTo) => changeSpectrum?.({ upTo })
+      {field("Up to", "Hz", spectrum.upTo, stretch?.upTo, (upTo) =>
+        changeSpectrum?.({ upTo })
       )}
-      <Field name="Window" help={spectrumHelp.window}>
+      <Field name="Window">
         <SelectMenu
           label="Window"
           value={spectrum.window ?? auto}

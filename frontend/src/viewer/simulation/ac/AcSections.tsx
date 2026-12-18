@@ -11,7 +11,7 @@ import type { AcState } from "@/viewer/simulation/ac/useAcState"
 import {
   parameterSweepHelp,
   excitationHelp,
-  frequencyHelp,
+  frequenciesHelp,
 } from "@/viewer/simulation/help"
 import { NumberField } from "@/components/NumberField"
 import { ParameterSweep } from "@/viewer/simulation/sweep/ParameterSweep"
@@ -57,7 +57,7 @@ export function AcSections({ state, draft }: Props) {
       <PanelSection
         id="ac.frequencies"
         title="Frequencies"
-        help={frequencyHelp.range}
+        help={frequenciesHelp}
         summary={`${quantity(ac.from, "Hz")} – ${quantity(ac.to, "Hz")}`}
       >
         <Field name="From">
@@ -85,7 +85,7 @@ export function AcSections({ state, draft }: Props) {
             </ToggleGroupItem>
           </ToggleGroup>
         </Field>
-        <Field name="Points" help={frequencyHelp.points}>
+        <Field name="Points">
           {number("Points", ac.points, "", (points) => change?.({ points }))}
         </Field>
         <Choice pending={pending} draft={draft} />

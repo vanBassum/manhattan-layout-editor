@@ -2,7 +2,11 @@ import { Collapsible } from "@base-ui/react/collapsible"
 import { ChevronDown } from "lucide-react"
 import type { ReactNode } from "react"
 
-import { HelpHint, type Help } from "@/components/HelpHint"
+import {
+  ContextHelp,
+  HelpButton,
+  type SectionHelp,
+} from "@/components/ContextHelp"
 import { useStored } from "@/settings/useStored"
 
 interface Props {
@@ -13,7 +17,8 @@ interface Props {
   badge?: ReactNode
   /** What it is set to, in a few words. Only to see while it is closed. */
   summary?: string
-  help?: Help
+  /** In a card beside the panel, from an i in its heading and at its fields. */
+  help?: SectionHelp
   /** A button in its heading, also there when it is closed. */
   action?: ReactNode
   isOpenAtFirst?: boolean
@@ -36,7 +41,7 @@ export function PanelSection({
   const isEmpty =
     children === undefined || children === null || children === false
   const isShown = isOpen && !isEmpty
-  return (
+  const section = (
     <Collapsible.Root
       open={isShown}
       disabled={isEmpty}
@@ -56,11 +61,12 @@ export function PanelSection({
         {action}
         {help && (
           <span className="pr-3.5">
-            <HelpHint {...help} />
+            <HelpButton />
           </span>
         )}
       </h3>
       <Collapsible.Panel className="px-3.5 pb-3">{children}</Collapsible.Panel>
     </Collapsible.Root>
   )
+  return help ? <ContextHelp help={help}>{section}</ContextHelp> : section
 }

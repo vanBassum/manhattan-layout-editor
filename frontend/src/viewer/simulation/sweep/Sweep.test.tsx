@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react"
+import { act, screen, waitFor, within } from "@testing-library/react"
 import { expect, test } from "vitest"
 
 import {
@@ -212,12 +212,22 @@ test("the parameters change places, with steps that are of use there", async () 
   expect(screen.queryByText(/The swap changed/)).toBeNull()
 })
 
-test("an i beside a setting tells what it is", async () => {
+test("the help of a section lights up the setting that somebody is on", async () => {
   await open()
+  const lit = () =>
+    screen.getByRole("dialog").querySelector("[aria-current] dt")?.textContent
 
   await user.click(button("Help: Step"))
+  const card = await screen.findByRole("dialog")
+  expect(card).toHaveTextContent(/misses a peak/)
+  expect(lit()).toBe("Step")
 
-  expect(await screen.findByText(/misses a peak/)).toBeInTheDocument()
+  // Pinned, it stays while the settings change.
+  await user.click(within(card).getByRole("button", { name: "Keep open" }))
+  await user.click(screen.getByRole("textbox", { name: "X-axis from" }))
+  expect(lit()).toBe("From")
+  await user.keyboard("{Escape}")
+  expect(screen.queryByRole("dialog")).toBeNull()
 })
 
 test("the parameter of the x-axis cannot be chosen for the traces too", async () => {

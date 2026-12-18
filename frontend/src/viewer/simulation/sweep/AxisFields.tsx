@@ -1,5 +1,4 @@
 import { Field } from "@/components/Field"
-import { rangeHelp } from "@/viewer/simulation/help"
 import { NumberField } from "@/components/NumberField"
 import { SelectMenu } from "@/components/SelectMenu"
 import {
@@ -90,7 +89,7 @@ export function AxisFields({
       </Field>
       {axis &&
         (["from", "to", "step"] as const).map((part) => (
-          <Field key={part} name={names[part]} help={rangeHelp[part]}>
+          <Field key={part} name={names[part]}>
             <NumberField
               label={`${label} ${part}`}
               value={axis[part]}

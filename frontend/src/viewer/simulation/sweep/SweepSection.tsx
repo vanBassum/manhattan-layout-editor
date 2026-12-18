@@ -1,13 +1,13 @@
 import { ArrowUpDown } from "lucide-react"
 import type { ReactNode } from "react"
 
-import { HelpHint, type Help } from "@/components/HelpHint"
+import { HelpButton } from "@/components/ContextHelp"
 import { IconButton } from "@/components/IconButton"
 import { Switch } from "@/components/ui/switch"
 import { Choice } from "@/drafts/Choice"
 import type { ProjectDraft } from "@/drafts/useDraft"
 import { PanelSection } from "@/components/PanelSection"
-import { sweepHelp, tracesHelp, xAxisHelp } from "@/viewer/simulation/help"
+import { sweepHelp } from "@/viewer/simulation/help"
 import { AxisFields } from "@/viewer/simulation/sweep/AxisFields"
 import { stepBeforeSwap } from "@/viewer/simulation/sweep/sweep"
 import type { SweepState } from "@/viewer/simulation/sweep/useSweepState"
@@ -50,7 +50,7 @@ export function SweepSection({ state, draft, onToggle }: Props) {
     >
       {state.isEnabled && (
         <>
-          <Axis title="X-axis" help={xAxisHelp}>
+          <Axis title="X-axis">
             <AxisFields
               {...fields}
               label="X-axis"
@@ -63,7 +63,6 @@ export function SweepSection({ state, draft, onToggle }: Props) {
           </Axis>
           <Axis
             title="Traces"
-            help={tracesHelp}
             action={
               <IconButton
                 label="Swap x-axis and traces"
@@ -101,12 +100,10 @@ export function SweepSection({ state, draft, onToggle }: Props) {
 
 function Axis({
   title,
-  help,
   action,
   children,
 }: {
   title: string
-  help: Help
   action?: ReactNode
   children: ReactNode
 }) {
@@ -115,7 +112,7 @@ function Axis({
       <h4 className="flex min-h-7 items-center font-medium">
         <span className="flex-1">{title}</span>
         {action}
-        <HelpHint {...help} />
+        <HelpButton part={title} />
       </h4>
       {children}
     </section>
