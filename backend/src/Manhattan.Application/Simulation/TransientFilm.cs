@@ -45,6 +45,9 @@ public sealed record TransientFilm(
     double LeastAmps,
     DrawingView Drawing)
 {
+    /// <summary>The schematic at the moment that was asked for, with its values in it: for a screenshot.</summary>
+    internal Drawing? Moment { get; init; }
+
     /// <summary>More does not make it smoother, and takes longer to get.</summary>
     private const int MostFrames = 500;
 
@@ -102,7 +105,10 @@ public sealed record TransientFilm(
             filmed,
             currents,
             ReadingsDrawing.LeastAmpsOf(sizes.Max()),
-            DrawingView.Of(ReadingsDrawing.Of(design, LongestOf(things, filmed, currents), stretches, exceeded)));
+            DrawingView.Of(ReadingsDrawing.Of(design, LongestOf(things, filmed, currents), stretches, exceeded)))
+        {
+            Moment = ReadingsDrawing.Of(design, DrawnReadings.Of(things), now, exceeded),
+        };
 
         List<int> FramesOf(int first, int last, int chosen)
         {
@@ -129,7 +135,7 @@ public sealed record TransientFilm(
         }
     }
 
-    private static int PlaceOf(double[] seconds, double time)
+    internal static int PlaceOf(double[] seconds, double time)
     {
         var place = Array.BinarySearch(seconds, time);
         if (place >= 0)

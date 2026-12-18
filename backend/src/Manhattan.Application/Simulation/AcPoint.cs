@@ -24,6 +24,9 @@ public sealed record DrawnAcPoint(
     IReadOnlyList<AcShape> Shapes,
     DrawingView Drawing)
 {
+    /// <summary>The drawing, for a screenshot.</summary>
+    internal Drawing? Picture { get; init; }
+
     /// <param name="k">The place of the frequency.</param>
     internal static DrawnAcPoint Of(int version, AcPoint point, int k, Design design, Circuit circuit, Excitation excitation, AcMeasurement measured)
     {
@@ -35,13 +38,14 @@ public sealed record DrawnAcPoint(
         // Two currents that cancel out leave their rounding, and that is no signal.
         var stretches = WireCurrents.Of(design, ampsInto).Select(stretch =>
             stretch.Current is { } current && !at.IsAudible(current.Phasor, "A", k) ? stretch with { Current = current with { Phasor = Complex.Zero } } : stretch).ToList();
+        var drawing = ReadingsDrawing.Of(design, DrawnReadings.Of(things), stretches, new HashSet<string>());
         return new(
             version,
             point,
             things,
             MeasuredStretch.Of(design, circuit, things, stretches, ampsInto),
             [.. things.SelectMany(thing => thing.Readings).Select(reading => AcShape.Of(at, beside, reading, k))],
-            DrawingView.Of(ReadingsDrawing.Of(design, DrawnReadings.Of(things), stretches, new HashSet<string>())));
+            DrawingView.Of(drawing)) { Picture = drawing };
     }
 }
 

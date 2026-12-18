@@ -1,9 +1,11 @@
 using System.Runtime.CompilerServices;
 using Manhattan.Application.Drafts;
+using Manhattan.Application.Drawings;
 using Manhattan.Application.Edits;
 using Manhattan.Application.Limits;
 using Manhattan.Application.Projects;
 using Manhattan.Domain;
+using Manhattan.Domain.Designs;
 using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Simulation;
@@ -91,6 +93,20 @@ public sealed class AcAnalysis(IProjectRepository projects, ICircuitSimulator si
         Guid id, int? version, IReadOnlyList<DraftChange> changes, AcPoint at, CancellationToken cancellationToken)
     {
         var prepared = await PrepareAsync(id, version, changes, cancellationToken);
+        return await MeasureAndDrawAsync(prepared, at, cancellationToken);
+    }
+
+    /// <summary>The schematic at the measured frequency nearest to <paramref name="hertz"/>, for a screenshot.</summary>
+    /// <param name="trace">The value of the parameter of the traces. Null when there are none.</param>
+    internal async Task<Drawing> DrawAsync(int version, Design design, double hertz, decimal? trace, CancellationToken cancellationToken)
+    {
+        var prepared = PreparedAc.Of(version, design);
+        var nearest = prepared.Setup.Frequencies.Values.MinBy(frequency => Math.Abs(Math.Log(frequency / hertz)));
+        return (await MeasureAndDrawAsync(prepared, new(nearest, trace, prepared.Inputs), cancellationToken)).Picture!;
+    }
+
+    private async Task<DrawnAcPoint> MeasureAndDrawAsync(PreparedAc prepared, AcPoint at, CancellationToken cancellationToken)
+    {
         var (design, frequency) = prepared.At(at);
         var (circuit, excitation, frequencies) = (new Circuit(design), prepared.Excitation, prepared.Setup.Frequencies);
         var answer = (await simulator.SolveAcAsync([circuit], excitation, frequencies, Tolerances.AtRest, cancellationToken))[0];

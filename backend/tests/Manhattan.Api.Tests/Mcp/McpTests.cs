@@ -383,6 +383,42 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
     }
 
     [Fact]
+    public async Task Sees_any_point_of_a_measurement_in_the_schematic_and_what_a_change_would_do()
+    {
+        await using var api = new ApiFactory(postgres, settings: await ngspice.SettingsAsync());
+        await using var mcp = await api.ConnectAssistantAsync();
+        await CallAsync(mcp, "create_project", new { name = "Test" });
+        await EditAsync(
+            mcp,
+            1,
+            new { type = "add_part", reference = "R1", component = "resistor", value = "1k", x = 10, y = 10, nets = new[] { new { pin = "1", net = "IN" } } },
+            new { type = "add_part", reference = "C1", component = "capacitor", value = "159nF", x = 20, y = 10, nets = new[] { new { pin = "2", net = "GND" } } },
+            new { type = "add_wires", wires = new[] { new[] { new[] { 12, 10 }, new[] { 19, 10 } } } },
+            new { type = "set_source", net = "IN", volts = 1 },
+            new { type = "set_sweep", sweep = new { x = new { kind = "voltage", subject = "IN", from = 0, to = 5, step = 1 } } },
+            new { type = "set_ac", ac = new { from = 10, to = 1e5, points = 10, excitation = new { kind = "voltage", subject = "IN" } } },
+            new
+            {
+                type = "set_transient",
+                transient = new { signals = new[] { new { kind = "voltage", subject = "IN", waveform = new { type = "sine", offset = 0, amplitude = 1, hertz = 1e3 } } } },
+            });
+
+        var resting = await ScreenshotAsync(mcp, new { project = "Test", view = "simulation" });
+        var other = await ScreenshotAsync(mcp, new { project = "Test", view = "simulation", temporary = new[] { new { type = "set_source", net = "IN", volts = 3 } } });
+        var swept = await ScreenshotAsync(mcp, new { project = "Test", view = "simulation", at = new { x = 3 } });
+        Assert.NotEqual(resting.Pixels, other.Pixels);
+        Assert.Equal(other.Pixels, swept.Pixels);
+
+        var heard = await ScreenshotAsync(mcp, new { project = "Test", view = "simulation", at = new { hertz = 1000 } });
+        var moment = await ScreenshotAsync(mcp, new { project = "Test", view = "simulation", at = new { seconds = 2.5e-4 } });
+        Assert.NotEqual(resting.Pixels, heard.Pixels);
+        Assert.NotEqual(heard.Pixels, moment.Pixels);
+
+        Assert.Contains("view simulation", TextOf(await TryAsync(mcp, "screenshot", new { project = "Test", view = "schematic", at = new { hertz = 1000 } })), StringComparison.Ordinal);
+        Assert.Contains("one of x, hertz and seconds", TextOf(await TryAsync(mcp, "screenshot", new { project = "Test", view = "simulation", at = new { hertz = 1000, seconds = 1e-3 } })), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Fills_in_what_parts_can_take_and_hears_which_get_too_much()
     {
         await using var api = new ApiFactory(postgres, settings: await ngspice.SettingsAsync());
@@ -486,7 +522,9 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
 
     private static async Task<SKBitmap> ScreenshotAsync(McpClient mcp, object arguments)
     {
-        var image = Assert.IsType<ImageContentBlock>(Assert.Single((await TryAsync(mcp, "screenshot", arguments)).Content));
+        var answer = Assert.Single((await TryAsync(mcp, "screenshot", arguments)).Content);
+        Assert.False(answer is TextContentBlock, (answer as TextContentBlock)?.Text);
+        var image = Assert.IsType<ImageContentBlock>(answer);
         Assert.Equal("image/png", image.MimeType);
         return SKBitmap.Decode(image.DecodedData.Span);
     }
