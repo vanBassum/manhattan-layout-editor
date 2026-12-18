@@ -21,6 +21,16 @@ public sealed class BenchTests
     }
 
     [Fact]
+    public void What_is_along_x_keeps_its_part_under_another_name()
+    {
+        var design = WithTrimmer.SetXAxis(new("I(RV1.1-2)", IsAbsolute: true)).RenamePart("RV1", "RV2");
+
+        Assert.Equal(new Channel("I(RV2.1-2)", IsAbsolute: true), design.Bench.X);
+        Assert.Null(design.SetXAxis(null).Bench.X);
+        Assert.Throws<DomainException>(() => design.SetXAxis(new(" ")));
+    }
+
+    [Fact]
     public void A_model_is_for_a_value_whatever_its_case()
     {
         var model = SpiceModel.Parse(".model X NPN(IS=1f)", "Test");

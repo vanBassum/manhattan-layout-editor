@@ -69,14 +69,18 @@ public sealed class SweepRunner(IProjectRepository projects, IPointAnalysis anal
 
     /// <param name="version">Left out: the current one.</param>
     /// <param name="temporary">What is different for this measurement only. It makes no version.</param>
-    /// <param name="readings">The columns to give. Left out: the channels of the design.</param>
+    /// <param name="readings">The columns to give. Left out: the channels of the design. The reading along x is always there.</param>
     public async Task<SweepResult> MeasureAsync(
         Guid id, int? version, IReadOnlyList<CircuitEdit> temporary, IReadOnlyList<string>? readings, CancellationToken cancellationToken)
     {
         var (_, loaded) = await projects.LoadAsync(id, version, cancellationToken);
         var prepared = Prepare(loaded.Number, temporary.Count > 0 ? DesignEdit.ApplyAll(loaded.Design, temporary) : loaded.Design);
         var available = analysis.ReadingsOf(prepared.First);
-        var names = readings ?? [.. (prepared.Design.Bench.Channels ?? AvailableReading.Suggest(prepared.Design, available)).Select(channel => channel.Reading)];
+        IReadOnlyList<string> names =
+        [
+            .. readings ?? [.. (prepared.Design.Bench.Channels ?? AvailableReading.Suggest(prepared.Design, available)).Select(channel => channel.Reading)],
+            .. prepared.Design.Bench.X is { } x ? new[] { x.Reading } : [],
+        ];
         var known = available.Select(reading => reading.Name).ToHashSet();
         if (names.FirstOrDefault(name => !known.Contains(name)) is { } unknown)
         {

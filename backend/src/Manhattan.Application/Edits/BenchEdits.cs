@@ -84,7 +84,7 @@ public sealed record SetModel : CircuitEdit
             $"{model.Kind} {string.Join(' ', model.Parameters.Select(parameter => $"{parameter.Key}={parameter.Value:R}"))}");
 }
 
-[Description("Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels.")]
+[Description("Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels, and what is along the horizontal axis with set_x_axis.")]
 public sealed record SetSweep : CircuitEdit
 {
     [Description("All of it: what is left out is gone. Null takes the sweep away.")]
@@ -119,6 +119,21 @@ public sealed record SetChannels : CircuitEdit
 
     internal static Setting Of(IEnumerable<Channel>? channels) => new(
         channels is null ? "no choice" : string.Join(", ", channels.Select(channel => channel.IsAbsolute ? $"|{channel.Reading}|" : channel.Reading)));
+}
+
+[Description("Says what the horizontal axis of a sweep shows: the parameter of the sweep, or a reading that is measured at every point, such as Ic(Q1). Each trace then has the values of its own points along x. It changes nothing about the circuit, and nothing is measured again for it.")]
+public sealed record SetXAxis : CircuitEdit
+{
+    [Description("Null: the parameter of the sweep.")]
+    public required ChannelData? X { get; init; }
+
+    public override Design Apply(Design design) => design.SetXAxis(X?.ToChannel());
+
+    internal override Setting Setting => Of(X?.ToChannel());
+
+    internal override Setting SettingIn(Design design) => Of(design.Bench.X);
+
+    private static Setting Of(Channel? x) => x is null ? new("the parameter of the sweep") : SetChannels.Of([x]);
 }
 
 [Description("Says how the answer to small signals is measured, for measure_frequency_response and the viewer: the frequencies, where the signal comes in, and a parameter for traces. It changes nothing about the circuit. What to look at is set with set_ac_channels.")]

@@ -38,6 +38,15 @@ public sealed record PlotRequest
     /// <summary>[from, to] of the right axis.</summary>
     public IReadOnlyList<double>? Y2 { get; init; }
 
+    /// <summary>Whether the horizontal axis is logarithmic. Null: as the analysis has it.</summary>
+    public bool? LogX { get; init; }
+
+    /// <summary>Whether the left axis is logarithmic.</summary>
+    public bool LogY { get; init; }
+
+    /// <summary>Whether the right axis is logarithmic.</summary>
+    public bool LogY2 { get; init; }
+
     public int Width { get; init; } = 1200;
 
     public int Height { get; init; } = 675;
@@ -77,10 +86,11 @@ public sealed class Plots(SweepRunner sweep, AcAnalysis ac, TransientAnalysis tr
             _ => await SpectrumAsync(id, request, cancellationToken),
         };
         var heights = new[] { RangeOf(request.Y, "y"), RangeOf(request.Y2, "y2") };
+        var logs = new[] { request.LogY, request.LogY2 };
         chart = chart with
         {
-            X = chart.X with { From = from ?? chart.X.From, To = to ?? chart.X.To },
-            Y = [.. chart.Y.Select((axis, k) => axis with { From = heights[k].From ?? axis.From, To = heights[k].To ?? axis.To })],
+            X = chart.X with { From = from ?? chart.X.From, To = to ?? chart.X.To, IsLog = request.LogX ?? chart.X.IsLog },
+            Y = [.. chart.Y.Select((axis, k) => axis with { From = heights[k].From ?? axis.From, To = heights[k].To ?? axis.To, IsLog = axis.IsLog || logs[k] })],
         };
         var png = renderer.RenderPng(ChartDrawing.Of(chart, request.Width, request.Height), 1, request.Theme);
         return new(png, CaptionOf(chart));
@@ -89,19 +99,28 @@ public sealed class Plots(SweepRunner sweep, AcAnalysis ac, TransientAnalysis tr
     private async Task<Chart> SweepAsync(Guid id, PlotRequest request, CancellationToken cancellationToken)
     {
         var result = await sweep.MeasureAsync(id, request.Version, request.Temporary, request.Channels, cancellationToken);
-        var xs = result.X.Values.Select(value => (double)value).ToList();
+        var length = result.X.Values.Count;
         var traces = result.Traces?.Values ?? [];
+        var along = result.XAxis is { } x ? result.Columns.First(column => column.Name == x.Reading) : null;
+
+        // Along a reading each trace has its own values of x, in the order of the sweep: a point without one is left out.
+        IReadOnlyList<double> XOf(int trace) => along is null
+            ? [.. result.X.Values.Select(value => (double)value)]
+            : [.. along.Values.Skip(trace * length).Take(length).Select(value => value is { } known ? (result.XAxis!.IsAbsolute ? Math.Abs(known) : known) : double.NaN)];
+
         var curves = new List<(string Name, string Unit, IReadOnlyList<double> X, IReadOnlyList<double?> Y)>();
-        foreach (var column in result.Columns)
+        foreach (var column in result.Columns.Where(column => column != along))
         {
             for (var t = 0; t < Math.Max(1, traces.Count); t++)
             {
                 var name = traces.Count == 0 ? column.Name : $"{column.Name}, {result.Traces!.Name} = {Quantity.Text((double)traces[t], result.Traces.Unit)}";
-                curves.Add((name, column.Unit, xs, [.. column.Values.Skip(t * xs.Count).Take(xs.Count)]));
+                var xs = XOf(t);
+                curves.Add((name, column.Unit, xs, [.. column.Values.Skip(t * length).Take(length).Select((value, k) => double.IsNaN(xs[k]) ? null : value)]));
             }
         }
 
-        return ChartOf($"DC sweep, version {result.Version}", new(result.X.Name, result.X.Unit), curves, Notes(result.Failed.Select(point => point.Reason)));
+        var axis = along is null ? new ChartAxis(result.X.Name, result.X.Unit) : new ChartAxis(result.XAxis!.IsAbsolute ? $"|{along.Name}|" : along.Name, along.Unit);
+        return ChartOf($"DC sweep, version {result.Version}", axis, curves, Notes(result.Failed.Select(point => point.Reason)));
     }
 
     private async Task<Chart> FrequencyResponseAsync(Guid id, PlotRequest request, double? from, double? to, CancellationToken cancellationToken)
@@ -312,7 +331,7 @@ public sealed class Plots(SweepRunner sweep, AcAnalysis ac, TransientAnalysis tr
     {
         var lines = new List<string> { chart.Title };
         lines.Add($"x: {chart.X.Label} ({chart.X.Unit}){(chart.X.IsLog ? ", logarithmic" : "")}.");
-        lines.AddRange(chart.Y.Select((axis, k) => $"{(k == 0 ? "Left" : "Right")}: {axis.Label}{(axis.Unit.Length > 0 ? $" ({axis.Unit})" : "")}: "
+        lines.AddRange(chart.Y.Select((axis, k) => $"{(k == 0 ? "Left" : "Right")}: {axis.Label}{(axis.Unit.Length > 0 ? $" ({axis.Unit})" : "")}{(axis.IsLog ? ", logarithmic" : "")}: "
             + string.Join(", ", chart.Curves.Where(curve => curve.Axis == k).Select(curve => curve.Name)) + "."));
         if (chart.Floor is { } floor)
         {

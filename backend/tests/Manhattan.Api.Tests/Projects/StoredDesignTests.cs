@@ -17,7 +17,7 @@ public sealed class StoredDesignTests
     [Fact]
     public async Task A_stored_design_is_read_and_written_without_a_difference()
     {
-        var stored = await ReadFileAsync(10);
+        var stored = await ReadFileAsync(11);
 
         var written = StoredDesign.Write(StoredDesign.Read(stored));
 
@@ -31,7 +31,7 @@ public sealed class StoredDesignTests
 
         var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(first.ToJsonString())))!.AsObject();
 
-        first["format"] = 10;
+        first["format"] = 11;
         WithoutLimits(first);
         WithKeptOffBoard(first);
         first["library"]![0]!["behavior"] = "unknown";
@@ -62,7 +62,7 @@ public sealed class StoredDesignTests
 
         var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(second.ToJsonString())))!.AsObject();
 
-        second["format"] = 10;
+        second["format"] = 11;
         WithoutLimits(second);
         WithKeptOffBoard(second);
         second["bench"]!["sweep"] = null;
@@ -77,7 +77,7 @@ public sealed class StoredDesignTests
         var third = StoredDesign.Write(StoredDesign.Read(await ReadFileAsync(3)));
 
         var fourth = JsonNode.Parse(await ReadFileAsync(4))!.AsObject();
-        fourth["format"] = 10;
+        fourth["format"] = 11;
         WithoutSignals(fourth);
         WithPoints(fourth);
         WithoutLimits(fourth);
@@ -249,6 +249,17 @@ public sealed class StoredDesignTests
         design["bench"]!["transient"] = null;
         design["bench"]!["transientChannels"] = null;
         design["bench"]!["spectrum"] = null;
+    }
+
+    [Fact]
+    public async Task The_eleventh_format_says_what_is_along_x_and_has_logarithmic_and_listed_values()
+    {
+        var bench = StoredDesign.Read(await ReadFileAsync(11)).Bench;
+
+        Assert.Equal(new Channel("Ic(Q2)", IsAbsolute: true), bench.X);
+        Assert.True(bench.Sweep!.X.IsLogarithmic);
+        Assert.Equal([9m, 12m, 15m], bench.Sweep.Traces!.Values);
+        Assert.Null(StoredDesign.Read(await ReadFileAsync(10)).Bench.X);
     }
 
     private static Task<string> ReadFileAsync(int format) => File.ReadAllTextAsync(

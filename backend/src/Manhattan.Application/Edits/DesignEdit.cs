@@ -38,6 +38,7 @@ namespace Manhattan.Application.Edits;
 [JsonDerivedType(typeof(SetModel), "set_model")]
 [JsonDerivedType(typeof(SetSweep), "set_sweep")]
 [JsonDerivedType(typeof(SetChannels), "set_channels")]
+[JsonDerivedType(typeof(SetXAxis), "set_x_axis")]
 [JsonDerivedType(typeof(SetAc), "set_ac")]
 [JsonDerivedType(typeof(SetAcChannels), "set_ac_channels")]
 [JsonDerivedType(typeof(SetTransient), "set_transient")]

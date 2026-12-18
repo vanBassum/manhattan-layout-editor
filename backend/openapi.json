@@ -2719,6 +2719,7 @@
           "freeNets",
           "sweep",
           "channels",
+          "x",
           "ac",
           "acChannels",
           "transient",
@@ -2789,6 +2790,17 @@
               "$ref": "#/components/schemas/ChannelData"
             },
             "description": "What to look at in a graph. Null when nobody chose."
+          },
+          "x": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the horizontal axis of a sweep shows. Null: the parameter of the sweep.",
+                "$ref": "#/components/schemas/ChannelData"
+              }
+            ]
           },
           "ac": {
             "oneOf": [
@@ -3123,6 +3135,9 @@
             "$ref": "#/components/schemas/CircuitEditSetChannels"
           },
           {
+            "$ref": "#/components/schemas/CircuitEditSetXAxis"
+          },
+          {
             "$ref": "#/components/schemas/CircuitEditSetAc"
           },
           {
@@ -3154,6 +3169,7 @@
             "set_model": "#/components/schemas/CircuitEditSetModel",
             "set_sweep": "#/components/schemas/CircuitEditSetSweep",
             "set_channels": "#/components/schemas/CircuitEditSetChannels",
+            "set_x_axis": "#/components/schemas/CircuitEditSetXAxis",
             "set_ac": "#/components/schemas/CircuitEditSetAc",
             "set_ac_channels": "#/components/schemas/CircuitEditSetAcChannels",
             "set_transient": "#/components/schemas/CircuitEditSetTransient",
@@ -3391,7 +3407,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels."
+        "description": "Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels, and what is along the horizontal axis with set_x_axis."
       },
       "CircuitEditSetTemperature": {
         "required": [
@@ -3516,6 +3532,33 @@
         },
         "additionalProperties": false,
         "description": "Sets the value of a part, such as \"4k7\" or \"BD140\"."
+      },
+      "CircuitEditSetXAxis": {
+        "required": [
+          "x",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_x_axis"
+            ],
+            "type": "string"
+          },
+          "x": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Null: the parameter of the sweep.",
+                "$ref": "#/components/schemas/ChannelData"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says what the horizontal axis of a sweep shows: the parameter of the sweep, or a reading that is measured at every point, such as Ic(Q1). Each trace then has the values of its own points along x. It changes nothing about the circuit, and nothing is measured again for it."
       },
       "CircuitEditUseLimits": {
         "required": [
@@ -3953,6 +3996,9 @@
             "$ref": "#/components/schemas/DesignEditSetChannels"
           },
           {
+            "$ref": "#/components/schemas/DesignEditSetXAxis"
+          },
+          {
             "$ref": "#/components/schemas/DesignEditSetAc"
           },
           {
@@ -4007,6 +4053,7 @@
             "set_model": "#/components/schemas/DesignEditSetModel",
             "set_sweep": "#/components/schemas/DesignEditSetSweep",
             "set_channels": "#/components/schemas/DesignEditSetChannels",
+            "set_x_axis": "#/components/schemas/DesignEditSetXAxis",
             "set_ac": "#/components/schemas/DesignEditSetAc",
             "set_ac_channels": "#/components/schemas/DesignEditSetAcChannels",
             "set_transient": "#/components/schemas/DesignEditSetTransient",
@@ -4806,7 +4853,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels."
+        "description": "Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels, and what is along the horizontal axis with set_x_axis."
       },
       "DesignEditSetTemperature": {
         "required": [
@@ -4961,6 +5008,33 @@
         },
         "additionalProperties": false,
         "description": "Replaces all wires of the schematic."
+      },
+      "DesignEditSetXAxis": {
+        "required": [
+          "x",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_x_axis"
+            ],
+            "type": "string"
+          },
+          "x": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Null: the parameter of the sweep.",
+                "$ref": "#/components/schemas/ChannelData"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "Says what the horizontal axis of a sweep shows: the parameter of the sweep, or a reading that is measured at every point, such as Ic(Q1). Each trace then has the values of its own points along x. It changes nothing about the circuit, and nothing is measured again for it."
       },
       "DesignEditStraightenLeads": {
         "required": [
@@ -8130,6 +8204,21 @@
             ],
             "description": "How many values there are, From and To included: 0 to 100 in 3 points is 0, 50 and 100. Leave it out to go by Step.",
             "format": "int32"
+          },
+          "isLogarithmic": {
+            "type": "boolean",
+            "description": "With Points: each value is the same factor larger than the one before, such as 1, 10 and 100 from 1 to 100 in 3 points. From is then above 0. It has nothing to do with how a graph is drawn."
+          },
+          "values": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "The values themselves, such as -40, 25 and 125. From, To, Step and Points are then kept to go back to. Leave it out to go from From to To."
           }
         },
         "additionalProperties": false
@@ -8468,6 +8557,17 @@
           "limits": {
             "description": "What the parts can take, as their datasheets say, at every point. It has nothing to do with whether a point is valid.",
             "$ref": "#/components/schemas/SweepLimits"
+          },
+          "xAxis": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The reading along the horizontal axis, as the design had it: each trace has the values of its own points. Null: the parameter of the sweep.",
+                "$ref": "#/components/schemas/ChannelData"
+              }
+            ]
           }
         },
         "additionalProperties": false

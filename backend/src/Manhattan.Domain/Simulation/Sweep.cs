@@ -4,18 +4,29 @@ using Manhattan.Domain.Designs;
 namespace Manhattan.Domain.Simulation;
 
 /// <summary>
-/// The values that a parameter gets: from From by Step, or a number of points from From to To with both of them. They
-/// are decimal, so that 0.1 and 0.2 more is 0.3.
+/// The values that a parameter gets: from From by Step, a number of points from From to To with both of them, or the
+/// values that are listed. They are decimal, so that 0.1 and 0.2 more is 0.3.
 /// </summary>
 /// <param name="To">The last value, or the first that is not reached when the steps do not end there.</param>
 /// <param name="Points">How many values there are, From and To included. Null when Step sets them; Step is then kept to go back to.</param>
-public sealed record SweepAxis(SweepParameter Parameter, decimal From, decimal To, decimal Step, int? Points = null)
+/// <param name="IsLogarithmic">With Points: each value is the same factor larger than the one before, instead of the same amount.</param>
+/// <param name="Listed">The values themselves, from low to high. From, To, Step and Points are then kept to go back to.</param>
+public sealed record SweepAxis(
+    SweepParameter Parameter,
+    decimal From,
+    decimal To,
+    decimal Step,
+    int? Points = null,
+    bool IsLogarithmic = false,
+    IReadOnlyList<decimal>? Listed = null)
 {
     /// <summary>So many that a point between two others still comes back the same from a double.</summary>
     private const int Digits = 12;
 
-    public IEnumerable<decimal> Values => Points is int points
-        ? Enumerable.Range(0, Count).Select(k => k == points - 1 ? To : Rounded(From + ((To - From) * k / (points - 1))))
+    public IEnumerable<decimal> Values => Listed is { } listed
+        ? Ordered(listed)
+        : Points is int points
+        ? Enumerable.Range(0, Count).Select(k => k == points - 1 ? To : Rounded(Between(k, points)))
         : Enumerable.Range(0, Count).Select(k => From + (k * Step));
 
     /// <summary>Refused when there are more than a sweep can have.</summary>
@@ -23,6 +34,23 @@ public sealed record SweepAxis(SweepParameter Parameter, decimal From, decimal T
     {
         get
         {
+            if (Listed is { } listed)
+            {
+                return listed.Count == 0 ? throw new DomainException($"{Parameter.Name} needs at least one value.")
+                    : listed.Count <= Sweep.MaxPoints ? Ordered(listed).Count
+                    : throw Sweep.TooMany(MaxText);
+            }
+
+            if (IsLogarithmic && Points is null)
+            {
+                throw new DomainException($"{Parameter.Name} is logarithmic: it goes by a number of points, not by a step.");
+            }
+
+            if (IsLogarithmic && From <= 0)
+            {
+                throw new DomainException($"{Parameter.Name} is logarithmic, so it starts above 0, not at {Text(From)}.");
+            }
+
             if (Points is int points)
             {
                 return points < 2 ? throw new DomainException($"{Parameter.Name} needs at least 2 points.")
@@ -62,13 +90,44 @@ public sealed record SweepAxis(SweepParameter Parameter, decimal From, decimal T
     /// <summary>What is between two values that are allowed, is allowed too.</summary>
     internal void CheckEnds(Design design)
     {
-        Parameter.Set(design, From);
+        Parameter.Set(design, Values.First());
         Parameter.Set(design, Values.Last());
     }
 
-    public override string ToString() => Points is int points
-        ? string.Create(CultureInfo.InvariantCulture, $"{Parameter.Name} from {From} to {To} {Parameter.Unit} in {points} points")
-        : string.Create(CultureInfo.InvariantCulture, $"{Parameter.Name} from {From} to {To} {Parameter.Unit} by {Step}");
+    public override string ToString() => Listed is not null
+        ? $"{Parameter.Name} at {string.Join(", ", Values.Select(Text))} {Parameter.Unit}"
+        : Points is int points
+        ? $"{Parameter.Name} from {Text(From)} to {Text(To)} {Parameter.Unit} in {points} points{(IsLogarithmic ? ", logarithmic" : "")}"
+        : $"{Parameter.Name} from {Text(From)} to {Text(To)} {Parameter.Unit} by {Text(Step)}";
+
+    public bool Equals(SweepAxis? other) =>
+        other is not null
+        && (Parameter, From, To, Step, Points, IsLogarithmic) == (other.Parameter, other.From, other.To, other.Step, other.Points, other.IsLogarithmic)
+        && (Listed ?? []).SequenceEqual(other.Listed ?? [])
+        && (Listed is null) == (other.Listed is null);
+
+    public override int GetHashCode() => HashCode.Combine(Parameter, From, To, Step, Points, IsLogarithmic, Listed?.Count);
+
+    /// <summary>Each value once, from low to high. Refused when two are the same.</summary>
+    private List<decimal> Ordered(IReadOnlyList<decimal> listed)
+    {
+        var ordered = listed.Order().ToList();
+        for (var k = 1; k < ordered.Count; k++)
+        {
+            if (ordered[k] == ordered[k - 1])
+            {
+                throw new DomainException($"{Parameter.Name} has {Text(ordered[k])} twice.");
+            }
+        }
+
+        return ordered;
+    }
+
+    private decimal Between(int k, int points) => IsLogarithmic
+        ? (decimal)((double)From * Math.Pow((double)To / (double)From, (double)k / (points - 1)))
+        : From + ((To - From) * k / (points - 1));
+
+    private static string Text(decimal value) => value.ToString(CultureInfo.InvariantCulture);
 
     private static decimal Rounded(decimal value)
     {

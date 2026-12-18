@@ -11,6 +11,7 @@ interface Bench {
   temperature: number
   sweep: Schemas["SweepData"] | null
   channels: Schemas["ChannelData"][] | null
+  x: Schemas["ChannelData"] | null
   ac: Schemas["AcData"] | null
   acChannels: Schemas["AcChannelData"][] | null
   transient: Schemas["TransientData"] | null
@@ -95,6 +96,7 @@ export class FakeBackend {
         temperature: 25,
         sweep: null,
         channels: null,
+        x: null,
         ac: null,
         acChannels: null,
         transient: null,
@@ -555,6 +557,8 @@ function edited(circuit: Circuit, edit: Schemas["CircuitEdit"]): Circuit {
       return { values, bench: { ...bench, sweep: edit.sweep } }
     case "set_channels":
       return { values, bench: { ...bench, channels: edit.channels } }
+    case "set_x_axis":
+      return { values, bench: { ...bench, x: edit.x } }
     case "set_ac":
       return { values, bench: { ...bench, ac: edit.ac } }
     case "set_ac_channels":
@@ -604,6 +608,8 @@ function settingOf(
       return JSON.stringify(bench.sweep)
     case "set_channels":
       return JSON.stringify(bench.channels)
+    case "set_x_axis":
+      return JSON.stringify(bench.x)
     case "set_ac":
       return JSON.stringify(bench.ac)
     case "set_ac_channels":
@@ -704,6 +710,7 @@ function measured(
       freeNets: ["IN", "OUT"].filter((net) => !(net in bench.sources)),
       sweep: bench.sweep,
       channels: bench.channels,
+      x: bench.x,
       ac: bench.ac,
       acChannels: bench.acChannels,
       transient: bench.transient,

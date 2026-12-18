@@ -458,6 +458,20 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
         Assert.True(dark.GetPixel(2, 2).Red < 40);
 
         Assert.Contains("two axes", TextOf(await TryAsync(mcp, "plot", new { project = "Test", analysis = "transient", channels = new[] { "OUT", "I(R1)", "P(R1)" } })), StringComparison.Ordinal);
+
+        var (_, along) = await PlotAsync(
+            mcp,
+            new
+            {
+                project = "Test",
+                analysis = "sweep",
+                temporary = new[] { new { type = "set_x_axis", x = new { reading = "I(R1)", isAbsolute = true } } },
+                channels = new[] { "P(R1)" },
+                logX = true,
+                logY = true,
+            });
+        Assert.Contains("x: |I(R1)| (A), logarithmic.", along, StringComparison.Ordinal);
+        Assert.Contains("(W), logarithmic: P(R1).", along, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -37,6 +37,46 @@ public sealed class SweepTests
     }
 
     [Fact]
+    public void Logarithmic_points_are_each_the_same_factor_apart_with_both_ends()
+    {
+        Assert.Equal([1m, 10m, 100m, 1000m], new SweepAxis(Trimmer, 1, 1000, 1, Points: 4, IsLogarithmic: true).Values);
+        var values = new SweepAxis(Temperature, 0.000001m, 0.001m, 1, Points: 7, IsLogarithmic: true).Values.ToList();
+
+        Assert.Equal([0.000001m, 0.001m], [values[0], values[^1]]);
+        Assert.Equal(0.00001m, values[2]);
+        Assert.Equal(values[3], (decimal)(double)values[3]);
+    }
+
+    [Fact]
+    public void A_logarithmic_axis_starts_above_0_and_goes_by_points()
+    {
+        Assert.Throws<DomainException>(() => new SweepAxis(Trimmer, 0, 100, 1, Points: 3, IsLogarithmic: true).Count);
+        Assert.Throws<DomainException>(() => new SweepAxis(Trimmer, 1, 100, 1, IsLogarithmic: true).Count);
+    }
+
+    [Fact]
+    public void Listed_values_are_measured_from_low_to_high_and_each_once()
+    {
+        var axis = new SweepAxis(Temperature, 0, 50, 50, Listed: [125, -40, 25]);
+
+        Assert.Equal([-40m, 25m, 125m], axis.Values);
+        Assert.Equal(3, axis.Count);
+        Assert.Equal("Temperature at -40, 25, 125 °C", axis.ToString());
+        Assert.Throws<DomainException>(() => new SweepAxis(Temperature, 0, 50, 50, Listed: [25, 25]).Count);
+        Assert.Throws<DomainException>(() => new SweepAxis(Temperature, 0, 50, 50, Listed: []).Count);
+    }
+
+    [Fact]
+    public void Listed_values_count_in_what_a_sweep_refuses_and_compare_by_value()
+    {
+        var hot = new SweepAxis(Temperature, 0, 50, 50, Listed: [-40, 400]);
+
+        Assert.Throws<DomainException>(() => Of(new(Trimmer, 10, 20, 10), hot).Check(Design));
+        Assert.Equal(new SweepAxis(Temperature, 0, 50, 50, Listed: [1, 2]), new SweepAxis(Temperature, 0, 50, 50, Listed: [1m, 2m]));
+        Assert.NotEqual(new SweepAxis(Temperature, 0, 50, 50, Listed: [1]), new SweepAxis(Temperature, 0, 50, 50));
+    }
+
+    [Fact]
     public void Goes_through_the_first_parameter_for_every_value_of_the_second_and_leaves_the_design_alone()
     {
         var points = Of(new(Trimmer, 10, 20, 10), new(Temperature, 0, 50, 50)).Over(Design)

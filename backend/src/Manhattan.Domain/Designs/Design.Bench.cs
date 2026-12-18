@@ -55,6 +55,10 @@ public sealed partial record Design
     /// <param name="channels">Null when nobody chose.</param>
     public Design SetChannels(IReadOnlyCollection<Channel>? channels) => this with { Bench = Bench.WithChannels(channels) };
 
+    /// <summary>Says what the horizontal axis of a sweep shows. A reading does not have to be there: parts come and go.</summary>
+    /// <param name="x">Null: the parameter of the sweep.</param>
+    public Design SetXAxis(Channel? x) => this with { Bench = Bench.WithX(x) };
+
     /// <param name="ac">Null takes it away.</param>
     public Design SetAc(AcSetup? ac)
     {

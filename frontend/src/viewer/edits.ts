@@ -20,6 +20,7 @@ export function targetOf(edit: CircuitEdit): string {
     case "set_temperature":
     case "set_sweep":
     case "set_channels":
+    case "set_x_axis":
     case "set_ac":
     case "set_ac_channels":
     case "set_transient":
@@ -52,6 +53,15 @@ export function partsOf(edit: CircuitEdit): [setting: string, text: string] {
       return ["The sweep", edit.sweep ? "this one" : "no sweep"]
     case "set_channels":
       return ["The channels", "these"]
+    case "set_x_axis":
+      return [
+        "The x-axis",
+        edit.x
+          ? edit.x.isAbsolute
+            ? `|${edit.x.reading}|`
+            : edit.x.reading
+          : "the parameter of the sweep",
+      ]
     case "set_ac":
       return [
         "The frequency response",
@@ -122,6 +132,8 @@ function phraseOf(edit: CircuitEdit): string {
           : `sweep ${edit.sweep.x.subject ?? "the temperature"}`
     case "set_channels":
       return "choose the channels"
+    case "set_x_axis":
+      return "choose what is along the x-axis"
     case "set_ac":
       return edit.ac
         ? `measure from ${edit.ac.from} to ${edit.ac.to} Hz`

@@ -29,7 +29,7 @@ internal sealed class SimulationTools(
     [McpServerTool(Name = "get_bench", ReadOnly = true, OpenWorld = false)]
     [Description("What a design is measured with: the sources, how the trimmers are set, the temperature and the SPICE models, and what is "
         + "still missing before anything can be measured. It belongs to the design: change it with the edits set_source, set_trimmer, "
-        + "set_temperature, set_model, set_sweep, set_channels, set_ac, set_ac_channels, set_transient, set_transient_channels and set_spectrum of edit_design. "
+        + "set_temperature, set_model, set_sweep, set_channels, set_x_axis, set_ac, set_ac_channels, set_transient, set_transient_channels and set_spectrum of edit_design. "
         + "What the parts can take is in get_limits.")]
     public async Task<BenchView> GetBench(
         [Description(Project)] string project,
@@ -66,7 +66,8 @@ internal sealed class SimulationTools(
     [Description("Measures the operating point again and again while one or two parameters change: a source, a symmetrical supply, a trimmer, "
         + "a resistor, a current source or the temperature. It uses the sweep of the design, as get_bench gives it; to try another one, "
         + "give set_sweep as a temporary edit. The columns have a value for every point: first all x values of the first trace, then "
-        + "all of the next. A point without an answer that can be trusted is null, and failed says why. Limits says where "
+        + "all of the next. The reading along the horizontal axis, set with set_x_axis, is always among them, and xAxis names it. "
+        + "A point without an answer that can be trusted is null, and failed says why. Limits says where "
         + "parts get more than they can take. All parts have the same "
         + "temperature and nothing warms itself up, so it does not tell whether a circuit runs away.")]
     public async Task<SweepResult> MeasureSweep(
@@ -159,6 +160,9 @@ internal sealed class SimulationTools(
         double[]? x = null,
         [Description("[from, to] of the left axis.")] double[]? y = null,
         [Description("[from, to] of the right axis.")] double[]? y2 = null,
+        [Description("Whether the horizontal axis is logarithmic. Left out: as the analysis has it.")] bool? logX = null,
+        [Description("Whether the left axis is logarithmic.")] bool logY = false,
+        [Description("Whether the right axis is logarithmic.")] bool logY2 = false,
         [Description("In pixels, from 400 to 2400.")] int width = 1200,
         [Description("In pixels, from 300 to 1600.")] int height = 675,
         [Description("light or dark.")] Theme theme = Theme.Light)
@@ -175,6 +179,9 @@ internal sealed class SimulationTools(
                 X = x,
                 Y = y,
                 Y2 = y2,
+                LogX = logX,
+                LogY = logY,
+                LogY2 = logY2,
                 Width = width,
                 Height = height,
                 Theme = theme,

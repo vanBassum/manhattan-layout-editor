@@ -33,7 +33,7 @@ internal sealed record StoredDesign(
     StoredBench? Bench = null,
     ImmutableArray<StoredLimitSet>? Limits = null)
 {
-    private const int CurrentFormat = 10;
+    private const int CurrentFormat = 11;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -56,7 +56,7 @@ internal sealed record StoredDesign(
         try
         {
             var stored = JsonSerializer.Deserialize<StoredDesign>(json, Json)!;
-            return stored.Format is 1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or CurrentFormat
+            return stored.Format is 1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or CurrentFormat
                 ? stored.ToDesign()
                 : throw new NotSupportedException($"This design was stored in format {stored.Format}, which this version cannot read.");
         }
@@ -242,7 +242,8 @@ internal sealed record StoredBench(
     ImmutableArray<AcChannel>? AcChannels = null,
     StoredTransient? Transient = null,
     ImmutableArray<Channel>? TransientChannels = null,
-    SpectrumSetup? Spectrum = null)
+    SpectrumSetup? Spectrum = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Channel? X = null)
 {
     public static StoredBench From(Bench bench) => new(
         bench.Sources,
@@ -255,14 +256,15 @@ internal sealed record StoredBench(
         bench.AcChannels,
         bench.Transient is { } transient ? StoredTransient.Of(transient) : null,
         bench.TransientChannels,
-        bench.Spectrum);
+        bench.Spectrum,
+        bench.X);
 
     public Bench ToBench()
     {
         var bench = Bench.Empty.WithTemperature(Temperature);
         bench = Sources.Aggregate(bench, (bench, source) => bench.WithSource(source.Key, source.Value));
         bench = Trimmers.Aggregate(bench, (bench, trimmer) => bench.WithTrimmer(trimmer.Key, trimmer.Value))
-            .WithSweep(Sweep?.ToSweep()).WithChannels(Channels ?? Sweep?.Channels)
+            .WithSweep(Sweep?.ToSweep()).WithChannels(Channels ?? Sweep?.Channels).WithX(X)
             .WithAc(Ac?.ToAc()).WithAcChannels(AcChannels)
             .WithTransient(Transient?.ToTransient()).WithTransientChannels(TransientChannels).WithSpectrum(Spectrum);
         return Models.Aggregate(bench, (bench, model) => bench.WithModel(model.Key, model.Value.ToModel()));
@@ -283,12 +285,31 @@ internal sealed record StoredSweep(
 }
 
 /// <param name="Points">Not in versions before there was a choice of points: those go by Step.</param>
-internal sealed record StoredAxis(SweepKind Kind, string? Subject, string? Opposite, decimal From, decimal To, decimal Step, int? Points = null)
+/// <param name="IsLogarithmic">Not before format 11.</param>
+/// <param name="Listed">Not before format 11.</param>
+internal sealed record StoredAxis(
+    SweepKind Kind,
+    string? Subject,
+    string? Opposite,
+    decimal From,
+    decimal To,
+    decimal Step,
+    int? Points = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsLogarithmic = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<decimal>? Listed = null)
 {
-    public static StoredAxis Of(SweepAxis axis) =>
-        new(axis.Parameter.Kind, axis.Parameter.Subject, axis.Parameter.Opposite, axis.From, axis.To, axis.Step, axis.Points);
+    public static StoredAxis Of(SweepAxis axis) => new(
+        axis.Parameter.Kind,
+        axis.Parameter.Subject,
+        axis.Parameter.Opposite,
+        axis.From,
+        axis.To,
+        axis.Step,
+        axis.Points,
+        axis.IsLogarithmic,
+        axis.Listed is { } listed ? [.. listed] : null);
 
-    public SweepAxis ToAxis() => new(new(Kind, Subject, Opposite), From, To, Step, Points);
+    public SweepAxis ToAxis() => new(new(Kind, Subject, Opposite), From, To, Step, Points, IsLogarithmic, Listed);
 }
 
 internal sealed record StoredAc(StoredFrequencies Frequencies, Excitation? Excitation, StoredAxis? Traces, bool HasTraces)

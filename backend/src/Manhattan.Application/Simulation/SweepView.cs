@@ -45,7 +45,9 @@ public sealed record SweepResult(
     [property: Description("With the balance of the point where the currents add up the least well. Null when no point was measured.")]
     MeasurementMethod? Method,
     [property: Description("What the parts can take, as their datasheets say, at every point. It has nothing to do with whether a point is valid.")]
-    SweepLimits Limits);
+    SweepLimits Limits,
+    [property: Description("The reading along the horizontal axis, as the design had it: each trace has the values of its own points. Null: the parameter of the sweep.")]
+    ChannelData? XAxis = null);
 
 public sealed record SweepColumn(string Name, string Unit, IReadOnlyList<double?> Values);
 

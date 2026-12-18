@@ -1,0 +1,453 @@
+{
+  "format": 11,
+  "library": [
+    {
+      "id": "probe",
+      "name": "Probe",
+      "pins": [
+        {
+          "number": "1",
+          "name": "IN+"
+        },
+        {
+          "number": "2",
+          "name": null
+        }
+      ],
+      "symbol": {
+        "pins": [
+          {
+            "number": "1",
+            "end": [
+              -2,
+              0
+            ],
+            "outward": "left"
+          },
+          {
+            "number": "2",
+            "end": [
+              2,
+              1
+            ],
+            "outward": "down"
+          }
+        ],
+        "graphics": [
+          {
+            "type": "line",
+            "points": [
+              [
+                -2,
+                0
+              ],
+              [
+                -1,
+                0.5
+              ]
+            ]
+          },
+          {
+            "type": "polygon",
+            "fill": "solid",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                0
+              ],
+              [
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "type": "rect",
+            "area": [
+              -1,
+              -1,
+              2,
+              2.5
+            ],
+            "fill": "body"
+          },
+          {
+            "type": "circle",
+            "center": [
+              0.5,
+              0.25
+            ],
+            "radius": 1.5,
+            "fill": "open"
+          },
+          {
+            "type": "text",
+            "position": [
+              0,
+              -1
+            ],
+            "text": "µA",
+            "anchor": "middle"
+          }
+        ],
+        "textPosition": [
+          -1,
+          -2.5
+        ]
+      },
+      "footprints": [
+        {
+          "name": "Tab",
+          "shape": "powerTab",
+          "body": [
+            -3,
+            -2,
+            6,
+            2.5
+          ],
+          "pins": [
+            {
+              "number": "1",
+              "exit": [
+                -1.27,
+                0
+              ],
+              "outward": "down"
+            },
+            {
+              "number": "2",
+              "exit": [
+                1.27,
+                0
+              ],
+              "outward": "right"
+            }
+          ],
+          "leadLength": 2.54,
+          "maxLeadLength": 15
+        }
+      ],
+      "behavior": "resistor"
+    }
+  ],
+  "parts": [
+    {
+      "reference": "X1",
+      "component": "probe",
+      "value": "10 µ",
+      "position": [
+        10,
+        5
+      ],
+      "rotation": 90,
+      "mirrored": true,
+      "textOffset": [
+        1.5,
+        -2
+      ],
+      "noConnects": [
+        "2"
+      ],
+      "board": {
+        "footprint": "Tab",
+        "position": [
+          12.5,
+          7.25
+        ],
+        "rotation": 30,
+        "bentLeads": {
+          "1": [
+            -2,
+            4.5
+          ]
+        }
+      },
+      "limits": "Can",
+      "isKeptOffBoard": false
+    },
+    {
+      "reference": "X2",
+      "component": "probe",
+      "value": "",
+      "position": [
+        20,
+        5
+      ],
+      "rotation": 0,
+      "mirrored": false,
+      "textOffset": null,
+      "noConnects": [],
+      "board": null,
+      "limits": null,
+      "isKeptOffBoard": true
+    },
+    {
+      "reference": "X3",
+      "component": "probe",
+      "value": "",
+      "position": [
+        30,
+        3
+      ],
+      "rotation": 0,
+      "mirrored": false,
+      "textOffset": null,
+      "noConnects": [],
+      "board": null,
+      "limits": null,
+      "isKeptOffBoard": false
+    }
+  ],
+  "wires": [
+    [
+      [
+        10,
+        3
+      ],
+      [
+        18,
+        3
+      ]
+    ],
+    [
+      [
+        18,
+        3
+      ],
+      [
+        18,
+        5
+      ]
+    ]
+  ],
+  "labels": [
+    {
+      "position": [
+        10,
+        3
+      ],
+      "name": "OUT",
+      "style": "terminal",
+      "rotation": 270
+    }
+  ],
+  "isolation": 0.5,
+  "islands": [
+    {
+      "net": "OUT",
+      "rects": [
+        [
+          0,
+          0,
+          10.16,
+          8
+        ],
+        [
+          10.16,
+          0,
+          5,
+          4
+        ]
+      ],
+      "plane": true,
+      "pins": [
+        "X1.1"
+      ]
+    }
+  ],
+  "bench": {
+    "sources": {
+      "V+": 12,
+      "V-": -12.5
+    },
+    "trimmers": {
+      "RV1": 35.5
+    },
+    "temperature": 40,
+    "models": {
+      "BC546": {
+        "name": "BC546B",
+        "kind": "npn",
+        "parameters": {
+          "BF": 294.3,
+          "IS": 2.39e-14
+        },
+        "unused": [
+          "VCEO"
+        ],
+        "origin": "Philips"
+      }
+    },
+    "sweep": {
+      "x": {
+        "kind": "trimmer",
+        "subject": "RV1",
+        "opposite": null,
+        "from": 30,
+        "to": 90,
+        "step": 0.5,
+        "points": 7,
+        "isLogarithmic": true
+      },
+      "traces": {
+        "kind": "supply",
+        "subject": "V+",
+        "opposite": "V-",
+        "from": 9,
+        "to": 15,
+        "step": 1.5,
+        "points": null,
+        "listed": [ 9, 12, 15 ]
+      },
+      "isEnabled": true
+    },
+    "channels": [
+      {
+        "reading": "Ic(Q2)",
+        "isAbsolute": true
+      }
+    ],
+    "ac": {
+      "frequencies": {
+        "lowest": 10,
+        "highest": 1000000,
+        "points": 50,
+        "isLogarithmic": true
+      },
+      "excitation": {
+        "kind": "voltage",
+        "subject": "V+",
+        "amplitude": 0.5,
+        "phase": 30
+      },
+      "traces": {
+        "kind": "capacitance",
+        "subject": "C1",
+        "opposite": null,
+        "from": 0.000001,
+        "to": 0.000003,
+        "step": 0.000001,
+        "points": 3
+      },
+      "hasTraces": false
+    },
+    "acChannels": [
+      {
+        "reading": "VOUT",
+        "reference": "VIN",
+        "quantity": "gain"
+      },
+      {
+        "reading": "Ic(Q2)",
+        "reference": null,
+        "quantity": "unwrappedPhase"
+      }
+    ],
+    "transient": {
+      "signals": [
+        {
+          "kind": "voltage",
+          "subject": "V+",
+          "waveform": { "type": "sine", "offset": 12, "amplitude": 0.5, "hertz": 100, "phase": 90, "delay": 0.001 }
+        },
+        {
+          "kind": "voltage",
+          "subject": "V-",
+          "waveform": { "type": "pulse", "low": -5, "high": 5, "rise": 2e-7, "fall": 3e-7, "width": 9.8e-6, "period": 2e-5, "delay": 5e-6 }
+        },
+        {
+          "kind": "voltage",
+          "subject": "VA",
+          "waveform": { "type": "square", "low": 0, "high": 5, "hertz": 1000, "rise": 1e-6, "fall": 2e-6, "dutyCycle": 30, "delay": 0 }
+        },
+        {
+          "kind": "voltage",
+          "subject": "VB",
+          "waveform": { "type": "triangle", "low": -1, "high": 1, "hertz": 1000, "symmetry": 25, "delay": 0 }
+        },
+        {
+          "kind": "current",
+          "subject": "I1",
+          "waveform": { "type": "step", "from": 0, "to": 0.001, "rise": 1e-8, "delay": 1e-6 }
+        },
+        { "kind": "current", "subject": "I2", "waveform": null }
+      ],
+      "start": 0.001,
+      "stop": 0.02,
+      "maxStep": null,
+      "from": "firstLevel",
+      "method": "gear",
+      "isVerified": false,
+      "traces": { "kind": "signalEdge", "subject": "V-", "opposite": null, "from": 1e-7, "to": 3e-7, "step": 1e-7, "points": null },
+      "hasTraces": true
+    },
+    "spectrum": { "periods": 12, "endsAt": 0.018, "upTo": null, "window": "hann" },
+    "transientChannels": [ { "reading": "VOUT", "isAbsolute": false } ],
+    "x": { "reading": "Ic(Q2)", "isAbsolute": true }
+  },
+  "limits": [
+    {
+      "name": "BC546B",
+      "value": "BC546",
+      "manufacturer": "onsemi",
+      "packages": [
+        "TO-92"
+      ],
+      "source": {
+        "title": "onsemi BC546/D rev. 8",
+        "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf"
+      },
+      "limits": [
+        {
+          "kind": "collectorEmitterVoltage",
+          "max": 65,
+          "at": null,
+          "condition": "Base open",
+          "page": 1
+        },
+        {
+          "kind": "peakCollectorCurrent",
+          "max": 0.2,
+          "at": null,
+          "pulse": { "seconds": 0.005, "dutyCycle": null },
+          "condition": null,
+          "page": 2
+        },
+        {
+          "kind": "power",
+          "max": 0.625,
+          "at": {
+            "celsius": 25,
+            "of": "ambient",
+            "zeroAt": 150
+          },
+          "condition": null,
+          "page": 1
+        }
+      ]
+    },
+    {
+      "name": "Can",
+      "value": null,
+      "manufacturer": null,
+      "packages": [],
+      "source": {
+        "title": "Own measurement",
+        "url": null
+      },
+      "limits": [
+        {
+          "kind": "voltage",
+          "max": 25,
+          "at": null,
+          "condition": null,
+          "page": null
+        }
+      ]
+    }
+  ]
+}

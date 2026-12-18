@@ -50,7 +50,14 @@ public sealed record SweepAxisData
     [Description("How many values there are, From and To included: 0 to 100 in 3 points is 0, 50 and 100. Leave it out to go by Step.")]
     public int? Points { get; init; }
 
-    internal SweepAxis ToAxis() => new(new(Kind, Subject, Opposite), From, To, Step, Points);
+    [Description("With Points: each value is the same factor larger than the one before, such as 1, 10 and 100 from 1 to 100 in 3 points. From is then above 0. "
+        + "It has nothing to do with how a graph is drawn.")]
+    public bool IsLogarithmic { get; init; }
+
+    [Description("The values themselves, such as -40, 25 and 125. From, To, Step and Points are then kept to go back to. Leave it out to go from From to To.")]
+    public IReadOnlyList<decimal>? Values { get; init; }
+
+    internal SweepAxis ToAxis() => new(new(Kind, Subject, Opposite), From, To, Step, Points, IsLogarithmic, Values);
 
     internal static SweepAxisData Of(SweepAxis axis) => new()
     {
@@ -61,5 +68,7 @@ public sealed record SweepAxisData
         To = axis.To,
         Step = axis.Step,
         Points = axis.Points,
+        IsLogarithmic = axis.IsLogarithmic,
+        Values = axis.Listed,
     };
 }

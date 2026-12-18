@@ -64,7 +64,8 @@ internal sealed class SweepTable
         [.. _readings.Select(reading => new SweepColumn(reading.Name, reading.Unit, _columns[reading.Name]))],
         _failed,
         _worst,
-        _limits.ToResult());
+        _limits.ToResult(),
+        _prepared.Design.Bench.X is { } x ? ChannelData.Of(x) : null);
 
     private static double PartOfAllowed(MeasurementMethod method) => method.Balance.Rest / method.Balance.Allowed;
 }

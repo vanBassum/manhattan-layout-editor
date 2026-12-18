@@ -68,6 +68,22 @@ public sealed class SweepRunnerTests(PostgresFixture postgres, NgspiceFixture ng
     }
 
     [Fact]
+    public async Task A_reading_along_x_is_always_a_column_of_logarithmic_points_for_every_listed_trace()
+    {
+        var design = Circuits.Of("I1 current-source 1mA GND A", "R1 resistor 1k A GND").SetXAxis(new("A"));
+        var current = new SweepAxis(new(SweepKind.Current, "I1"), 0.000001m, 0.001m, 1, Points: 4, IsLogarithmic: true);
+        var temperatures = new SweepAxis(new(SweepKind.Temperature), 0, 1, 1, Listed: [-40, 25]);
+
+        var result = await MeasureAsync(design, Of(current, temperatures, "I(R1)"));
+
+        Assert.Equal("A", result.XAxis!.Reading);
+        Assert.Equal(["A", "I(R1)"], result.Columns.Select(column => column.Name).Order());
+        Assert.Equal([0.000001m, 0.00001m, 0.0001m, 0.001m], result.X.Values);
+        Assert.Equal([-40m, 25m], result.Traces!.Values);
+        Assert.All(Column(result, "A").Zip(Column(result, "I(R1)")), point => Assert.Equal(point.Second!.Value * 1000, point.First!.Value, 1e-9));
+    }
+
+    [Fact]
     public async Task Halfway_a_symmetrical_supply_there_is_no_voltage()
     {
         var design = Circuits.Of("R1 resistor 1k V+ A", "R2 resistor 1k A V-", "R3 resistor 1k A GND");

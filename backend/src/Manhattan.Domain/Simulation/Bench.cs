@@ -38,6 +38,9 @@ public sealed record Bench
     /// <summary>What to look at in a graph. Null when nobody chose; without any there is nothing to see.</summary>
     public ImmutableArray<Channel>? Channels { get; private init; }
 
+    /// <summary>What the horizontal axis of a sweep shows. Null: the parameter of the sweep.</summary>
+    public Channel? X { get; private init; }
+
     /// <summary>How the answer to small signals is measured. Null when nobody set it.</summary>
     public AcSetup? Ac { get; private init; }
 
@@ -112,6 +115,13 @@ public sealed record Bench
         return this with { Channels = channels is null ? null : [.. channels] };
     }
 
+    /// <param name="x">Null: the parameter of the sweep.</param>
+    public Bench WithX(Channel? x)
+    {
+        RequireReadings(x is null ? [] : [x.Reading]);
+        return this with { X = x };
+    }
+
     /// <inheritdoc cref="WithChannels"/>
     public Bench WithTransientChannels(IReadOnlyCollection<Channel>? channels)
     {
@@ -151,6 +161,7 @@ public sealed record Bench
             : Trimmers,
         Sweep = Sweep?.RenamePart(reference, newReference),
         Channels = Channels is { } channels ? [.. channels.Select(channel => channel.RenamePart(reference, newReference))] : null,
+        X = X?.RenamePart(reference, newReference),
         Ac = Ac?.RenamePart(reference, newReference),
         AcChannels = AcChannels is { } acChannels ? [.. acChannels.Select(channel => channel.RenamePart(reference, newReference))] : null,
         Transient = Transient?.RenamePart(reference, newReference),
