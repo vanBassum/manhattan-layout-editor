@@ -10,4 +10,3 @@ dist/
 storybook-static/
 *.tsbuildinfo
 *.local
-frontend/.storybook/storybook.lock
