@@ -452,7 +452,7 @@ test("the net names show until somebody hides them", async () => {
   await waitFor(() => expect(name()).toBeInTheDocument())
 
   await user.click(screen.getByRole("button", { name: "View" }))
-  await user.click(await screen.findByRole("button", { name: "Net names" }))
+  await user.click(await screen.findByRole("checkbox", { name: "Net names" }))
 
   expect(name()).toBeNull()
 })

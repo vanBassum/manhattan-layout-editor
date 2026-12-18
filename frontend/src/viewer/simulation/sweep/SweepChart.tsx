@@ -1,9 +1,10 @@
+import type { GraphFrame } from "@/viewer/simulation/analysisView"
+import { exportProblem } from "@/viewer/simulation/status"
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 
 import { ChartPanel, type Standing } from "@/chart/ChartPanel"
 import { useIsDark } from "@/settings/useIsDark"
 import { useStored } from "@/settings/useStored"
-import { ErrorBar } from "@/viewer/ErrorBar"
 import { VersionMessages } from "@/viewer/ProjectLayout"
 import {
   rowOf,
@@ -17,7 +18,6 @@ import {
   sizesOf,
   traceOf,
 } from "@/viewer/simulation/sweep/curves"
-import { HistoryTools } from "@/viewer/simulation/HistoryTools"
 import { PickedAbout } from "@/viewer/simulation/PickedAbout"
 import { noHidden } from "@/viewer/simulation/sweep/hiddenTraces"
 import type { PickedPoint } from "@/viewer/simulation/sweep/miniCurves"
@@ -27,7 +27,8 @@ import {
   type SweepResult,
   type SweepSetup,
 } from "@/viewer/simulation/sweep/sweep"
-import { TracesList } from "@/viewer/simulation/sweep/TracesList"
+import { legendOf, TracesList } from "@/viewer/simulation/sweep/TracesList"
+import { tracesWithoutPoints } from "@/viewer/simulation/sweep/curves"
 import type { Project } from "@/viewer/useProject"
 
 interface Props {
@@ -39,7 +40,6 @@ interface Props {
   standing: Standing
   isRunning: boolean
   /** What went wrong. */
-  errors: string[]
   onChannels: ((channels: SweepChannel[]) => void) | null
   /** The point that is looked at, and the curve it was picked on. */
   picked: (PickedPoint & { curve: string }) | null
@@ -47,6 +47,7 @@ interface Props {
   onShowInSchematic: () => void
   /** Buttons before the others in the toolbar. */
   lead: ReactNode
+  onNotice: GraphFrame["onNotice"]
 }
 
 /** The curves of a sweep, with its traces and channels. How those look is remembered by the browser. */
@@ -57,12 +58,12 @@ export function SweepChart({
   result,
   standing,
   isRunning,
-  errors,
   onChannels,
   picked,
   onPick,
   onShowInSchematic,
   lead,
+  onNotice,
 }: Props) {
   const { id, history, undo, redo } = project
   const isDark = useIsDark()
@@ -109,31 +110,12 @@ export function SweepChart({
       messages={
         <>
           <VersionMessages project={project} />
-          {errors.map((message) => (
-            <ErrorBar key={message} message={message} />
-          ))}
         </>
       }
       pointedAt={
         pointedAt === null || !result?.traces
           ? null
           : rowOf(pointedAt, result.traces.unit)
-      }
-      viewMenu={
-        result?.traces && (
-          <TracesList
-            name={result.traces.name}
-            unit={result.traces.unit}
-            values={result.traces.values}
-            hues={looks.filter((look) => !look.isHidden).map(({ hue }) => hue)}
-            hidden={hiddenTraces}
-            isDark={isDark}
-            onHide={(next) =>
-              changeHidden(() => ({ of: parameter, values: next }))
-            }
-            onPoint={setPointedAt}
-          />
-        )
       }
       picked={
         picked &&
@@ -152,9 +134,29 @@ export function SweepChart({
         result && onPick({ curve: id, x: index, trace: traceOf(result, curve) })
       }
       lead={lead}
-      undo={undo.take}
-      redo={redo.take}
-      tools={<HistoryTools undo={undo} redo={redo} />}
+      panels={[
+        ...legendOf(
+          result?.traces && (
+            <TracesList
+              name={result.traces.name}
+              unit={result.traces.unit}
+              values={result.traces.values}
+              failed={tracesWithoutPoints(result)}
+              hues={looks
+                .filter((look) => !look.isHidden)
+                .map(({ hue }) => hue)}
+              hidden={hiddenTraces}
+              isDark={isDark}
+              onHide={(next) =>
+                changeHidden(() => ({ of: parameter, values: next }))
+              }
+              onPoint={setPointedAt}
+            />
+          )
+        ),
+      ]}
+      onProblem={exportProblem(onNotice)}
+      history={{ undo, redo }}
     >
       <SweepChannels
         channels={channels}

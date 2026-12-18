@@ -2,7 +2,6 @@ import { Play, X } from "lucide-react"
 import { useEffect, useEffectEvent } from "react"
 
 import { Button } from "@/components/ui/button"
-import { HeaderAction } from "@/shell/HeaderAction"
 
 interface Props {
   /** Null when it does not run. */
@@ -30,7 +29,7 @@ export function RunButton({ progress, canRun, onRun, onCancel }: Props) {
   }, [])
 
   return (
-    <HeaderAction>
+    <>
       {progress ? (
         <Button
           variant="outline"
@@ -65,6 +64,6 @@ export function RunButton({ progress, canRun, onRun, onCancel }: Props) {
           Run
         </Button>
       )}
-    </HeaderAction>
+    </>
   )
 }

@@ -7,6 +7,7 @@ import type { BenchProps } from "@/viewer/simulation/bench"
 import type { LimitNotes } from "@/viewer/simulation/limits/LimitNotes"
 import type { LimitFindings } from "@/viewer/simulation/limits/limits"
 import type { Thing } from "@/viewer/simulation/readings"
+import type { Notice, Report } from "@/viewer/simulation/status"
 import type { DesignPart, WireStretch } from "@/viewer/design"
 
 type DrawnItem = Schemas["DrawnItem"]
@@ -18,9 +19,10 @@ export type Measured =
 
 /** What is around every graph. */
 export interface GraphFrame {
-  errors: string[]
   /** Comes first in its bar. */
   lead: ReactNode
+  /** Tells the status what went wrong in the graph itself, such as an export. Null when it went well again. */
+  onNotice: (source: string, notice: Notice | null) => void
   onShowInSchematic: () => void
 }
 
@@ -32,22 +34,22 @@ export interface AnalysisView {
     run: {
       progress: { done: number; total: number } | null
       error: string | null
+      /** How long the last result took, in seconds. */
+      took: number | null
       cancel: () => void
     }
     /** Null when it cannot be measured. */
     start: (() => void) | null
   }
   settings: ReactNode
-  /** Whether the result can be trusted. Nothing without a result of what is set now. */
-  status: ReactNode
+  /** Whether the result can be trusted, what went wrong, and what was calculated. The status button shows it. */
+  report: Report
   graph: (frame: GraphFrame) => ReactNode
   /** The same result over the frequency. Left out: there is no such thing. */
   spectrum?: (frame: GraphFrame) => ReactNode
   /** Which parts get too much, in all of the result. */
   findings: LimitFindings | null
   overrides: BenchProps["overrides"]
-  /** What a source does besides its direct voltage, by its net. */
-  sourceNotes?: Record<string, string>
   /** What the schematic shows of it, or how to get that. */
   explanation: ReactNode
   /** Small graphs for a card. */

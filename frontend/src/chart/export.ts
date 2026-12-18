@@ -354,3 +354,78 @@ export function download(name: string, content: Blob) {
   // The browser takes it after the click, and not during it.
   setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
 }
+
+const muted = "#626b75"
+
+/**
+ * The windows that float over a graph, for in its picture: each where it is on the screen, as a part of the room,
+ * with its text and its coloured marks. On paper, whatever the screen looks like.
+ */
+export function panelsSvgOf(layer: HTMLElement): string {
+  const room = layer.getBoundingClientRect()
+  const { width, height } = pictureSize
+  return [...layer.querySelectorAll<HTMLElement>(":scope > section")]
+    .map((panel, k) => {
+      const own = panel.getBoundingClientRect()
+      const free = (size: number, roomSize: number, at: number, own: number) =>
+        roomSize > own ? (at / (roomSize - own)) * (size - own) : 0
+      const left = round(
+        Math.max(0, free(width, room.width, own.left - room.left, own.width))
+      )
+      const top = round(
+        Math.max(0, free(height, room.height, own.top - room.top, own.height))
+      )
+      const inside = (rect: DOMRect) => ({
+        x: rect.left - own.left,
+        y: rect.top - own.top,
+      })
+      const parts: string[] = [
+        `<rect width="${round(own.width)}" height="${round(own.height)}" rx="8" fill="#ffffff" stroke="${faint}"/>`,
+      ]
+      const header = panel.querySelector("header")
+      if (header) {
+        const line = round(header.getBoundingClientRect().bottom - own.top)
+        parts.push(
+          `<path d="M0 ${line}H${round(own.width)}" stroke="${faint}"/>`
+        )
+      }
+      // Coloured marks, such as the dot of a channel.
+      for (const mark of panel.querySelectorAll<HTMLElement>(
+        "[style*='background-color']"
+      )) {
+        const rect = mark.getBoundingClientRect()
+        const { x, y } = inside(rect)
+        parts.push(
+          `<rect x="${round(x)}" y="${round(y)}" width="${round(rect.width)}" height="${round(rect.height)}" rx="${round(Math.min(rect.width, rect.height) / 2)}" fill="${mark.style.backgroundColor}"/>`
+        )
+      }
+      const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent?.trim()
+        const holder = node.parentElement
+        // What is pressed is not what is read, except a choice that shows what is chosen.
+        if (
+          !text ||
+          !holder ||
+          holder.closest("button:not([role=combobox]), [aria-hidden]")
+        ) {
+          continue
+        }
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const rect = range.getBoundingClientRect?.() ?? new DOMRect()
+        const { x, y } = inside(rect)
+        const style = getComputedStyle(holder)
+        const fill = holder.closest(".text-warning")
+          ? warning
+          : holder.closest(".text-muted-foreground")
+            ? muted
+            : ink
+        parts.push(
+          `<text x="${round(x)}" y="${round(y + rect.height * 0.78)}" font-size="${parseFloat(style.fontSize) || 12}" font-weight="${style.fontWeight || 400}" fill="${fill}">${escaped(text)}</text>`
+        )
+      }
+      return `<g transform="translate(${left} ${top})"><clipPath id="panel${k}"><rect width="${round(own.width)}" height="${round(own.height)}" rx="8"/></clipPath><g clip-path="url(#panel${k})">${parts.join("")}</g><rect width="${round(own.width)}" height="${round(own.height)}" rx="8" fill="none" stroke="#d0d5da"/></g>`
+    })
+    .join("")
+}

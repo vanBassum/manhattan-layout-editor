@@ -14,6 +14,7 @@ import { beforeEach, expect, test } from "vitest"
 import { App } from "@/App"
 import { AppProviders } from "@/AppProviders"
 import { FakeBackend } from "@/test/FakeBackend"
+import { voltagesOf } from "@/viewer/simulation/SourcesSection"
 
 let backend: FakeBackend
 let user: ReturnType<typeof userEvent.setup>
@@ -45,7 +46,10 @@ const drawn = (text: string) => within(drawing()).findByText(text)
 const isDrawn = (text: string) => within(drawing()).queryByText(text) !== null
 const panel = () => screen.getByRole("complementary", { name: "Simulation" })
 const status = () =>
-  screen.getByRole("button", { name: /^Measurement/ }).textContent
+  screen
+    .getByRole("button", { name: /^Measurement/ })
+    .getAttribute("aria-label")
+    ?.replace("Measurement: ", "")
 const button = (name: string) => screen.getByRole("button", { name })
 
 async function change(label: string, value: string) {
@@ -59,11 +63,10 @@ test("it measures by itself, and the readings are in the drawing as far as someb
   expect(status()).toBe("Valid")
 
   await user.click(button("View"))
-  expect(await screen.findByRole("button", { name: "Powers" })).toHaveAttribute(
-    "aria-pressed",
-    "false"
-  )
-  await user.click(button("Voltages"))
+  expect(
+    await screen.findByRole("checkbox", { name: "Powers" })
+  ).not.toBeChecked()
+  await user.click(screen.getByRole("checkbox", { name: "Voltages" }))
   expect(isDrawn("1 V")).toBe(false)
 })
 
@@ -198,13 +201,14 @@ test("a wrong answer of the simulator gives no numbers, and can be measured agai
   backend.simulatorProblem = "It does not add up."
   await open()
 
-  await within(panel()).findByText("It does not add up.")
-  expect(status()).toBe("Invalid")
+  await waitFor(() => expect(status()).toBe("Invalid"))
   expect(isDrawn("1 V")).toBe(false)
 
   backend.simulatorProblem = null
   await user.click(screen.getByRole("button", { name: /^Measurement/ }))
-  await user.click(await screen.findByRole("button", { name: "Measure again" }))
+  const told = await screen.findByRole("dialog")
+  expect(within(told).getByText("It does not add up.")).toBeVisible()
+  await user.click(within(told).getByRole("button", { name: "Measure again" }))
   await drawn("1 V")
 })
 
@@ -315,4 +319,15 @@ test("a probe is put elsewhere by its bar", async () => {
   fireEvent.pointerMove(bar, { clientX: 400, clientY: 400 })
 
   expect(parseFloat(probe.style.left) - before).toBeCloseTo(40)
+})
+
+test("a closed section says in short what it is set to, and an open one does not", async () => {
+  await openMeasured()
+  const sources = within(panel()).getByRole("region", { name: "DC sources" })
+  const heading = within(sources).getAllByRole("button")[0]
+  expect(heading.textContent).not.toContain("11 V")
+  await user.click(heading)
+  expect(heading.textContent).toContain("11 V")
+  expect(voltagesOf([12, -12])).toBe("±12 V")
+  expect(voltagesOf([5, 3.3])).toBe("5 V, 3.3 V")
 })

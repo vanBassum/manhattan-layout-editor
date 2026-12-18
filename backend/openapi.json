@@ -8120,7 +8120,16 @@
           },
           "step": {
             "type": "number",
+            "description": "How far two values are apart, when Points is not set. Kept when Points is, to go back to.",
             "format": "double"
+          },
+          "points": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many values there are, From and To included: 0 to 100 in 3 points is 0, 50 and 100. Leave it out to go by Step.",
+            "format": "int32"
           }
         },
         "additionalProperties": false

@@ -60,7 +60,7 @@ export function MiniChart({ name, unit, x, curves, phase, point }: MiniCurves) {
 
   return (
     <figure className="space-y-0.5 pt-1">
-      <figcaption className="text-[11px] text-muted-foreground">
+      <figcaption className="text-2xs text-muted-foreground">
         <Extent name={name} values={values} unit={unit} />
         {turns.length > 0 && (
           <Extent name="Phase, thin line" values={turns} unit="°" />
@@ -108,7 +108,7 @@ export function MiniChart({ name, unit, x, curves, phase, point }: MiniCurves) {
           </>
         )}
       </svg>
-      <p className="flex justify-between text-[10px] text-muted-foreground tabular-nums">
+      <p className="flex justify-between text-3xs text-muted-foreground tabular-nums">
         <span>{xText(x, across[0])}</span>
         <span>{x.name}</span>
         <span>{xText(x, across[1])}</span>

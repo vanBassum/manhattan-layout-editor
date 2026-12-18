@@ -20,7 +20,7 @@ export function StartPage() {
   return (
     <main className="h-full p-2">
       <title>Manhattan</title>
-      <div className="flex h-full flex-col items-center justify-center gap-3 rounded-lg border bg-canvas text-[13px] text-muted-foreground">
+      <div className="flex h-full flex-col items-center justify-center gap-3 rounded-lg border bg-canvas text-ui text-muted-foreground">
         No project is open.
         <Button onClick={() => setIsChoosing(true)}>Open a project</Button>
       </div>

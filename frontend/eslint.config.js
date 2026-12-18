@@ -6,7 +6,7 @@ import globals from "globals"
 import tseslint from "typescript-eslint"
 
 export default defineConfig([
-  globalIgnores(["dist", "src/api/schema.ts"]),
+  globalIgnores(["dist", "storybook-static", "src/api/schema.ts"]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [

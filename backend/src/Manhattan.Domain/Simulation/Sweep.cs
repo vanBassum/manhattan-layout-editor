@@ -3,17 +3,34 @@ using Manhattan.Domain.Designs;
 
 namespace Manhattan.Domain.Simulation;
 
-/// <summary>The values that a parameter gets. They are decimal, so that 0.1 and 0.2 more is 0.3.</summary>
+/// <summary>
+/// The values that a parameter gets: from From by Step, or a number of points from From to To with both of them. They
+/// are decimal, so that 0.1 and 0.2 more is 0.3.
+/// </summary>
 /// <param name="To">The last value, or the first that is not reached when the steps do not end there.</param>
-public sealed record SweepAxis(SweepParameter Parameter, decimal From, decimal To, decimal Step)
+/// <param name="Points">How many values there are, From and To included. Null when Step sets them; Step is then kept to go back to.</param>
+public sealed record SweepAxis(SweepParameter Parameter, decimal From, decimal To, decimal Step, int? Points = null)
 {
-    public IEnumerable<decimal> Values => Enumerable.Range(0, Count).Select(k => From + (k * Step));
+    /// <summary>So many that a point between two others still comes back the same from a double.</summary>
+    private const int Digits = 12;
+
+    public IEnumerable<decimal> Values => Points is int points
+        ? Enumerable.Range(0, Count).Select(k => k == points - 1 ? To : Rounded(From + ((To - From) * k / (points - 1))))
+        : Enumerable.Range(0, Count).Select(k => From + (k * Step));
 
     /// <summary>Refused when there are more than a sweep can have.</summary>
     public int Count
     {
         get
         {
+            if (Points is int points)
+            {
+                return points < 2 ? throw new DomainException($"{Parameter.Name} needs at least 2 points.")
+                    : To < From ? throw new DomainException($"{Parameter.Name} has to go up: from a lower value to a higher one.")
+                    : points <= Sweep.MaxPoints ? points
+                    : throw Sweep.TooMany(MaxText);
+            }
+
             if (Step <= 0)
             {
                 throw new DomainException($"The step of {Parameter.Name} has to be above 0.");
@@ -46,11 +63,23 @@ public sealed record SweepAxis(SweepParameter Parameter, decimal From, decimal T
     internal void CheckEnds(Design design)
     {
         Parameter.Set(design, From);
-        Parameter.Set(design, From + ((Count - 1) * Step));
+        Parameter.Set(design, Values.Last());
     }
 
-    public override string ToString() =>
-        string.Create(CultureInfo.InvariantCulture, $"{Parameter.Name} from {From} to {To} {Parameter.Unit} by {Step}");
+    public override string ToString() => Points is int points
+        ? string.Create(CultureInfo.InvariantCulture, $"{Parameter.Name} from {From} to {To} {Parameter.Unit} in {points} points")
+        : string.Create(CultureInfo.InvariantCulture, $"{Parameter.Name} from {From} to {To} {Parameter.Unit} by {Step}");
+
+    private static decimal Rounded(decimal value)
+    {
+        if (value == 0)
+        {
+            return 0;
+        }
+
+        var places = Digits - 1 - (int)Math.Floor(Math.Log10((double)Math.Abs(value)));
+        return places is >= 0 and <= 28 ? Math.Round(value, places) : value;
+    }
 
     private string MaxText => $"{Parameter.Name} alone has more";
 }

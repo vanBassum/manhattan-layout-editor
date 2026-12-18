@@ -40,7 +40,7 @@ export function LimitFlags({ placed: { flags }, box, plot }: Props) {
       {flag && (
         <div
           title={about}
-          className="absolute flex items-center justify-center gap-1.5 rounded-md border border-warning-line bg-card text-[11px] font-semibold whitespace-nowrap tabular-nums"
+          className="absolute flex items-center justify-center gap-1.5 rounded-md border border-warning-line bg-card text-2xs font-semibold whitespace-nowrap tabular-nums"
           style={{
             left: box.left + flag.left,
             width: flag.width,
@@ -54,7 +54,7 @@ export function LimitFlags({ placed: { flags }, box, plot }: Props) {
       )}
       {x && (
         <span
-          className="absolute -translate-x-1/2 text-[11px] leading-4 font-semibold whitespace-nowrap tabular-nums"
+          className="absolute -translate-x-1/2 text-2xs leading-4 font-semibold whitespace-nowrap tabular-nums"
           style={{ left: box.left + left, top: box.top + plot.height + 7 }}
         >
           {x}

@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react"
 
-import { Field } from "@/viewer/panel/Field"
+import { Field } from "@/components/Field"
 import { Reading } from "@/viewer/simulation/Reading"
 import { textOf, type Thing } from "@/viewer/simulation/readings"
 

@@ -44,6 +44,15 @@ export function useRun<TResult>(
     staleTime: Infinity,
     gcTime: Infinity,
   })
+  // How long the last result took, in seconds. It stays with the result.
+  const tookKey = [`${kind}-took`, projectId]
+  const { data: took = null } = useQuery<number | null>({
+    queryKey: tookKey,
+    queryFn: () => null,
+    enabled: false,
+    staleTime: Infinity,
+    gcTime: Infinity,
+  })
   useEffect(() => () => running.current?.abort(), [])
 
   async function start(version: number, changes: Change[]) {
@@ -51,6 +60,7 @@ export function useRun<TResult>(
     const own = new AbortController()
     running.current = own
     setRun({ progress: { done: 0, total: 0 }, error: null })
+    const began = performance.now()
     try {
       const stream = (await ask(
         version,
@@ -60,6 +70,7 @@ export function useRun<TResult>(
       for await (const { done, total, result } of eventsOf<TResult>(stream)) {
         if (result) {
           queryClient.setQueryData(queryKey, result)
+          queryClient.setQueryData(tookKey, (performance.now() - began) / 1000)
         } else if (!own.signal.aborted) {
           setRun({ progress: { done, total }, error: null })
         }
@@ -77,6 +88,7 @@ export function useRun<TResult>(
   return {
     ...run,
     result,
+    took,
     start: (version: number, changes: Change[]) => void start(version, changes),
     cancel: () => {
       running.current?.abort()

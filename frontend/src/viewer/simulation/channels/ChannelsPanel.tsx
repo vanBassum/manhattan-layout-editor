@@ -8,7 +8,7 @@ import { useStored } from "@/settings/useStored"
 interface Props {
   count: number
   /** One of the channels, by its place. */
-  card: (index: number, isOpen: boolean) => ReactNode
+  card: (index: number, isOpen: boolean, onOpen: () => void) => ReactNode
   /** Null when nothing can be changed. Left out when there is nothing to add. */
   onAdd?: (() => void) | null
 }
@@ -24,8 +24,10 @@ export function ChannelsPanel({ count, card, onAdd }: Props) {
       aria-label="Channels"
       className="flex max-h-56 shrink-0 items-start gap-1.5 overflow-y-auto border-t p-1.5"
     >
-      <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-        {Array.from({ length: count }, (_, k) => card(k, isOpen))}
+      <div className="flex min-w-0 flex-1 flex-wrap items-start gap-1.5">
+        {Array.from({ length: count }, (_, k) =>
+          card(k, isOpen, () => changeIsOpen(() => true))
+        )}
       </div>
       <div
         className={cn("flex gap-1", isOpen ? "flex-col" : "flex-row-reverse")}

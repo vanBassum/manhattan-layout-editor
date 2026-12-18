@@ -1,5 +1,5 @@
 import { cn } from "cn"
-import { Eye, EyeOff, Trash2 } from "lucide-react"
+import { Eye, EyeOff, Trash2, TriangleAlert } from "lucide-react"
 import type { ReactNode } from "react"
 
 import { stepOf } from "@/chart/layout"
@@ -16,6 +16,8 @@ type Reading = Schemas["AvailableReading"]
 
 interface Props {
   name: string
+  /** What it shows, in a few words, for when it is folded: such as VIN. */
+  label: string
   unit: string | undefined
   look: Look
   /** What it looks at, to choose: one menu or more, beside each other. */
@@ -37,6 +39,8 @@ interface Props {
   /** Null when nothing can be changed. */
   onRemove: (() => void) | null
   onLook: (update: Partial<Look>) => void
+  /** Unfolds the channels. */
+  onOpen: () => void
 }
 
 /** Readings as a list to choose from. */
@@ -58,9 +62,13 @@ const groups: Record<Reading["group"], string> = {
   currentSources: "Current sources",
 }
 
-/** One channel: what it looks at, and how that looks. The same for every analysis. */
+/**
+ * One channel: what it looks at, and how that looks. The same for every analysis. Open it is four lines: the channel,
+ * what it looks at, its scale and its offset. Folded it is only a label, such as CH1 VIN.
+ */
 export function ChannelCard({
   name,
+  label,
   unit,
   look,
   subject,
@@ -74,30 +82,68 @@ export function ChannelCard({
   isDark,
   onRemove,
   onLook,
+  onOpen,
 }: Props) {
   const isOwnScale = look.perDivision !== null
+  const color = colorOf(look.hue, isDark)
+  if (!isOpen) {
+    return (
+      <button
+        type="button"
+        aria-label={`${name} ${label}`}
+        title={problem ?? waiting ?? undefined}
+        className={cn(
+          "flex h-7 max-w-48 items-center gap-1.5 rounded-md border px-2 text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50",
+          look.isHidden && "text-muted-foreground"
+        )}
+        onClick={onOpen}
+      >
+        <span
+          className="size-2 shrink-0 rounded-full"
+          style={
+            look.isHidden
+              ? { boxShadow: `inset 0 0 0 1.5px ${color}` }
+              : { backgroundColor: color }
+          }
+        />
+        <span className="font-semibold">{name}</span>
+        <span className="truncate">{label}</span>
+        {(problem || waiting) && (
+          <TriangleAlert className="size-3.5 shrink-0 text-warning" />
+        )}
+      </button>
+    )
+  }
   return (
     <div
       role="group"
       aria-label={name}
       className={cn(
-        "max-w-full rounded-md border border-t-2 px-1.5 py-1 text-xs",
-        isWide ? "w-[28rem]" : "w-[25rem]"
+        "max-w-full space-y-1 rounded-md border border-t-2 px-1.5 py-1 text-xs",
+        isWide ? "w-72" : "w-56"
       )}
-      style={{ borderTopColor: colorOf(look.hue, isDark) }}
+      style={{ borderTopColor: color }}
     >
       <div className="flex items-center gap-0.5">
         <IconButton
           label={`${look.isHidden ? "Show" : "Hide"} ${name}`}
+          size="icon-sm"
           className={cn(look.isHidden && "text-muted-foreground")}
           onClick={() => onLook({ isHidden: !look.isHidden })}
         >
           {look.isHidden ? <EyeOff /> : <Eye />}
         </IconButton>
-        <span className="pr-1 font-semibold">{name}</span>
-        <div className="flex min-w-0 flex-1 items-center gap-1">{subject}</div>
+        <span className="flex-1 font-semibold">{name}</span>
+        {settings}
+        <HueMenu
+          label={`Colour of ${name}`}
+          hue={look.hue}
+          isDark={isDark}
+          onChange={(hue) => onLook({ hue })}
+        />
         <IconButton
           label={`Remove ${name}`}
+          size="icon-sm"
           disabled={!onRemove}
           className="text-muted-foreground"
           onClick={() => onRemove?.()}
@@ -105,72 +151,62 @@ export function ChannelCard({
           <Trash2 />
         </IconButton>
       </div>
-      {problem && <p className="px-1 pt-1 text-destructive">{problem}</p>}
+      <div className="flex min-w-0 items-center gap-1">{subject}</div>
+      {problem && <p className="px-1 text-destructive">{problem}</p>}
       {waiting && (
-        <p role="status" className="px-1 pt-1 text-xs text-warning">
+        <p role="status" className="px-1 text-xs text-warning">
           {waiting}
         </p>
       )}
-      {isOpen && (
-        <div className="flex items-center gap-1.5 pt-1 pl-1.5">
-          <Labelled text="Scale">
-            <SelectMenu
-              label={`Scale of ${name}`}
-              value={isOwnScale ? `${look.perDivision}` : "auto"}
-              options={[
-                {
-                  value: "auto",
-                  name: auto
-                    ? `Auto · ${quantity(auto.perDivision, unit ?? "")}`
-                    : "Auto",
-                },
-                ...stepsFor(size, look.perDivision).map((step) => ({
-                  value: `${step}`,
-                  name: `${quantity(step, unit ?? "")}/div`,
-                })),
-              ]}
-              onChange={(next) =>
-                onLook(
-                  next === "auto"
-                    ? { perDivision: null }
-                    : {
-                        perDivision: Number(next),
-                        // It stays where it is.
-                        ...(!isOwnScale && auto && { offset: auto.offset }),
-                      }
-                )
-              }
-            />
-          </Labelled>
-          <Labelled text="Offset" isNarrow>
-            <ValueField
-              label={`Offset of ${name}`}
-              value={exactQuantity(
-                isOwnScale ? look.offset : (auto?.offset ?? look.offset),
-                unit ?? ""
-              )}
-              isUnsaved={false}
-              accepts={(text) => parseQuantity(text, unit ?? "") !== null}
-              onSet={
-                isOwnScale || auto
-                  ? (text) =>
-                      onLook({
-                        perDivision: look.perDivision ?? auto!.perDivision,
-                        offset: parseQuantity(text, unit ?? "")!,
-                      })
-                  : null
-              }
-            />
-          </Labelled>
-          {settings}
-          <HueMenu
-            label={`Colour of ${name}`}
-            hue={look.hue}
-            isDark={isDark}
-            onChange={(hue) => onLook({ hue })}
-          />
-        </div>
-      )}
+      <Labelled text="Scale">
+        <SelectMenu
+          label={`Scale of ${name}`}
+          value={isOwnScale ? `${look.perDivision}` : "auto"}
+          options={[
+            {
+              value: "auto",
+              name: auto
+                ? `Auto · ${quantity(auto.perDivision, unit ?? "")}`
+                : "Auto",
+            },
+            ...stepsFor(size, look.perDivision).map((step) => ({
+              value: `${step}`,
+              name: `${quantity(step, unit ?? "")}/div`,
+            })),
+          ]}
+          onChange={(next) =>
+            onLook(
+              next === "auto"
+                ? { perDivision: null }
+                : {
+                    perDivision: Number(next),
+                    // It stays where it is.
+                    ...(!isOwnScale && auto && { offset: auto.offset }),
+                  }
+            )
+          }
+        />
+      </Labelled>
+      <Labelled text="Offset">
+        <ValueField
+          label={`Offset of ${name}`}
+          value={exactQuantity(
+            isOwnScale ? look.offset : (auto?.offset ?? look.offset),
+            unit ?? ""
+          )}
+          isUnsaved={false}
+          accepts={(text) => parseQuantity(text, unit ?? "") !== null}
+          onSet={
+            isOwnScale || auto
+              ? (text) =>
+                  onLook({
+                    perDivision: look.perDivision ?? auto!.perDivision,
+                    offset: parseQuantity(text, unit ?? "")!,
+                  })
+              : null
+          }
+        />
+      </Labelled>
     </div>
   )
 }
@@ -188,23 +224,10 @@ function stepsFor(size: number | null, current: number | null): number[] {
   return [...steps].sort((a, b) => a - b)
 }
 
-function Labelled({
-  text,
-  isNarrow = false,
-  children,
-}: {
-  text: string
-  isNarrow?: boolean
-  children: ReactNode
-}) {
+function Labelled({ text, children }: { text: string; children: ReactNode }) {
   return (
-    <div
-      className={cn(
-        "flex min-w-0 items-center gap-1.5",
-        isNarrow ? "flex-1" : "flex-[1.5]"
-      )}
-    >
-      <span className="text-muted-foreground">{text}</span>
+    <div className="flex min-w-0 items-center gap-1.5 pl-1">
+      <span className="w-10 shrink-0 text-muted-foreground">{text}</span>
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   )
@@ -223,7 +246,7 @@ function HueMenu({
 }) {
   const swatch = (k: number) => (
     <span
-      className="h-4 w-6 rounded"
+      className="h-3.5 w-5 rounded"
       style={{ backgroundColor: colorOf(k, isDark) }}
     />
   )
@@ -239,7 +262,7 @@ function HueMenu({
       onChange={(next) => onChange(Number(next))}
       align="end"
       trigger={
-        <Button variant="outline" className="px-1.5">
+        <Button variant="outline" size="sm" className="px-1.5">
           {swatch(hue)}
         </Button>
       }

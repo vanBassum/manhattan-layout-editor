@@ -4,7 +4,7 @@ import type { Change } from "@/drafts/draft"
 import { useDraft } from "@/drafts/useDraft"
 import { useStored } from "@/settings/useStored"
 import type { Selection } from "@/viewer/selection"
-import type { Step } from "@/viewer/Toolbar"
+import type { Step } from "@/viewer/HistoryTools"
 import { useHistory } from "@/viewer/useDesign"
 import { useRestore } from "@/viewer/useRestore"
 

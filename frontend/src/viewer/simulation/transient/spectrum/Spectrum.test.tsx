@@ -5,8 +5,9 @@ import {
   backend,
   button,
   choose,
+  detail,
   fill,
-  section,
+  notice,
   sweep,
   user,
 } from "@/test/simulationPage"
@@ -69,14 +70,17 @@ test("too short a measurement has no spectrum, and a button makes it longer", as
   await openWithSignal()
   await run()
   await user.click(viewButton())
+  await user.click(button(/^Measurement: /))
+  const told = await screen.findByRole("dialog")
   expect(
-    await screen.findByText(
+    within(told).getByText(
       "A spectrum needs at least 4 periods, and there are 3."
     )
   ).toBeVisible()
-
-  await user.click(button("Set Stop to 30 ms"))
-  expect(screen.getByRole("textbox", { name: "Stop" })).toHaveValue("30 ms")
+  await user.click(
+    within(told).getByRole("button", { name: "Set Stop to 30 ms" })
+  )
+  expect(screen.getByRole("textbox", { name: "Stop" })).toHaveValue("30")
   await waitFor(() => expect(button("Run")).toBeEnabled())
   await user.click(button("Run"))
   await waitFor(() => expect(measurements().getByText("THD")).toBeVisible())
@@ -85,9 +89,8 @@ test("too short a measurement has no spectrum, and a button makes it longer", as
 test("another part is measured by itself, and the curves stay what they are", async () => {
   await measured()
   await toSpectrum()
-  expect(section("Spectrum").getByText(/Bins of 50 Hz/)).toHaveTextContent(
-    "Bins of 50 Hz · tells apart what is 150 Hz apart"
-  )
+  await detail("Bins", "50 Hz")
+  await detail("Tells apart", "150 Hz")
   await fill("Periods", "10")
   await fill("Up to", "8k")
   await choose(/^Window/, "Hann")
@@ -98,9 +101,8 @@ test("another part is measured by itself, and the curves stay what they are", as
       spectrum: { periods: 10, upTo: 8000, window: "hann" },
     })
   )
-  expect(
-    await screen.findByText("Bins of 100 Hz · tells apart what is 200 Hz apart")
-  ).toBeVisible()
+  await detail("Bins", "100 Hz")
+  await detail("Tells apart", "200 Hz")
   expect(screen.getByText("20 ms – 30 ms")).toBeVisible()
   await waitFor(() => expect(button("Measurement: Valid")).toBeVisible())
 
@@ -114,7 +116,7 @@ test("the window moves by whole periods, with the keyboard too", async () => {
   screen.getByRole("slider", { name: "End of the analysis window" }).focus()
   await user.keyboard("{ArrowLeft}")
   expect(await screen.findByText("10 ms – 29 ms")).toBeVisible()
-  expect(screen.getByRole("textbox", { name: "Ends at" })).toHaveValue("29 ms")
+  expect(screen.getByRole("textbox", { name: "Ends at" })).toHaveValue("29")
 
   const strip = screen.getByRole("slider", { name: "Analysis window" })
   strip.parentElement!.getBoundingClientRect = () => new DOMRect(0, 0, 800, 48)
@@ -138,9 +140,7 @@ test("a distortion that still changes shows with a warning", async () => {
 
   expect(button("Measurement: Not settled")).toBeVisible()
   expect(measurements().getByText("1 %")).toHaveClass("text-warning")
-  expect(screen.getByRole("list", { name: "Notes" })).toHaveTextContent(
-    "OUT: The THD still changes"
-  )
+  await notice(/OUT: The THD still changes/)
 })
 
 test("every trace has its spectrum, and one that is hidden does not count", async () => {
@@ -151,7 +151,6 @@ test("every trace has its spectrum, and one that is hidden does not count", asyn
   await toSpectrum()
   expect(measurements().getByText("1 % – 4 %")).toBeVisible()
 
-  await user.click(button("View"))
   await user.click(await screen.findByRole("checkbox", { name: "75 °C" }))
   expect(measurements().getByText("1 % – 3 %")).toBeVisible()
 })
@@ -204,7 +203,7 @@ test("a power has no spectrum, and its channel says so", async () => {
   ).toBeVisible()
 })
 
-test("a table has every harmonic side by side, and says which are too small to know", async () => {
+test("a table has every harmonic below the other, and says which are too small to know", async () => {
   await measured()
   await toSpectrum()
   await user.click(button("Harmonics"))
@@ -212,14 +211,24 @@ test("a table has every harmonic side by side, and says which are too small to k
   const rows = within(screen.getByRole("region", { name: "Harmonics" }))
     .getAllByRole("row")
     .map(({ textContent }) => textContent)
-  const below = (text: string) => text.repeat(7)
+  const tooSmall = [4, 5, 6, 7, 8, 9, 10].map(
+    (n) => `H${n}${n} kHz< 10 µV< -100.0< 0.001`
+  )
   expect(rows).toEqual([
-    "H1H2H3H4H5H6H7H8H9H10THD",
-    "Frequency1 kHz2 kHz3 kHz4 kHz5 kHz6 kHz7 kHz8 kHz9 kHz10 kHz",
-    `RMS1 V1 mV10 mV${below("< 10 µV")}`,
-    `dBc0.0-60.0-40.0${below("< -100.0")}`,
-    `%1000.11${below("< 0.001")}1`,
+    "FrequencyRMSdBc%",
+    "H11 kHz1 V0.0100",
+    "H22 kHz1 mV-60.00.1",
+    "H33 kHz10 mV-40.01",
+    ...tooSmall,
+    "THD1 %",
   ])
   await choose(/^Channel of the harmonics/, "CH1 IN")
   expect(button("Harmonics")).toHaveAttribute("aria-pressed", "true")
+})
+
+test("the settings of the spectrum are only there while it is shown", async () => {
+  await measured()
+  expect(screen.queryByRole("region", { name: "Spectrum" })).toBeNull()
+  await toSpectrum()
+  expect(screen.getByRole("region", { name: "Spectrum" })).toBeVisible()
 })

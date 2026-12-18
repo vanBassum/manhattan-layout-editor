@@ -1,0 +1,90 @@
+import { ValueField } from "@/components/ValueField"
+import {
+  exactQuantity,
+  hasPrefix,
+  parseNumber,
+  parseQuantity,
+} from "@/components/quantity"
+
+interface Props {
+  label: string
+  /** Null when there is none yet, or when it is chosen by itself: the placeholder then says what it is. */
+  value: number | null
+  /** Such as "Hz", "V", "Vpk", "°" or "". */
+  unit: string
+  placeholder?: string
+  isUnsaved: boolean
+  /** Whether this number can be the value. */
+  accepts?: (value: number) => boolean
+  onSet: ((value: number) => void) | null
+  /** Back to what is chosen by itself. */
+  onClear?: () => void
+}
+
+/**
+ * Every number that can be set. The unit stays at the right, in the field, with the prefix that makes the number short:
+ * 1 with kHz, 500 with mV. A number alone is in that unit; with a prefix or a unit it is what it says, so 20k, 20 kHz
+ * and 500 mV can always be typed.
+ */
+export function NumberField({
+  value,
+  unit,
+  accepts = () => true,
+  onSet,
+  onClear,
+  ...props
+}: Props) {
+  const { number, shown, scale } = writtenOf(value, unit)
+  const read = (text: string) => {
+    const bare = parseNumber(text)
+    return bare !== null
+      ? Number((bare * scale).toPrecision(12))
+      : (parseQuantity(text, unit) ?? parseQuantity(text, baseOf(unit).base))
+  }
+  return (
+    <ValueField
+      {...props}
+      unit={shown}
+      value={number}
+      accepts={(text) =>
+        text === "" ? onClear !== undefined : isAccepted(read(text), accepts)
+      }
+      onSet={
+        onSet && ((text) => (text === "" ? onClear?.() : onSet(read(text)!)))
+      }
+      onClear={onClear}
+    />
+  )
+}
+
+const isAccepted = (
+  value: number | null,
+  accepts: (value: number) => boolean
+) => value !== null && accepts(value)
+
+/** A peak value is written as its unit with pk after it: the prefix comes before both, as in mVpk. */
+function baseOf(unit: string) {
+  return unit.endsWith("pk") && unit !== "pk"
+    ? { base: unit.slice(0, -2), after: "pk" }
+    : { base: unit, after: "" }
+}
+
+/** The number, the unit with its prefix, and what that prefix is worth. */
+function writtenOf(value: number | null, unit: string) {
+  const { base, after } = baseOf(unit)
+  if (value === null || !hasPrefix(base)) {
+    return {
+      number: value === null ? "" : `${Number(value.toPrecision(12))}`,
+      shown: unit,
+      scale: 1,
+    }
+  }
+  // Such as "500 mV": the number, and the prefix with the unit.
+  const [number, withPrefix] = exactQuantity(value, base).split(" ")
+  const prefix = withPrefix.slice(0, -base.length)
+  return {
+    number,
+    shown: `${withPrefix}${after}`,
+    scale: prefix === "" ? 1 : (parseQuantity(`1${prefix}`, "") ?? 1),
+  }
+}

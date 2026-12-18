@@ -53,7 +53,7 @@ test("the knobs of the oscilloscope change what is seen, and never the simulatio
     screen.getByRole("combobox", { name: /^Scale of CH1/ })
   ).toHaveTextContent("5 V/div")
   expect(
-    screen.queryByText("The circuit or the settings changed", { exact: false })
+    screen.queryByRole("button", { name: "Measurement: Outdated" })
   ).toBeNull()
   expect(asIfNothingHappened()).toEqual(before)
 })
@@ -122,4 +122,20 @@ test("with more traces a measurement is from the lowest to the highest of those 
   await run()
 
   expect(measurements()).toHaveTextContent("Rise820 ns – 1.64 µs")
+})
+
+test("the help of the oscilloscope lights up the knob that somebody is on", async () => {
+  await openWithSignal()
+  await run()
+  await settled()
+  const lit = () =>
+    screen.getByRole("dialog").querySelector("[aria-current] dt")?.textContent
+
+  await user.click(button("Help: Oscilloscope"))
+  const card = await screen.findByRole("dialog")
+  await user.click(within(card).getByRole("button", { name: "Keep open" }))
+  await user.click(position())
+  expect(lit()).toBe("Position")
+  await user.hover(timePerDivision())
+  expect(lit()).toBe("Time/div")
 })

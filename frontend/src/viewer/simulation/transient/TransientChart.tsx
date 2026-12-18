@@ -1,13 +1,19 @@
-import { cn } from "cn"
-import { Ruler } from "lucide-react"
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react"
+import type { GraphFrame } from "@/viewer/simulation/analysisView"
+import { exportProblem } from "@/viewer/simulation/status"
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 
 import { ChartPanel } from "@/chart/ChartPanel"
 import { nearestIndex, type Range } from "@/chart/range"
-import { ToolButton } from "@/components/ToolButton"
 import { useIsDark } from "@/settings/useIsDark"
+import { MenuCheck, MenuSection } from "@/components/ViewMenu"
 import { useStored } from "@/settings/useStored"
-import { ErrorBar } from "@/viewer/ErrorBar"
 import { VersionMessages } from "@/viewer/ProjectLayout"
 import {
   rowOf,
@@ -16,14 +22,19 @@ import {
 } from "@/viewer/simulation/channels/channelChart"
 import { useLooks } from "@/viewer/simulation/channels/looks"
 import { measurementsHelp } from "@/viewer/simulation/help"
-import { HistoryTools } from "@/viewer/simulation/HistoryTools"
-import { NoteList } from "@/viewer/simulation/NoteList"
 import { PickedAbout } from "@/viewer/simulation/PickedAbout"
 import { noHidden } from "@/viewer/simulation/sweep/hiddenTraces"
 import { titleOf } from "@/viewer/simulation/sweep/sweep"
 import { SweepChannels } from "@/viewer/simulation/sweep/SweepChannels"
-import { TracesList } from "@/viewer/simulation/sweep/TracesList"
-import { MeasurementBar } from "@/viewer/simulation/transient/MeasurementBar"
+import {
+  failedTraces,
+  legendOf,
+  TracesList,
+} from "@/viewer/simulation/sweep/TracesList"
+import {
+  Measurements,
+  measurementsPanel,
+} from "@/viewer/simulation/transient/MeasurementList"
 import {
   describeMeasurement,
   measurementKinds,
@@ -36,7 +47,6 @@ import { ScopeMarkers } from "@/viewer/simulation/transient/ScopeMarkers"
 import {
   chartOf,
   describeMoment,
-  notesOf,
   sizesOf,
 } from "@/viewer/simulation/transient/transientCurves"
 import type { Moment } from "@/viewer/simulation/transient/useFilm"
@@ -52,18 +62,17 @@ interface Props {
   project: Project
   state: TransientState
   /** What went wrong. */
-  errors: string[]
   /** The moment that is looked at. */
   moment: Moment | null
   onPick: (moment: Moment | null) => void
   onShowInSchematic: () => void
   /** Buttons before the others in the toolbar. */
   lead: ReactNode
+  onNotice: GraphFrame["onNotice"]
 }
 
-const notChosen: { chosen: ChosenMeasurement[] | null; isHidden: boolean } = {
+const notChosen: { chosen: ChosenMeasurement[] | null } = {
   chosen: null,
-  isHidden: false,
 }
 
 export const looksKeyOf = (projectId: string) => `transient.looks.${projectId}`
@@ -72,11 +81,11 @@ export const looksKeyOf = (projectId: string) => `transient.looks.${projectId}`
 export function TransientChart({
   project,
   state,
-  errors,
   moment,
   onPick,
   onShowInSchematic,
   lead,
+  onNotice,
 }: Props) {
   const { id, history, undo, redo } = project
   const { channels, setup, run, detail, standing, problems } = state
@@ -160,10 +169,8 @@ export function TransientChart({
   const stretch = setup?.spectrum.stretch
 
   const [isWriting, setIsWriting] = useState(false)
-  const [writeError, setWriteError] = useState<string | null>(null)
   async function everything() {
     setIsWriting(true)
-    setWriteError(null)
     try {
       // The values as they were measured, whatever the coupling.
       return chartOf({
@@ -176,13 +183,19 @@ export function TransientChart({
         hiddenTraces,
         isDark: false,
       })
-    } catch (problem) {
-      setWriteError(`No file was made. ${(problem as Error).message}`)
-      return null
     } finally {
       setIsWriting(false)
     }
   }
+  const summaryOnly = detail.error
+    ? `This part only shows as a summary. ${detail.error.message}`
+    : null
+  useEffect(() => {
+    onNotice(
+      "detail",
+      summaryOnly === null ? null : { kind: "action", text: summaryOnly }
+    )
+  }, [onNotice, summaryOnly])
   // Only to know it when somebody picks a moment, so nothing has to be drawn for it.
   const sight = useRef<Range>([-Infinity, Infinity])
   const times = moment && result?.curves[moment.trace]?.seconds
@@ -202,18 +215,6 @@ export function TransientChart({
       messages={
         <>
           <VersionMessages project={project} />
-          {[
-            ...errors,
-            ...(detail.error
-              ? [`This part only shows as a summary. ${detail.error.message}`]
-              : []),
-            ...(writeError ? [writeError] : []),
-          ].map((message) => (
-            <ErrorBar key={message} message={message} />
-          ))}
-          {result && standing === "current" && (
-            <NoteList notes={notesOf(result)} />
-          )}
           {result && (
             <ScopeBar scope={scope} channels={shown} isDark={isDark} />
           )}
@@ -225,33 +226,13 @@ export function TransientChart({
           : rowOf(pointedAt, result.traces.unit)
       }
       viewMenu={
-        <>
-          <label className="flex min-h-7 cursor-pointer items-center gap-2">
-            <input
-              type="checkbox"
-              checked={hasBand}
-              onChange={() => changeHasBand((current) => !current)}
-              className="size-4 accent-primary"
-            />
-            Part of the spectrum
-          </label>
-          {result?.traces && (
-            <TracesList
-              name={result.traces.name}
-              unit={result.traces.unit}
-              values={result.traces.values}
-              hues={looks
-                .filter((look) => !look.isHidden)
-                .map(({ hue }) => hue)}
-              hidden={hiddenTraces}
-              isDark={isDark}
-              onHide={(next) =>
-                changeHidden(() => ({ of: parameter, values: next }))
-              }
-              onPoint={setPointedAt}
-            />
-          )}
-        </>
+        <MenuSection title="Spectrum">
+          <MenuCheck
+            text="Part of the spectrum"
+            isOn={hasBand}
+            onToggle={() => changeHasBand((current) => !current)}
+          />
+        </MenuSection>
       }
       frame={result ? scope.frame : undefined}
       overlay={(places) => (
@@ -315,52 +296,54 @@ export function TransientChart({
       }
       everything={everything}
       lead={lead}
-      undo={undo.take}
-      redo={redo.take}
-      tools={
-        <>
-          <ToolButton
-            name="Measurements"
-            aria-pressed={!measured.isHidden}
-            className={cn(
-              !measured.isHidden && "bg-accent text-accent-foreground"
-            )}
-            onClick={() =>
-              changeMeasured((current) => ({
-                ...current,
-                isHidden: !current.isHidden,
-              }))
+      panels={[
+        measurementsPanel(
+          <Measurements
+            kinds={measurementKinds}
+            help={measurementsHelp}
+            chosen={chosen}
+            channels={shown}
+            describe={(kind, reading) =>
+              describeMeasurement(
+                kind,
+                standing === "current"
+                  ? tracesInSight.map((trace) =>
+                      curveOf(run.result!, reading, trace)
+                    )
+                  : [],
+                shown.find(({ key }) => key === reading)?.unit ?? ""
+              )
             }
-          >
-            <Ruler />
-          </ToolButton>
-          <HistoryTools undo={undo} redo={redo} />
-        </>
-      }
+            isDark={isDark}
+            isMeasurable={run.result !== null}
+            onChange={(next) =>
+              changeMeasured((current) => ({ ...current, chosen: next }))
+            }
+          />
+        ),
+        ...legendOf(
+          result?.traces && (
+            <TracesList
+              name={result.traces.name}
+              unit={result.traces.unit}
+              values={result.traces.values}
+              failed={failedTraces(result.failed, result.traces.values)}
+              hues={looks
+                .filter((look) => !look.isHidden)
+                .map(({ hue }) => hue)}
+              hidden={hiddenTraces}
+              isDark={isDark}
+              onHide={(next) =>
+                changeHidden(() => ({ of: parameter, values: next }))
+              }
+              onPoint={setPointedAt}
+            />
+          )
+        ),
+      ]}
+      onProblem={exportProblem(onNotice)}
+      history={{ undo, redo }}
     >
-      {!measured.isHidden && run.result && (
-        <MeasurementBar
-          kinds={measurementKinds}
-          help={measurementsHelp}
-          chosen={chosen}
-          channels={shown}
-          describe={(kind, reading) =>
-            describeMeasurement(
-              kind,
-              standing === "current"
-                ? tracesInSight.map((trace) =>
-                    curveOf(run.result!, reading, trace)
-                  )
-                : [],
-              shown.find(({ key }) => key === reading)?.unit ?? ""
-            )
-          }
-          isDark={isDark}
-          onChange={(next) =>
-            changeMeasured((current) => ({ ...current, chosen: next }))
-          }
-        />
-      )}
       <SweepChannels
         channels={channels}
         shown={shown}

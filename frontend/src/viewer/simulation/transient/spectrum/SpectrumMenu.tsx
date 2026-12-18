@@ -1,3 +1,4 @@
+import { MenuCheck, MenuSection } from "@/components/ViewMenu"
 import { SelectMenu } from "@/components/SelectMenu"
 import {
   levelNames,
@@ -20,8 +21,7 @@ export function SpectrumMenu({
   onChange: (update: Partial<SpectrumLook>) => void
 }) {
   return (
-    <section aria-label="Spectrum view" className="border-t py-2">
-      <h3 className="pb-1.5 font-semibold">Scale</h3>
+    <MenuSection title="Spectrum">
       <SelectMenu
         label="Scale of the spectrum"
         value={look.level}
@@ -31,22 +31,14 @@ export function SpectrumMenu({
         }))}
         onChange={(level) => onChange({ level: level as Level })}
       />
-      <div className="pt-1.5">
-        {checks.map(([key, name]) => (
-          <label
-            key={key}
-            className="flex min-h-7 cursor-pointer items-center gap-2"
-          >
-            <input
-              type="checkbox"
-              checked={look[key]}
-              onChange={() => onChange({ [key]: !look[key] })}
-              className="size-4 accent-primary"
-            />
-            {name}
-          </label>
-        ))}
-      </div>
-    </section>
+      {checks.map(([key, name]) => (
+        <MenuCheck
+          key={key}
+          text={name}
+          isOn={look[key]}
+          onToggle={() => onChange({ [key]: !look[key] })}
+        />
+      ))}
+    </MenuSection>
   )
 }

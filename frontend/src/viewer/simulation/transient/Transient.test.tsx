@@ -1,10 +1,12 @@
-import { screen, waitFor } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import { expect, test } from "vitest"
 
 import {
   button,
   choose,
+  detail,
   fill,
+  notice,
   section,
   sweep,
   user,
@@ -21,10 +23,22 @@ test("it can be measured once a source has a signal", async () => {
 
   expect(lastSettings().signals).toHaveLength(1)
   expect(button("Measurement: Valid")).toBeVisible()
-  // The sources say it too, as that is where its direct voltage is.
-  expect(
-    section("DC sources").getByText("From t = 0: Sine, 10 V to 12 V")
-  ).toBeVisible()
+  await detail("IN", "Sine, 10 V to 12 V")
+})
+
+test("the status card has only what there is: settings, the last run and its accuracy", async () => {
+  await openWithSignal()
+  await run()
+
+  await user.click(button("Measurement: Valid"))
+  const card = await screen.findByRole("dialog")
+  expect(within(card).queryByRole("region", { name: "Status" })).toBeNull()
+  for (const name of ["Simulation", "Last run", "Accuracy"]) {
+    expect(within(card).getByRole("region", { name })).toBeVisible()
+  }
+  // What it means is behind its i, not under it.
+  expect(card).not.toHaveTextContent("half the steps")
+  expect(within(card).getByLabelText("Help: Accuracy")).toBeVisible()
 })
 
 test("several sources have a signal at the same time, each with its own", async () => {
@@ -53,16 +67,6 @@ test("several sources have a signal at the same time, each with its own", async 
   )
 })
 
-test("an edge that is too short to see is told and not drawn longer", async () => {
-  await openWithSignal()
-
-  expect(
-    await screen.findByText(
-      "To scale: an edge of 1 µs is too short to see here."
-    )
-  ).toBeVisible()
-})
-
 test("stop and max step fit the signals by themselves until somebody fills them in", async () => {
   await openWithSignal()
   const stop = screen.getByRole("textbox", { name: "Stop" })
@@ -70,11 +74,11 @@ test("stop and max step fit the signals by themselves until somebody fills them 
   await waitFor(() =>
     expect(stop).toHaveAttribute("placeholder", "Auto · 3 ms")
   )
-  expect(screen.getByText("3,000 steps or more")).toBeVisible()
+  await detail("Steps", "3,000 or more")
 
   await fill("Stop", "5m")
-  expect(stop).toHaveValue("5 ms")
-  expect(await screen.findByText("5,000 steps or more")).toBeVisible()
+  expect(stop).toHaveValue("5")
+  await detail("Steps", "5,000 or more")
 
   await user.click(button("Stop by itself"))
   expect(stop).toHaveValue("")
@@ -84,13 +88,10 @@ test("without the accuracy check that is told where the result is", async () => 
   await openWithSignal()
   await user.click(button("Advanced"))
   await user.click(screen.getByRole("switch", { name: "Accuracy check" }))
-  expect(screen.getByText("Off: no error is known")).toBeVisible()
   await run()
 
   expect(button("Measurement: Accuracy not checked")).toBeVisible()
-  expect(screen.getByRole("list", { name: "Notes" })).toHaveTextContent(
-    "The accuracy check is off, so nothing is known of the error."
-  )
+  await notice("The accuracy check is off, so nothing is known of the error.")
 })
 
 test("a field of a signal that the traces set says so, and keeps its value", async () => {
@@ -107,7 +108,7 @@ test("a field of a signal that the traces set says so, and keeps its value", asy
   await user.click(screen.getByRole("switch", { name: "Sweep" }))
   await waitFor(() => expect(signals.queryByText("By sweep")).toBeNull())
   expect(screen.getByRole("textbox", { name: "Amplitude of IN" })).toHaveValue(
-    "1 V"
+    "1"
   )
 })
 
@@ -115,11 +116,7 @@ test("a sweep of a source with a signal tells that the signal stays", async () =
   await openWithSignal()
   await sweep("IN · Voltage")
 
-  expect(
-    await section("Sweep").findByText(
-      /^This changes IN before t = 0 only: its signal stays as it is/
-    )
-  ).toBeVisible()
+  await notice(/This changes IN before t = 0 only: its signal stays as it is/)
 })
 
 test("without a parameter the sweep only shows its switch", async () => {
@@ -143,27 +140,24 @@ test("rise and fall are one setting until somebody takes them apart", async () =
   await openWithSignal()
   await choose(/^Signal on IN/, "Square")
   const value = (name: string) => screen.getByRole("textbox", { name })
-  await waitFor(() => expect(value("Rise of IN")).toHaveValue("1 µs"))
+  await waitFor(() => expect(value("Rise of IN")).toHaveValue("1"))
 
   await fill("Rise of IN", "200n")
-  expect(value("Fall of IN")).toHaveValue("200 ns")
+  expect(value("Fall of IN")).toHaveValue("200")
 
   const link = button("Rise and fall of IN are the same")
   await user.click(link)
   await fill("Fall of IN", "300n")
-  expect(value("Rise of IN")).toHaveValue("200 ns")
+  expect(value("Rise of IN")).toHaveValue("200")
   expect(link).toHaveAttribute("aria-pressed", "false")
 
   await user.click(link)
-  expect(value("Fall of IN")).toHaveValue("200 ns")
+  expect(value("Fall of IN")).toHaveValue("200")
 })
 
 test("the status says valid, and explains what is known of the error", async () => {
   await openWithSignal()
   await run()
-  await user.click(button("Measurement: Valid"))
-
-  const about = await screen.findByRole("dialog", { name: "Valid" })
-  expect(about).toHaveTextContent("How far the calculation can be off")
-  expect(about).toHaveTextContent("OUT±15 mV")
+  expect(button("Measurement: Valid")).toBeVisible()
+  await detail("OUT", "±15 mV")
 })

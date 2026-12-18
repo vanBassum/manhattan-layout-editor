@@ -178,9 +178,9 @@ export const errorsOf = ({
     })
     .sort((a, b) => b.part - a.part)
 
-/** Why a trace is missing, and what can be wrong with those that are there. */
+/** Why a trace is missing, and what can be wrong with those that are there. That the accuracy check is off is told apart. */
 export function notesOf(result: TransientResult): Note[] {
-  const { failed, curves, readings, traces, transient } = result
+  const { failed, curves, readings, traces } = result
   const notes = gathered(
     [
       ...failed.map(({ trace, reason }) => ({
@@ -211,15 +211,5 @@ export function notesOf(result: TransientResult): Note[] {
     ],
     traces
   )
-  return transient.isVerified === false
-    ? [
-        ...notes,
-        {
-          text: "The accuracy check is off, so nothing is known of the error.",
-          traces: null,
-          isFailure: false,
-          alike: [],
-        },
-      ]
-    : notes
+  return notes
 }

@@ -1,7 +1,7 @@
 import { ExternalLink, TriangleAlert } from "lucide-react"
 
 import { usedOf } from "@/components/quantity"
-import { Field } from "@/viewer/panel/Field"
+import { Field } from "@/components/Field"
 import {
   isPeak,
   kinds,

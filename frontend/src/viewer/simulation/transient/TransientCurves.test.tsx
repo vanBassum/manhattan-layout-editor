@@ -1,8 +1,16 @@
-import { screen, waitFor } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import { expect, test } from "vitest"
 
 import type { Schemas } from "@/api/client"
-import { backend, button, fill, sweep, user } from "@/test/simulationPage"
+import {
+  backend,
+  button,
+  fill,
+  hasNotice,
+  notice,
+  sweep,
+  user,
+} from "@/test/simulationPage"
 import { openWithSignal, pointAt, run, settled } from "@/test/transientPage"
 
 test("a short peak is in sight and can be read at its own time", async () => {
@@ -38,9 +46,12 @@ test("one trace that fails leaves the others, and says why", async () => {
   await run()
 
   expect(button("Measurement: 1 of 4 failed")).toBeVisible()
-  expect(screen.getByRole("list", { name: "Notes" })).toHaveTextContent(
-    "25 °C: It does not add up."
-  )
+  await notice("25 °C: It does not add up.")
+  // Grey in the legend, with why.
+  const legend = screen.getByRole("region", { name: "Legend" })
+  expect(
+    within(legend).getByLabelText("Failed: It does not add up.")
+  ).toBeVisible()
 })
 
 test("other settings make the curves old", async () => {
@@ -48,11 +59,9 @@ test("other settings make the curves old", async () => {
   await run()
   await fill("Amplitude of IN", "2")
 
-  expect(
-    await screen.findByText(
-      "The circuit or the settings changed. Run it again to read the curves."
-    )
-  ).toBeVisible()
+  await notice(
+    "The circuit or the settings changed. Run it again to read the curves."
+  )
 })
 
 /** The parts that were asked for, with every step. */
@@ -118,4 +127,54 @@ test("a file with values has every step, and not the summary", async () => {
   expect(windows()).toMatchObject([{ from: 0, to: 0.003, isComplete: true }])
   // Every µs of 3 ms, with the heading and the end.
   expect(written.split("\r\n")).toHaveLength(3001 + 2)
+})
+
+test("a file that was not made is told in the status, until one is made", async () => {
+  URL.createObjectURL = () => {
+    throw new Error("The disk is full.")
+  }
+  URL.revokeObjectURL = () => {}
+  await openWithSignal()
+  await run()
+  const exportValues = async () => {
+    await user.click(button("Export"))
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Values (CSV)" })
+    )
+  }
+  await exportValues()
+  await notice("Export and loadingNo file was made. The disk is full.")
+
+  URL.createObjectURL = () => "#"
+  await exportValues()
+  expect(await hasNotice("No file was made.")).toBe(false)
+})
+
+test("a picture has the windows over the graph in it, only when that is chosen", async () => {
+  const written: string[] = []
+  URL.createObjectURL = (blob) => {
+    void readText(blob as Blob).then((text) => written.push(text))
+    return "#"
+  }
+  URL.revokeObjectURL = () => {}
+  await openWithSignal()
+  await run()
+  const picture = async () => {
+    await user.click(button("Export"))
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Picture (SVG)" })
+    )
+    await waitFor(() => expect(written).toHaveLength(1))
+    return written.pop()!
+  }
+  expect(await picture()).not.toContain(">Measurements<")
+
+  await user.click(button("Export"))
+  await user.click(
+    await screen.findByRole("menuitemcheckbox", {
+      name: "Include panels",
+    })
+  )
+  await user.keyboard("{Escape}")
+  expect(await picture()).toContain(">Measurements<")
 })

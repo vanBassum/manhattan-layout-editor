@@ -58,7 +58,7 @@ export function ProjectTabs() {
         <div
           key={id}
           className={cn(
-            "flex h-[29px] max-w-[200px] min-w-0 items-center rounded-t-md border border-b-2 bg-muted pr-1 text-[13px] text-muted-foreground",
+            "flex h-[29px] max-w-[200px] min-w-0 items-center rounded-t-md border border-b-2 bg-muted pr-1 text-ui text-muted-foreground",
             id === activeId && "border-b-primary bg-card text-foreground"
           )}
         >

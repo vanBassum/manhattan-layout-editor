@@ -1,4 +1,3 @@
-import { cn } from "cn"
 import {
   Crosshair,
   Download,
@@ -11,12 +10,15 @@ import {
 import type { ReactNode } from "react"
 
 import { canBeLogX } from "@/chart/sight"
+import { MenuCheck, MenuNote, MenuSection } from "@/components/ViewMenu"
 import type { ChartData, ChartStyle } from "@/chart/types"
-import { ToolButton } from "@/components/ToolButton"
+import { Toolbar, ToolbarButton, ToolbarDivider } from "@/components/Toolbar"
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
@@ -39,10 +41,16 @@ interface Props {
     png: () => void
     svg: () => void
     csv: (decimal: "." | ",") => void
+    /** Whether a picture has the windows over the graph in it. */
+    hasPanels: boolean
+    onHasPanels: (hasPanels: boolean) => void
   } | null
   viewMenu?: ReactNode
   /** Before the others. */
   lead?: ReactNode
+  /** Undo and redo, after the zoom. */
+  history?: ReactNode
+  /** Buttons for the windows over the graph, after Cursors. */
   tools?: ReactNode
 }
 
@@ -57,6 +65,7 @@ export function ChartToolbar({
   exports,
   viewMenu,
   lead,
+  history,
   tools,
 }: Props) {
   const change = (update: Partial<ChartStyle>) =>
@@ -66,151 +75,125 @@ export function ChartToolbar({
   const isLogY =
     scales.length > 0 && scales.every((id) => style.logScales.includes(id))
   return (
-    <div
-      role="toolbar"
-      aria-label="Graph"
-      className="no-scrollbar flex shrink-0 items-center overflow-x-auto rounded-lg border bg-card p-1.5 md:gap-0.5"
-    >
-      {lead && (
+    <Toolbar
+      label="Graph"
+      lead={lead}
+      end={
         <>
-          {lead}
-          <Divider />
+          <ToolbarButton
+            name="Grid"
+            isPressed={style.hasGrid}
+            onClick={() => change({ hasGrid: !style.hasGrid })}
+          >
+            <Grid2x2 />
+          </ToolbarButton>
+          <Popover>
+            <PopoverTrigger
+              render={<ToolbarButton name="View">{<Eye />}</ToolbarButton>}
+            />
+            <PopoverContent align="end" className="w-64 gap-0">
+              <MenuSection title="Graph">
+                {!data?.raster && (
+                  <>
+                    {/* Decibels and degrees are never logarithmic, so then it has no use. */}
+                    {scales.length > 0 && (
+                      <MenuCheck
+                        text="Logarithmic y-axis"
+                        isOn={isLogY}
+                        onToggle={() =>
+                          onStyleChange((current) => ({
+                            ...current,
+                            logScales: [
+                              ...current.logScales.filter(
+                                (id) => !scales.includes(id)
+                              ),
+                              ...(isLogY ? [] : scales),
+                            ],
+                          }))
+                        }
+                      />
+                    )}
+                    <MenuCheck
+                      text="Logarithmic x-axis"
+                      isOn={style.isLogX}
+                      why={
+                        data !== null && canBeLogX(data)
+                          ? undefined
+                          : "The x-axis starts at 0 or below."
+                      }
+                      onToggle={() => change({ isLogX: !style.isLogX })}
+                    />
+                  </>
+                )}
+                <MenuCheck
+                  text="A dot on every point"
+                  isOn={style.hasPoints}
+                  onToggle={() => change({ hasPoints: !style.hasPoints })}
+                />
+                {!data?.raster && (
+                  <MenuNote>Right-click an axis to set its range.</MenuNote>
+                )}
+              </MenuSection>
+              {viewMenu}
+            </PopoverContent>
+          </Popover>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              disabled={!exports}
+              render={
+                <ToolbarButton name="Export">{<Download />}</ToolbarButton>
+              }
+            />
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem onClick={exports?.png}>
+                Picture (PNG)
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={exports?.svg}>
+                Picture (SVG)
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => exports?.csv(".")}>
+                Values (CSV)
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => exports?.csv(",")}>
+                Values (CSV with decimal comma)
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuCheckboxItem
+                checked={exports?.hasPanels ?? false}
+                onCheckedChange={(checked) => exports?.onHasPanels(checked)}
+              >
+                Include panels
+              </DropdownMenuCheckboxItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>
+      }
+    >
+      <ToolbarButton name="Fit" onClick={onFit}>
+        <Maximize />
+      </ToolbarButton>
+      <ToolbarButton name="Zoom out" onClick={() => onZoom(1.4)}>
+        <ZoomOut />
+      </ToolbarButton>
+      <ToolbarButton name="Zoom in" onClick={() => onZoom(1 / 1.4)}>
+        <ZoomIn />
+      </ToolbarButton>
+      {history && (
+        <>
+          <ToolbarDivider />
+          {history}
         </>
       )}
-      <ToolButton name="Fit" onClick={onFit}>
-        <Maximize />
-      </ToolButton>
-      <ToolButton name="Zoom out" onClick={() => onZoom(1.4)}>
-        <ZoomOut />
-      </ToolButton>
-      <ToolButton name="Zoom in" onClick={() => onZoom(1 / 1.4)}>
-        <ZoomIn />
-      </ToolButton>
-      <ToolButton
+      <ToolbarDivider />
+      <ToolbarButton
         name="Cursors"
-        aria-pressed={hasCursors}
-        className={cn(hasCursors && "bg-accent text-accent-foreground")}
+        isPressed={hasCursors}
         disabled={!data}
         onClick={onCursors}
       >
         <Crosshair />
-      </ToolButton>
-      {tools && (
-        <>
-          <Divider />
-          {tools}
-        </>
-      )}
-      <div className="ml-auto" />
-      <Divider />
-      <ToolButton
-        name="Grid"
-        aria-pressed={style.hasGrid}
-        className={cn(!style.hasGrid && "text-muted-foreground")}
-        onClick={() => change({ hasGrid: !style.hasGrid })}
-      >
-        <Grid2x2 />
-      </ToolButton>
-      <Popover>
-        <PopoverTrigger
-          render={<ToolButton name="View">{<Eye />}</ToolButton>}
-        />
-        <PopoverContent align="end" className="w-60 gap-1">
-          {!data?.raster && (
-            <>
-              {/* Decibels and degrees are never logarithmic, so then it has no use. */}
-              {scales.length > 0 && (
-                <Check
-                  text="Logarithmic y-axis"
-                  isOn={isLogY}
-                  isPossible
-                  onToggle={() =>
-                    onStyleChange((current) => ({
-                      ...current,
-                      logScales: [
-                        ...current.logScales.filter(
-                          (id) => !scales.includes(id)
-                        ),
-                        ...(isLogY ? [] : scales),
-                      ],
-                    }))
-                  }
-                />
-              )}
-              <Check
-                text="Logarithmic x-axis"
-                isOn={style.isLogX}
-                isPossible={data !== null && canBeLogX(data)}
-                onToggle={() => change({ isLogX: !style.isLogX })}
-              />
-            </>
-          )}
-          <Check
-            text="A dot on every point"
-            isOn={style.hasPoints}
-            isPossible
-            onToggle={() => change({ hasPoints: !style.hasPoints })}
-          />
-          {!data?.raster && (
-            <p className="pb-1 text-muted-foreground">
-              Right-click an axis to set its range.
-            </p>
-          )}
-          {viewMenu}
-        </PopoverContent>
-      </Popover>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          disabled={!exports}
-          render={<ToolButton name="Export">{<Download />}</ToolButton>}
-        />
-        <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuItem onClick={exports?.png}>
-            Picture (PNG)
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={exports?.svg}>
-            Picture (SVG)
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => exports?.csv(".")}>
-            Values (CSV)
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => exports?.csv(",")}>
-            Values (CSV with decimal comma)
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+      </ToolbarButton>
+      {tools}
+    </Toolbar>
   )
 }
-
-function Check({
-  text,
-  isOn,
-  isPossible,
-  onToggle,
-}: {
-  text: string
-  isOn: boolean
-  isPossible: boolean
-  onToggle: () => void
-}) {
-  return (
-    <label
-      className={cn(
-        "flex min-h-7 items-center gap-2",
-        isPossible ? "cursor-pointer" : "text-muted-foreground"
-      )}
-    >
-      <input
-        type="checkbox"
-        checked={isOn}
-        disabled={!isPossible}
-        onChange={onToggle}
-        className="size-4 accent-primary"
-      />
-      {text}
-    </label>
-  )
-}
-
-const Divider = () => <div className="mx-1 h-9 w-px bg-border" />

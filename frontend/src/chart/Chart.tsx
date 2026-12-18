@@ -22,7 +22,6 @@ import {
   type ChartView,
   type ChartX,
 } from "@/chart/types"
-import { CursorTable } from "@/chart/CursorTable"
 import { CurveCanvas } from "@/chart/CurveCanvas"
 import { boxOf, type PlotBox } from "@/chart/layout"
 import { limitsOf, placesOfLimits } from "@/chart/limitPlaces"
@@ -505,19 +504,6 @@ export function Chart({
                 onMove={(next) => moveCursor(which as 0 | 1, next)}
               />
             ))}
-            {cursors && (
-              <div
-                className="pointer-events-none absolute max-h-[70%] overflow-hidden rounded-lg bg-popover/95 px-2.5 py-2 text-xs shadow-md ring-1 ring-foreground/10"
-                style={{ right: box.right + 8, top: box.top + 8 }}
-              >
-                <CursorTable
-                  x={x}
-                  curves={curves}
-                  at={cursors}
-                  isLog={sight.x.isLog}
-                />
-              </div>
-            )}
             {index !== null && shown && pointer && curves.length > 0 && (
               <Reading at={pointer} space={size}>
                 <ValueTable
@@ -604,7 +590,7 @@ function Floor({
         }}
       >
         {height > 18 && (
-          <span className="pointer-events-auto absolute bottom-1 left-2 z-10 inline-flex items-center gap-0.5 rounded bg-card/85 pl-1 text-[11px] leading-4 text-muted-foreground">
+          <span className="pointer-events-auto absolute bottom-1 left-2 z-10 inline-flex items-center gap-0.5 rounded bg-card/85 pl-1 text-2xs leading-4 text-muted-foreground">
             {name}
             <HelpHint {...help} />
           </span>
@@ -711,7 +697,7 @@ function Cursor({
       }}
     >
       <div className="mx-auto h-full w-px border-l border-dashed border-foreground/70 group-focus-visible:border-solid group-focus-visible:border-primary" />
-      <span className="absolute -top-0.5 left-1/2 -translate-x-1/2 rounded bg-foreground px-1 text-[10px] font-semibold text-background">
+      <span className="absolute -top-0.5 left-1/2 -translate-x-1/2 rounded bg-foreground px-1 text-3xs font-semibold text-background">
         {name}
       </span>
     </div>

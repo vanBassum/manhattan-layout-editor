@@ -72,7 +72,7 @@ export function SweepChannels({
         onChange &&
         (() => onChange([...channels, channelOf(free.name)]))
       }
-      card={(k, isOpen) => {
+      card={(k, isOpen, onOpen) => {
         const channel = channels[k]
         const { reading, isAbsolute } = channel
         const { key, unit, look } = shown[k]
@@ -85,7 +85,9 @@ export function SweepChannels({
             look={look}
             size={sizes[k]}
             auto={autos?.[k]}
+            label={reading}
             isOpen={isOpen}
+            onOpen={onOpen}
             isDark={isDark}
             problem={
               unit === undefined

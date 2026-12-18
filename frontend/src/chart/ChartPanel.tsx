@@ -1,8 +1,14 @@
-import { useEffect, useEffectEvent, useMemo, type ReactNode } from "react"
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from "react"
 
 import { Chart, type ChartPlaces } from "@/chart/Chart"
 import { ChartToolbar } from "@/chart/ChartToolbar"
-import { csvOf, download, pngOf, svgOf } from "@/chart/export"
+import { csvOf, download, panelsSvgOf, pngOf, svgOf } from "@/chart/export"
 import { nearestIndex, valueAt, zoomed, type Range } from "@/chart/range"
 import { sightOf, type Sight } from "@/chart/sight"
 import type {
@@ -12,6 +18,14 @@ import type {
   ChartStyle,
   ChartView,
 } from "@/chart/types"
+import { CursorTable } from "@/chart/CursorTable"
+import {
+  FloatingLayer,
+  FloatingPanel,
+  type Corner,
+} from "@/components/FloatingPanel"
+import { ToolbarButton } from "@/components/Toolbar"
+import { HistoryTools, type Step } from "@/viewer/HistoryTools"
 import { useIsDark } from "@/settings/useIsDark"
 import { useStored } from "@/settings/useStored"
 import { useShortcuts } from "@/components/useShortcuts"
@@ -30,6 +44,22 @@ export interface Frame {
   /** Everything in sight. */
   fit: () => void
 }
+
+/** A window over the graph with what is read of it, and a button in the toolbar to show it. */
+export interface Floating {
+  title: string
+  icon: ReactNode
+  /** Where it is until somebody moves it. */
+  corner?: Corner
+  isResizable?: boolean
+  isShownAtFirst?: boolean
+  /** Small buttons in its bar. */
+  actions?: ReactNode
+  /** Null while there is nothing to read: then its button is there and the window is not. */
+  content: ReactNode | null
+}
+
+const noneChosen: Record<string, boolean> = {}
 
 interface Props {
   /** How it is drawn as long as nobody chose. It has to be stable. */
@@ -65,10 +95,12 @@ interface Props {
   everything?: () => Promise<ChartData | null>
   /** Buttons before the others in the toolbar. */
   lead?: ReactNode
-  /** More buttons for the toolbar. */
-  tools?: ReactNode
-  undo?: () => void
-  redo?: () => void
+  /** Told why a file was not made, and null once one was. */
+  onProblem?: (text: string | null) => void
+  /** Windows over the graph, each with its button in the toolbar. */
+  panels?: Floating[]
+  /** Undo and redo of the design, in the toolbar and by their keys. */
+  history?: { undo: Step; redo: Step }
 }
 
 /** The same for every chart, so that a logarithmic current stays that when there are other curves. */
@@ -113,9 +145,9 @@ export function ChartPanel({
   busy,
   everything,
   lead,
-  tools,
-  undo,
-  redo,
+  onProblem,
+  panels = [],
+  history,
 }: Props) {
   const isDark = useIsDark()
   const canRead = standing === "current"
@@ -129,6 +161,17 @@ export function ChartPanel({
     null
   )
   const data = useMemo(() => dataFor?.(isDark) ?? null, [dataFor, isDark])
+  const [chosenPanels, changeChosenPanels] = useStored(
+    `${storageKey}.panels`,
+    noneChosen
+  )
+  const isShown = ({ title, isShownAtFirst = false }: Floating) =>
+    chosenPanels[title] ?? isShownAtFirst
+  const toggle = (panel: Floating) =>
+    changeChosenPanels((current) => ({
+      ...current,
+      [panel.title]: !isShown(panel),
+    }))
 
   const subject = data ? subjectOf(data) : ""
   const [framedFrom, framedTo] = frame?.range ?? []
@@ -166,15 +209,39 @@ export function ChartPanel({
 
   const fit = () =>
     frame ? frame.fit() : changeView(({ cursors }) => ({ cursors }))
-  useShortcuts({ undo, redo, escape: () => {}, fit })
+  useShortcuts({
+    undo: history?.undo.take,
+    redo: history?.redo.take,
+    escape: () => {},
+    fit,
+  })
 
+  /** A file that could not be made is told, and that it can be made again. */
+  const tried = (make: () => Promise<void> | void) => async () => {
+    onProblem?.(null)
+    try {
+      await make()
+    } catch (problem) {
+      onProblem?.(`No file was made. ${(problem as Error).message}`)
+    }
+  }
+
+  const room = useRef<HTMLDivElement>(null)
+  // The same for every graph: who wants them in one picture wants them in the next.
+  const [hasPanels, changeHasPanels] = useStored("chart.export.panels", false)
   const svg = () => {
     // On paper, whatever the screen looks like.
     const onLight = dataFor!(false)
-    return svgOf(onLight, sightOf(onLight, view, style), {
+    const picture = svgOf(onLight, sightOf(onLight, view, style), {
       title,
       hasGrid: style.hasGrid,
     })
+    const layer = room.current?.querySelector<HTMLElement>(
+      "[data-floating-layer]"
+    )
+    return hasPanels && layer
+      ? picture.replace(/<\/svg>$/, `${panelsSvgOf(layer)}</svg>`)
+      : picture
   }
   const hasGaps =
     data &&
@@ -212,40 +279,49 @@ export function ChartPanel({
         exports={
           data && canRead
             ? {
-                png: async () => download(`${title}.png`, await pngOf(svg())),
+                png: () =>
+                  tried(async () =>
+                    download(`${title}.png`, await pngOf(svg()))
+                  )(),
                 svg: () =>
-                  download(
-                    `${title}.svg`,
-                    new Blob([svg()], { type: "image/svg+xml" })
-                  ),
-                csv: async (decimal) => {
-                  const all = everything ? await everything() : data
-                  if (all) {
+                  tried(() =>
                     download(
-                      `${title}.csv`,
-                      new Blob([csvOf(all, decimal)], { type: "text/csv" })
+                      `${title}.svg`,
+                      new Blob([svg()], { type: "image/svg+xml" })
                     )
-                  }
-                },
+                  )(),
+                csv: (decimal) =>
+                  tried(async () => {
+                    const all = everything ? await everything() : data
+                    if (all) {
+                      download(
+                        `${title}.csv`,
+                        new Blob([csvOf(all, decimal)], { type: "text/csv" })
+                      )
+                    }
+                  })(),
+                hasPanels,
+                onHasPanels: (next) => changeHasPanels(() => next),
               }
             : null
         }
         viewMenu={viewMenu}
         lead={lead}
-        tools={tools}
+        history={history && <HistoryTools {...history} />}
+        tools={panels.map((panel) => (
+          <ToolbarButton
+            key={panel.title}
+            name={panel.title}
+            isPressed={isShown(panel)}
+            onClick={() => toggle(panel)}
+          >
+            {panel.icon}
+          </ToolbarButton>
+        ))}
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto rounded-lg border bg-card">
         {messages}
-        {standing === "old" && (
-          <p
-            role="status"
-            className="shrink-0 border-b bg-muted px-3 py-1.5 text-[13px]"
-          >
-            The circuit or the settings changed. Run it again to read the
-            curves.
-          </p>
-        )}
-        <div className="relative min-h-64 flex-1">
+        <div ref={room} className="relative min-h-64 flex-1">
           {data && sight ? (
             <Chart
               label={label}
@@ -262,9 +338,42 @@ export function ChartPanel({
               overlay={overlay}
             />
           ) : (
-            <p className="absolute inset-0 grid place-items-center text-[13px] text-muted-foreground">
+            <p className="absolute inset-0 grid place-items-center text-ui text-muted-foreground">
               {placeholder}
             </p>
+          )}
+          {data && sight && (
+            <FloatingLayer storageKey={storageKey}>
+              {view.cursors && canRead && (
+                <FloatingPanel
+                  title="Cursors"
+                  onClose={() =>
+                    changeView((current) => ({
+                      ...current,
+                      cursors: undefined,
+                    }))
+                  }
+                >
+                  <CursorTable
+                    x={data.x}
+                    curves={data.curves}
+                    at={view.cursors}
+                    isLog={sight.x.isLog}
+                  />
+                </FloatingPanel>
+              )}
+              {panels.map(
+                (panel) =>
+                  isShown(panel) &&
+                  panel.content !== null && (
+                    <FloatingWindow
+                      key={panel.title}
+                      panel={panel}
+                      onClose={() => toggle(panel)}
+                    />
+                  )
+              )}
+            </FloatingLayer>
           )}
           {busy && (
             <p
@@ -296,3 +405,24 @@ const cursorAt = (
   { x: { range, isLog } }: Sight,
   thirds: 1 | 2
 ) => x.values[nearestIndex(x.values, valueAt(thirds / 3, range, isLog), isLog)]
+
+/** The window of one of the panels of a graph. */
+export function FloatingWindow({
+  panel,
+  onClose,
+}: {
+  panel: Floating
+  onClose: () => void
+}) {
+  return (
+    <FloatingPanel
+      title={panel.title}
+      corner={panel.corner}
+      isResizable={panel.isResizable}
+      actions={panel.actions}
+      onClose={onClose}
+    >
+      {panel.content}
+    </FloatingPanel>
+  )
+}

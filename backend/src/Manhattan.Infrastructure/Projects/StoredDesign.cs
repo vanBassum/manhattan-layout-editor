@@ -21,7 +21,7 @@ namespace Manhattan.Infrastructure.Projects;
 /// format 3 has the channels in the sweep.</param>
 /// <param name="Limits">Null before format 5.</param>
 /// <remarks>From format 7 the bench has an analysis of small signals. From format 8 it has one over the time, and a limit can have a pulse.
-/// Format 9 says which part of that its spectrum is of.</remarks>
+/// Format 9 says which part of that its spectrum is of. From format 10 a sweep axis can go by a number of points.</remarks>
 internal sealed record StoredDesign(
     int Format,
     ImmutableArray<ComponentDefinition> Library,
@@ -33,7 +33,7 @@ internal sealed record StoredDesign(
     StoredBench? Bench = null,
     ImmutableArray<StoredLimitSet>? Limits = null)
 {
-    private const int CurrentFormat = 9;
+    private const int CurrentFormat = 10;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -56,7 +56,7 @@ internal sealed record StoredDesign(
         try
         {
             var stored = JsonSerializer.Deserialize<StoredDesign>(json, Json)!;
-            return stored.Format is 1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or CurrentFormat
+            return stored.Format is 1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or CurrentFormat
                 ? stored.ToDesign()
                 : throw new NotSupportedException($"This design was stored in format {stored.Format}, which this version cannot read.");
         }
@@ -282,12 +282,13 @@ internal sealed record StoredSweep(
     public Sweep ToSweep() => new(X.ToAxis(), Traces?.ToAxis(), IsEnabled);
 }
 
-internal sealed record StoredAxis(SweepKind Kind, string? Subject, string? Opposite, decimal From, decimal To, decimal Step)
+/// <param name="Points">Not in versions before there was a choice of points: those go by Step.</param>
+internal sealed record StoredAxis(SweepKind Kind, string? Subject, string? Opposite, decimal From, decimal To, decimal Step, int? Points = null)
 {
     public static StoredAxis Of(SweepAxis axis) =>
-        new(axis.Parameter.Kind, axis.Parameter.Subject, axis.Parameter.Opposite, axis.From, axis.To, axis.Step);
+        new(axis.Parameter.Kind, axis.Parameter.Subject, axis.Parameter.Opposite, axis.From, axis.To, axis.Step, axis.Points);
 
-    public SweepAxis ToAxis() => new(new(Kind, Subject, Opposite), From, To, Step);
+    public SweepAxis ToAxis() => new(new(Kind, Subject, Opposite), From, To, Step, Points);
 }
 
 internal sealed record StoredAc(StoredFrequencies Frequencies, Excitation? Excitation, StoredAxis? Traces, bool HasTraces)

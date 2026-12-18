@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react"
 
-import type { Schemas } from "@/api/client"
 import { HelpHint } from "@/components/HelpHint"
-import { amplitudeOf, signalOf } from "@/viewer/simulation/ac/ac"
+import { keyOf, signalOf } from "@/viewer/simulation/ac/ac"
 import { AcChart } from "@/viewer/simulation/ac/AcChart"
 import { describePoint } from "@/viewer/simulation/ac/acCurves"
 import { AcSections } from "@/viewer/simulation/ac/AcSections"
-import { AcStatus } from "@/viewer/simulation/ac/AcStatus"
+import { acReport } from "@/viewer/simulation/ac/acReport"
+import { useLooks } from "@/viewer/simulation/channels/looks"
 import { bodesOfPart, bodesOfWire } from "@/viewer/simulation/ac/bode"
 import { useAcPoint } from "@/viewer/simulation/ac/useAcPoint"
 import { useAcState } from "@/viewer/simulation/ac/useAcState"
@@ -50,12 +50,19 @@ export function useAcView(
     !signals.isPlaceholderData &&
     !signals.isFetching
   const shown = at && isFresh ? signals.data : undefined
+  const { looks } = useLooks(`ac.looks.${id}`, state.channels.map(keyOf))
 
   return {
     state,
     settings: <AcSections state={state} draft={project.draft} />,
-    status: result && (
-      <AcStatus result={result} isIncomplete={state.isIncomplete} />
+    report: acReport(
+      state,
+      result,
+      state.hasCutoffs
+        ? state.channels.filter(
+            ({ quantity }, k) => quantity === "gain" && !looks[k].isHidden
+          )
+        : []
     ),
     graph: (frame) => (
       <AcChart
@@ -74,7 +81,6 @@ export function useAcView(
       ac && ac.hasTraces !== false
         ? { targets: sweptBy(ac.traces), by: "Set by the sweep" }
         : undefined,
-    sourceNotes: notesOf(ac?.excitation),
     explanation:
       point && result ? (
         <PointStatus
@@ -107,12 +113,3 @@ export function useAcView(
     },
   }
 }
-
-const notesOf = (
-  excitation: Schemas["ExcitationData"] | null | undefined
-): Record<string, string> =>
-  excitation?.kind === "voltage"
-    ? {
-        [excitation.subject]: `+ ${amplitudeOf(excitation)} AC, see AC signal`,
-      }
-    : {}

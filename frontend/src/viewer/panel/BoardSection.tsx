@@ -1,6 +1,6 @@
 import type { BoardFacts } from "@/viewer/design"
-import { Field } from "@/viewer/panel/Field"
-import { PanelSection } from "@/viewer/panel/PanelSection"
+import { Field } from "@/components/Field"
+import { PanelSection } from "@/components/PanelSection"
 
 export function BoardSection({ isolation, size }: BoardFacts) {
   return (

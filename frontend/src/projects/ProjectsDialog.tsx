@@ -72,7 +72,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
           </p>
         )}
         {found?.length === 0 && (
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-ui text-muted-foreground">
             {search ? "Nothing found." : "No projects yet."}
           </p>
         )}
@@ -127,12 +127,12 @@ function ProjectCard({
         <div className="h-36 border-b bg-canvas p-2">
           <ProjectThumbnail project={project} />
         </div>
-        <span className="block truncate px-3 pt-2 pr-10 text-[13px] font-semibold">
+        <span className="block truncate px-3 pt-2 pr-10 text-ui font-semibold">
           {project.name}
         </span>
         <time
           dateTime={project.createdAt}
-          className="block px-3 pb-2 text-[11px] text-muted-foreground"
+          className="block px-3 pb-2 text-2xs text-muted-foreground"
         >
           {createdFormat.format(new Date(project.createdAt))}
         </time>

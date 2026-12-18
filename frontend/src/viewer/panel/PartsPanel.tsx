@@ -37,7 +37,7 @@ export function PartsPanel({ design, selected, onSelect }: Props) {
           className="pl-7.5"
         />
       </div>
-      <ul className="space-y-px px-1.5 pb-2 text-[13px]">
+      <ul className="space-y-px px-1.5 pb-2 text-ui">
         {found?.map(({ reference, value, footprint, needsFootprint }) => (
           <li key={reference}>
             <ListButton
@@ -48,7 +48,7 @@ export function PartsPanel({ design, selected, onSelect }: Props) {
               <KindBadge reference={reference} />
               <span className="font-medium">{reference}</span>
               <span className="truncate">{value}</span>
-              <span className="max-w-24 truncate text-[11px] text-muted-foreground">
+              <span className="max-w-24 truncate text-2xs text-muted-foreground">
                 {needsFootprint ? "No footprint" : footprint}
               </span>
             </ListButton>
@@ -56,12 +56,10 @@ export function PartsPanel({ design, selected, onSelect }: Props) {
         ))}
       </ul>
       {found?.length === 0 && search !== "" && (
-        <p className="px-3.5 text-[13px] text-muted-foreground">
-          Nothing found.
-        </p>
+        <p className="px-3.5 text-ui text-muted-foreground">Nothing found.</p>
       )}
       {design && design.partsNotOnBoard.length > 0 && (
-        <p className="border-t px-3.5 py-2.5 text-[13px] text-muted-foreground">
+        <p className="border-t px-3.5 py-2.5 text-ui text-muted-foreground">
           Not on the PCB: {design.partsNotOnBoard.join(", ")}
         </p>
       )}

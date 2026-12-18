@@ -57,7 +57,7 @@ export function AcChannels({
     <ChannelsPanel
       count={channels.length}
       onAdd={next && onChange && (() => onChange([...channels, next]))}
-      card={(k, isOpen) => {
+      card={(k, isOpen, onOpen) => {
         const channel = channels[k]
         const { reading, reference } = channel
         const { key, unit, look } = shown[k]
@@ -74,7 +74,9 @@ export function AcChannels({
             unit={unit}
             look={look}
             size={sizes[k]}
+            label={`${quantities[channel.quantity]} ${reading}${reference ? `/${reference}` : ""}`}
             isOpen={isOpen}
+            onOpen={onOpen}
             isDark={isDark}
             problem={
               missing == null ? undefined : `${missing} is not in the circuit.`

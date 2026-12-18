@@ -72,7 +72,7 @@ export function SettingsPage() {
               headings.current.get(id)!.scrollIntoView({ behavior: "smooth" })
             }
             className={cn(
-              "flex items-center gap-2.5 rounded-md p-2 text-left text-[13px] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 [&_svg]:size-4",
+              "flex items-center gap-2.5 rounded-md p-2 text-left text-ui outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 [&_svg]:size-4",
               id === current
                 ? "bg-accent text-accent-foreground hover:bg-accent"
                 : "[&_svg]:text-muted-foreground"
@@ -96,7 +96,7 @@ export function SettingsPage() {
           onScroll={onScroll}
           className="relative h-full overflow-y-auto"
         >
-          <div className="max-w-3xl divide-y px-4 text-[13px] md:px-6">
+          <div className="max-w-3xl divide-y px-4 text-ui md:px-6">
             {sections.map(({ id, title, icon: Icon, Content }) => (
               <section
                 key={id}

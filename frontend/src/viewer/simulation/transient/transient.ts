@@ -21,13 +21,13 @@ export const waveformNames: Record<WaveformType, string> = {
   step: "Step",
 }
 
-/** Something to set of a signal. A level is in the unit of its source. */
+/** Something to set of a signal. A level is in the unit of its source, and a peak is a level that goes both ways. */
 export interface WaveformField {
   key: string
   name: string
   /** In full, for who cannot see what is around it. */
   label: string
-  unit: "level" | "s" | "Hz" | "°" | "%"
+  unit: "level" | "peak" | "s" | "Hz" | "°" | "%"
 }
 
 const field = (
@@ -39,13 +39,13 @@ const field = (
 
 const delay = field("delay", "Delay", "s")
 const levels = [field("low", "Low", "level"), field("high", "High", "level")]
-const frequency = field("hertz", "Freq", "Hz", "Frequency")
+const frequency = field("hertz", "Frequency", "Hz")
 
-/** In the order in which they are read, two beside each other. */
+/** In the order in which they are read, one below the other. */
 export const fieldsOf: Record<WaveformType, WaveformField[]> = {
   sine: [
+    field("amplitude", "Amplitude", "peak"),
     field("offset", "Offset", "level"),
-    field("amplitude", "Ampl", "level", "Amplitude"),
     frequency,
     field("phase", "Phase", "°"),
     delay,
@@ -61,7 +61,7 @@ export const fieldsOf: Record<WaveformType, WaveformField[]> = {
   square: [
     ...levels,
     frequency,
-    field("dutyCycle", "Duty", "%", "Duty cycle"),
+    field("dutyCycle", "Duty cycle", "%"),
     field("rise", "Rise", "s"),
     field("fall", "Fall", "s"),
     delay,

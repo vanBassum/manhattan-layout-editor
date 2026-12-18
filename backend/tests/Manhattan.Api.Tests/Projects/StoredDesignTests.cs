@@ -17,7 +17,7 @@ public sealed class StoredDesignTests
     [Fact]
     public async Task A_stored_design_is_read_and_written_without_a_difference()
     {
-        var stored = await ReadFileAsync(9);
+        var stored = await ReadFileAsync(10);
 
         var written = StoredDesign.Write(StoredDesign.Read(stored));
 
@@ -31,7 +31,7 @@ public sealed class StoredDesignTests
 
         var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(first.ToJsonString())))!.AsObject();
 
-        first["format"] = 9;
+        first["format"] = 10;
         WithoutLimits(first);
         WithKeptOffBoard(first);
         first["library"]![0]!["behavior"] = "unknown";
@@ -62,7 +62,7 @@ public sealed class StoredDesignTests
 
         var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(second.ToJsonString())))!.AsObject();
 
-        second["format"] = 9;
+        second["format"] = 10;
         WithoutLimits(second);
         WithKeptOffBoard(second);
         second["bench"]!["sweep"] = null;
@@ -77,8 +77,9 @@ public sealed class StoredDesignTests
         var third = StoredDesign.Write(StoredDesign.Read(await ReadFileAsync(3)));
 
         var fourth = JsonNode.Parse(await ReadFileAsync(4))!.AsObject();
-        fourth["format"] = 9;
+        fourth["format"] = 10;
         WithoutSignals(fourth);
+        WithPoints(fourth);
         WithoutLimits(fourth);
         WithKeptOffBoard(fourth);
         Assert.True(JsonNode.DeepEquals(fourth, JsonNode.Parse(third)), third);
@@ -158,6 +159,13 @@ public sealed class StoredDesignTests
         new SpectrumSetup(Periods: 12, EndsAt: 0.018, UpTo: null, SpectrumWindow.Hann),
         StoredDesign.Read(await ReadFileAsync(9)).Bench.Spectrum);
 
+    [Fact]
+    public async Task Before_the_tenth_format_a_sweep_goes_by_its_step_and_after_it_can_go_by_points()
+    {
+        Assert.Null(StoredDesign.Read(await ReadFileAsync(9)).Bench.Ac!.Traces!.Points);
+        Assert.Equal(3, StoredDesign.Read(await ReadFileAsync(10)).Bench.Ac!.Traces!.Points);
+    }
+
     [Theory]
     [InlineData("isolation", "20")]
     [InlineData("wires", null)]
@@ -218,6 +226,18 @@ public sealed class StoredDesignTests
         foreach (var part in design["parts"]!.AsArray())
         {
             part!["isKeptOffBoard"] = part["board"] is null;
+        }
+    }
+
+    /// <summary>As a sweep of before there were points is written now.</summary>
+    private static void WithPoints(JsonObject design)
+    {
+        foreach (var axis in new[] { design["bench"]!["sweep"]?["x"], design["bench"]!["sweep"]?["traces"] })
+        {
+            if (axis is JsonObject found)
+            {
+                found["points"] = null;
+            }
         }
     }
 

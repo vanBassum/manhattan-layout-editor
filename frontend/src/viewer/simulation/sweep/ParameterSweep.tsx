@@ -1,14 +1,14 @@
 import { useState } from "react"
 
-import type { Help } from "@/components/HelpHint"
+import type { SectionHelp } from "@/components/ContextHelp"
 import { Switch } from "@/components/ui/switch"
-import { PanelSection } from "@/viewer/panel/PanelSection"
+import { PanelSection } from "@/components/PanelSection"
 import { AxisFields } from "@/viewer/simulation/sweep/AxisFields"
 import type { SweepAxis, SweepOption } from "@/viewer/simulation/sweep/sweep"
 
 interface Props {
   id: string
-  help: Help
+  help: SectionHelp
   axis: SweepAxis | null
   /** Switched off it keeps what it changes. */
   isEnabled: boolean
@@ -16,8 +16,6 @@ interface Props {
   isUnsaved: boolean
   /** What it comes to, when it can be done. */
   values: number[] | undefined
-  /** What to know about this parameter. */
-  note?: string | null
   onChange:
     ((update: { traces?: SweepAxis | null; hasTraces: boolean }) => void) | null
 }
@@ -31,7 +29,6 @@ export function ParameterSweep({
   options,
   isUnsaved,
   values,
-  note,
   onChange,
 }: Props) {
   // Without a parameter there is nothing to switch on yet: first somebody chooses one.
@@ -42,6 +39,7 @@ export function ParameterSweep({
       id={id}
       title="Sweep"
       help={help}
+      summary={isOn && values ? `${values.length} traces` : undefined}
       action={
         <Switch
           aria-label="Sweep"
@@ -66,7 +64,6 @@ export function ParameterSweep({
             options={options}
             isUnsaved={isUnsaved}
             stepBefore={null}
-            values={values}
             onChange={
               onChange &&
               ((traces) => {
@@ -75,7 +72,6 @@ export function ParameterSweep({
               })
             }
           />
-          {note && <p className="pt-1 text-xs text-muted-foreground">{note}</p>}
         </>
       )}
     </PanelSection>

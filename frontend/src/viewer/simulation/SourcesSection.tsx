@@ -11,16 +11,17 @@ import {
 import { Choice } from "@/drafts/Choice"
 import { isBlocked } from "@/drafts/useDraft"
 import { partsOf } from "@/viewer/edits"
-import { Field } from "@/viewer/panel/Field"
-import { PanelSection } from "@/viewer/panel/PanelSection"
+import { Field } from "@/components/Field"
+import { PanelSection } from "@/components/PanelSection"
 import {
   overrideOf,
   setterOf,
   type BenchProps,
 } from "@/viewer/simulation/bench"
 import { sourcesHelp } from "@/viewer/simulation/help"
-import { NumberField } from "@/viewer/simulation/NumberField"
+import { NumberField } from "@/components/NumberField"
 import { Overridden } from "@/components/Overridden"
+import { quantity } from "@/components/quantity"
 
 interface Props extends BenchProps {
   /** What else a source does in the analysis that shows, by its net. */
@@ -28,7 +29,7 @@ interface Props extends BenchProps {
 }
 
 /** The direct voltages on the circuit, from outside. */
-export function SourcesSection({ notes = {}, ...props }: Props) {
+export function SourcesSection(props: Props) {
   const { bench, draft } = props
   const change = setterOf(props)
   const set =
@@ -48,37 +49,42 @@ export function SourcesSection({ notes = {}, ...props }: Props) {
   })
 
   return (
-    <PanelSection id="sources" title="DC sources" help={sourcesHelp}>
+    <PanelSection
+      id="sources"
+      title="DC sources"
+      help={sourcesHelp}
+      summary={voltagesOf(bench.sources.map(({ volts }) => volts))}
+    >
       {bench.sources.map(({ net, volts }) => {
         const pending = draft?.pendingOf({ type: "set_source", net, volts })
         const edit = pending?.change.edit
         return (
-          <Field key={net} name={net}>
+          <Field
+            key={net}
+            name={net}
+            action={
+              <IconButton
+                label={`Remove the source on ${net}`}
+                size="icon-xs"
+                className="text-muted-foreground"
+                disabled={!set}
+                onClick={() => set?.(net, null)}
+              >
+                <X />
+              </IconButton>
+            }
+          >
             <Overridden
               by={overrideOf(props, { type: "set_source", net, volts })}
             >
-              <div className="flex items-center gap-1">
-                <NumberField
-                  label={`Voltage of ${net}`}
-                  value={edit?.type === "set_source" ? edit.volts : volts}
-                  unit="V"
-                  isUnsaved={edit !== undefined}
-                  onSet={set && ((value) => set(net, value))}
-                />
-                <IconButton
-                  label={`Remove the source on ${net}`}
-                  size="icon-sm"
-                  className="ml-auto text-muted-foreground"
-                  disabled={!set}
-                  onClick={() => set?.(net, null)}
-                >
-                  <X />
-                </IconButton>
-              </div>
+              <NumberField
+                label={`Voltage of ${net}`}
+                value={edit?.type === "set_source" ? edit.volts : volts}
+                unit="V"
+                isUnsaved={edit !== undefined}
+                onSet={set && ((value) => set(net, value))}
+              />
             </Overridden>
-            {notes[net] && (
-              <p className="text-xs text-muted-foreground">{notes[net]}</p>
-            )}
             <Choice pending={pending} draft={draft} />
           </Field>
         )
@@ -132,4 +138,12 @@ export function SourcesSection({ notes = {}, ...props }: Props) {
       )}
     </PanelSection>
   )
+}
+
+/** Such as "±12 V" for a supply of two, or "5 V, 3.3 V". */
+export function voltagesOf(all: number[]): string {
+  const volts = [...new Set(all)]
+  return volts.length === 2 && volts[0] === -volts[1]
+    ? `±${quantity(Math.abs(volts[0]), "V")}`
+    : volts.map((value) => quantity(value, "V")).join(", ")
 }

@@ -1,10 +1,11 @@
+import type { GraphFrame } from "@/viewer/simulation/analysisView"
+import { exportProblem } from "@/viewer/simulation/status"
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 
 import { ChartPanel } from "@/chart/ChartPanel"
 import type { ChartStyle } from "@/chart/types"
 import { useIsDark } from "@/settings/useIsDark"
 import { useStored } from "@/settings/useStored"
-import { ErrorBar } from "@/viewer/ErrorBar"
 import { VersionMessages } from "@/viewer/ProjectLayout"
 import { keyOf, titleOf, unitOf } from "@/viewer/simulation/ac/ac"
 import { AcChannels } from "@/viewer/simulation/ac/AcChannels"
@@ -14,32 +15,34 @@ import {
   sizesOf,
 } from "@/viewer/simulation/ac/acCurves"
 import { CutoffMenu } from "@/viewer/simulation/ac/CutoffMenu"
-import { AcNotes } from "@/viewer/simulation/ac/AcStatus"
 import type { AcState } from "@/viewer/simulation/ac/useAcState"
 import {
   rowOf,
   type ShownChannel,
 } from "@/viewer/simulation/channels/channelChart"
 import { useLooks } from "@/viewer/simulation/channels/looks"
-import { HistoryTools } from "@/viewer/simulation/HistoryTools"
 import { PickedAbout } from "@/viewer/simulation/PickedAbout"
 import { traceOf } from "@/viewer/simulation/sweep/curves"
 import { noHidden } from "@/viewer/simulation/sweep/hiddenTraces"
 import type { PickedPoint } from "@/viewer/simulation/sweep/miniCurves"
-import { TracesList } from "@/viewer/simulation/sweep/TracesList"
+import {
+  failedTraces,
+  legendOf,
+  TracesList,
+} from "@/viewer/simulation/sweep/TracesList"
 import type { Project } from "@/viewer/useProject"
 
 interface Props {
   project: Project
   state: AcState
   /** What went wrong. */
-  errors: string[]
   /** The point that is looked at, and the curve it was picked on. */
   picked: (PickedPoint & { curve: string }) | null
   onPick: (point: (PickedPoint & { curve: string }) | null) => void
   onShowInSchematic: () => void
   /** Buttons before the others in the toolbar. */
   lead: ReactNode
+  onNotice: GraphFrame["onNotice"]
 }
 
 const bode: Partial<ChartStyle> = { isLogX: true }
@@ -48,11 +51,11 @@ const bode: Partial<ChartStyle> = { isLogX: true }
 export function AcChart({
   project,
   state,
-  errors,
   picked,
   onPick,
   onShowInSchematic,
   lead,
+  onNotice,
 }: Props) {
   const { id, history, undo, redo } = project
   const { channels, setup, run, standing, problems, hasCutoffs } = state
@@ -112,12 +115,6 @@ export function AcChart({
       messages={
         <>
           <VersionMessages project={project} />
-          {errors.map((message) => (
-            <ErrorBar key={message} message={message} />
-          ))}
-          {result && standing === "current" && (
-            <AcNotes result={result} gains={hasCutoffs ? gains : []} />
-          )}
         </>
       }
       pointedAt={
@@ -132,22 +129,6 @@ export function AcChart({
             hasGain={gains.length > 0}
             onChange={state.changeCutoff}
           />
-          {result?.traces && (
-            <TracesList
-              name={result.traces.name}
-              unit={result.traces.unit}
-              values={result.traces.values}
-              hues={looks
-                .filter((look) => !look.isHidden)
-                .map(({ hue }) => hue)}
-              hidden={hiddenTraces}
-              isDark={isDark}
-              onHide={(next) =>
-                changeHidden(() => ({ of: parameter, values: next }))
-              }
-              onPoint={setPointedAt}
-            />
-          )}
         </>
       }
       picked={
@@ -167,9 +148,29 @@ export function AcChart({
         result && onPick({ curve: id, x: index, trace: traceOf(result, curve) })
       }
       lead={lead}
-      undo={undo.take}
-      redo={redo.take}
-      tools={<HistoryTools undo={undo} redo={redo} />}
+      panels={[
+        ...legendOf(
+          result?.traces && (
+            <TracesList
+              name={result.traces.name}
+              unit={result.traces.unit}
+              values={result.traces.values}
+              failed={failedTraces(result.failed, result.traces.values)}
+              hues={looks
+                .filter((look) => !look.isHidden)
+                .map(({ hue }) => hue)}
+              hidden={hiddenTraces}
+              isDark={isDark}
+              onHide={(next) =>
+                changeHidden(() => ({ of: parameter, values: next }))
+              }
+              onPoint={setPointedAt}
+            />
+          )
+        ),
+      ]}
+      onProblem={exportProblem(onNotice)}
+      history={{ undo, redo }}
     >
       <AcChannels
         channels={channels}

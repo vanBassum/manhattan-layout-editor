@@ -14,24 +14,18 @@ import {
   filmOfWire,
   type Film,
 } from "@/viewer/simulation/transient/film"
-import { isUnsettled } from "@/viewer/simulation/transient/spectrum/spectrum"
 import { SpectrumChart } from "@/viewer/simulation/transient/spectrum/SpectrumChart"
 import {
   TimeStrip,
   TimeStripToCome,
 } from "@/viewer/simulation/transient/TimeStrip"
 import {
-  describe,
-  unitOfSource,
-  type Signal,
-} from "@/viewer/simulation/transient/transient"
-import {
   looksKeyOf,
   TransientChart,
 } from "@/viewer/simulation/transient/TransientChart"
 import { describeMoment } from "@/viewer/simulation/transient/transientCurves"
 import { TransientSections } from "@/viewer/simulation/transient/TransientSections"
-import { TransientStatus } from "@/viewer/simulation/transient/TransientStatus"
+import { transientReport } from "@/viewer/simulation/transient/transientReport"
 import { useFilm } from "@/viewer/simulation/transient/useFilm"
 import { useTransientState } from "@/viewer/simulation/transient/useTransientState"
 import type { Project } from "@/viewer/useProject"
@@ -61,14 +55,14 @@ export function useTransientView(
 
   return {
     state,
-    settings: <TransientSections state={state} draft={project.draft} />,
-    status: result && (
-      <TransientStatus
-        result={result}
-        isIncomplete={state.isIncomplete}
-        isUnsettled={view === "spectrum" && isUnsettled(result)}
+    settings: (
+      <TransientSections
+        state={state}
+        draft={project.draft}
+        isSpectrum={view === "spectrum"}
       />
     ),
+    report: transientReport(state, result, view === "spectrum"),
     graph: (around) => (
       <TransientChart
         {...around}
@@ -91,7 +85,6 @@ export function useTransientView(
       transient && transient.hasTraces !== false
         ? { targets: sweptBy(transient.traces), by: "Set by the sweep" }
         : undefined,
-    sourceNotes: notesOf(transient?.signals),
     explanation:
       moment && result ? (
         <PointStatus
@@ -146,24 +139,10 @@ function Extent({ film, name }: { film: Film; name: string }) {
   const extent = extentOf(film, name)
   return (
     extent && (
-      <p className="-mt-1.5 pb-0.5 text-right text-[11px] leading-tight text-muted-foreground tabular-nums">
+      <p className="-mt-1.5 pb-0.5 text-right text-2xs leading-tight text-muted-foreground tabular-nums">
         {extent.range}
         {extent.mean !== null && ` · mean ${extent.mean}`}
       </p>
     )
   )
 }
-
-const notesOf = (signals: Signal[] = []): Record<string, string> =>
-  Object.fromEntries(
-    signals.flatMap((signal) =>
-      signal.waveform && signal.kind === "voltage"
-        ? [
-            [
-              signal.subject,
-              `From t = 0: ${describe(signal.waveform, unitOfSource(signal))}`,
-            ],
-          ]
-        : []
-    )
-  )

@@ -1,6 +1,6 @@
 import type { ProjectDraft } from "@/drafts/useDraft"
 import type { DesignPart, DesignPin } from "@/viewer/design"
-import { Field } from "@/viewer/panel/Field"
+import { Field } from "@/components/Field"
 import { KindBadge } from "@/viewer/panel/KindBadge"
 import { ListButton } from "@/viewer/panel/ListButton"
 import { PartValue } from "@/viewer/panel/PartValue"
@@ -52,7 +52,7 @@ export function PartDetails({ part, pin, onSelect, version, draft }: Props) {
         </>
       )}
       <table className="mt-2 w-full table-fixed">
-        <thead className="text-left text-[11px] text-muted-foreground">
+        <thead className="text-left text-2xs text-muted-foreground">
           <tr>
             <th className="pl-1.5 font-normal">Pin</th>
             <th className="pl-1.5 font-normal">Net</th>

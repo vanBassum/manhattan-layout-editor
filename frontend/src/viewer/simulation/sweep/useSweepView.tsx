@@ -13,7 +13,7 @@ import {
 import { sweptBy } from "@/viewer/simulation/sweep/sweep"
 import { SweepChart } from "@/viewer/simulation/sweep/SweepChart"
 import { SweepSection } from "@/viewer/simulation/sweep/SweepSection"
-import { SweepStatus } from "@/viewer/simulation/sweep/SweepStatus"
+import { sweepReport } from "@/viewer/simulation/sweep/sweepReport"
 import type { SweepState } from "@/viewer/simulation/sweep/useSweepState"
 import type { Project } from "@/viewer/useProject"
 
@@ -61,7 +61,7 @@ export function useSweepView(
         }}
       />
     ),
-    status: result && <SweepStatus result={result} />,
+    report: sweepReport(state, result),
     graph: (frame) => (
       <SweepChart
         {...frame}

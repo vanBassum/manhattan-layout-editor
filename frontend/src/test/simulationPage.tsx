@@ -1,7 +1,7 @@
-import { render, screen, within } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router"
-import { beforeEach } from "vitest"
+import { beforeEach, expect } from "vitest"
 
 import { App } from "@/App"
 import { AppProviders } from "@/AppProviders"
@@ -49,4 +49,34 @@ export async function fill(name: string, text: string) {
 export async function sweep(parameter: string) {
   await user.click(screen.getByRole("switch", { name: "Sweep" }))
   await choose(/^Sweep parameter/, parameter)
+}
+
+/** Opens the status until its card has this fact, and closes it again. */
+export async function detail(name: string, value: string) {
+  await user.click(screen.getByRole("button", { name: /^Measurement: / }))
+  await waitFor(() =>
+    expect(
+      screen
+        .getAllByText(name, { selector: "dt" })
+        .map((fact) => fact.nextElementSibling?.textContent)
+    ).toContain(value)
+  )
+  await user.keyboard("{Escape}")
+}
+
+/** Opens the status until it tells this, and closes it again. */
+export async function notice(text: string | RegExp) {
+  await user.click(screen.getByRole("button", { name: /^Measurement: / }))
+  const told = await screen.findByRole("dialog")
+  await waitFor(() => expect(told).toHaveTextContent(text))
+  await user.keyboard("{Escape}")
+}
+
+/** Whether the status tells this now. */
+export async function hasNotice(text: string) {
+  await user.click(screen.getByRole("button", { name: /^Measurement: / }))
+  const told = await screen.findByRole("dialog")
+  const isThere = told.textContent?.includes(text) ?? false
+  await user.keyboard("{Escape}")
+  return isThere
 }

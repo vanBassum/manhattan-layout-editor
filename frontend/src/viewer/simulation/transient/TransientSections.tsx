@@ -1,21 +1,20 @@
-import { Plus, X } from "lucide-react"
+import { Plus } from "lucide-react"
 
-import { exactQuantity, parseQuantity, quantity } from "@/components/quantity"
-import { IconButton } from "@/components/IconButton"
+import { NumberField } from "@/components/NumberField"
+import { quantity } from "@/components/quantity"
 import { SelectMenu } from "@/components/SelectMenu"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { ValueField } from "@/components/ValueField"
 import { Choice } from "@/drafts/Choice"
 import type { ProjectDraft } from "@/drafts/useDraft"
-import { Field } from "@/viewer/panel/Field"
-import { PanelSection } from "@/viewer/panel/PanelSection"
+import { Field } from "@/components/Field"
+import { PanelSection } from "@/components/PanelSection"
 import {
   parameterSweepHelp,
   signalsHelp,
-  startFromHelp,
   timeHelp,
+  advancedHelp,
 } from "@/viewer/simulation/help"
 import { ParameterSweep } from "@/viewer/simulation/sweep/ParameterSweep"
 import { SpectrumSection } from "@/viewer/simulation/transient/spectrum/SpectrumSection"
@@ -23,19 +22,20 @@ import { SignalFields } from "@/viewer/simulation/transient/SignalFields"
 import {
   fieldsSweptBy,
   keyOfSource,
-  noteOnSweep,
+  waveformNames,
   type Signal,
-  type TransientSetup,
 } from "@/viewer/simulation/transient/transient"
 import type { TransientState } from "@/viewer/simulation/transient/useTransientState"
 
 interface Props {
   state: TransientState
   draft: ProjectDraft | null
+  /** Its settings are only there while the spectrum is shown. */
+  isSpectrum: boolean
 }
 
 /** How long and how closely the circuit is followed, what comes in, and what changes between the traces. */
-export function TransientSections({ state, draft }: Props) {
+export function TransientSections({ state, draft, isSpectrum }: Props) {
   const { setup, transient, change, pending, isFresh } = state
   if (!transient || !setup) {
     return null
@@ -53,35 +53,19 @@ export function TransientSections({ state, draft }: Props) {
     onSet: (value: number | null) => void
   ) => (
     <Field name={name}>
-      <div className="flex items-center gap-1">
-        <div className="min-w-0 flex-1">
-          <ValueField
-            label={name}
-            value={value === null ? "" : exactQuantity(value, "s")}
-            placeholder={
-              automatic === undefined
-                ? "Auto"
-                : `Auto · ${quantity(automatic, "s")}`
-            }
-            isUnsaved={isUnsaved}
-            accepts={(text) => text === "" || parseQuantity(text, "s") !== null}
-            onSet={change && ((text) => onSet(parseQuantity(text, "s")))}
-          />
-        </div>
-        <div className="w-5 shrink-0">
-          {value !== null && automatic !== undefined && (
-            <IconButton
-              label={`${name} by itself`}
-              size="icon-xs"
-              className="text-muted-foreground"
-              disabled={!change}
-              onClick={() => onSet(null)}
-            >
-              <X />
-            </IconButton>
-          )}
-        </div>
-      </div>
+      <NumberField
+        label={name}
+        value={value}
+        unit="s"
+        placeholder={
+          automatic === undefined
+            ? "Auto"
+            : `Auto · ${quantity(automatic, "s")}`
+        }
+        isUnsaved={isUnsaved}
+        onSet={change && onSet}
+        onClear={automatic === undefined ? undefined : () => onSet(null)}
+      />
     </Field>
   )
   const free = setup.sources.filter(
@@ -98,6 +82,7 @@ export function TransientSections({ state, draft }: Props) {
         title="Signals"
         help={signalsHelp}
         badge={signals.length > 1 ? signals.length : undefined}
+        summary={signals.map(summaryOf).join(", ") || "None"}
       >
         {signals.map((signal, k) => (
           <SignalFields
@@ -108,7 +93,6 @@ export function TransientSections({ state, draft }: Props) {
                 keyOfSource(source) === keyOfSource(signal) ||
                 free.includes(source)
             )}
-            preview={previewOf(setup, signal)}
             swept={fieldsSweptBy(activeTraces, signal)}
             isUnsaved={isUnsaved}
             onChange={change && ((next) => changeAt(k, [next]))}
@@ -160,7 +144,7 @@ export function TransientSections({ state, draft }: Props) {
           />
         )}
         {signals.length > 0 && (
-          <Field name="Before" help={startFromHelp}>
+          <Field name="Before">
             <ToggleGroup
               aria-label="Before t = 0"
               variant="outline"
@@ -187,7 +171,12 @@ export function TransientSections({ state, draft }: Props) {
       <PanelSection
         id="transient.time"
         title="Simulation time"
-        help={timeHelp.range}
+        help={timeHelp}
+        summary={
+          (transient.stop ?? time?.stop) === undefined
+            ? undefined
+            : quantity(transient.stop ?? time!.stop!, "s")
+        }
       >
         {seconds("Start", transient.start ?? 0, undefined, (start) =>
           change?.({ start: start ?? 0 })
@@ -208,16 +197,12 @@ export function TransientSections({ state, draft }: Props) {
               {problem}
             </p>
           ))}
-        {isFresh && !state.isStuck && time && (
-          <p className="pt-1.5 text-xs text-muted-foreground">
-            {sizeOf(time.steps ?? 0, setup.traces?.values.length ?? 1)}
-          </p>
-        )}
       </PanelSection>
-      <SpectrumSection state={state} draft={draft} />
+      {isSpectrum && <SpectrumSection state={state} draft={draft} />}
       <PanelSection
         id="transient.advanced"
         title="Advanced"
+        help={advancedHelp}
         isOpenAtFirst={false}
         badge={
           // What is not as usual has to be seen when it is closed.
@@ -226,11 +211,11 @@ export function TransientSections({ state, draft }: Props) {
             .join(" · ") || undefined
         }
       >
-        <Field name="Method" help={timeHelp.method}>
+        <Field name="Method">
           <ToggleGroup
             aria-label="Method"
             variant="outline"
-            className="w-full py-1"
+            className="w-full"
             disabled={!change}
             value={[transient.method ?? "trapezoidal"]}
             onValueChange={([method]) =>
@@ -246,20 +231,13 @@ export function TransientSections({ state, draft }: Props) {
             </ToggleGroupItem>
           </ToggleGroup>
         </Field>
-        <Field name="Check" help={timeHelp.check}>
-          <div className="flex items-center gap-2">
-            <Switch
-              aria-label="Accuracy check"
-              checked={isVerified}
-              disabled={!change}
-              onCheckedChange={(next) => change?.({ isVerified: next })}
-            />
-            <span
-              className={isVerified ? "text-muted-foreground" : "text-warning"}
-            >
-              {isVerified ? "Estimates the error" : "Off: no error is known"}
-            </span>
-          </div>
+        <Field name="Check">
+          <Switch
+            aria-label="Accuracy check"
+            checked={isVerified}
+            disabled={!change}
+            onCheckedChange={(next) => change?.({ isVerified: next })}
+          />
         </Field>
       </PanelSection>
       <ParameterSweep
@@ -270,28 +248,19 @@ export function TransientSections({ state, draft }: Props) {
         options={setup.options}
         isUnsaved={isUnsaved}
         values={isFresh ? setup.traces?.values : undefined}
-        note={noteOnSweep(activeTraces, signals)}
         onChange={change}
       />
     </>
   )
 }
 
-/** As the last answer has it: while somebody types it stays, until there is a new one. */
-function previewOf(
-  { transient, previews }: TransientSetup,
-  signal: Signal
-): TransientSetup["previews"][number] | null {
-  const index = transient.signals.findIndex(
-    (other) => keyOfSource(other) === keyOfSource(signal)
-  )
-  return previews[index] ?? null
+/** Such as "Sine · 1 kHz". */
+function summaryOf({ subject, waveform }: Signal): string {
+  if (!waveform) {
+    return `${subject} DC`
+  }
+  const name = waveformNames[waveform.type]
+  return "hertz" in waveform
+    ? `${name} · ${quantity(waveform.hertz, "Hz")}`
+    : name
 }
-
-/** The simulator takes more of them where it has to. */
-const sizeOf = (steps: number, traces: number) =>
-  `${quantityOfSteps(steps)} steps or more` +
-  (traces > 1 ? ` for each of ${traces} traces` : "")
-
-const quantityOfSteps = (steps: number) =>
-  Number(steps.toPrecision(2)).toLocaleString("en")

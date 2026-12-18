@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { expect, test } from "vitest"
 
 import { chart, open, run } from "@/test/acPage"
-import { backend, button, sweep, user } from "@/test/simulationPage"
+import { backend, button, detail, sweep, user } from "@/test/simulationPage"
 
 test("the schematic shows the operating point that the signals are around", async () => {
   await open()
@@ -34,7 +34,7 @@ const drawing = async () =>
 test("a point of the graph shows in the schematic, at exactly that frequency and trace", async () => {
   await open()
   await sweep("Temperature")
-  await screen.findByText(/× 4 traces/)
+  await detail("Traces", "4")
   await run()
   await user.click(await pickHalfway())
 

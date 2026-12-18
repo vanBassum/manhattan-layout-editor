@@ -1,6 +1,7 @@
-import { cn } from "cn"
+import { X } from "lucide-react"
 import { useState, type KeyboardEvent } from "react"
 
+import { IconButton } from "@/components/IconButton"
 import { Input } from "@/components/ui/input"
 
 interface Props {
@@ -15,6 +16,8 @@ interface Props {
   accepts?: (text: string) => boolean
   /** Null when it cannot be changed. */
   onSet: ((value: string) => void) | null
+  /** Gives the value back to what is chosen by itself, which the placeholder says. Only while there is a value. */
+  onClear?: () => void
 }
 
 /** Counts with Enter and when the field is left. Escape gives the old value back. */
@@ -26,6 +29,7 @@ export function ValueField({
   isUnsaved,
   accepts = () => true,
   onSet,
+  onClear,
 }: Props) {
   const [typed, setTyped] = useState({ text: value, of: value })
 
@@ -51,6 +55,9 @@ export function ValueField({
     }
   }
 
+  const canClear = onClear !== undefined && value !== ""
+  // Without a value, the placeholder says it all.
+  const shownUnit = typed.text === "" ? "" : (unit ?? "")
   return (
     <div className="relative">
       <Input
@@ -63,17 +70,29 @@ export function ValueField({
         onBlur={leave}
         aria-invalid={!isAccepted}
         title={isUnsaved ? "Not saved" : undefined}
-        className={cn(
-          "read-only:opacity-60",
-          unit && (unit.length > 1 ? "pr-7" : "pr-5"),
-          isUnsaved && "border-primary"
-        )}
+        className="read-only:opacity-60"
+        style={{
+          paddingRight: 8 + shownUnit.length * 7 + (canClear ? 20 : 0),
+        }}
       />
-      {unit && (
-        <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-muted-foreground">
-          {unit}
-        </span>
-      )}
+      <div className="absolute inset-y-0 right-1 flex items-center gap-0.5">
+        {shownUnit && (
+          <span className="pointer-events-none pr-1 text-xs text-muted-foreground">
+            {shownUnit}
+          </span>
+        )}
+        {canClear && (
+          <IconButton
+            label={`${label} by itself`}
+            size="icon-xs"
+            className="text-muted-foreground"
+            disabled={!onSet}
+            onClick={onClear}
+          >
+            <X />
+          </IconButton>
+        )}
+      </div>
     </div>
   )
 }

@@ -2,11 +2,11 @@ import { isUsable, type Range } from "@/chart/range"
 import { canBeLogX, type Sight } from "@/chart/sight"
 import type { ChartData, ChartStyle, ChartView } from "@/chart/types"
 import type { ScreenPoint } from "@/components/cardPlace"
-import { parseQuantity, exactQuantity } from "@/components/quantity"
+import { Field } from "@/components/Field"
+import { NumberField } from "@/components/NumberField"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTitle } from "@/components/ui/popover"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { ValueField } from "@/components/ValueField"
 
 /** In place of the id of a scale. */
 export const xAxis = "x"
@@ -70,28 +70,22 @@ export function AxisMenu({
   }
   const field = (name: "From" | "To") => {
     const end = name === "From" ? 0 : 1
-    const rangeWith = (text: string): Range | null => {
-      const value = parseQuantity(text, unit)
+    const rangeWith = (value: number): Range | null => {
       const next: Range = [...range]
-      if (value === null) {
-        return null
-      }
       next[end] = value
       return isUsable(next, isLog) ? next : null
     }
     return (
-      <div className="flex items-center gap-2">
-        <span className="w-10 text-muted-foreground">{name}</span>
-        <div className="flex-1">
-          <ValueField
-            label={`${label} ${name.toLowerCase()}`}
-            value={exactQuantity(range[end], unit)}
-            isUnsaved={false}
-            accepts={(text) => rangeWith(text) !== null}
-            onSet={(text) => setRange(rangeWith(text) ?? undefined)}
-          />
-        </div>
-      </div>
+      <Field name={name}>
+        <NumberField
+          label={`${label} ${name.toLowerCase()}`}
+          value={range[end]}
+          unit={unit}
+          isUnsaved={false}
+          accepts={(value) => rangeWith(value) !== null}
+          onSet={(value) => setRange(rangeWith(value) ?? undefined)}
+        />
+      </Field>
     )
   }
 

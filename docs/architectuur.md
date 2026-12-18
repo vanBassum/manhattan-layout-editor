@@ -14,9 +14,12 @@ Dit document beschrijft de opzet en wat daarvan al werkt. De oude browser-editor
 | 4 | Viewer voor schema en print, met live updates | Klaar |
 | 5 | Inloggen via Authentik, ook voor AI-assistenten | Klaar |
 | 6 | Online op de eigen server: https://manhattan.vanbassum.com | Klaar |
-| 7 | Simulatie, te beginnen met het DC-werkpunt | Klaar; andere metingen volgen |
+| 7 | Simulatie: DC-werkpunt, sweep, AC, Transient en Spectrum, met component limits | Klaar |
+| 8 | Nieuwe UI voor de simulatie, in zes stappen, en Storybook | Klaar |
 
-Een AI-assistent kan een volledig ontwerp maken en bekijken. In de viewer kijk je live mee, licht je onderdelen en netten uit, pas je waarden aan, ga je terug in de geschiedenis en meet je hoe de schakeling zich instelt.
+Een AI-assistent kan een volledig ontwerp maken en bekijken. In de viewer kijk je live mee, licht je onderdelen en netten uit, pas je waarden aan, ga je terug in de geschiedenis en meet je hoe de schakeling zich instelt, hoe ze op kleine signalen reageert, hoe ze zich in de tijd gedraagt en welke vervorming ze geeft.
+
+Het project ligt sinds 18 december 2026 stil. Wat nog open staat, staat in de [backlog](#backlog).
 
 Alleen één persoon heeft toegang. Zie [Wie erin mag](#wie-erin-mag).
 
@@ -173,7 +176,7 @@ flowchart LR
 | Oude versie terugzetten | Nieuwe versie met die inhoud, dus ook weer ongedaan te maken |
 | Project verwijderen | Het gaat in de prullenbak, met alle versies |
 
-In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 9 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
+In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 10 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Manhattan is nog volop in ontwikkeling en er zijn geen projecten die bewaard moeten blijven: een formaat mag gewoon veranderen, zonder migratie. De oude formaten die nu nog leesbaar zijn, blijven dat zolang het niets kost. Bij het lezen controleert het domein of het geheel klopt.
 
 ## De MCP-server
 
@@ -266,6 +269,7 @@ flowchart LR
 - **X-axis en Traces zijn rollen in de grafiek.** Bij het werkpunt komen ze allebei van de sweep. Een analyse met een eigen as levert straks zelf de x-as.
 - **Eén punt van een sweep bekijken** is dat punt opnieuw meten (`SweepPoint`). Het verzoek noemt de `inputs` van het resultaat. Zijn die niet meer gelijk, dan wordt het geweigerd. Een test bewaakt dat alle waarden exact die van de sweep zijn. De meetopstelling verandert er niet van.
 
+- **Een as gaat met een stap of met een aantal punten** ([`SweepAxis`](../backend/src/Manhattan.Domain/Simulation/Sweep.cs)). Met `Points` zitten From en To er allebei in, en liggen de waarden even ver uit elkaar: 0 tot 100 in 3 punten is 0, 50 en 100. Die waarden zijn op 12 cijfers afgerond, zodat een punt na een `double` nog precies hetzelfde is. `Step` blijft bewaard om naar terug te gaan. Dit staat sinds opslagformaat 10 in een project; eerdere gaan met hun stap.
 - **[`Sweep`](../backend/src/Manhattan.Domain/Simulation/Sweep.cs) hoort bij de meetopstelling** en verandert met `set_sweep`; de kanalen met `set_channels`. Undo, Save en conflicten werken dus vanzelf. Uitzetten bewaart hoe hij stond.
 - **Een punt is het ontwerp met een andere waarde**, gezet met dezelfde methodes als een gewone wijziging. Wat niet mag, wordt vooraf geweigerd. Het ontwerp zelf verandert nooit.
 - **Een punt zonder betrouwbaar antwoord is `null`** in elke kolom, met de reden in `failed`. De grafiek heeft daar een gat.
@@ -353,7 +357,7 @@ flowchart LR
   checker --> outcome["within, exceeded<br/>of unknown"]
 ```
 
-- **Drie dingen blijven gescheiden**: of de berekening klopt (`MeasurementStatus`), of het onderdeel het aankan (limieten), en of het model te vertrouwen is (nog niet gebouwd). Een overschrijding verandert de status van een meting nooit.
+- **Drie dingen blijven gescheiden**: of de berekening klopt (de status van `operatingPointReport`), of het onderdeel het aankan (limieten), en of het model te vertrouwen is (nog niet gebouwd). Een overschrijding verandert de status van een meting nooit.
 - **[`LimitChecker`](../backend/src/Manhattan.Application/Limits/LimitChecker.cs) is de enige die controleert.** Een nieuwe analyse geeft hem echte spanningen en stromen, als `Solution`. Een amplitude uit een AC-analyse is dat niet. Voor een sweep zet de analyse de `Solution` in `PointResult.State`.
 - **`unknown` is nooit hetzelfde als goed.** Bijvoorbeeld een vermogen dat voor de temperatuur van de behuizing geldt. De viewer toont daarom nergens een groen vinkje.
 - **[`AppliedLimits`](../backend/src/Manhattan.Domain/Limits/AppliedLimits.cs) kiest de set**: de gekozen, of de enige die bij waarde en behuizing past. Bij twijfel geldt er geen, met een waarschuwing.
@@ -435,7 +439,7 @@ flowchart LR
 
 - **Pas als alles slaagt**, komt er een nieuw image. De server kijkt elke paar minuten of `:main` veranderd is. De configuratie van de server staat in een eigen, besloten repository.
 - **Terugzetten** is `:main` naar een eerder image laten wijzen. Zie de [README](../README.md#going-live-and-back).
-- **De database gaat niet mee terug.** Een migratie mag daarom niets weghalen of hernoemen dat de vorige versie nog gebruikt. Opruimen kan een versie later. Hetzelfde geldt voor het formaat van een ontwerp: leer een versie eerst het nieuwe formaat lezen, en laat pas een volgende het schrijven.
+- **De database gaat niet mee terug.** Zolang er geen projecten zijn die bewaard moeten blijven, gaat een nieuw formaat of een migratie in één keer live, zonder tussenversie. Projecten weghalen gebeurt nooit zonder overleg.
 
 ## Afspraken
 
@@ -465,7 +469,7 @@ flowchart LR
 | [src/viewer/simulation/transient](../frontend/src/viewer/simulation/transient) | Metingen over de tijd: signalen, tijd, de oscilloscoop (`scope.ts`, `ScopeBar`), de automatische metingen, en het doorlopen van momenten in het schema (`film.ts`, `TimeStrip`). In `spectrum` staat de weergave Spectrum, met het venster om te verslepen (`window.ts`, `WindowStrip`). |
 | [src/viewer/simulation/channels](../frontend/src/viewer/simulation/channels) | Wat kanalen van elke analyse delen: de kaart, de kleuren, en welke eenheid een as krijgt (`channelChart.ts`). |
 | [src/chart](../frontend/src/chart) | De grafiek voor alle analyses: assen, zoomen, aflezen en cursors. Ze weet niet waar de curves over gaan. |
-| [src/components](../frontend/src/components) | Bouwstenen, met die van shadcn/ui in `ui` |
+| [src/components](../frontend/src/components) | De bouwstenen voor de hele applicatie, met die van shadcn/ui in `ui`. Welke er zijn en wanneer je welke gebruikt, staat in [ui-bibliotheek.md](ui-bibliotheek.md). |
 
 - **Gegevens** komen via hooks. De hooks krijgen de client via `ApiProvider`. Servergegevens staan alleen in TanStack Query, niet in eigen state.
 - **Een versie verandert nooit**, dus de viewer haalt elke versie één keer op. Alleen de lijst met versies wordt ververst; die zegt welke de huidige is.
@@ -479,8 +483,8 @@ flowchart LR
 - **Elk gemeten getal gaat door [`quantity.ts`](../frontend/src/components/quantity.ts)**: drie cijfers die tellen, met het voorvoegsel dat past. Wie iets aanwijst of een cursor zet, leest er vijf (`preciseQuantity`). Wat je instelt houdt al zijn cijfers (`exactQuantity`), en een CSV ook. `Quantity.Text` doet in de backend hetzelfde voor het schema en voor meldingen.
 - **Elke keuzelijst is een [`SelectMenu`](../frontend/src/components/SelectMenu.tsx)**, zodat je er altijd in kunt zoeken door te typen. Alleen een menu met acties, zoals Export, is een `DropdownMenu`.
 - **Zet iets anders een instelling**, zoals de sweep, dan komt er een [`Overridden`](../frontend/src/components/Overridden.tsx) omheen. Die legt over het veld waardoor het komt. De eigen waarde blijft staan.
-- **Uitleg bij een instelling** is een `Help` in [`help.tsx`](../frontend/src/viewer/simulation/help.tsx): één of twee zinnen, met eventueel een figuur. `Field` en `PanelSection` zetten er een `i` voor neer.
-- **Een analyse die even duurt** gebruikt [`useRun`](../frontend/src/viewer/simulation/useRun.ts) en [`RunButton`](../frontend/src/viewer/simulation/RunButton.tsx). Die staat naast Save, werkt met Ctrl+Enter en toont de voortgang.
+- **Uitleg bij een instelling** is een `Help` in [`help.tsx`](../frontend/src/viewer/simulation/help.tsx): één of twee zinnen, met eventueel een figuur. `Field` en `PanelSection` zetten er een `i` achter.
+- **Een analyse die even duurt** gebruikt [`useRun`](../frontend/src/viewer/simulation/useRun.ts) en [`RunButton`](../frontend/src/viewer/simulation/RunButton.tsx). Die staat naast Save, werkt met Ctrl+Enter en toont de voortgang. Ervoor staat `SimulationStatus` met het `Report` van de analyse: status, meldingen (ook van exports) en wat er berekend is, in één kaart, voor elke analyse op dezelfde plek (zie [ui-bibliotheek.md](ui-bibliotheek.md)).
 - **Een nieuwe weergave** is een regel in [`views.ts`](../frontend/src/shell/views.ts) en een route in `App.tsx`. Tabs en balk werken dan vanzelf.
 - **Licht en donker** staan samen in elke kleur (`light-dark()` in `index.css` en `inks.ts`). Alleen `data-theme` op de pagina kiest.
 - **Zoomen verandert alleen de `transform`** van de tekening. De lijst zelf wordt dan niet opnieuw getekend.
@@ -521,18 +525,59 @@ flowchart LR
 
 ## Waar dit naartoe gaat
 
-- **Meer instrumenten**, zoals vervorming (FFT) en rendement. Voor elk komt eerst een kort voorstel. De eisen aan de metingen staan in [het onderzoek](onderzoek-amplifier-test.md).
+Voor elk nieuw instrument komt eerst een kort voorstel. De eisen aan de metingen staan in
+[het onderzoek](onderzoek-amplifier-test.md).
 
 ### Backlog
 
-- **Grafieken onder elkaar**, met een gedeelde frequentie-as. Handig voor gain, fase en groepsvertraging samen, die nu met drie eenheden om twee assen vragen.
-- **Grafieken via MCP.** De AI krijgt van een sweep nu alleen getallen. Met een plaatje kan ze de vorm van een curve ook zien, zoals `screenshot` dat voor het schema doet. De grafiek wordt nu in de viewer getekend, dus de backend moet dat dan ook kunnen.
-- **Subcircuits** (`.SUBCKT`). Nodig voor opamps en complexere modellen. `SpiceModel` leest nu alleen een `.model` met getallen. Ook bij een subcircuit mag geen tekst van buiten rechtstreeks naar ngspice. Een onvoltooide poging uit de oude editor staat in de branch `archive/subcircuit-simulation`.
-- **Zelfopwarming**, als los vraagstuk voor later. Alle onderdelen hebben nu dezelfde temperatuur, dus thermisch weglopen is niet te zien.
+Niets hiervan is begonnen. Experimenten en archiefbranches (`archive/*`) blijven bewaard.
 
-Vier kleine punten uit de [audit](audit-2026-12.md#c-kleiner), op te pakken als er toch aan die bestanden gewerkt wordt:
+#### Toekomstige features
 
-- **"Add a source" doorzoekbaar maken** (C2). In [`SourcesSection`](../frontend/src/viewer/simulation/SourcesSection.tsx) is het een `DropdownMenu`, terwijl elke keuzelijst een `SelectMenu` hoort te zijn.
-- **Grenzen maar op één plek** (C4). [`help.tsx`](../frontend/src/viewer/simulation/help.tsx) noemt zelf de 5.000 punten, 50 traces en −55 tot 175 °C, en het kanalenpaneel de 8 kanalen. Verandert de backend er een, dan klopt de uitleg niet meer. Laat `/sweep/setup` ze meegeven. Een goed moment is AC, want die brengt nieuwe grenzen mee.
-- **Een ander e-mailadres** (C8). [`Admission`](../backend/src/Manhattan.Application/Access/Admission.cs) kijkt naar het adres van de eerste keer inloggen. Verandert dat adres in Authentik en in `Auth:AllowedEmail`, dan kom je er niet meer in tot je de rij in `accounts` aanpast. Neem bij hetzelfde account het nieuwe, bevestigde adres over.
-- **Knijpzoomen in grafieken** (C9). [`useWheel`](../frontend/src/chart/useWheel.ts) behandelt knijpen als een gewoon wiel, dus het gaat circa zeven keer trager dan in een tekening. `useGestures` doet het goed.
+- **Impedance.** De in- en uitgangsimpedantie over de frequentie, als weergave van AC.
+- **Noise.** De ruis van de onderdelen, aan de in- en uitgang over de frequentie. Ook de THD van het spectrum heeft nu
+  geen ruis.
+- **Stability.** Lusversterking, fase- en amplitudemarge, zodat een schoon spectrum niet als bewijs van stabiliteit
+  hoeft te dienen.
+- **Rendement** en de andere instrumenten uit [het onderzoek](onderzoek-amplifier-test.md).
+- **JSON-import en -export** van een project, ook als back-up los van de database. Het formaat mag meebewegen met
+  `StoredDesign`.
+- **Modelverificatie.** Een SPICE-model naast zijn datasheet leggen: een paar bekende curves nameten, zoals hFE over
+  Ic, en tonen hoe ver ze afwijken.
+- **Subcircuits** (`.SUBCKT`), voor opamps en complexere modellen. `SpiceModel` leest nu alleen een `.model` met
+  getallen; ook bij een subcircuit mag geen tekst van buiten rechtstreeks naar ngspice. Een onvoltooide poging uit de
+  oude editor staat in `archive/subcircuit-simulation`.
+- **Grafieken onder elkaar**, met een gedeelde frequentie-as: gain, fase en groepsvertraging samen.
+- **Zelfopwarming.** Alle onderdelen hebben nu dezelfde temperatuur, dus thermisch weglopen is niet te zien.
+- **Print-ontwerp en optimalisatie** van de versterker. Bewust nog niet begonnen.
+
+#### Technische schuld die kan wachten
+
+- **De back-up naar Google Drive** gebruikt de gedeelde `client_id` van rclone: de besloten serverconfiguratie
+  (`stacks/backrest`) zet geen eigen `RCLONE_CONFIG_GDRIVE_CLIENT_ID`. Volgens de
+  [audit](audit-2026-12.md#productie-en-back-ups-alleen-lezen-bekeken) stopt die gedeelde in de loop van 2026. Een
+  eigen OAuth-client in Google Cloud lost het op; dat is een wijziging aan de server, dus in overleg.
+- **Tekst van een onderdeel vanzelf vrij leggen.** In de oude editor kwamen referentie en waarde naast het lichaam, aan
+  de eerste kant waar ze geen draad, onderdeel of andere tekst bedekken. Nu staan ze op de plek die het symbool geeft
+  ([`SchematicDrawing.TextStart`](../backend/src/Manhattan.Application/Drawings/SchematicDrawing.cs)); alleen de
+  meetwaarden ontwijken alles (`FreePlaces`). Het oude werk staat in de branch `schematic-text-placement`, in code van
+  de oude editor: als voorbeeld, niet om te mergen.
+- **Help verfijnen.** De teksten, de figuren en de vage ⓘ bij velden van
+  [`ContextHelp`](../frontend/src/components/ContextHelp.tsx) nalopen: figuren voor secties die er nog geen hebben, en
+  kijken of een ⓘ bij elk veld rustig genoeg is.
+- **Vier kleine punten uit de [audit](audit-2026-12.md#c-kleiner):**
+  - C2: "Add a source" in [`SourcesSection`](../frontend/src/viewer/simulation/SourcesSection.tsx) is een
+    `DropdownMenu`, geen doorzoekbare `SelectMenu`.
+  - C4: [`help.tsx`](../frontend/src/viewer/simulation/help.tsx) noemt zelf grenzen zoals 50 traces en 175 °C. Laat de
+    setup ze meegeven.
+  - C8: wie in Authentik een ander e-mailadres krijgt, komt er niet meer in tot de rij in `accounts` is aangepast
+    ([`Admission`](../backend/src/Manhattan.Application/Access/Admission.cs)).
+  - C9: knijpzoomen in grafieken ([`useWheel`](../frontend/src/chart/useWheel.ts)) gaat circa zeven keer trager dan in
+    een tekening.
+- **B5: concepten in de browser hebben geen formaatnummer.** Na een formaatwijziging kan een oud concept geweigerd
+  worden. Zolang er geen data bewaard hoeft te worden, is dat aanvaardbaar.
+- **Componenten die nog van de app afhangen**, gezien bij Storybook: `isDark` als prop, `Floating` in `ChartPanel`,
+  onthouden zonder keuze, help die `closest("aside")` zoekt, geen badge-component. Zie
+  [de UI-bibliotheek](ui-bibliotheek.md#storybook).
+- **Dependabot en Ubuntu.** Dependabot stelt ook Ubuntu-versies zonder LTS voor, zoals 24.10 in PR #1, die gesloten
+  is. Laat het alleen LTS-versies voorstellen.

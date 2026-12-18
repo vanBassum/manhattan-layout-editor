@@ -39,7 +39,7 @@ export function HoverCard({
       className="pointer-events-none absolute z-10 rounded-lg bg-popover text-xs text-popover-foreground shadow-md ring-1 ring-foreground/10"
     >
       <p className="flex items-center gap-1.5 border-b px-3 py-1.5">
-        <span className="text-[13px] font-semibold">{title}</span>
+        <span className="text-ui font-semibold">{title}</span>
         <span className="flex-1 truncate text-muted-foreground">
           {subtitle}
         </span>

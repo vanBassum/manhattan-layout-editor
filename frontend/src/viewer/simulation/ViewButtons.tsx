@@ -1,7 +1,6 @@
-import { cn } from "cn"
 import { AudioLines, ChartSpline } from "lucide-react"
 
-import { ToolButton } from "@/components/ToolButton"
+import { ToolbarButton } from "@/components/Toolbar"
 import { SchematicIcon } from "@/shell/SchematicIcon"
 import type { ResultView } from "@/viewer/simulation/analysis"
 
@@ -16,25 +15,28 @@ interface Props {
 /** Looks at the same result in another way. */
 export function ViewButtons({ view, noGraph, hasSpectrum, onChange }: Props) {
   const look = (own: ResultView) => ({
-    "aria-pressed": view === own,
-    className: cn(view === own && "bg-accent text-accent-foreground"),
+    isPressed: view === own,
     onClick: () => onChange(own),
   })
   return (
     <>
-      <ToolButton name="Schematic" {...look("schematic")}>
+      <ToolbarButton name="Schematic" {...look("schematic")}>
         <SchematicIcon />
-      </ToolButton>
+      </ToolbarButton>
       {/* A button that is off has no hint of its own. */}
       <span title={noGraph ?? undefined}>
-        <ToolButton name="Graph" disabled={noGraph !== null} {...look("graph")}>
+        <ToolbarButton
+          name="Graph"
+          disabled={noGraph !== null}
+          {...look("graph")}
+        >
           <ChartSpline />
-        </ToolButton>
+        </ToolbarButton>
       </span>
       {hasSpectrum && (
-        <ToolButton name="Spectrum" {...look("spectrum")}>
+        <ToolbarButton name="Spectrum" {...look("spectrum")}>
           <AudioLines />
-        </ToolButton>
+        </ToolbarButton>
       )}
     </>
   )

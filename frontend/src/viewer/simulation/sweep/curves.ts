@@ -57,6 +57,28 @@ export function chartOf({
   }
 }
 
+/** The traces of which no point has an answer, by their value, with the first reason. */
+export function tracesWithoutPoints({
+  failed,
+  x,
+  traces,
+}: SweepResult): ReadonlyMap<number, string> {
+  const points = new Map<number, { count: number; reason: string }>()
+  for (const { point, reason } of failed) {
+    const trace = Math.floor(point / x.values.length)
+    const was = points.get(trace)
+    points.set(trace, {
+      count: (was?.count ?? 0) + 1,
+      reason: was?.reason ?? reason,
+    })
+  }
+  return new Map(
+    [...points]
+      .filter(([, { count }]) => count === x.values.length)
+      .map(([trace, { reason }]) => [traces!.values[trace], reason])
+  )
+}
+
 /** The values of x without an answer, with the reasons. */
 function marksOf({ failed, x, traces }: SweepResult): ChartMark[] {
   const reasons = new Map<number, string[]>()

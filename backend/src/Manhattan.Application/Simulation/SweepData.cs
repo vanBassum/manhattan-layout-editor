@@ -44,9 +44,13 @@ public sealed record SweepAxisData
 
     public required decimal To { get; init; }
 
+    [Description("How far two values are apart, when Points is not set. Kept when Points is, to go back to.")]
     public required decimal Step { get; init; }
 
-    internal SweepAxis ToAxis() => new(new(Kind, Subject, Opposite), From, To, Step);
+    [Description("How many values there are, From and To included: 0 to 100 in 3 points is 0, 50 and 100. Leave it out to go by Step.")]
+    public int? Points { get; init; }
+
+    internal SweepAxis ToAxis() => new(new(Kind, Subject, Opposite), From, To, Step, Points);
 
     internal static SweepAxisData Of(SweepAxis axis) => new()
     {
@@ -56,5 +60,6 @@ public sealed record SweepAxisData
         From = axis.From,
         To = axis.To,
         Step = axis.Step,
+        Points = axis.Points,
     };
 }
