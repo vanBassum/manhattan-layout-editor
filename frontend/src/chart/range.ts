@@ -76,12 +76,29 @@ export function rangeOf(
   ]
 }
 
-/** The place of the value that is the nearest. The values go up. */
+/**
+ * The place of the value that is the nearest. Values that go up are searched in halves; others, such as those that a
+ * reading had along a sweep, one by one. A value that is not a number is never the nearest.
+ */
 export function nearestIndex(
   values: number[],
   value: number,
   isLog: boolean
 ): number {
+  const distance = (index: number) =>
+    Math.abs(spread(values[index], isLog) - spread(value, isLog))
+  if (!values.every((each, k) => k === 0 || each >= values[k - 1])) {
+    let best = -1
+    values.forEach((_, k) => {
+      if (
+        !Number.isNaN(distance(k)) &&
+        (best < 0 || distance(k) < distance(best))
+      ) {
+        best = k
+      }
+    })
+    return Math.max(best, 0)
+  }
   let low = 0
   let high = values.length - 1
   while (high - low > 1) {
@@ -92,7 +109,5 @@ export function nearestIndex(
       high = middle
     }
   }
-  const distance = (index: number) =>
-    Math.abs(spread(values[index], isLog) - spread(value, isLog))
   return distance(high) < distance(low) ? high : low
 }

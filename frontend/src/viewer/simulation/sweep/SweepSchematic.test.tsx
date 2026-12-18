@@ -18,10 +18,10 @@ test("the sweep is switched on for a graph and off for the schematic, and keeps 
   expect(await drawing()).toBeInTheDocument()
   expect(button("Graph")).toBeDisabled()
   expect(screen.queryByRole("button", { name: "Run" })).toBeNull()
-  expect(screen.queryByLabelText("X-axis from")).toBeNull()
+  expect(screen.queryByLabelText("Swept from")).toBeNull()
 
   await user.click(sweepSwitch())
-  await fill("X-axis to", "5")
+  await fill("Swept to", "5")
   expect(screen.getByText("Run the sweep to see its curves.")).toBeVisible()
   expect(button("Graph")).toHaveAttribute("aria-pressed", "true")
 
@@ -30,7 +30,7 @@ test("the sweep is switched on for a graph and off for the schematic, and keeps 
   expect(screen.queryByText("Set by the sweep")).toBeNull()
 
   await user.click(sweepSwitch())
-  expect(screen.getByRole("textbox", { name: "X-axis to" })).toHaveValue("5")
+  expect(screen.getByRole("textbox", { name: "Swept to" })).toHaveValue("5")
   expect(button("Graph")).toHaveAttribute("aria-pressed", "true")
 })
 

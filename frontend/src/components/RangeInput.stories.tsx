@@ -33,7 +33,7 @@ const meta: Meta<Args> = {
   render: (args) => <Stateful key={JSON.stringify(args.start)} {...args} />,
   decorators: [inPanel],
   args: {
-    label: "X-axis",
+    label: "Swept",
     unit: "V",
     start: { from: 0, to: 12, step: 0.5 },
     isReadOnly: false,
@@ -52,6 +52,29 @@ export const Points: Story = {
     label: "Traces",
     unit: "°C",
     start: { from: 0, to: 100, step: 25, points: 3 },
+  },
+}
+
+/** 1 µA to 1 mA in 7 points, each the same factor apart: 1, 3.16, 10 µA and so on. */
+export const Logarithmic: Story = {
+  args: {
+    unit: "A",
+    start: {
+      from: 0.000001,
+      to: 0.001,
+      step: 0.000001,
+      points: 7,
+      isLogarithmic: true,
+    },
+  },
+}
+
+/** The values themselves: -40, 25 and 125 °C. */
+export const List: Story = {
+  args: {
+    label: "Traces",
+    unit: "°C",
+    start: { from: 0, to: 100, step: 25, values: [-40, 25, 125] },
   },
 }
 

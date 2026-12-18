@@ -796,16 +796,24 @@ const valuesOf = ({
   to,
   step,
   points,
+  isLogarithmic,
+  values,
 }: Schemas["SweepAxisData"]): Schemas["SweepAxisValues"] => ({
   name: namesOfKinds[kind][0],
   unit: namesOfKinds[kind][1],
   // As the backend does: by points both ends are in it.
-  values:
-    points != null
+  values: values
+    ? [...values].sort((a, b) => a - b)
+    : points != null
       ? Array.from({ length: points }, (_, k) =>
           k === points - 1
             ? to
-            : Number((from + ((to - from) * k) / (points - 1)).toPrecision(12))
+            : Number(
+                (isLogarithmic
+                  ? from * (to / from) ** (k / (points - 1))
+                  : from + ((to - from) * k) / (points - 1)
+                ).toPrecision(12)
+              )
         )
       : Array.from(
           { length: Math.floor((to - from) / step) + 1 },

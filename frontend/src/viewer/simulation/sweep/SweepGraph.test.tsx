@@ -102,7 +102,7 @@ test("curves are not read as long as it is not known whether they are of what is
   await run()
   const letGo = backend.holdSetup()
 
-  await fill("X-axis to", "5")
+  await fill("Swept to", "5")
   pointAt(0.47)
 
   expect(screen.queryByRole("tooltip")).toBeNull()
@@ -121,14 +121,14 @@ test("without an answer about the sweep everything stays, and its curves are not
   await run()
   backend.setupProblem = "The backend has a problem."
 
-  await fill("X-axis to", "5")
+  await fill("Swept to", "5")
 
   await notice("The backend has a problem.")
   pointAt(0.47)
   expect(screen.queryByRole("tooltip")).toBeNull()
   expect(chart()).toBeVisible()
   expect(sweepSwitch()).toBeChecked()
-  expect(screen.getByRole("textbox", { name: "X-axis to" })).toHaveValue("5")
+  expect(screen.getByRole("textbox", { name: "Swept to" })).toHaveValue("5")
 })
 
 test("a hidden trace does not hide that value of another parameter", async () => {

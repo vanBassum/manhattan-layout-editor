@@ -68,6 +68,15 @@ const rangeParts: HelpPart[] = [
     figure: <StepFigure />,
     facts: [["At most", "5000 points in all"]],
   },
+  {
+    name: "Log",
+    text: "Points that are each the same factor apart, such as 1, 10 and 100 µA: as many in every decade. From has to be above 0. How the graph is drawn is set apart from this.",
+    facts: [["At most", "5000 points in all"]],
+  },
+  {
+    name: "List",
+    text: "The values themselves, apart by commas, such as -40, 25, 125. Each counts once, from low to high.",
+  },
 ]
 
 export const sweepHelp: SectionHelp = {
@@ -75,8 +84,8 @@ export const sweepHelp: SectionHelp = {
   text: "Does the analysis again and again while one or two values change. Without it there is one measurement, of what is set below. Switching it off keeps these settings.",
   parts: [
     {
-      name: "X-axis",
-      text: "What changes along the graph. The circuit is measured again for every value. Your design keeps the value it has.",
+      name: "Parameter",
+      text: "What changes from point to point. The circuit is measured again for every value. Your design keeps the value it has. The graph has it along x, unless you choose another reading for its x-axis with the channels.",
     },
     {
       name: "Traces",

@@ -99,12 +99,12 @@ function unevenEnds({ setup, sweep, isFresh }: SweepState): Notice[] {
     return []
   }
   const axes = [
-    ["X-axis", sweep.x, setup.x?.values],
+    ["Parameter", sweep.x, setup.x?.values],
     ["Traces", sweep.traces, setup.traces?.values],
   ] as const
   return axes.flatMap(([name, axis, values]) => {
     const last = values?.at(-1)
-    if (!axis || last === undefined || last === axis.to) {
+    if (!axis || axis.values || last === undefined || last === axis.to) {
       return []
     }
     const unit =

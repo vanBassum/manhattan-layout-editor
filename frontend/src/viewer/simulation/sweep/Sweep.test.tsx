@@ -49,7 +49,7 @@ test("a second parameter gives a trace for each of its values, to show and hide"
 
 test("the sweep and its channels are saved with the project, like any other change", async () => {
   await open()
-  await fill("X-axis to", "5")
+  await fill("Swept to", "5")
   await user.click(button("Add a channel"))
   await detail("Points", "6")
   expect(backend.changes).toEqual([])
@@ -122,7 +122,7 @@ test("old curves stay to look at, but cannot be read", async () => {
 
 test("saving the sweep does not make its result old", async () => {
   await open()
-  await fill("X-axis to", "5")
+  await fill("Swept to", "5")
   await detail("Points", "6")
   await run()
 
@@ -162,7 +162,7 @@ test("a point without an answer is marked, and says why", async () => {
 test("what cannot be swept says why and cannot run", async () => {
   await open()
 
-  await fill("X-axis to", "-5")
+  await fill("Swept to", "-5")
 
   expect(await screen.findByText("IN has to go up.")).toBeVisible()
   expect(button("Run")).toBeDisabled()
@@ -170,7 +170,7 @@ test("what cannot be swept says why and cannot run", async () => {
 
 test("Ctrl+Enter runs with what is being typed", async () => {
   await open()
-  const field = screen.getByRole("textbox", { name: "X-axis to" })
+  const field = screen.getByRole("textbox", { name: "Swept to" })
   await user.clear(field)
   await user.type(field, "5{Control>}{Enter}{/Control}")
 
@@ -181,7 +181,7 @@ test("Ctrl+Enter runs with what is being typed", async () => {
 
 test("a click on Run counts what was typed just before it", async () => {
   await open()
-  const field = screen.getByRole("textbox", { name: "X-axis to" })
+  const field = screen.getByRole("textbox", { name: "Swept to" })
   await user.clear(field)
   await user.type(field, "5")
 
@@ -192,20 +192,20 @@ test("a click on Run counts what was typed just before it", async () => {
 
 test("the parameters change places, with steps that are of use there", async () => {
   await open()
-  expect(button("Swap x-axis and traces")).toBeDisabled()
+  expect(button("Swap parameter and traces")).toBeDisabled()
   await choose(/^Traces parameter/, "Temperature")
   await detail("Traces", "4")
 
-  await user.click(button("Swap x-axis and traces"))
+  await user.click(button("Swap parameter and traces"))
 
   await detail("Simulations", "418")
-  expect(screen.getByRole("textbox", { name: "X-axis step" })).toHaveValue("2")
+  expect(screen.getByRole("textbox", { name: "Swept step" })).toHaveValue("2")
   expect(screen.getByText(/The swap changed the step from/)).toHaveTextContent(
     "from 25 °C to 2 °C: a curve needs more points."
   )
 
   // Back, with everything as it was.
-  await user.click(button("Swap x-axis and traces"))
+  await user.click(button("Swap parameter and traces"))
   await detail("Simulations", "44")
   expect(screen.getByRole("textbox", { name: "Traces step" })).toHaveValue("25")
   expect(screen.queryByText(/The swap changed/)).toBeNull()
@@ -223,7 +223,7 @@ test("the help of a section lights up the setting that somebody is on", async ()
 
   // Pinned, it stays while the settings change.
   await user.click(within(card).getByRole("button", { name: "Keep open" }))
-  await user.click(screen.getByRole("textbox", { name: "X-axis from" }))
+  await user.click(screen.getByRole("textbox", { name: "Swept from" }))
   expect(lit()).toBe("From")
   await user.keyboard("{Escape}")
   expect(screen.queryByRole("dialog")).toBeNull()
@@ -232,7 +232,7 @@ test("the help of a section lights up the setting that somebody is on", async ()
 test("the parameter of the x-axis cannot be chosen for the traces too", async () => {
   await open()
   await user.click(screen.getByRole("combobox", { name: /^Traces parameter/ }))
-  const taken = await screen.findByRole("option", { name: /On the X-axis/ })
+  const taken = await screen.findByRole("option", { name: /On the parameter/ })
   expect(taken).toHaveAttribute("aria-disabled", "true")
   await user.click(taken)
   expect(
@@ -244,25 +244,59 @@ test("a range goes by a step or by a number of points with both ends", async () 
   await open()
   const field = (name: string) => screen.getByRole("textbox", { name })
   await user.click(
-    within(screen.getByRole("group", { name: "X-axis spacing" })).getByRole(
+    within(screen.getByRole("group", { name: "Swept spacing" })).getByRole(
       "button",
       { name: "Points" }
     )
   )
   // As many as the step gave.
-  expect(field("X-axis points")).toHaveValue("11")
+  expect(field("Swept points")).toHaveValue("11")
 
-  await fill("X-axis points", "3")
+  await fill("Swept points", "3")
   await detail("Points", "3")
-  await fill("X-axis to", "100")
+  await fill("Swept to", "100")
   await detail("Points", "3")
 
   await user.click(
-    within(screen.getByRole("group", { name: "X-axis spacing" })).getByRole(
+    within(screen.getByRole("group", { name: "Swept spacing" })).getByRole(
       "button",
       { name: "Step" }
     )
   )
-  expect(field("X-axis step")).toHaveValue("50")
+  expect(field("Swept step")).toHaveValue("50")
   await detail("Points", "3")
+})
+
+test("a range can have points each the same factor apart, or the values themselves", async () => {
+  await open()
+  const field = (name: string) => screen.getByRole("textbox", { name })
+  const spacing = (name: string) =>
+    user.click(
+      within(screen.getByRole("group", { name: "Swept spacing" })).getByRole(
+        "button",
+        { name }
+      )
+    )
+
+  await spacing("Log")
+  // It starts above 0, and keeps as many points as the step gave.
+  expect(field("Swept from")).toHaveValue("10")
+  expect(field("Swept points")).toHaveValue("11")
+  await fill("Swept from", "1m")
+  await fill("Swept points", "5")
+  await detail("Points", "5")
+
+  await spacing("List")
+  expect(field("Swept values")).toHaveValue("1 mV, 10 mV, 100 mV, 1 V, 10 V")
+  expect(screen.queryByRole("textbox", { name: "Swept from" })).toBeNull()
+  await fill("Swept values", "3, 1, 2.5k")
+  expect(field("Swept values")).toHaveValue("3 V, 1 V, 2.5 kV")
+  await detail("Points", "3")
+  await fill("Swept values", "1, two")
+  expect(field("Swept values")).toHaveAttribute("aria-invalid", "true")
+  await user.keyboard("{Escape}")
+
+  await spacing("Points")
+  expect(field("Swept from")).toHaveValue("1")
+  expect(field("Swept points")).toHaveValue("5")
 })

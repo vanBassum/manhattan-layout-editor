@@ -50,10 +50,10 @@ export function SweepSection({ state, draft, onToggle }: Props) {
     >
       {state.isEnabled && (
         <>
-          <Axis title="X-axis">
+          <Axis title="Parameter">
             <AxisFields
               {...fields}
-              label="X-axis"
+              label="Swept"
               use="x"
               axis={sweep.x}
               other={{ name: "traces", axis: sweep.traces ?? null }}
@@ -65,7 +65,7 @@ export function SweepSection({ state, draft, onToggle }: Props) {
             title="Traces"
             action={
               <IconButton
-                label="Swap x-axis and traces"
+                label="Swap parameter and traces"
                 size="icon-sm"
                 className="text-muted-foreground"
                 disabled={!state.swap}
@@ -80,7 +80,7 @@ export function SweepSection({ state, draft, onToggle }: Props) {
               label="Traces"
               use="traces"
               axis={sweep.traces ?? null}
-              other={{ name: "X-axis", axis: sweep.x }}
+              other={{ name: "parameter", axis: sweep.x }}
               stepBefore={stepBeforeSwap(sweep.traces, memory)}
               onChange={change && ((traces) => change({ traces }))}
             />

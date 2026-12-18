@@ -9,7 +9,7 @@ import {
   type ChartScale,
   type ChartX,
 } from "@/chart/types"
-import { placesIn, xOf } from "@/chart/ownX"
+import { xOf } from "@/chart/ownX"
 import type { Sight } from "@/chart/sight"
 import { axisTitle, tickText, xTickText } from "@/chart/ticks"
 import {
@@ -57,6 +57,7 @@ export function CurveCanvas({
 }: Props) {
   const element = useRef<HTMLDivElement>(null)
   const plot = useRef<uPlot | null>(null)
+  const drawn = useRef<Piece[]>([])
   const latest = useRef({ sight, lit, taken })
 
   // Another one is needed when an axis becomes logarithmic, and not when its range changes.
@@ -124,16 +125,7 @@ export function CurveCanvas({
             : ""
         }),
     })
-    // Of a curve with values of x of its own, the others have nothing there. That is no gap: the line goes on.
-    const places = curves.map((curve) => placesIn(x.values, xOf(curve, x)))
-    const spread = (values: (number | null)[], k: number) => {
-      if (!curves[k].x) {
-        return values
-      }
-      const all = new Array<number | null | undefined>(x.values.length)
-      places[k].forEach((place, at) => (all[place] = values[at]))
-      return all
-    }
+    const pieces = piecesOf(curves, x, isLog)
     /** Whether the values of all divisions do not fit beside each other. The one in the middle always stays. */
     const isNarrow = ({ across }: ChartRaster) =>
       (width - box.left - box.right) / across < 56
@@ -175,49 +167,46 @@ export function CurveCanvas({
               )
             ),
         ],
+        mode: 2,
         series: [
           {},
-          ...curves.map(({ color, scale, values }, curve): uPlot.Series => ({
-            scale,
-            stroke: color,
-            width: 2,
-            points: {
-              show: true,
-              size: 6,
-              fill: color,
-              // A point without neighbours has no line to show it.
-              filter: (_, __, show) =>
-                show === false
-                  ? null
-                  : values.flatMap((value, k) =>
-                      value !== null &&
-                      (hasPoints ||
-                        (values[k - 1] == null && values[k + 1] == null))
-                        ? [places[curve][k]]
-                        : []
-                    ),
-            },
-          })),
+          ...pieces.map(({ curve, xs }): uPlot.Series => {
+            const { color, scale } = curves[curve] ?? { color: ink, scale: "x" }
+            return {
+              facets: [
+                { scale: "x", auto: false },
+                { scale, auto: false },
+              ],
+              stroke: color,
+              width: 2,
+              paths: linear,
+              points: {
+                show: true,
+                size: 6,
+                fill: color,
+                // A point without neighbours has no line to show it.
+                filter: (_, __, show) =>
+                  show === false
+                    ? null
+                    : hasPoints || xs.length === 1
+                      ? xs.map((_, k) => k)
+                      : [],
+              },
+            }
+          }),
         ],
       },
+      // Of mode 2, which the types of uPlot do not know: each series has its own x.
       [
-        x.values,
-        ...curves.map(({ values, scale }, k) =>
-          spread(
-            isLog.y.includes(scale)
-              ? values.map((value) =>
-                  value !== null && value > 0 ? value : null
-                )
-              : values,
-            k
-          )
-        ),
-      ] as uPlot.AlignedData,
+        null,
+        ...pieces.map(({ xs, ys }) => [xs, ys]),
+      ] as unknown as uPlot.AlignedData,
       element.current!
     )
     show(own, latest.current.sight)
-    light(own, curves, latest.current.lit)
+    light(own, pieces, curves, latest.current.lit)
     plot.current = own
+    drawn.current = pieces
     return () => {
       own.destroy()
       plot.current = null
@@ -239,16 +228,22 @@ export function CurveCanvas({
   // Only another shade: the curves stay where they are, so this is fast enough to follow the mouse.
   useEffect(() => {
     if (plot.current) {
-      light(plot.current, curves, lit)
+      light(plot.current, drawn.current, curves, lit)
     }
   }, [curves, lit, taken])
 
   return <div ref={element} aria-hidden className="pointer-events-none" />
 }
 
-function light(plot: uPlot, curves: ChartCurve[], lit: string | null) {
-  curves.forEach((curve, k) => {
-    plot.series[k + 1].alpha = lit === null || groupOf(curve) === lit ? 1 : 0.15
+function light(
+  plot: uPlot,
+  pieces: Piece[],
+  curves: ChartCurve[],
+  lit: string | null
+) {
+  plot.series.slice(1).forEach((series, k) => {
+    const curve = curves[pieces[k].curve]
+    series.alpha = !curve || lit === null || groupOf(curve) === lit ? 1 : 0.15
   })
   // With the axes, as what is written along those changes too.
   plot.redraw(false, true)
@@ -269,4 +264,51 @@ const show = (plot: uPlot, { x, y }: Sight) =>
     for (const [id, { range }] of Object.entries(y)) {
       plot.setScale(id, { min: range[0], max: range[1] })
     }
+    // With a curve of its own along x, uPlot only draws it again for a scale that is called y.
+    plot.redraw(true, true)
   })
+
+const linear = uPlot.paths.linear!()
+
+/** A run of values of one curve, without a gap in it. */
+interface Piece {
+  curve: number
+  xs: number[]
+  ys: number[]
+}
+
+/**
+ * Every curve in runs without a gap, in the order of its values: along a reading, x can go back. Where a logarithmic
+ * axis has no place for a value, that is a gap too. There is always one, as uPlot needs a series to know its scale of x.
+ */
+function piecesOf(
+  curves: ChartCurve[],
+  x: ChartX,
+  isLog: { x: boolean; y: string[] }
+): Piece[] {
+  const pieces: Piece[] = []
+  curves.forEach((curve, k) => {
+    const own = xOf(curve, x)
+    const isLogY = isLog.y.includes(curve.scale)
+    let piece: Piece | null = null
+    curve.values.forEach((value, at) => {
+      const along = own[at]
+      const isThere =
+        value !== null &&
+        Number.isFinite(along) &&
+        (!isLog.x || along > 0) &&
+        (!isLogY || value > 0)
+      if (!isThere) {
+        piece = null
+        return
+      }
+      if (!piece) {
+        piece = { curve: k, xs: [], ys: [] }
+        pieces.push(piece)
+      }
+      piece.xs.push(along)
+      piece.ys.push(value)
+    })
+  })
+  return pieces.length > 0 ? pieces : [{ curve: -1, xs: [], ys: [] }]
+}

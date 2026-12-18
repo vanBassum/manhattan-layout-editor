@@ -92,3 +92,11 @@ test("a flat curve does not fill the height with its rounding", () => {
   expect(high - low).toBeGreaterThan(1)
   expect((high + low) / 2).toBeCloseTo(-12.0412, 3)
 })
+
+test("the nearest of values that go back and forth, without those that are not a number", () => {
+  const values = [NaN, 1, 5, 3, NaN, 2]
+  expect([0, 2.2, 3.4, 9].map((v) => nearestIndex(values, v, false))).toEqual([
+    1, 5, 3, 2,
+  ])
+  expect(nearestIndex([NaN, 100, 10], 30, true)).toBe(2)
+})

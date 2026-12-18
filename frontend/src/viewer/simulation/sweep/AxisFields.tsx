@@ -10,7 +10,7 @@ import {
 } from "@/viewer/simulation/sweep/sweep"
 
 interface Props {
-  /** Such as "X-axis". */
+  /** Such as "Traces". */
   label: string
   use: "x" | "traces"
   axis: SweepAxis | null
