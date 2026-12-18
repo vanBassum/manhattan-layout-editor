@@ -24,8 +24,8 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: backend/global.json
       - run: dotnet build Manhattan.slnx -c Release
@@ -43,8 +43,8 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: backend/global.json
       - run: dotnet format Manhattan.slnx --verify-no-changes
@@ -56,11 +56,11 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: frontend/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -84,7 +84,7 @@ jobs:
     env:
       IMAGE: ghcr.io/vanbassum/manhattan-layout-editor
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker logout
       - run: echo "VERSION=sha-$(git rev-parse --short=12 HEAD)" >> "$GITHUB_ENV"
       - run: >
