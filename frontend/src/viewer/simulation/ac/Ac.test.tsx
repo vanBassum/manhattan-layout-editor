@@ -221,3 +221,16 @@ test("the settings and the channels are saved with the project, and the analysis
   ).toBeVisible()
   expect(await screen.findByRole("group", { name: "CH1" })).toBeVisible()
 })
+
+test("the frequencies go by points per decade, or linear by that many points", async () => {
+  await open()
+  await detail("Frequencies", "41")
+  await detail("Per decade", "10")
+
+  const spacing = screen.getByRole("group", { name: "Spacing" })
+  await user.click(within(spacing).getByRole("button", { name: "Linear" }))
+  await detail("Frequencies", "10")
+
+  await user.click(within(spacing).getByRole("button", { name: "Logarithmic" }))
+  await detail("Frequencies", "41")
+})
