@@ -13,8 +13,10 @@ RUN pnpm build
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS backend
 WORKDIR /backend
 COPY backend/ ./
+# The commit, for /api/health and the MCP server to tell which one runs.
+ARG REVISION=""
 # The frontend is already generated from the committed OpenAPI document.
-RUN dotnet publish src/Manhattan.Api -c Release -o /app -p:UseAppHost=false -p:OpenApiGenerateDocuments=false
+RUN dotnet publish src/Manhattan.Api -c Release -o /app -p:UseAppHost=false -p:OpenApiGenerateDocuments=false -p:SourceRevisionId=$REVISION
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 RUN apt-get update && apt-get install -y --no-install-recommends ngspice && rm -rf /var/lib/apt/lists/*

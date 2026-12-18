@@ -47,7 +47,7 @@ app.UseMiddleware<CrossSiteProtection>();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapHealthChecks("/api/health").AllowAnonymous();
+app.MapHealth().AllowAnonymous();
 app.MapSignIn();
 app.MapOAuth();
 app.MapAiConnections();

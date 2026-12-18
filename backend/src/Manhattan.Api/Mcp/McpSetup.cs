@@ -50,7 +50,7 @@ internal static class McpSetup
 
         services.AddMcpServer(options =>
             {
-                options.ServerInfo = new() { Name = "manhattan", Title = "Manhattan Layout Editor", Version = "1.0" };
+                options.ServerInfo = new() { Name = "manhattan", Title = "Manhattan Layout Editor", Version = Revision.Current };
                 options.ServerInstructions = Instructions;
             })
             .WithHttpTransport(options => options.Stateless = true)
