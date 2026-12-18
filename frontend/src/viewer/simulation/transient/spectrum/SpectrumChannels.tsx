@@ -18,7 +18,6 @@ interface Props {
   channels: SweepChannel[]
   shown: ShownChannel[]
   readings: SweepSetup["readings"]
-  sizes: (number | null)[]
   isDark: boolean
   onChange: ((channels: SweepChannel[]) => void) | null
   onLook: (key: string, update: Partial<Look>) => void
@@ -29,7 +28,6 @@ export function SpectrumChannels({
   channels,
   shown,
   readings,
-  sizes,
   isDark,
   onChange,
   onLook,
@@ -63,7 +61,6 @@ export function SpectrumChannels({
             name={name}
             unit={unit}
             look={look}
-            size={sizes[k]}
             label={reading}
             isOpen={isOpen}
             onOpen={onOpen}

@@ -49,9 +49,9 @@ test("the knobs of the oscilloscope change what is seen, and never the simulatio
   await user.click(button("Falling"))
   await choose(/^Coupling of CH1/, "AC")
   await fill("Offset of CH1", "2")
-  expect(
-    screen.getByRole("combobox", { name: /^Scale of CH1/ })
-  ).toHaveTextContent("5 V/div")
+  expect(screen.getByRole("textbox", { name: /^Scale of CH1/ })).toHaveValue(
+    "5 V"
+  )
   expect(
     screen.queryByRole("button", { name: "Measurement: Outdated" })
   ).toBeNull()

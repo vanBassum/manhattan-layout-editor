@@ -112,26 +112,6 @@ const limitsOf = (
         }))
   })
 
-const countOf = ({ traces }: TransientResult) => traces?.values.length ?? 1
-
-/** The largest value of each channel, without its sign. Null when it was not measured. */
-export const sizesOf = (
-  result: TransientResult | null,
-  channels: SweepChannel[]
-): (number | null)[] =>
-  channels.map(({ reading }) => {
-    let most = 0
-    for (let k = 0; result && k < countOf(result); k++) {
-      const curve = curveOf(result, reading, k)
-      most = Math.max(
-        most,
-        Math.abs(curve?.min?.value ?? 0),
-        Math.abs(curve?.max?.value ?? 0)
-      )
-    }
-    return most || null
-  })
-
 /** A moment of a trace, such as "5.15 µs, C1 2.2 µF". */
 export const describeMoment = (
   { traces }: TransientResult,

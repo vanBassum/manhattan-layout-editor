@@ -290,17 +290,6 @@ function nearest(values: number[], value: number) {
   return best
 }
 
-/** How large each channel is, in the unit that it is shown in. Decibels are as large as their scale. */
-export const sizesOfSpectrum = (
-  result: TransientResult | null,
-  shown: ShownChannel[],
-  level: Level
-): (number | null)[] =>
-  shown.map(({ key, unit }) => {
-    const rms = result && spectrumOf(result, key, 0)?.reference?.rms
-    return unit === undefined || !rms ? null : level === "rms" ? rms : 100
-  })
-
 /** What there is to know before reading the spectra. What a button solves is not in it. */
 export function notesOfSpectrum({
   spectrum,

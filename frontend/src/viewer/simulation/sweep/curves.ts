@@ -121,20 +121,6 @@ const limitsOf = (
     })
   )
 
-/** The largest value of each channel, without its sign. Null when it was not measured. */
-export const sizesOf = (
-  result: SweepResult | null,
-  channels: SweepChannel[]
-): (number | null)[] =>
-  channels.map(({ reading }) => {
-    const column = result?.columns.find(({ name }) => name === reading)
-    const size = column?.values.reduce<number>(
-      (most, value) => Math.max(most, Math.abs(value ?? 0)),
-      0
-    )
-    return size || null
-  })
-
 /** The place of a curve's trace among the values of the second parameter. 0 when there is no such parameter. */
 export const traceOf = (
   { traces }: Pick<SweepResult, "traces">,

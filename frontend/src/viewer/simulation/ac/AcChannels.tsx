@@ -28,7 +28,6 @@ interface Props {
   /** The net that the signal comes in on. Null when that is not a net. */
   input: string | null
   /** The largest value of each channel, to offer scales that fit. */
-  sizes: (number | null)[]
   isDark: boolean
   /** Null when nothing can be changed. */
   onChange: ((channels: AcChannel[]) => void) | null
@@ -43,7 +42,6 @@ export function AcChannels({
   shown,
   readings,
   input,
-  sizes,
   isDark,
   onChange,
   onLook,
@@ -73,7 +71,6 @@ export function AcChannels({
             name={name}
             unit={unit}
             look={look}
-            size={sizes[k]}
             label={`${quantities[channel.quantity]} ${reading}${reference ? `/${reference}` : ""}`}
             isOpen={isOpen}
             onOpen={onOpen}

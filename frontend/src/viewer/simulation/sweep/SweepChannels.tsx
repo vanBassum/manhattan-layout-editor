@@ -26,7 +26,6 @@ interface Props {
   shown: ShownChannel[]
   readings: SweepSetup["readings"]
   /** The largest value of each channel, to offer scales that fit. */
-  sizes: (number | null)[]
   isDark: boolean
   /** On an oscilloscope: what fits by itself, for each channel. Then there is a coupling too. */
   autos?: ({ perDivision: number; offset: number } | null)[]
@@ -51,7 +50,6 @@ export function SweepChannels({
   channels,
   shown,
   readings,
-  sizes,
   isDark,
   autos,
   onChange,
@@ -83,7 +81,6 @@ export function SweepChannels({
             name={name}
             unit={unit}
             look={look}
-            size={sizes[k]}
             auto={autos?.[k]}
             label={reading}
             isOpen={isOpen}

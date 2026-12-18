@@ -24,7 +24,6 @@ import {
 } from "@/viewer/simulation/transient/MeasurementList"
 import {
   chartOfSpectrum,
-  sizesOfSpectrum,
   spectrumOf,
   unitAt,
   usualLook,
@@ -134,7 +133,6 @@ export function SpectrumChart({
   const hues = shown
     .filter(({ look }) => !look.isHidden)
     .map(({ look }) => look.hue)
-  const sizes = sizesOfSpectrum(result, shown, look.level)
   // New objects come with every render; only what is in them counts.
   const shownText = JSON.stringify(shown)
   const dataFor = useCallback(
@@ -307,7 +305,6 @@ export function SpectrumChart({
         channels={channels}
         shown={shown}
         readings={readings}
-        sizes={sizes}
         isDark={isDark}
         onChange={
           state.changeChannels &&

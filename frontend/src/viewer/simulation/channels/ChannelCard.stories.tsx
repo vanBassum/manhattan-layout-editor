@@ -62,7 +62,6 @@ function Channel({
       isWide={isWide}
       problem={problem || undefined}
       waiting={waiting || null}
-      size={12}
       auto={{ perDivision: 2, offset: 0 }}
       isOpen={open}
       isDark={isDark}

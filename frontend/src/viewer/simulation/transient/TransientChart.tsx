@@ -47,7 +47,6 @@ import { ScopeMarkers } from "@/viewer/simulation/transient/ScopeMarkers"
 import {
   chartOf,
   describeMoment,
-  sizesOf,
 } from "@/viewer/simulation/transient/transientCurves"
 import type { Moment } from "@/viewer/simulation/transient/useFilm"
 import { useScope } from "@/viewer/simulation/transient/useScope"
@@ -348,7 +347,6 @@ export function TransientChart({
         channels={channels}
         shown={shown}
         readings={readings}
-        sizes={sizesOf(result, channels)}
         isDark={isDark}
         autos={shown.map((channel) => {
           const scale = chart?.scales.find(({ id }) => id === scaleOf(channel))

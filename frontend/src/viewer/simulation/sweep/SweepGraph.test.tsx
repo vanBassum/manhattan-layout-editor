@@ -173,10 +173,38 @@ test("closing the window of the cursors takes them away", async () => {
 test("folded, a channel is only a label, and that unfolds them again", async () => {
   await open()
   await run()
-  expect(screen.getByRole("combobox", { name: /^Scale of CH1/ })).toBeVisible()
+  expect(screen.getByRole("textbox", { name: /^Scale of CH1/ })).toBeVisible()
 
   await user.click(button("Fold the channels"))
-  expect(screen.queryByRole("combobox", { name: /^Scale of CH1/ })).toBeNull()
+  expect(screen.queryByRole("textbox", { name: /^Scale of CH1/ })).toBeNull()
   await user.click(button("CH1 OUT"))
-  expect(screen.getByRole("combobox", { name: /^Scale of CH1/ })).toBeVisible()
+  expect(screen.getByRole("textbox", { name: /^Scale of CH1/ })).toBeVisible()
+})
+
+test("a scale is typed per division, with a prefix, and Auto takes it back", async () => {
+  await open()
+  await run()
+  const scale = () => screen.getByRole("textbox", { name: "Scale of CH1" })
+  expect(scale()).toHaveValue("")
+  expect(scale()).toHaveAttribute("placeholder", expect.stringMatching(/^Auto/))
+
+  await fill("Scale of CH1", "125m")
+  expect(scale()).toHaveValue("125 mV")
+  fireEvent.contextMenu(button("Axis OUT"))
+  expect(await screen.findByRole("textbox", { name: "OUT to" })).toHaveValue(
+    "1"
+  )
+  await user.keyboard("{Escape}")
+
+  await fill("Scale of CH1", "2.5 V/div")
+  expect(scale()).toHaveValue("2.5 V")
+  await fill("Scale of CH1", "nothing")
+  expect(scale()).toHaveAttribute("aria-invalid", "true")
+  await user.keyboard("{Escape}")
+  expect(scale()).toHaveValue("2.5 V")
+
+  await fill("Scale of CH1", "auto")
+  expect(scale()).toHaveValue("")
+  expect(screen.queryByRole("button", { name: "Axis OUT" })).toBeNull()
+  expect(screen.queryByRole("button", outdated)).toBeNull()
 })

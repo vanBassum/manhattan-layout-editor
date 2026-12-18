@@ -87,21 +87,6 @@ export const describePoint = (
     .filter(Boolean)
     .join(", ")
 
-/** The largest value of each channel, without its sign. Null when it was not measured. */
-export const sizesOf = (
-  result: AcResult | null,
-  channels: AcChannel[]
-): (number | null)[] =>
-  channels.map((channel) => {
-    let most = 0
-    for (let k = 0; result && k < countOf(result); k++) {
-      for (const value of valuesOf(result, channel, k) ?? []) {
-        most = Math.max(most, Math.abs(value ?? 0))
-      }
-    }
-    return most || null
-  })
-
 /**
  * Why a trace is missing, and what can be wrong with those that are there.
  * @param gains The channels that show their −3 dB points: why those are not there is told too.

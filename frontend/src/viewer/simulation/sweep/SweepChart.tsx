@@ -15,7 +15,6 @@ import { SweepChannels } from "@/viewer/simulation/sweep/SweepChannels"
 import {
   chartOf,
   describePoint,
-  sizesOf,
   traceOf,
 } from "@/viewer/simulation/sweep/curves"
 import { PickedAbout } from "@/viewer/simulation/PickedAbout"
@@ -162,7 +161,6 @@ export function SweepChart({
         channels={channels}
         shown={shown}
         readings={readings}
-        sizes={sizesOf(result, channels)}
         isDark={isDark}
         onChange={
           onChannels &&

@@ -9,11 +9,7 @@ import { useStored } from "@/settings/useStored"
 import { VersionMessages } from "@/viewer/ProjectLayout"
 import { keyOf, titleOf, unitOf } from "@/viewer/simulation/ac/ac"
 import { AcChannels } from "@/viewer/simulation/ac/AcChannels"
-import {
-  chartOf,
-  describePoint,
-  sizesOf,
-} from "@/viewer/simulation/ac/acCurves"
+import { chartOf, describePoint } from "@/viewer/simulation/ac/acCurves"
 import { CutoffMenu } from "@/viewer/simulation/ac/CutoffMenu"
 import type { AcState } from "@/viewer/simulation/ac/useAcState"
 import {
@@ -177,7 +173,6 @@ export function AcChart({
         shown={shown}
         readings={readings}
         input={excitation?.kind === "voltage" ? excitation.subject : null}
-        sizes={sizesOf(result, channels)}
         isDark={isDark}
         onChange={
           state.changeChannels &&

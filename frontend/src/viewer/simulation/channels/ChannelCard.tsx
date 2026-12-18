@@ -2,7 +2,6 @@ import { cn } from "cn"
 import { Eye, EyeOff, Trash2, TriangleAlert } from "lucide-react"
 import type { ReactNode } from "react"
 
-import { stepOf } from "@/chart/layout"
 import { colorOf, hues } from "@/chart/palette"
 import { IconButton } from "@/components/IconButton"
 import { ValueField } from "@/components/ValueField"
@@ -30,8 +29,6 @@ interface Props {
   problem?: string
   /** Why it is not in the chart now, though nobody hid it. */
   waiting: string | null
-  /** Its largest value, when that is known. */
-  size: number | null
   /** What fits by itself, when that is known. Then an offset can be set on that. */
   auto?: { perDivision: number; offset: number } | null
   isOpen: boolean
@@ -76,7 +73,6 @@ export function ChannelCard({
   settings,
   problem,
   waiting,
-  size,
   auto,
   isOpen,
   isDark,
@@ -159,32 +155,30 @@ export function ChannelCard({
         </p>
       )}
       <Labelled text="Scale">
-        <SelectMenu
+        <ValueField
           label={`Scale of ${name}`}
-          value={isOwnScale ? `${look.perDivision}` : "auto"}
-          options={[
-            {
-              value: "auto",
-              name: auto
-                ? `Auto · ${quantity(auto.perDivision, unit ?? "")}`
-                : "Auto",
-            },
-            ...stepsFor(size, look.perDivision).map((step) => ({
-              value: `${step}`,
-              name: `${quantity(step, unit ?? "")}/div`,
-            })),
-          ]}
-          onChange={(next) =>
+          value={isOwnScale ? exactQuantity(look.perDivision!, unit ?? "") : ""}
+          unit="/div"
+          placeholder={
+            auto
+              ? `Auto · ${quantity(auto.perDivision, unit ?? "")}/div`
+              : "Auto"
+          }
+          isUnsaved={false}
+          accepts={(text) => perDivisionOf(text, unit ?? "") !== undefined}
+          onSet={(text) => {
+            const perDivision = perDivisionOf(text, unit ?? "")!
             onLook(
-              next === "auto"
-                ? { perDivision: null }
+              perDivision === null
+                ? { perDivision }
                 : {
-                    perDivision: Number(next),
+                    perDivision,
                     // It stays where it is.
                     ...(!isOwnScale && auto && { offset: auto.offset }),
                   }
             )
-          }
+          }}
+          onClear={() => onLook({ perDivision: null })}
         />
       </Labelled>
       <Labelled text="Offset">
@@ -211,17 +205,22 @@ export function ChannelCard({
   )
 }
 
-/** From a scale on which it is twice too large, to one on which it is hard to see. */
-function stepsFor(size: number | null, current: number | null): number[] {
-  const steps = new Set(current === null ? [] : [current])
-  if (size) {
-    let step = stepOf(size / 16)
-    while (step <= size * 2) {
-      steps.add(step)
-      step = stepOf(step * 1.5)
-    }
+/**
+ * The scale that is typed, per division, such as 500m, 2.5 or 10k, with or without its unit and /div. Null: Auto, also
+ * when nothing is typed. Undefined: that is no scale.
+ */
+export function perDivisionOf(
+  text: string,
+  unit: string
+): number | null | undefined {
+  const bare = text.trim().replace(/\s*\/\s*div$/i, "")
+  if (bare === "" || bare.toLowerCase() === "auto") {
+    return null
   }
-  return [...steps].sort((a, b) => a - b)
+  const value = parseQuantity(bare, unit)
+  return value !== null && Number.isFinite(value) && value > 0
+    ? value
+    : undefined
 }
 
 function Labelled({ text, children }: { text: string; children: ReactNode }) {
