@@ -16,6 +16,12 @@ internal sealed class SimulationTools(
     private const string Project = ProjectTools.ProjectParameter;
     private const string OldVersion = "The version to look at. Left out: the current one.";
 
+    /// <summary>The name of the parameter with edits for one measurement.</summary>
+    internal const string Temporary = "temporary";
+
+    private const string TemporaryEdits = "Edits for this measurement only, with the fields that edit_design gives them: nothing is saved. "
+        + "Use it to try other values or settings.";
+
     [McpServerTool(Name = "get_bench", ReadOnly = true, OpenWorld = false)]
     [Description("What a design is measured with: the sources, how the trimmers are set, the temperature and the SPICE models, and what is "
         + "still missing before anything can be measured. It belongs to the design: change it with the edits set_source, set_trimmer, "
@@ -48,7 +54,7 @@ internal sealed class SimulationTools(
         [Description(Project)] string project,
         CancellationToken cancellationToken,
         [Description(OldVersion)] int? version = null,
-        [Description("Edits as edit_design takes them, for this measurement only: nothing is saved. Use it to try other values or settings.")]
+        [Description(TemporaryEdits)]
         IReadOnlyList<CircuitEdit>? temporary = null) =>
         await operatingPoint.MeasureAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], cancellationToken);
 
@@ -63,7 +69,7 @@ internal sealed class SimulationTools(
         [Description(Project)] string project,
         CancellationToken cancellationToken,
         [Description(OldVersion)] int? version = null,
-        [Description("Edits as edit_design takes them, for this measurement only: nothing is saved.")]
+        [Description(TemporaryEdits)]
         IReadOnlyList<CircuitEdit>? temporary = null,
         [Description("The readings to give, such as \"Ic(Q2)\" or \"VOUT\". Left out: the channels of the design. Every one adds a number for each point.")]
         IReadOnlyList<string>? readings = null) =>
@@ -81,7 +87,7 @@ internal sealed class SimulationTools(
         [Description(Project)] string project,
         CancellationToken cancellationToken,
         [Description(OldVersion)] int? version = null,
-        [Description("Edits as edit_design takes them, for this measurement only: nothing is saved.")]
+        [Description(TemporaryEdits)]
         IReadOnlyList<CircuitEdit>? temporary = null,
         [Description("Give it to find where the gain is 3 dB less than at a reference. Left out: no −3 dB points.")]
         CutoffReference? cutoff = null) =>
@@ -103,7 +109,7 @@ internal sealed class SimulationTools(
         [Description(Project)] string project,
         CancellationToken cancellationToken,
         [Description(OldVersion)] int? version = null,
-        [Description("Edits as edit_design takes them, for this measurement only: nothing is saved.")]
+        [Description(TemporaryEdits)]
         IReadOnlyList<CircuitEdit>? temporary = null,
         [Description("From when to give points, in s. The error is only given without from and to.")] double? from = null,
         [Description("Until when to give points, in s.")] double? to = null) =>
@@ -121,7 +127,7 @@ internal sealed class SimulationTools(
         [Description(Project)] string project,
         CancellationToken cancellationToken,
         [Description(OldVersion)] int? version = null,
-        [Description("Edits as edit_design takes them, for this measurement only: nothing is saved.")]
+        [Description(TemporaryEdits)]
         IReadOnlyList<CircuitEdit>? temporary = null,
         [Description("Whether to give the value at every frequency as well. That is a lot to read: the peaks and the harmonics are always there.")]
         bool values = false) =>

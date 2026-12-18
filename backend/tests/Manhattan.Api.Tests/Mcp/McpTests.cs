@@ -448,6 +448,8 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
         var tools = await mcp.ListToolsAsync(cancellationToken: Token);
 
         Assert.Contains(tools, tool => tool.Name == "edit_design");
+        // The list goes along with every question to the model: what it costs, it costs every time.
+        Assert.InRange(tools.Sum(tool => tool.JsonSchema.GetRawText().Length + tool.Description.Length), 0, 75_000);
         Assert.All(tools, tool =>
         {
             Assert.False(string.IsNullOrEmpty(tool.Description), tool.Name);

@@ -72,7 +72,8 @@ internal static class McpSetup
         {
             foreach (var tool in options.ToolCollection ?? [])
             {
-                tool.ProtocolTool.InputSchema = ToolSchema.WriteOut(tool.ProtocolTool.InputSchema);
+                tool.ProtocolTool.InputSchema = ToolSchema.WithShortEdits(
+                    ToolSchema.WriteOut(tool.ProtocolTool.InputSchema), SimulationTools.Temporary);
             }
         });
         return services;
