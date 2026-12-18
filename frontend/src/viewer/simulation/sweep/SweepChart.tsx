@@ -29,6 +29,7 @@ import {
   type SweepSetup,
 } from "@/viewer/simulation/sweep/sweep"
 import { legendOf, TracesList } from "@/viewer/simulation/sweep/TracesList"
+import { tracesWithoutPoints } from "@/viewer/simulation/sweep/curves"
 import type { Project } from "@/viewer/useProject"
 
 interface Props {
@@ -141,6 +142,7 @@ export function SweepChart({
               name={result.traces.name}
               unit={result.traces.unit}
               values={result.traces.values}
+              failed={tracesWithoutPoints(result)}
               hues={looks
                 .filter((look) => !look.isHidden)
                 .map(({ hue }) => hue)}

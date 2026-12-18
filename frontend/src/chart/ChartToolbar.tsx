@@ -187,7 +187,7 @@ export function ChartToolbar({
             checked={exports?.hasPanels ?? false}
             onCheckedChange={(checked) => exports?.onHasPanels(checked)}
           >
-            Windows in the picture
+            Include panels
           </DropdownMenuCheckboxItem>
         </DropdownMenuContent>
       </DropdownMenu>

@@ -26,7 +26,11 @@ import { PickedAbout } from "@/viewer/simulation/PickedAbout"
 import { traceOf } from "@/viewer/simulation/sweep/curves"
 import { noHidden } from "@/viewer/simulation/sweep/hiddenTraces"
 import type { PickedPoint } from "@/viewer/simulation/sweep/miniCurves"
-import { legendOf, TracesList } from "@/viewer/simulation/sweep/TracesList"
+import {
+  failedTraces,
+  legendOf,
+  TracesList,
+} from "@/viewer/simulation/sweep/TracesList"
 import type { Project } from "@/viewer/useProject"
 
 interface Props {
@@ -152,6 +156,7 @@ export function AcChart({
               name={result.traces.name}
               unit={result.traces.unit}
               values={result.traces.values}
+              failed={failedTraces(result.failed, result.traces.values)}
               hues={looks
                 .filter((look) => !look.isHidden)
                 .map(({ hue }) => hue)}

@@ -26,7 +26,11 @@ import { PickedAbout } from "@/viewer/simulation/PickedAbout"
 import { noHidden } from "@/viewer/simulation/sweep/hiddenTraces"
 import { titleOf } from "@/viewer/simulation/sweep/sweep"
 import { SweepChannels } from "@/viewer/simulation/sweep/SweepChannels"
-import { legendOf, TracesList } from "@/viewer/simulation/sweep/TracesList"
+import {
+  failedTraces,
+  legendOf,
+  TracesList,
+} from "@/viewer/simulation/sweep/TracesList"
 import {
   Measurements,
   measurementsPanel,
@@ -327,6 +331,7 @@ export function TransientChart({
               name={result.traces.name}
               unit={result.traces.unit}
               values={result.traces.values}
+              failed={failedTraces(result.failed, result.traces.values)}
               hues={looks
                 .filter((look) => !look.isHidden)
                 .map(({ hue }) => hue)}

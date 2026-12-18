@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import { expect, test } from "vitest"
 
 import type { Schemas } from "@/api/client"
@@ -47,6 +47,11 @@ test("one trace that fails leaves the others, and says why", async () => {
 
   expect(button("Measurement: 1 of 4 failed")).toBeVisible()
   await notice("25 °C: It does not add up.")
+  // Grey in the legend, with why.
+  const legend = screen.getByRole("region", { name: "Legend" })
+  expect(
+    within(legend).getByLabelText("Failed: It does not add up.")
+  ).toBeVisible()
 })
 
 test("other settings make the curves old", async () => {
@@ -167,7 +172,7 @@ test("a picture has the windows over the graph in it, only when that is chosen",
   await user.click(button("Export"))
   await user.click(
     await screen.findByRole("menuitemcheckbox", {
-      name: "Windows in the picture",
+      name: "Include panels",
     })
   )
   await user.keyboard("{Escape}")

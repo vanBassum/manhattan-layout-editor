@@ -14,7 +14,11 @@ import { useLooks, type Look } from "@/viewer/simulation/channels/looks"
 import { spectrumMeasurementsHelp } from "@/viewer/simulation/help"
 import { HistoryTools } from "@/viewer/simulation/HistoryTools"
 import { noHidden } from "@/viewer/simulation/sweep/hiddenTraces"
-import { legendOf, TracesList } from "@/viewer/simulation/sweep/TracesList"
+import {
+  failedTraces,
+  legendOf,
+  TracesList,
+} from "@/viewer/simulation/sweep/TracesList"
 import {
   Measurements,
   measurementsPanel,
@@ -277,6 +281,7 @@ export function SpectrumChart({
               name={result.traces.name}
               unit={result.traces.unit}
               values={result.traces.values}
+              failed={failedTraces(result.failed, result.traces.values)}
               hues={hues}
               hidden={hiddenTraces}
               isDark={isDark}
