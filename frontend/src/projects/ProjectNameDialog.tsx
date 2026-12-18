@@ -1,5 +1,6 @@
 import { useState, type SubmitEvent } from "react"
 
+import { DialogField } from "@/components/DialogField"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -44,13 +45,13 @@ export function ProjectNameDialog({
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-3">
-          <Input
-            aria-label="Name"
-            placeholder="Name"
-            value={name}
-            aria-invalid={error !== null}
-            onChange={(event) => setName(event.target.value)}
-          />
+          <DialogField label="Name">
+            <Input
+              value={name}
+              aria-invalid={error !== null}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </DialogField>
           {error && (
             <p role="alert" className="text-destructive">
               {error.message}

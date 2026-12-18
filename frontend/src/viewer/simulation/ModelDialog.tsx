@@ -4,6 +4,7 @@ import { useParams } from "react-router"
 
 import { useApi } from "@/api/ApiContext"
 import type { Schemas } from "@/api/client"
+import { DialogField } from "@/components/DialogField"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -55,21 +56,23 @@ export function ModelDialog({ value, bench, draft, onClose }: Props) {
           <DialogTitle>Model of {value}</DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-3">
-          <textarea
-            aria-label="Model"
-            placeholder={`.model ${value} NPN(IS=… BF=…)`}
-            rows={9}
-            spellCheck={false}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            className="w-full resize-y rounded-md border border-input bg-input/20 px-2 py-1 font-mono text-xs/relaxed outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-input/30"
-          />
-          <Input
-            aria-label="Where it comes from"
-            placeholder="Where it comes from"
-            value={origin}
-            onChange={(event) => setOrigin(event.target.value)}
-          />
+          <DialogField label="Model">
+            <textarea
+              placeholder={`.model ${value} NPN(IS=… BF=…)`}
+              rows={9}
+              spellCheck={false}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              className="w-full resize-y rounded-md border border-input bg-input/20 px-2 py-1 font-mono text-xs/relaxed outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-input/30"
+            />
+          </DialogField>
+          <DialogField label="Where it comes from">
+            <Input
+              placeholder="A library or a datasheet"
+              value={origin}
+              onChange={(event) => setOrigin(event.target.value)}
+            />
+          </DialogField>
           {model && model.unused.length > 0 && (
             <p className="text-xs text-muted-foreground">
               Not used by the simulator: {model.unused.join(", ")}

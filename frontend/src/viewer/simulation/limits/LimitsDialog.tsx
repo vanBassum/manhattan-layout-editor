@@ -9,6 +9,7 @@ import {
   exactQuantity,
 } from "@/components/quantity"
 import { SelectMenu } from "@/components/SelectMenu"
+import { DialogField } from "@/components/DialogField"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -142,10 +143,7 @@ export function LimitsDialog({ opened, limits, draft, onClose }: Props) {
   }
 
   const text = (field: TextField, label: string, example?: string) => (
-    <label className="block">
-      <span className="block pb-0.5 text-xs text-muted-foreground">
-        {label}
-      </span>
+    <DialogField label={label}>
       <Input
         placeholder={example}
         value={fields[field]}
@@ -153,7 +151,7 @@ export function LimitsDialog({ opened, limits, draft, onClose }: Props) {
           setFields((all) => ({ ...all, [field]: target.value }))
         }
       />
-    </label>
+    </DialogField>
   )
   const ofKind = (
     field: KindField,
@@ -232,10 +230,7 @@ export function LimitsDialog({ opened, limits, draft, onClose }: Props) {
           </table>
           {fields.max.power?.trim() && (
             <div className="grid grid-cols-3 items-end gap-2">
-              <div>
-                <span className="block pb-0.5 text-xs text-muted-foreground">
-                  Temperature of
-                </span>
+              <DialogField label="Temperature of">
                 <SelectMenu
                   label="Temperature of"
                   value={fields.of}
@@ -246,7 +241,7 @@ export function LimitsDialog({ opened, limits, draft, onClose }: Props) {
                   ]}
                   onChange={(of) => setFields((all) => ({ ...all, of }))}
                 />
-              </div>
+              </DialogField>
               {text("celsius", "Power up to, in °C")}
               {text("zeroAt", "No power left at, in °C", "Tj max")}
             </div>
