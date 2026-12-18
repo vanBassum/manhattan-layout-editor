@@ -1,8 +1,7 @@
 import { Field } from "@/components/Field"
 import { rangeHelp } from "@/viewer/simulation/help"
 import { NumberField } from "@/components/NumberField"
-import { exactQuantity, hasPrefix, parseQuantity } from "@/components/quantity"
-import { ValueField } from "@/components/ValueField"
+import { exactQuantity } from "@/components/quantity"
 import { SelectMenu } from "@/components/SelectMenu"
 import {
   axisOf,
@@ -90,7 +89,7 @@ export function AxisFields({
       {axis &&
         (["from", "to", "step"] as const).map((part) => (
           <Field key={part} name={names[part]} help={rangeHelp[part]}>
-            <AxisValue
+            <NumberField
               label={`${label} ${part}`}
               value={axis[part]}
               unit={unit ?? ""}
@@ -128,26 +127,5 @@ export function AxisFields({
         </p>
       )}
     </>
-  )
-}
-
-/** Small values are written as people do, such as "200 ns" and "1.5 µF". Voltages mostly have no prefix. */
-function AxisValue(props: {
-  label: string
-  value: number
-  unit: string
-  isUnsaved: boolean
-  onSet: ((value: number) => void) | null
-}) {
-  const { value, unit, onSet, ...field } = props
-  return hasPrefix(unit) && unit !== "V" ? (
-    <ValueField
-      {...field}
-      value={exactQuantity(value, unit)}
-      accepts={(text) => parseQuantity(text, unit) !== null}
-      onSet={onSet && ((text) => onSet(parseQuantity(text, unit)!))}
-    />
-  ) : (
-    <NumberField {...props} />
   )
 }

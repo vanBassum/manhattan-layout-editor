@@ -2,14 +2,12 @@ import { cn } from "cn"
 import { Link, Unlink, X } from "lucide-react"
 import { useState } from "react"
 
-import { MiniChart } from "@/chart/MiniChart"
-import type { Schemas } from "@/api/client"
 import { IconButton } from "@/components/IconButton"
 import { Field } from "@/components/Field"
-import { exactQuantity, parseQuantity, quantity } from "@/components/quantity"
+import { NumberField } from "@/components/NumberField"
+import { quantity } from "@/components/quantity"
 import { Overridden } from "@/components/Overridden"
 import { SelectMenu } from "@/components/SelectMenu"
-import { ValueField } from "@/components/ValueField"
 import {
   fieldsOf,
   keyOfSource,
@@ -18,6 +16,7 @@ import {
   waveformNames,
   withValue,
   type Signal,
+  type WaveformField,
   type SignalOption,
   type WaveformType,
 } from "@/viewer/simulation/transient/transient"
@@ -26,7 +25,6 @@ interface Props {
   signal: Signal
   /** The sources that it can be on, its own too. */
   sources: SignalOption[]
-  preview: Schemas["SignalPreview"] | null
   /** The fields that the traces set. */
   swept: string[]
   isUnsaved: boolean
@@ -41,7 +39,6 @@ const direct = "direct"
 export function SignalFields({
   signal,
   sources,
-  preview,
   swept,
   isUnsaved,
   onChange,
@@ -152,24 +149,18 @@ export function SignalFields({
                     }
                   />
                 )}
-                <QuantityField
-                  label={`${label} of ${subject}`}
-                  isSwept={swept.includes(key)}
-                  value={valueOf(waveform, key)}
-                  unit={unit === "level" ? unitOfSource(signal) : unit}
-                  isUnsaved={isUnsaved}
-                  onSet={onChange && ((value) => change(key, value))}
-                />
+                <Overridden by={swept.includes(key) ? "By sweep" : null}>
+                  <NumberField
+                    label={`${label} of ${subject}`}
+                    value={valueOf(waveform, key)}
+                    unit={unitOf(unit, signal)}
+                    isUnsaved={isUnsaved}
+                    onSet={onChange && ((value) => change(key, value))}
+                  />
+                </Overridden>
               </div>
             </Field>
           ))}
-          {preview && (
-            <Preview
-              name={subject}
-              unit={unitOfSource(signal)}
-              preview={preview}
-            />
-          )}
         </>
       ) : (
         option && (
@@ -211,65 +202,14 @@ function EdgeLink({
   )
 }
 
-/** A value as people write it, such as "200 ns" or "20k". */
-function QuantityField({
-  label,
-  isSwept,
-  value,
-  unit,
-  isUnsaved,
-  onSet,
-}: {
-  label: string
-  isSwept: boolean
-  value: number
-  unit: string
-  isUnsaved: boolean
-  onSet: ((value: number) => void) | null
-}) {
-  return (
-    <Overridden by={isSwept ? "By sweep" : null}>
-      <ValueField
-        label={label}
-        value={exactQuantity(value, unit)}
-        isUnsaved={isUnsaved}
-        accepts={(text) => parseQuantity(text, unit) !== null}
-        onSet={onSet && ((text) => onSet(parseQuantity(text, unit)!))}
-      />
-    </Overridden>
-  )
-}
-
-/** Less of the width cannot be told from a vertical line. */
-const visible = 1 / 120
-
-/** The signal to scale. An edge that is too short to see is told, and never drawn longer. */
-function Preview({
-  name,
-  unit,
-  preview: { seconds, values, shortestEdge },
-}: {
-  name: string
-  unit: string
-  preview: Schemas["SignalPreview"]
-}) {
-  const isTooShort =
-    shortestEdge !== null && shortestEdge < visible * (seconds.at(-1) ?? 0)
-  return (
-    <>
-      <MiniChart
-        name={name}
-        unit={unit}
-        x={{ name: "Time", unit: "s", values: seconds }}
-        curves={[values]}
-        point={null}
-      />
-      {isTooShort && (
-        <p className="text-xs text-muted-foreground">
-          To scale: an edge of {quantity(shortestEdge, "s")} is too short to see
-          here.
-        </p>
-      )}
-    </>
-  )
+/** In the unit of its source, which an amplitude gets as a peak value. */
+function unitOf(unit: WaveformField["unit"], signal: Signal): string {
+  switch (unit) {
+    case "level":
+      return unitOfSource(signal)
+    case "peak":
+      return `${unitOfSource(signal)}pk`
+    default:
+      return unit
+  }
 }

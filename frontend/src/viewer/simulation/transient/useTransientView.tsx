@@ -61,7 +61,13 @@ export function useTransientView(
 
   return {
     state,
-    settings: <TransientSections state={state} draft={project.draft} />,
+    settings: (
+      <TransientSections
+        state={state}
+        draft={project.draft}
+        isSpectrum={view === "spectrum"}
+      />
+    ),
     status: result && (
       <TransientStatus
         result={result}

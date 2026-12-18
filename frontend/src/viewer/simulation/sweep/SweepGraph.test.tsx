@@ -81,9 +81,7 @@ test("a right click on an axis sets its range and how it is spread", async () =>
     ).toContainElement(document.activeElement as HTMLElement)
   )
   await fill("Voltage to", "500m")
-  expect(screen.getByRole("textbox", { name: "Voltage to" })).toHaveValue(
-    "500 mV"
-  )
+  expect(screen.getByRole("textbox", { name: "Voltage to" })).toHaveValue("0.5")
   await user.click(button("Logarithmic"))
   expect(
     screen.getByText(/have no place on a logarithmic axis/)

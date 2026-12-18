@@ -53,16 +53,6 @@ test("several sources have a signal at the same time, each with its own", async 
   )
 })
 
-test("an edge that is too short to see is told and not drawn longer", async () => {
-  await openWithSignal()
-
-  expect(
-    await screen.findByText(
-      "To scale: an edge of 1 µs is too short to see here."
-    )
-  ).toBeVisible()
-})
-
 test("stop and max step fit the signals by themselves until somebody fills them in", async () => {
   await openWithSignal()
   const stop = screen.getByRole("textbox", { name: "Stop" })
@@ -73,7 +63,7 @@ test("stop and max step fit the signals by themselves until somebody fills them 
   expect(screen.getByText("3,000 steps or more")).toBeVisible()
 
   await fill("Stop", "5m")
-  expect(stop).toHaveValue("5 ms")
+  expect(stop).toHaveValue("5m")
   expect(await screen.findByText("5,000 steps or more")).toBeVisible()
 
   await user.click(button("Stop by itself"))
@@ -107,7 +97,7 @@ test("a field of a signal that the traces set says so, and keeps its value", asy
   await user.click(screen.getByRole("switch", { name: "Sweep" }))
   await waitFor(() => expect(signals.queryByText("By sweep")).toBeNull())
   expect(screen.getByRole("textbox", { name: "Amplitude of IN" })).toHaveValue(
-    "1 V"
+    "1"
   )
 })
 
@@ -143,19 +133,19 @@ test("rise and fall are one setting until somebody takes them apart", async () =
   await openWithSignal()
   await choose(/^Signal on IN/, "Square")
   const value = (name: string) => screen.getByRole("textbox", { name })
-  await waitFor(() => expect(value("Rise of IN")).toHaveValue("1 µs"))
+  await waitFor(() => expect(value("Rise of IN")).toHaveValue("1µ"))
 
   await fill("Rise of IN", "200n")
-  expect(value("Fall of IN")).toHaveValue("200 ns")
+  expect(value("Fall of IN")).toHaveValue("200n")
 
   const link = button("Rise and fall of IN are the same")
   await user.click(link)
   await fill("Fall of IN", "300n")
-  expect(value("Rise of IN")).toHaveValue("200 ns")
+  expect(value("Rise of IN")).toHaveValue("200n")
   expect(link).toHaveAttribute("aria-pressed", "false")
 
   await user.click(link)
-  expect(value("Fall of IN")).toHaveValue("200 ns")
+  expect(value("Fall of IN")).toHaveValue("200n")
 })
 
 test("the status says valid, and explains what is known of the error", async () => {

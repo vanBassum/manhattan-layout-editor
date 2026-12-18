@@ -45,7 +45,7 @@ ontbreekt: voeg het toe.
 |---|---|---|
 | `Field` | Een naam met een instelling of feit erachter. Elke naam even breed, en aan het eind altijd plaats voor help of één knop (`action`), zodat de velden van een paneel op dezelfde plek beginnen en eindigen. | Er |
 | `ValueField` | Een tekstveld dat telt bij Enter en bij verlaten; Escape zet het terug. De eenheid staat rechts in het veld. `onClear` zet het terug op wat vanzelf gekozen wordt, dat de placeholder noemt (`Auto · 30 ms`). Alleen het veld met focus krijgt een kleur. | Er |
-| `NumberField` | Een `ValueField` voor een getal | Er |
+| `NumberField` | Elk getal dat je instelt. De eenheid staat rechts in het veld (`Hz`, `s`, `V`, `Vpk`, `°`); de waarde krijgt het voorvoegsel dat hem kort maakt (`1k`, `200n`), behalve volts. Een voorvoegsel en de eenheid mag je typen: `20k`, `20 kHz` en `20000` zijn gelijk. Een piekwaarde heet `Vpk` of `Apk`. | Er |
 | `SelectMenu` | Elke keuzelijst, met zoeken door te typen. Een menu met acties is een `DropdownMenu`. | Er |
 | `ToggleGroup` (`variant="outline"`) | De segmented control | Er |
 | `Switch` | Aan of uit | Er |

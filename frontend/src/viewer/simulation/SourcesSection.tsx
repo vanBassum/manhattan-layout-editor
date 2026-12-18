@@ -59,28 +59,31 @@ export function SourcesSection({ notes = {}, ...props }: Props) {
         const pending = draft?.pendingOf({ type: "set_source", net, volts })
         const edit = pending?.change.edit
         return (
-          <Field key={net} name={net}>
+          <Field
+            key={net}
+            name={net}
+            action={
+              <IconButton
+                label={`Remove the source on ${net}`}
+                size="icon-xs"
+                className="text-muted-foreground"
+                disabled={!set}
+                onClick={() => set?.(net, null)}
+              >
+                <X />
+              </IconButton>
+            }
+          >
             <Overridden
               by={overrideOf(props, { type: "set_source", net, volts })}
             >
-              <div className="flex items-center gap-1">
-                <NumberField
-                  label={`Voltage of ${net}`}
-                  value={edit?.type === "set_source" ? edit.volts : volts}
-                  unit="V"
-                  isUnsaved={edit !== undefined}
-                  onSet={set && ((value) => set(net, value))}
-                />
-                <IconButton
-                  label={`Remove the source on ${net}`}
-                  size="icon-sm"
-                  className="ml-auto text-muted-foreground"
-                  disabled={!set}
-                  onClick={() => set?.(net, null)}
-                >
-                  <X />
-                </IconButton>
-              </div>
+              <NumberField
+                label={`Voltage of ${net}`}
+                value={edit?.type === "set_source" ? edit.volts : volts}
+                unit="V"
+                isUnsaved={edit !== undefined}
+                onSet={set && ((value) => set(net, value))}
+              />
             </Overridden>
             {notes[net] && (
               <p className="text-xs text-muted-foreground">{notes[net]}</p>

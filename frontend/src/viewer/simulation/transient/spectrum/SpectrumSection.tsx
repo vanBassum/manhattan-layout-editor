@@ -1,12 +1,7 @@
 import type { Help } from "@/components/HelpHint"
-import {
-  exactQuantity,
-  parseNumber,
-  parseQuantity,
-  quantity,
-} from "@/components/quantity"
+import { quantity } from "@/components/quantity"
 import { SelectMenu } from "@/components/SelectMenu"
-import { ValueField } from "@/components/ValueField"
+import { NumberField } from "@/components/NumberField"
 import { Choice } from "@/drafts/Choice"
 import type { ProjectDraft } from "@/drafts/useDraft"
 import { Field } from "@/components/Field"
@@ -44,21 +39,24 @@ export function SpectrumSection({
   const field = (
     name: string,
     help: Help,
-    { write, read }: Writing,
+    unit: string,
     value: number | null | undefined,
     automatic: number | null | undefined,
     onSet: (value: number | null) => void
   ) => (
     <Field name={name} help={help}>
-      <ValueField
+      <NumberField
         label={name}
-        value={value == null ? "" : write(value)}
-        placeholder={automatic == null ? "Auto" : `Auto · ${write(automatic)}`}
-        isUnsaved={pendingSpectrum !== undefined}
-        accepts={(text) => text === "" || read(text) !== null}
-        onSet={
-          changeSpectrum && ((text) => onSet(text === "" ? null : read(text)))
+        value={value ?? null}
+        unit={unit}
+        placeholder={
+          automatic == null ? "Auto" : `Auto · ${quantity(automatic, unit)}`
         }
+        isUnsaved={pendingSpectrum !== undefined}
+        accepts={(number) =>
+          number > 0 && (unit !== "" || Number.isInteger(number))
+        }
+        onSet={changeSpectrum && onSet}
         onClear={() => onSet(null)}
       />
     </Field>
@@ -77,7 +75,7 @@ export function SpectrumSection({
       {field(
         "Periods",
         spectrumHelp.periods,
-        counted,
+        "",
         spectrum.periods,
         stretch?.periods,
         (periods) => changeSpectrum?.({ periods })
@@ -85,7 +83,7 @@ export function SpectrumSection({
       {field(
         "Ends at",
         spectrumHelp.endsAt,
-        seconds,
+        "s",
         spectrum.endsAt,
         stretch?.to,
         (endsAt) => changeSpectrum?.({ endsAt })
@@ -93,7 +91,7 @@ export function SpectrumSection({
       {field(
         "Up to",
         spectrumHelp.upTo,
-        hertz,
+        "Hz",
         spectrum.upTo,
         stretch?.upTo,
         (upTo) => changeSpectrum?.({ upTo })
@@ -132,29 +130,3 @@ export function SpectrumSection({
     </PanelSection>
   )
 }
-
-interface Writing {
-  write: (value: number) => string
-  read: (text: string) => number | null
-}
-
-const counted: Writing = {
-  write: (value) => `${value}`,
-  read: (text) => {
-    const number = parseNumber(text)
-    return number !== null && Number.isInteger(number) && number > 0
-      ? number
-      : null
-  },
-}
-
-const inUnit = (unit: string): Writing => ({
-  write: (value) => exactQuantity(Number(value.toPrecision(6)), unit),
-  read: (text) => {
-    const value = parseQuantity(text, unit)
-    return value !== null && value > 0 ? value : null
-  },
-})
-
-const seconds = inUnit("s")
-const hertz = inUnit("Hz")

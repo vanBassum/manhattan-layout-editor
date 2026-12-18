@@ -76,7 +76,7 @@ test("too short a measurement has no spectrum, and a button makes it longer", as
   ).toBeVisible()
 
   await user.click(button("Set Stop to 30 ms"))
-  expect(screen.getByRole("textbox", { name: "Stop" })).toHaveValue("30 ms")
+  expect(screen.getByRole("textbox", { name: "Stop" })).toHaveValue("30m")
   await waitFor(() => expect(button("Run")).toBeEnabled())
   await user.click(button("Run"))
   await waitFor(() => expect(measurements().getByText("THD")).toBeVisible())
@@ -114,7 +114,7 @@ test("the window moves by whole periods, with the keyboard too", async () => {
   screen.getByRole("slider", { name: "End of the analysis window" }).focus()
   await user.keyboard("{ArrowLeft}")
   expect(await screen.findByText("10 ms – 29 ms")).toBeVisible()
-  expect(screen.getByRole("textbox", { name: "Ends at" })).toHaveValue("29 ms")
+  expect(screen.getByRole("textbox", { name: "Ends at" })).toHaveValue("29m")
 
   const strip = screen.getByRole("slider", { name: "Analysis window" })
   strip.parentElement!.getBoundingClientRect = () => new DOMRect(0, 0, 800, 48)
@@ -222,4 +222,11 @@ test("a table has every harmonic side by side, and says which are too small to k
   ])
   await choose(/^Channel of the harmonics/, "CH1 IN")
   expect(button("Harmonics")).toHaveAttribute("aria-pressed", "true")
+})
+
+test("the settings of the spectrum are only there while it is shown", async () => {
+  await measured()
+  expect(screen.queryByRole("region", { name: "Spectrum" })).toBeNull()
+  await toSpectrum()
+  expect(screen.getByRole("region", { name: "Spectrum" })).toBeVisible()
 })

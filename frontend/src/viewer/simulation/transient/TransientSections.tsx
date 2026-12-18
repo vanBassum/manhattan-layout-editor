@@ -1,11 +1,11 @@
 import { Plus } from "lucide-react"
 
-import { exactQuantity, parseQuantity, quantity } from "@/components/quantity"
+import { NumberField } from "@/components/NumberField"
+import { quantity } from "@/components/quantity"
 import { SelectMenu } from "@/components/SelectMenu"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { ValueField } from "@/components/ValueField"
 import { Choice } from "@/drafts/Choice"
 import type { ProjectDraft } from "@/drafts/useDraft"
 import { Field } from "@/components/Field"
@@ -25,17 +25,18 @@ import {
   noteOnSweep,
   waveformNames,
   type Signal,
-  type TransientSetup,
 } from "@/viewer/simulation/transient/transient"
 import type { TransientState } from "@/viewer/simulation/transient/useTransientState"
 
 interface Props {
   state: TransientState
   draft: ProjectDraft | null
+  /** Its settings are only there while the spectrum is shown. */
+  isSpectrum: boolean
 }
 
 /** How long and how closely the circuit is followed, what comes in, and what changes between the traces. */
-export function TransientSections({ state, draft }: Props) {
+export function TransientSections({ state, draft, isSpectrum }: Props) {
   const { setup, transient, change, pending, isFresh } = state
   if (!transient || !setup) {
     return null
@@ -53,17 +54,17 @@ export function TransientSections({ state, draft }: Props) {
     onSet: (value: number | null) => void
   ) => (
     <Field name={name}>
-      <ValueField
+      <NumberField
         label={name}
-        value={value === null ? "" : exactQuantity(value, "s")}
+        value={value}
+        unit="s"
         placeholder={
           automatic === undefined
             ? "Auto"
             : `Auto · ${quantity(automatic, "s")}`
         }
         isUnsaved={isUnsaved}
-        accepts={(text) => text === "" || parseQuantity(text, "s") !== null}
-        onSet={change && ((text) => onSet(parseQuantity(text, "s")))}
+        onSet={change && onSet}
         onClear={automatic === undefined ? undefined : () => onSet(null)}
       />
     </Field>
@@ -93,7 +94,6 @@ export function TransientSections({ state, draft }: Props) {
                 keyOfSource(source) === keyOfSource(signal) ||
                 free.includes(source)
             )}
-            preview={previewOf(setup, signal)}
             swept={fieldsSweptBy(activeTraces, signal)}
             isUnsaved={isUnsaved}
             onChange={change && ((next) => changeAt(k, [next]))}
@@ -204,7 +204,7 @@ export function TransientSections({ state, draft }: Props) {
           </p>
         )}
       </PanelSection>
-      <SpectrumSection state={state} draft={draft} />
+      {isSpectrum && <SpectrumSection state={state} draft={draft} />}
       <PanelSection
         id="transient.advanced"
         title="Advanced"
@@ -276,17 +276,6 @@ function summaryOf({ subject, waveform }: Signal): string {
   return "hertz" in waveform
     ? `${name} · ${quantity(waveform.hertz, "Hz")}`
     : name
-}
-
-/** As the last answer has it: while somebody types it stays, until there is a new one. */
-function previewOf(
-  { transient, previews }: TransientSetup,
-  signal: Signal
-): TransientSetup["previews"][number] | null {
-  const index = transient.signals.findIndex(
-    (other) => keyOfSource(other) === keyOfSource(signal)
-  )
-  return previews[index] ?? null
 }
 
 /** The simulator takes more of them where it has to. */

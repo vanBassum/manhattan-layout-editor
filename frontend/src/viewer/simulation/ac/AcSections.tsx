@@ -2,8 +2,7 @@ import type { ReactNode } from "react"
 
 import type { Schemas } from "@/api/client"
 import { SelectMenu } from "@/components/SelectMenu"
-import { exactQuantity, parseQuantity, quantity } from "@/components/quantity"
-import { ValueField } from "@/components/ValueField"
+import { quantity } from "@/components/quantity"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Choice } from "@/drafts/Choice"
 import type { ProjectDraft } from "@/drafts/useDraft"
@@ -49,20 +48,11 @@ export function AcSections({ state, draft }: Props) {
       onSet={change && onSet}
     />
   )
-  /** As people write it, such as "100 MHz" or "20k". */
   const frequency = (
     label: string,
     value: number,
     onSet: (value: number) => void
-  ): ReactNode => (
-    <ValueField
-      label={label}
-      value={exactQuantity(value, "Hz")}
-      isUnsaved={isUnsaved}
-      accepts={(text) => parseQuantity(text, "Hz") !== null}
-      onSet={change && ((text) => onSet(parseQuantity(text, "Hz")!))}
-    />
-  )
+  ): ReactNode => number(label, value, "Hz", onSet)
   return (
     <>
       <PanelSection
