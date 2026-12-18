@@ -91,7 +91,8 @@ const isSameAxis = (a: SweepAxis, b: SweepAxis) =>
   keyOf(a) === keyOf(b) &&
   a.from === b.from &&
   a.to === b.to &&
-  a.step === b.step
+  a.step === b.step &&
+  (a.points ?? null) === (b.points ?? null)
 
 const before = (axis: SweepAxis, memory: SwappedAxis[]) =>
   memory.find((other) => isSameAxis(other.axis, axis))
@@ -118,6 +119,11 @@ export function swapped(
   }
   const next: SwappedAxis[] = []
   const placed = (axis: SweepAxis, isUsable: boolean, about: number) => {
+    // Who chose a number of points, gets that number.
+    if (axis.points != null) {
+      next.push({ axis, step: axis.step, isRestored: false })
+      return axis
+    }
     const earlier = before(axis, memory)
     const step =
       earlier?.step ??
@@ -131,7 +137,8 @@ export function swapped(
     })
     return { ...axis, step }
   }
-  const count = ({ from, to, step }: SweepAxis) => (to - from) / step
+  const count = ({ from, to, step, points }: SweepAxis) =>
+    points != null ? points - 1 : (to - from) / step
   return {
     sweep: {
       ...sweep,

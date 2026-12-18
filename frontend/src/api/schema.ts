@@ -2226,8 +2226,16 @@ export interface components {
             from: number;
             /** Format: double */
             to: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description How far two values are apart, when Points is not set. Kept when Points is, to go back to.
+             */
             step: number;
+            /**
+             * Format: int32
+             * @description How many values there are, From and To included: 0 to 100 in 3 points is 0, 50 and 100. Leave it out to go by Step.
+             */
+            points?: null | number;
         };
         SweepAxisValues: {
             name: string;

@@ -54,6 +54,15 @@ const rangeParts: HelpPart[] = [
     text: "The last value. When the steps do not end there, the sweep stops at the last one before it.",
   },
   {
+    name: "Spacing",
+    text: "Step: how far two values are apart. Points: how many values there are, From and To included, so 0 to 100 in 3 points is 0, 50 and 100.",
+  },
+  {
+    name: "Points",
+    text: "How many values there are, From and To included. They are as far apart.",
+    facts: [["At most", "5000 points in all"]],
+  },
+  {
     name: "Step",
     text: "How far two points are apart. Between them the graph has a straight line, so a step that is too large misses a peak.",
     figure: <StepFigure />,

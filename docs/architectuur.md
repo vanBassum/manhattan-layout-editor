@@ -266,6 +266,7 @@ flowchart LR
 - **X-axis en Traces zijn rollen in de grafiek.** Bij het werkpunt komen ze allebei van de sweep. Een analyse met een eigen as levert straks zelf de x-as.
 - **Eén punt van een sweep bekijken** is dat punt opnieuw meten (`SweepPoint`). Het verzoek noemt de `inputs` van het resultaat. Zijn die niet meer gelijk, dan wordt het geweigerd. Een test bewaakt dat alle waarden exact die van de sweep zijn. De meetopstelling verandert er niet van.
 
+- **Een as gaat met een stap of met een aantal punten** ([`SweepAxis`](../backend/src/Manhattan.Domain/Simulation/Sweep.cs)). Met `Points` zitten From en To er allebei in, en liggen de waarden even ver uit elkaar: 0 tot 100 in 3 punten is 0, 50 en 100. Die waarden zijn op 12 cijfers afgerond, zodat een punt na een `double` nog precies hetzelfde is. `Step` blijft bewaard om naar terug te gaan. Dit staat sinds opslagformaat 10 in een project; eerdere gaan met hun stap.
 - **[`Sweep`](../backend/src/Manhattan.Domain/Simulation/Sweep.cs) hoort bij de meetopstelling** en verandert met `set_sweep`; de kanalen met `set_channels`. Undo, Save en conflicten werken dus vanzelf. Uitzetten bewaart hoe hij stond.
 - **Een punt is het ontwerp met een andere waarde**, gezet met dezelfde methodes als een gewone wijziging. Wat niet mag, wordt vooraf geweigerd. Het ontwerp zelf verandert nooit.
 - **Een punt zonder betrouwbaar antwoord is `null`** in elke kolom, met de reden in `failed`. De grafiek heeft daar een gat.

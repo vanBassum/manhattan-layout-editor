@@ -239,3 +239,30 @@ test("the parameter of the x-axis cannot be chosen for the traces too", async ()
     screen.getByRole("combobox", { name: /^Traces parameter/ })
   ).toHaveAccessibleName(/None$/)
 })
+
+test("a range goes by a step or by a number of points with both ends", async () => {
+  await open()
+  const field = (name: string) => screen.getByRole("textbox", { name })
+  await user.click(
+    within(screen.getByRole("group", { name: "X-axis spacing" })).getByRole(
+      "button",
+      { name: "Points" }
+    )
+  )
+  // As many as the step gave.
+  expect(field("X-axis points")).toHaveValue("11")
+
+  await fill("X-axis points", "3")
+  await detail("Points", "3")
+  await fill("X-axis to", "100")
+  await detail("Points", "3")
+
+  await user.click(
+    within(screen.getByRole("group", { name: "X-axis spacing" })).getByRole(
+      "button",
+      { name: "Step" }
+    )
+  )
+  expect(field("X-axis step")).toHaveValue("50")
+  await detail("Points", "3")
+})

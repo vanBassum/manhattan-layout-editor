@@ -55,7 +55,7 @@ ontbreekt: voeg het toe.
 | `IconButton`, `ToolButton` | Knop met alleen een icoon, knop in een werkbalk | Worden `ToolbarButton` (stap 6) |
 | `ContextHelp` | Eén kaart per sectie, naast het paneel, vast te zetten. `PanelSection` krijgt een `SectionHelp`: tekst, figuur en een deel per veld, onder de naam van dat veld. Een `Field` met zo'n naam krijgt vanzelf een vage ⓘ; het veld waar je op staat of in typt licht op in de lijst en in de figuur (`figure(lit)`). Figuren staan in `viewer/simulation/figures.tsx`. | Er |
 | `FloatingPanel` | Een venster over de grafiek, in de stijl van `canvas/ProbeCard`: verslepen aan de balk, sluiten met het kruis, groter maken waar dat helpt (`isResizable`). De plaats is een deel van de ruimte (0 links/boven, 1 rechts/onder), zodat het in zijn hoek blijft als de grafiek van maat verandert; plaats en maat worden onthouden per grafiek, dus per analyse en weergave. Een grafiek geeft ze aan `ChartPanel` als `panels` (`Floating`): elk krijgt zijn knop in de werkbalk. Measurements, Harmonics, Cursors en Legend zijn er nu zo. Met *Include panels* in Export komen ze in de PNG en SVG. | Er |
-| `RangeInput` | From en To, met een keuze tussen Step en Points. Losse waarden zijn er niet. | Stap 5 |
+| `RangeInput` | From en To, en Spacing: Step (de afstand tussen twee waarden) of Points (hoeveel waarden, beide grenzen erbij: 0 tot 100 in 3 points is 0, 50 en 100). Omschakelen houdt de waarden zo gelijk als het gaat. Losse waarden zijn er niet. Voor de X-as en de traces van elke analyse; de frequenties van AC houden hun eigen Points per decade. | Er |
 
 ### Gedeeld door de simulatie
 
@@ -63,7 +63,7 @@ ontbreekt: voeg het toe.
 |---|---|---|
 | `Report` ([`status.ts`](../frontend/src/viewer/simulation/status.ts)) | Wat een analyse over haar simulatie zegt, als gegevens: de status, de meldingen (`Notice`) en de details. Elke analyse maakt er een met een gewone functie (`acReport`, `sweepReport`, `transientReport`, `operatingPointReport`); er komt geen opgemaakte balk of eigen statusknop meer. | Er |
 | `SimulationStatus` | Naast Run en Save: `● Valid` met `⚠ 2` als er iets te bekijken is, `⌄`. Eén kaart met: Status (alleen als er meldingen zijn, per soort, met knoppen zoals `Show R1` of `Set Stop to 30 ms`), Simulation (wat de instellingen opleveren: punten, stappen, bins), Last run (simulator, versie, rekentijd) en Accuracy. Uitleg staat achter de ⓘ van een groep. Exportfouten komen hier ook, als Export and loading. | Er |
-| `ChannelCard` | Een kanaal: kleur, oogje, naam en weg; daaronder meting, Scale en Offset. Dicht alleen een label. | Er, compact in stap 5 |
+| `ChannelCard` | Een kanaal in vier regels, 14rem breed (AC 18rem): oogje, naam, koppeling, kleur en weg; wat het meet; Scale; Offset. Dichtgeklapt alleen een label met kleur, nummer en wat het toont (`● CH1 OUT`); dat klapt ze weer open. | Er |
 | `ChartPanel` | De grafiek van elke analyse | Er |
 | `RunButton` | Starten, voortgang, afbreken | Er |
 

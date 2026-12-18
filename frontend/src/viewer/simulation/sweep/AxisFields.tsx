@@ -1,5 +1,5 @@
 import { Field } from "@/components/Field"
-import { NumberField } from "@/components/NumberField"
+import { RangeInput } from "@/components/RangeInput"
 import { SelectMenu } from "@/components/SelectMenu"
 import {
   axisOf,
@@ -24,8 +24,6 @@ interface Props {
 }
 
 const none = "none"
-
-const names = { from: "From", to: "To", step: "Step" }
 
 const groups: Record<SweepAxis["kind"], string> = {
   trimmer: "Trimmers",
@@ -87,20 +85,15 @@ export function AxisFields({
           }
         />
       </Field>
-      {axis &&
-        (["from", "to", "step"] as const).map((part) => (
-          <Field key={part} name={names[part]}>
-            <NumberField
-              label={`${label} ${part}`}
-              value={axis[part]}
-              unit={unit ?? ""}
-              isUnsaved={isUnsaved}
-              onSet={
-                onChange && ((value) => onChange({ ...axis, [part]: value }))
-              }
-            />
-          </Field>
-        ))}
+      {axis && (
+        <RangeInput
+          label={label}
+          value={axis}
+          unit={unit ?? ""}
+          isUnsaved={isUnsaved}
+          onChange={onChange && ((range) => onChange({ ...axis, ...range }))}
+        />
+      )}
       {axis && stepBefore !== null && (
         <p
           role="status"

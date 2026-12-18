@@ -25,6 +25,18 @@ public sealed class SweepTests
     }
 
     [Fact]
+    public void Points_have_both_ends_and_are_as_far_apart()
+    {
+        Assert.Equal([0m, 50m, 100m], new SweepAxis(Trimmer, 0, 100, 30, Points: 3).Values);
+        var thirds = new SweepAxis(Trimmer, 0, 1, 0.1m, Points: 4).Values.ToList();
+
+        Assert.Equal(1m, thirds[^1]);
+        // So few digits that it is the same after a double.
+        Assert.Equal(thirds[1], (decimal)(double)thirds[1]);
+        Assert.Throws<DomainException>(() => new SweepAxis(Trimmer, 0, 1, 0.1m, Points: 1).Count);
+    }
+
+    [Fact]
     public void Goes_through_the_first_parameter_for_every_value_of_the_second_and_leaves_the_design_alone()
     {
         var points = Of(new(Trimmer, 10, 20, 10), new(Temperature, 0, 50, 50)).Over(Design)
