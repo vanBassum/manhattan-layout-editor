@@ -54,7 +54,7 @@ public sealed class DesignReader(
     /// <param name="at">For the simulation: a point of another measurement than the operating point. Null for that.</param>
     public async Task<byte[]> GetScreenshotAsync(
         Guid id, DesignSide side, double[]? region, int? version, IReadOnlyList<CircuitEdit> temporary, SimulationMoment? at,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Theme theme = Theme.Light)
     {
         var loaded = (await projects.LoadAsync(id, version, cancellationToken)).Version;
         var design = temporary.Count > 0 ? DesignEdit.ApplyAll(loaded.Design, temporary) : loaded.Design;
@@ -62,7 +62,7 @@ public sealed class DesignReader(
             : side == DesignSide.Simulation ? await DrawAsync(loaded.Number, design, at, cancellationToken)
             : throw new DomainException("A point of a measurement can only be shown in the view simulation.");
         var (picture, scale) = Screenshot.Compose(drawing, region is null ? null : Numbers.Rect(region));
-        return renderer.RenderPng(picture, scale);
+        return renderer.RenderPng(picture, scale, theme);
     }
 
     public async Task<ProjectHistory> GetHistoryAsync(Guid id, CancellationToken cancellationToken)

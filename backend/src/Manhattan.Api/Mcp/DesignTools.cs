@@ -56,10 +56,11 @@ internal sealed class DesignTools(ProjectCatalog catalog, DesignReader designs, 
         IReadOnlyList<CircuitEdit>? temporary = null,
         [Description("Only with the view simulation: which point of a measurement to show in place of the operating point. "
             + "Give one of x, hertz and seconds. It is measured again with the setup of the design and the temporary edits.")]
-        SimulationMoment? at = null) =>
+        SimulationMoment? at = null,
+        [Description("light or dark.")] Theme theme = Theme.Light) =>
         ImageContentBlock.FromBytes(
             await designs.GetScreenshotAsync(
-                await FindAsync(project, cancellationToken), view, region, version, temporary ?? [], at, cancellationToken),
+                await FindAsync(project, cancellationToken), view, region, version, temporary ?? [], at, cancellationToken, theme),
             "image/png");
 
     [McpServerTool(Name = "list_components", ReadOnly = true, OpenWorld = false)]

@@ -414,6 +414,9 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
         Assert.NotEqual(resting.Pixels, heard.Pixels);
         Assert.NotEqual(heard.Pixels, moment.Pixels);
 
+        var dark = await ScreenshotAsync(mcp, new { project = "Test", view = "schematic", theme = "dark" });
+        Assert.True(dark.GetPixel(dark.Width / 2, dark.Height - 2).Red < 40);
+
         Assert.Contains("view simulation", TextOf(await TryAsync(mcp, "screenshot", new { project = "Test", view = "schematic", at = new { hertz = 1000 } })), StringComparison.Ordinal);
         Assert.Contains("one of x, hertz and seconds", TextOf(await TryAsync(mcp, "screenshot", new { project = "Test", view = "simulation", at = new { hertz = 1000, seconds = 1e-3 } })), StringComparison.Ordinal);
     }

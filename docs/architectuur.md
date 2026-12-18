@@ -192,6 +192,10 @@ Staat op `/api/mcp`. De tools staan in [Mcp](../backend/src/Manhattan.Api/Mcp) e
 - **Elk antwoord op een wijziging** geeft de nieuwe versie en alle problemen die er nog zijn.
 - **Beschrijvingen** staan als `[Description]` bij de velden zelf. `ToolSchema` schrijft verwijzingen uit, want niet elke client volgt die.
 - **Fouten** zijn voor de AI geschreven: wat er mis is, waar, en wat wel kan. `InputProblem` vertaalt invoer die niet te lezen is. Een onverwachte fout komt alleen in het log.
+- **De lijst met tools gaat mee bij elke vraag aan het model**, dus elke kilobyte telt elke keer. Tijdelijke bewerkingen (`temporary`) staan daarom alleen bij naam in het schema; hun velden staan één keer, bij `edit_design` (`ToolSchema.WithShortEdits`). Een test bewaakt de omvang.
+- **Een antwoord heeft niet meer getallen dan een model kan lezen**: over de tijd en over de frequentie hoogstens circa 200 punten, met de uitersten van elk stuk (`TransientSummary`). Met `from` en `to` komt een deel in detail.
+- **Welke versie draait**, staat in `serverInfo.version` en in `/api/health`: de eerste 12 tekens van de commit ([`Revision`](../backend/src/Manhattan.Api/Revision.cs)). Een client die zijn tools bewaart, ziet zo dat er iets veranderd kan zijn.
+- **`screenshot` met `at`** toont een punt van een sweep, een frequentie of een moment in het schema, opnieuw gemeten zoals de viewer dat doet (`AcAnalysis.DrawAsync`, `TransientAnalysis.DrawAsync`). Met `temporary` ziet de AI wat een wijziging zou doen, zonder iets te bewaren.
 
 ## Tekeningen
 
@@ -206,7 +210,8 @@ flowchart LR
 
 - [`PngRenderer`](../backend/src/Manhattan.Infrastructure/Drawings/PngRenderer.cs) maakt er met Skia een plaatje van, met een raster en coördinaten. Het lettertype zit erbij, want het image heeft er geen.
 - De viewer haalt de lijst op als `DrawingView` (`/schematic/drawing` en `/board/drawing`) en tekent die als SVG. Een nieuwe vorm of plek verander je dus alleen in de backend.
-- De kleur bij elke `Ink` kiest wie tekent: `PngRenderer` heeft de lichte kleuren, [`inks.ts`](../frontend/src/viewer/canvas/inks.ts) ook donkere.
+- De kleur bij elke `Ink` kiest wie tekent: `PngRenderer` en [`inks.ts`](../frontend/src/viewer/canvas/inks.ts) hebben dezelfde lichte en donkere (`Theme`).
+- **Een grafiek voor de AI is ook een `Drawing`** ([`Chart`](../backend/src/Manhattan.Application/Drawings/Chart.cs)), in pixels, met de kleuren van [`palette.ts`](../frontend/src/chart/palette.ts) als `Ink.Series1` tot en met `Series8`. Zo tekent dezelfde `PngRenderer` hem, en er is geen tweede manier van tekenen in de backend. [`Plots`](../backend/src/Manhattan.Application/Simulation/Plots.cs) meet met de analyses zelf en zet elke eenheid op een eigen as, hoogstens twee. De grafieken in de viewer zijn uPlot, om mee te werken; de verdeling van de assen en de stappen (1, 2, 5) zijn die van [`layout.ts`](../frontend/src/chart/layout.ts). Wil de viewer later een afbeelding van de backend, dan kan `svgOf` in [`export.ts`](../frontend/src/chart/export.ts) weg.
 - Welke lagen zichtbaar zijn, bepaalt alleen de viewer ([`layers.ts`](../frontend/src/viewer/layers.ts)). In de simulatie staan alleen pinnamen en vermogens standaard uit. Een screenshot laat altijd alles zien.
 
 ## Simulatie
