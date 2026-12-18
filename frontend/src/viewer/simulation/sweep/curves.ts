@@ -12,48 +12,83 @@ import {
   type ShownChannel,
 } from "@/viewer/simulation/channels/channelChart"
 import type { PickedPoint } from "@/viewer/simulation/sweep/miniCurves"
-import type { SweepChannel, SweepResult } from "@/viewer/simulation/sweep/sweep"
+import {
+  titleOf,
+  type SweepChannel,
+  type SweepResult,
+} from "@/viewer/simulation/sweep/sweep"
 
 interface Options {
   result: SweepResult
   channels: SweepChannel[]
+  /** The reading along x. Null: the parameter of the sweep. */
+  along: SweepChannel | null
   shown: ShownChannel[]
   hiddenTraces: ReadonlySet<number>
   isDark: boolean
 }
 
-/** What a chart shows of a result: a curve for every channel and every trace that is in sight. */
+/**
+ * What a chart shows of a result: a curve for every channel and every trace that is in sight. Along a reading, each
+ * trace has the values of its own points, in the order of the sweep: a curve can go back. A point without a value of x
+ * is a gap.
+ */
 export function chartOf({
   result,
   channels,
+  along,
   shown,
   hiddenTraces,
   isDark,
 }: Options): ChartData {
   const length = result.x.values.length
-  const measured = channels.map(({ reading, isAbsolute }, k) => {
+  const columnOf = ({ reading, isAbsolute }: SweepChannel) => {
     const column = result.columns.find(({ name }) => name === reading)
-    return {
-      ...shown[k],
-      valuesOf: (trace: number) => {
-        const own = column?.values.slice(trace * length, (trace + 1) * length)
-        return own
-          ? isAbsolute
-            ? own.map((value) => value && Math.abs(value))
-            : own
-          : null
-      },
-    }
-  })
+    return (
+      column && {
+        unit: column.unit,
+        valuesOf: (trace: number) => {
+          const own = column.values.slice(trace * length, (trace + 1) * length)
+          return isAbsolute ? own.map((value) => value && Math.abs(value)) : own
+        },
+      }
+    )
+  }
+  // A result from before there was such a reading has it along its parameter.
+  const x = along && columnOf(along)
+  const xOf =
+    x && ((trace: number) => x.valuesOf(trace).map((value) => value ?? NaN))
+  const measured = channels.map((channel, k) => ({
+    ...shown[k],
+    valuesOf: (trace: number) => columnOf(channel)?.valuesOf(trace) ?? null,
+    xOf: xOf ?? undefined,
+  }))
   return {
-    x: {
-      label: result.x.name,
-      unit: result.x.unit,
-      values: result.x.values,
-    },
+    x:
+      x && along
+        ? {
+            label: titleOf(along),
+            unit: x.unit,
+            values: [
+              ...new Set(
+                Array.from(
+                  { length: result.traces?.values.length ?? 1 },
+                  (_, k) => xOf!(k)
+                ).flat()
+              ),
+            ]
+              .filter(Number.isFinite)
+              .sort((a, b) => a - b),
+          }
+        : {
+            label: result.x.name,
+            unit: result.x.unit,
+            values: result.x.values,
+          },
     ...chartOfChannels(measured, result.traces, hiddenTraces, isDark),
-    marks: marksOf(result),
-    limits: limitsOf(result, hiddenTraces),
+    // The values of x of a point without an answer are not known, so it has no place to say so.
+    marks: xOf ? [] : marksOf(result),
+    limits: limitsOf(result, hiddenTraces, xOf ?? null),
   }
 }
 
@@ -99,7 +134,8 @@ function marksOf({ failed, x, traces }: SweepResult): ChartMark[] {
 /** Where parts get more than they can take, also those that no channel shows. Not of a trace that is hidden. */
 const limitsOf = (
   { limits, x, traces }: SweepResult,
-  hiddenTraces: ReadonlySet<number>
+  hiddenTraces: ReadonlySet<number>,
+  xOf: ((trace: number) => number[]) | null
 ): ChartLimit[] =>
   limits.exceeded.flatMap((limit) =>
     limit.ranges.flatMap((range) => {
@@ -114,6 +150,7 @@ const limitsOf = (
               row: trace === undefined ? null : rowOf(trace, traces!.unit),
               from: range.from % length,
               to: range.to % length,
+              ...(xOf && { x: xOf(Math.floor(range.from / length)) }),
               uses: range.points ?? [],
               about: `${limit.part}: ${tooMuch(limit, range, range.from === range.to ? "" : "up to ")}`,
             },

@@ -67,11 +67,14 @@ export function useSweepView(
         {...frame}
         project={project}
         channels={state.channels}
+        along={state.along}
+        parameter={setup?.x?.name ?? run.result?.x.name ?? "The parameter"}
         readings={setup?.readings ?? []}
         result={run.result}
         standing={standing}
         isRunning={run.progress !== null}
         onChannels={state.changeChannels}
+        onAlong={state.changeAlong}
         picked={point}
         onPick={(next) =>
           setPicked(next && result && { ...next, inputs: result.inputs })

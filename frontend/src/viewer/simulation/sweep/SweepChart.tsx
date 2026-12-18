@@ -12,6 +12,7 @@ import {
 } from "@/viewer/simulation/channels/channelChart"
 import { useLooks } from "@/viewer/simulation/channels/looks"
 import { SweepChannels } from "@/viewer/simulation/sweep/SweepChannels"
+import { XAxisCard } from "@/viewer/simulation/sweep/XAxisCard"
 import {
   chartOf,
   describePoint,
@@ -33,6 +34,10 @@ import type { Project } from "@/viewer/useProject"
 interface Props {
   project: Project
   channels: SweepChannel[]
+  /** The reading along x. Null: the parameter of the sweep. */
+  along: SweepChannel | null
+  /** The name of the parameter of the sweep, such as RV1. */
+  parameter: string
   readings: SweepSetup["readings"]
   result: SweepResult | null
   /** Whether the result is of something else than what is set now. */
@@ -40,6 +45,7 @@ interface Props {
   isRunning: boolean
   /** What went wrong. */
   onChannels: ((channels: SweepChannel[]) => void) | null
+  onAlong: ((along: SweepChannel | null) => void) | null
   /** The point that is looked at, and the curve it was picked on. */
   picked: (PickedPoint & { curve: string }) | null
   onPick: (point: (PickedPoint & { curve: string }) | null) => void
@@ -53,11 +59,14 @@ interface Props {
 export function SweepChart({
   project,
   channels,
+  along,
+  parameter: sweptName,
   readings,
   result,
   standing,
   isRunning,
   onChannels,
+  onAlong,
   picked,
   onPick,
   onShowInSchematic,
@@ -91,11 +100,12 @@ export function SweepChart({
       chartOf({
         result: result!,
         channels,
+        along,
         shown: JSON.parse(shownText) as ShownChannel[],
         hiddenTraces,
         isDark,
       }),
-    [result, channels, shownText, hiddenTraces]
+    [result, channels, along, shownText, hiddenTraces]
   )
 
   return (
@@ -170,6 +180,16 @@ export function SweepChart({
           })
         }
         onLook={changeLook}
+        lead={(isOpen, onOpen) => (
+          <XAxisCard
+            along={along}
+            parameter={sweptName}
+            readings={readings}
+            isOpen={isOpen}
+            onOpen={onOpen}
+            onChange={onAlong}
+          />
+        )}
       />
     </ChartPanel>
   )

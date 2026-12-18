@@ -73,11 +73,13 @@ export function placesOfLimits(
   // Values of the axis go on from each other by their place, and others only when they are the same.
   const hasOwnX = limits.some((limit) => limit.x)
   const apart = hasOwnX ? 0 : 1
-  const spans = limits.map((limit) => ({
-    limit,
-    from: limit.x?.[limit.from] ?? limit.from,
-    to: limit.x?.[limit.to] ?? limit.to,
-  }))
+  // Values of x of its own can go down, as those of a reading along a sweep.
+  const spans = limits.map((limit) => {
+    const [from, to] = [limit.from, limit.to].map(
+      (place) => limit.x?.[place] ?? place
+    )
+    return { limit, from: Math.min(from, to), to: Math.max(from, to) }
+  })
   const valueAt = (place: number) => (hasOwnX ? place : x.values[place])
   const [begin, end] = hasOwnX ? [x.values[0], x.values[last]] : [0, last]
 

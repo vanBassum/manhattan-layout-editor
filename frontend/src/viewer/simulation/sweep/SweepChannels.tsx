@@ -1,5 +1,6 @@
 import { cn } from "cn"
 import { ChevronDown } from "lucide-react"
+import type { ComponentProps } from "react"
 
 import { SelectMenu } from "@/components/SelectMenu"
 import { Button } from "@/components/ui/button"
@@ -32,6 +33,8 @@ interface Props {
   /** Null when nothing can be changed. */
   onChange: ((channels: SweepChannel[]) => void) | null
   onLook: (key: string, update: Partial<Look>) => void
+  /** Before the channels, such as what is along x. */
+  lead?: ComponentProps<typeof ChannelsPanel>["lead"]
 }
 
 const channelOf = (reading: string): SweepChannel => ({
@@ -54,6 +57,7 @@ export function SweepChannels({
   autos,
   onChange,
   onLook,
+  lead,
 }: Props) {
   const units = unitsWithAxis(shown)
   const isUsed = (name: string) =>
@@ -65,6 +69,7 @@ export function SweepChannels({
   return (
     <ChannelsPanel
       count={channels.length}
+      lead={lead}
       onAdd={
         free &&
         onChange &&

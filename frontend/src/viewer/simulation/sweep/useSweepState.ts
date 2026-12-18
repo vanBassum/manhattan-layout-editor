@@ -42,6 +42,11 @@ export function useSweepState({ id, version, changes, draft }: Project) {
     setup?.channels ??
     noChannels
 
+  const pendingAlong = draft?.pendingOf({ type: "set_x_axis", x: null })
+  const alongEdit = pendingAlong?.change.edit
+  const along =
+    alongEdit?.type === "set_x_axis" ? alongEdit.x : (setup?.bench.x ?? null)
+
   const change =
     draft && sweep && version !== undefined
       ? (update: Partial<SweepData>) =>
@@ -96,6 +101,13 @@ export function useSweepState({ id, version, changes, draft }: Project) {
       draft && version !== undefined
         ? (next: SweepChannel[]) =>
             draft.set(version, { type: "set_channels", channels: next })
+        : null,
+    /** The reading along x. Null: the parameter of the sweep. */
+    along,
+    changeAlong:
+      draft && version !== undefined
+        ? (next: SweepChannel | null) =>
+            draft.set(version, { type: "set_x_axis", x: next })
         : null,
     run,
     // Leaving a field by the click on Run changes the sweep. Then nothing is known of it yet, and the backend says it.

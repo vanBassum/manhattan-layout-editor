@@ -208,3 +208,26 @@ test("a scale is typed per division, with a prefix, and Auto takes it back", asy
   expect(screen.queryByRole("button", { name: "Axis OUT" })).toBeNull()
   expect(screen.queryByRole("button", outdated)).toBeNull()
 })
+
+test("the x-axis shows a reading instead of the parameter, without measuring again", async () => {
+  await open()
+  await choose(/^Traces parameter/, "Temperature")
+  await run()
+  const measured = backend.measurements.length
+
+  await choose(/^Reading along x/, "I(R1)")
+  await user.click(button("Absolute value along x"))
+  pointAt(1)
+  expect(screen.getByRole("tooltip")).toHaveTextContent(/^\|I\(R1\)\|/)
+  expect(screen.getByRole("region", { name: "Legend" })).toHaveTextContent(
+    "75 °C"
+  )
+  expect(screen.queryByRole("button", outdated)).toBeNull()
+  expect(backend.measurements).toHaveLength(measured)
+
+  await user.click(button("Fold the channels"))
+  await user.click(button("X-axis |I(R1)|"))
+  await choose(/^Reading along x/, "IN, the parameter")
+  pointAt(1)
+  expect(screen.getByRole("tooltip")).toHaveTextContent(/^IN 10 V/)
+})
