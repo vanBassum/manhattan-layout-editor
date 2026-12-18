@@ -264,8 +264,7 @@ const show = (plot: uPlot, { x, y }: Sight) =>
     for (const [id, { range }] of Object.entries(y)) {
       plot.setScale(id, { min: range[0], max: range[1] })
     }
-    // With a curve of its own along x, uPlot only draws it again for a scale that is called y.
-    plot.redraw(true, true)
+    // Setting x always draws every curve again, also in mode 2 where a change of y alone would not.
   })
 
 const linear = uPlot.paths.linear!()
