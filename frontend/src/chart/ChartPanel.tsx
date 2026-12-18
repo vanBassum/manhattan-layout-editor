@@ -1,8 +1,14 @@
-import { useEffect, useEffectEvent, useMemo, type ReactNode } from "react"
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from "react"
 
 import { Chart, type ChartPlaces } from "@/chart/Chart"
 import { ChartToolbar } from "@/chart/ChartToolbar"
-import { csvOf, download, pngOf, svgOf } from "@/chart/export"
+import { csvOf, download, panelsSvgOf, pngOf, svgOf } from "@/chart/export"
 import { nearestIndex, valueAt, zoomed, type Range } from "@/chart/range"
 import { sightOf, type Sight } from "@/chart/sight"
 import type {
@@ -218,13 +224,22 @@ export function ChartPanel({
     }
   }
 
+  const room = useRef<HTMLDivElement>(null)
+  // The same for every graph: who wants them in one picture wants them in the next.
+  const [hasPanels, changeHasPanels] = useStored("chart.export.panels", false)
   const svg = () => {
     // On paper, whatever the screen looks like.
     const onLight = dataFor!(false)
-    return svgOf(onLight, sightOf(onLight, view, style), {
+    const picture = svgOf(onLight, sightOf(onLight, view, style), {
       title,
       hasGrid: style.hasGrid,
     })
+    const layer = room.current?.querySelector<HTMLElement>(
+      "[data-floating-layer]"
+    )
+    return hasPanels && layer
+      ? picture.replace(/<\/svg>$/, `${panelsSvgOf(layer)}</svg>`)
+      : picture
   }
   const hasGaps =
     data &&
@@ -262,15 +277,17 @@ export function ChartPanel({
         exports={
           data && canRead
             ? {
-                png: tried(async () =>
-                  download(`${title}.png`, await pngOf(svg()))
-                ),
-                svg: tried(() =>
-                  download(
-                    `${title}.svg`,
-                    new Blob([svg()], { type: "image/svg+xml" })
-                  )
-                ),
+                png: () =>
+                  tried(async () =>
+                    download(`${title}.png`, await pngOf(svg()))
+                  )(),
+                svg: () =>
+                  tried(() =>
+                    download(
+                      `${title}.svg`,
+                      new Blob([svg()], { type: "image/svg+xml" })
+                    )
+                  )(),
                 csv: (decimal) =>
                   tried(async () => {
                     const all = everything ? await everything() : data
@@ -281,6 +298,8 @@ export function ChartPanel({
                       )
                     }
                   })(),
+                hasPanels,
+                onHasPanels: (next) => changeHasPanels(() => next),
               }
             : null
         }
@@ -309,7 +328,7 @@ export function ChartPanel({
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto rounded-lg border bg-card">
         {messages}
-        <div className="relative min-h-64 flex-1">
+        <div ref={room} className="relative min-h-64 flex-1">
           {data && sight ? (
             <Chart
               label={label}

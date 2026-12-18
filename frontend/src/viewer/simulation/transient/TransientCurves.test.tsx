@@ -144,3 +144,32 @@ test("a file that was not made is told in the status, until one is made", async 
   await exportValues()
   expect(await hasNotice("No file was made.")).toBe(false)
 })
+
+test("a picture has the windows over the graph in it, only when that is chosen", async () => {
+  const written: string[] = []
+  URL.createObjectURL = (blob) => {
+    void readText(blob as Blob).then((text) => written.push(text))
+    return "#"
+  }
+  URL.revokeObjectURL = () => {}
+  await openWithSignal()
+  await run()
+  const picture = async () => {
+    await user.click(button("Export"))
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Picture (SVG)" })
+    )
+    await waitFor(() => expect(written).toHaveLength(1))
+    return written.pop()!
+  }
+  expect(await picture()).not.toContain(">Measurements<")
+
+  await user.click(button("Export"))
+  await user.click(
+    await screen.findByRole("menuitemcheckbox", {
+      name: "Windows in the picture",
+    })
+  )
+  await user.keyboard("{Escape}")
+  expect(await picture()).toContain(">Measurements<")
+})

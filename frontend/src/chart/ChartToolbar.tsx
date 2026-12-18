@@ -15,8 +15,10 @@ import type { ChartData, ChartStyle } from "@/chart/types"
 import { ToolButton } from "@/components/ToolButton"
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
@@ -39,6 +41,9 @@ interface Props {
     png: () => void
     svg: () => void
     csv: (decimal: "." | ",") => void
+    /** Whether a picture has the windows over the graph in it. */
+    hasPanels: boolean
+    onHasPanels: (hasPanels: boolean) => void
   } | null
   viewMenu?: ReactNode
   /** Before the others. */
@@ -177,6 +182,13 @@ export function ChartToolbar({
           <DropdownMenuItem onClick={() => exports?.csv(",")}>
             Values (CSV with decimal comma)
           </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuCheckboxItem
+            checked={exports?.hasPanels ?? false}
+            onCheckedChange={(checked) => exports?.onHasPanels(checked)}
+          >
+            Windows in the picture
+          </DropdownMenuCheckboxItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

@@ -54,7 +54,7 @@ ontbreekt: voeg het toe.
 | `Overridden` | Legt over een veld dat iets anders het nu bepaalt | Er |
 | `IconButton`, `ToolButton` | Knop met alleen een icoon, knop in een werkbalk | Worden `ToolbarButton` (stap 6) |
 | `ContextHelp` | Eén kaart per sectie, naast het paneel, vast te zetten. `PanelSection` krijgt een `SectionHelp`: tekst, figuur en een deel per veld, onder de naam van dat veld. Een `Field` met zo'n naam krijgt vanzelf een vage ⓘ; het veld waar je op staat of in typt licht op in de lijst en in de figuur (`figure(lit)`). Figuren staan in `viewer/simulation/figures.tsx`. | Er |
-| `FloatingPanel` | Een venster in de grafiek: verslepen, aan een rand vastzetten, sluiten, de plaats onthouden per analyse, mee in een PNG. Komt uit de kaart van `canvas/ProbeCard`. | Stap 4 |
+| `FloatingPanel` | Een venster over de grafiek, in de stijl van `canvas/ProbeCard`: verslepen aan de balk, sluiten met het kruis, groter maken waar dat helpt (`isResizable`). De plaats is een deel van de ruimte (0 links/boven, 1 rechts/onder), zodat het in zijn hoek blijft als de grafiek van maat verandert; plaats en maat worden onthouden per grafiek, dus per analyse en weergave. Een grafiek geeft ze aan `ChartPanel` als `panels` (`Floating`): elk krijgt zijn knop in de werkbalk. Measurements, Harmonics, Cursors en Legend zijn er nu zo. Met *Windows in the picture* in Export komen ze in de PNG en SVG. | Er |
 | `RangeInput` | From en To, met een keuze tussen Step en Points. Losse waarden zijn er niet. | Stap 5 |
 
 ### Gedeeld door de simulatie
