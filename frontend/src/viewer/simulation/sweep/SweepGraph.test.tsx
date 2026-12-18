@@ -12,11 +12,20 @@ import {
   backend,
   button,
   choose,
+  detail,
   fill,
+  notice,
   openPage,
   user,
 } from "@/test/simulationPage"
-import { open, sweepSwitch, chart, old, run, pointAt } from "@/test/sweepPage"
+import {
+  open,
+  sweepSwitch,
+  chart,
+  outdated,
+  run,
+  pointAt,
+} from "@/test/sweepPage"
 
 test("two cursors tell the difference, and stay where they were put", async () => {
   await open()
@@ -37,7 +46,7 @@ test("two cursors tell the difference, and stay where they were put", async () =
 
   cleanup()
   await openPage()
-  await screen.findByText("11 simulations")
+  await detail("Points", "11")
   await run()
   expect(screen.getByRole("slider", { name: "Cursor A" })).toHaveAttribute(
     "aria-valuetext",
@@ -101,10 +110,10 @@ test("curves are not read as long as it is not known whether they are of what is
     screen.queryByRole("button", { name: "Measurement: Valid" })
   ).toBeNull()
   expect(button("Export")).toBeDisabled()
-  expect(screen.queryByText(old)).toBeNull()
+  expect(screen.queryByRole("button", outdated)).toBeNull()
 
   act(letGo)
-  expect(await screen.findByText(old)).toBeVisible()
+  expect(await screen.findByRole("button", outdated)).toBeVisible()
 })
 
 test("without an answer about the sweep everything stays, and its curves are not read", async () => {
@@ -114,7 +123,7 @@ test("without an answer about the sweep everything stays, and its curves are not
 
   await fill("X-axis to", "5")
 
-  expect(await screen.findByText("The backend has a problem.")).toBeVisible()
+  await notice("The backend has a problem.")
   pointAt(0.47)
   expect(screen.queryByRole("tooltip")).toBeNull()
   expect(chart()).toBeVisible()
@@ -125,14 +134,14 @@ test("without an answer about the sweep everything stays, and its curves are not
 test("a hidden trace does not hide that value of another parameter", async () => {
   await open()
   await choose(/^Traces parameter/, "Temperature")
-  await screen.findByText("11 points × 4 traces = 44 simulations")
+  await detail("Simulations", "44")
   await run()
   await user.click(button("View"))
   await user.click(await screen.findByRole("checkbox", { name: "0 °C" }))
   await user.keyboard("{Escape}")
 
   await user.click(button(/^Swap/))
-  await waitFor(() => expect(screen.getByText(old)).toBeVisible())
+  await screen.findByRole("button", outdated)
   await run()
 
   await user.click(button("View"))

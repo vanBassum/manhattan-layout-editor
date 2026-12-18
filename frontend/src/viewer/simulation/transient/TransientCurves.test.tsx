@@ -2,7 +2,14 @@ import { screen, waitFor } from "@testing-library/react"
 import { expect, test } from "vitest"
 
 import type { Schemas } from "@/api/client"
-import { backend, button, fill, sweep, user } from "@/test/simulationPage"
+import {
+  backend,
+  button,
+  fill,
+  notice,
+  sweep,
+  user,
+} from "@/test/simulationPage"
 import { openWithSignal, pointAt, run, settled } from "@/test/transientPage"
 
 test("a short peak is in sight and can be read at its own time", async () => {
@@ -38,9 +45,7 @@ test("one trace that fails leaves the others, and says why", async () => {
   await run()
 
   expect(button("Measurement: 1 of 4 failed")).toBeVisible()
-  expect(screen.getByRole("list", { name: "Notes" })).toHaveTextContent(
-    "25 °C: It does not add up."
-  )
+  await notice("25 °C: It does not add up.")
 })
 
 test("other settings make the curves old", async () => {
@@ -48,11 +53,9 @@ test("other settings make the curves old", async () => {
   await run()
   await fill("Amplitude of IN", "2")
 
-  expect(
-    await screen.findByText(
-      "The circuit or the settings changed. Run it again to read the curves."
-    )
-  ).toBeVisible()
+  await notice(
+    "The circuit or the settings changed. Run it again to read the curves."
+  )
 })
 
 /** The parts that were asked for, with every step. */

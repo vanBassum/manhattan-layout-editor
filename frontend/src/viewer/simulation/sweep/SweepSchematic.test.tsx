@@ -9,7 +9,7 @@ import {
 import { expect, test } from "vitest"
 
 import { backend, button, fill, openPage, user } from "@/test/simulationPage"
-import { open, sweepSwitch, chart, old, run } from "@/test/sweepPage"
+import { open, sweepSwitch, chart, outdated, run } from "@/test/sweepPage"
 
 const drawing = () => screen.findByRole("group", { name: "Simulation" })
 
@@ -73,7 +73,7 @@ test("a point of an old result is let go", async () => {
 
   act(() => backend.setR1("4k"))
 
-  await screen.findByText(old)
+  await screen.findByRole("button", outdated)
   await user.click(button("Schematic"))
   expect(await screen.findByText(/With what is set on the bench/)).toBeVisible()
 })

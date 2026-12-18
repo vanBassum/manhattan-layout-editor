@@ -236,15 +236,6 @@ export function ChartPanel({
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto rounded-lg border bg-card">
         {messages}
-        {standing === "old" && (
-          <p
-            role="status"
-            className="shrink-0 border-b bg-muted px-3 py-1.5 text-ui"
-          >
-            The circuit or the settings changed. Run it again to read the
-            curves.
-          </p>
-        )}
         <div className="relative min-h-64 flex-1">
           {data && sight ? (
             <Chart

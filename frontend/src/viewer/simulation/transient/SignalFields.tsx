@@ -5,7 +5,6 @@ import { useState } from "react"
 import { IconButton } from "@/components/IconButton"
 import { Field } from "@/components/Field"
 import { NumberField } from "@/components/NumberField"
-import { quantity } from "@/components/quantity"
 import { Overridden } from "@/components/Overridden"
 import { SelectMenu } from "@/components/SelectMenu"
 import {
@@ -129,7 +128,7 @@ export function SignalFields({
           }
         />
       </Field>
-      {waveform ? (
+      {waveform && (
         <>
           {fieldsOf[waveform.type].map(({ key, name, label, unit }) => (
             <Field key={key} name={name}>
@@ -162,13 +161,6 @@ export function SignalFields({
             </Field>
           ))}
         </>
-      ) : (
-        option && (
-          <p className="text-xs text-muted-foreground">
-            It keeps its direct value of{" "}
-            {quantity(option.rest, unitOfSource(signal))}.
-          </p>
-        )
       )}
     </section>
   )

@@ -4,7 +4,9 @@ import { expect, test } from "vitest"
 import {
   button,
   choose,
+  detail,
   fill,
+  notice,
   section,
   sweep,
   user,
@@ -21,10 +23,7 @@ test("it can be measured once a source has a signal", async () => {
 
   expect(lastSettings().signals).toHaveLength(1)
   expect(button("Measurement: Valid")).toBeVisible()
-  // The sources say it too, as that is where its direct voltage is.
-  expect(
-    section("DC sources").getByText("From t = 0: Sine, 10 V to 12 V")
-  ).toBeVisible()
+  await detail("IN", "Sine, 10 V to 12 V")
 })
 
 test("several sources have a signal at the same time, each with its own", async () => {
@@ -60,11 +59,11 @@ test("stop and max step fit the signals by themselves until somebody fills them 
   await waitFor(() =>
     expect(stop).toHaveAttribute("placeholder", "Auto · 3 ms")
   )
-  expect(screen.getByText("3,000 steps or more")).toBeVisible()
+  await detail("Steps", "3,000 or more")
 
   await fill("Stop", "5m")
   expect(stop).toHaveValue("5m")
-  expect(await screen.findByText("5,000 steps or more")).toBeVisible()
+  await detail("Steps", "5,000 or more")
 
   await user.click(button("Stop by itself"))
   expect(stop).toHaveValue("")
@@ -74,13 +73,10 @@ test("without the accuracy check that is told where the result is", async () => 
   await openWithSignal()
   await user.click(button("Advanced"))
   await user.click(screen.getByRole("switch", { name: "Accuracy check" }))
-  expect(screen.getByText("Off: no error is known")).toBeVisible()
   await run()
 
   expect(button("Measurement: Accuracy not checked")).toBeVisible()
-  expect(screen.getByRole("list", { name: "Notes" })).toHaveTextContent(
-    "The accuracy check is off, so nothing is known of the error."
-  )
+  await notice("The accuracy check is off, so nothing is known of the error.")
 })
 
 test("a field of a signal that the traces set says so, and keeps its value", async () => {
@@ -105,11 +101,7 @@ test("a sweep of a source with a signal tells that the signal stays", async () =
   await openWithSignal()
   await sweep("IN · Voltage")
 
-  expect(
-    await section("Sweep").findByText(
-      /^This changes IN before t = 0 only: its signal stays as it is/
-    )
-  ).toBeVisible()
+  await notice(/This changes IN before t = 0 only: its signal stays as it is/)
 })
 
 test("without a parameter the sweep only shows its switch", async () => {
@@ -151,9 +143,6 @@ test("rise and fall are one setting until somebody takes them apart", async () =
 test("the status says valid, and explains what is known of the error", async () => {
   await openWithSignal()
   await run()
-  await user.click(button("Measurement: Valid"))
-
-  const about = await screen.findByRole("dialog", { name: "Valid" })
-  expect(about).toHaveTextContent("How far the calculation can be off")
-  expect(about).toHaveTextContent("OUT±15 mV")
+  expect(button("Measurement: Valid")).toBeVisible()
+  await detail("OUT", "±15 mV")
 })

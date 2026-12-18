@@ -53,7 +53,7 @@ test("the knobs of the oscilloscope change what is seen, and never the simulatio
     screen.getByRole("combobox", { name: /^Scale of CH1/ })
   ).toHaveTextContent("5 V/div")
   expect(
-    screen.queryByText("The circuit or the settings changed", { exact: false })
+    screen.queryByRole("button", { name: "Measurement: Outdated" })
   ).toBeNull()
   expect(asIfNothingHappened()).toEqual(before)
 })

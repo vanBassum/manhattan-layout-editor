@@ -1,8 +1,8 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react"
+import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { expect, test } from "vitest"
 
 import { open, section, status, addLimits } from "@/test/limitsPage"
-import { button, user } from "@/test/simulationPage"
+import { button, detail, user } from "@/test/simulationPage"
 
 test("a part with too much is listed, and the measurement stays valid", async () => {
   await open()
@@ -14,6 +14,14 @@ test("a part with too much is listed, and the measurement stays valid", async ()
   expect(section()).toHaveTextContent("R1: power 10 mW, 5 mW allowed")
   expect(section()).toHaveTextContent("Not checked: R2")
   expect(status()).toHaveTextContent("Valid")
+
+  // Too much for a part is no failed simulation.
+  await user.click(status())
+  const told = await screen.findByRole("dialog")
+  expect(
+    within(told).getByRole("region", { name: "Component limits" })
+  ).toHaveTextContent("R1: power 10 mW, 5 mW allowed")
+  expect(within(told).queryByRole("region", { name: "Simulation" })).toBeNull()
 })
 
 test("pointing at a part tells how much of its limits it uses", async () => {
@@ -52,7 +60,7 @@ test("a graph marks where it is too much, also when no channel shows it", async 
   // Over 5 mW from 8 V on.
   await addLimits("5 mW")
   await user.click(screen.getByRole("switch", { name: "Sweep" }))
-  await screen.findByText("11 simulations")
+  await detail("Points", "11")
   await user.click(button("Run"))
   await screen.findByRole("button", { name: "Measurement: Valid" })
 

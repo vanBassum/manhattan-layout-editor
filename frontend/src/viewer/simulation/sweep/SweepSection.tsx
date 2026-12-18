@@ -20,7 +20,7 @@ interface Props {
 
 /** Whether the analysis is repeated, and while what changes. */
 export function SweepSection({ state, draft, onToggle }: Props) {
-  const { setup, isFresh, sweep, change, pending, memory } = state
+  const { setup, sweep, change, pending, memory } = state
   if (!sweep) {
     return null
   }
@@ -56,8 +56,8 @@ export function SweepSection({ state, draft, onToggle }: Props) {
               label="X-axis"
               use="x"
               axis={sweep.x}
+              other={{ name: "traces", axis: sweep.traces ?? null }}
               stepBefore={stepBeforeSwap(sweep.x, memory)}
-              values={isFresh ? setup?.x?.values : undefined}
               onChange={change && ((x) => x && change({ x }))}
             />
           </Axis>
@@ -81,8 +81,8 @@ export function SweepSection({ state, draft, onToggle }: Props) {
               label="Traces"
               use="traces"
               axis={sweep.traces ?? null}
+              other={{ name: "X-axis", axis: sweep.x }}
               stepBefore={stepBeforeSwap(sweep.traces, memory)}
-              values={isFresh ? setup?.traces?.values : undefined}
               onChange={change && ((traces) => change({ traces }))}
             />
           </Axis>
@@ -93,11 +93,6 @@ export function SweepSection({ state, draft, onToggle }: Props) {
                 {problem}
               </p>
             ))}
-          {isFresh && !state.isStuck && setup?.x && (
-            <p className="pt-1.5 text-xs text-muted-foreground">
-              {sizeOf(setup.x.values.length, setup.traces?.values.length ?? 1)}
-            </p>
-          )}
         </>
       )}
     </PanelSection>
@@ -126,8 +121,3 @@ function Axis({
     </section>
   )
 }
-
-const sizeOf = (points: number, traces: number) =>
-  traces > 1
-    ? `${points} points × ${traces} traces = ${points * traces} simulations`
-    : `${points} simulations`

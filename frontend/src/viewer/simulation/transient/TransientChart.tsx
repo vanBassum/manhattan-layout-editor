@@ -17,7 +17,6 @@ import {
 import { useLooks } from "@/viewer/simulation/channels/looks"
 import { measurementsHelp } from "@/viewer/simulation/help"
 import { HistoryTools } from "@/viewer/simulation/HistoryTools"
-import { NoteList } from "@/viewer/simulation/NoteList"
 import { PickedAbout } from "@/viewer/simulation/PickedAbout"
 import { noHidden } from "@/viewer/simulation/sweep/hiddenTraces"
 import { titleOf } from "@/viewer/simulation/sweep/sweep"
@@ -36,7 +35,6 @@ import { ScopeMarkers } from "@/viewer/simulation/transient/ScopeMarkers"
 import {
   chartOf,
   describeMoment,
-  notesOf,
   sizesOf,
 } from "@/viewer/simulation/transient/transientCurves"
 import type { Moment } from "@/viewer/simulation/transient/useFilm"
@@ -52,7 +50,6 @@ interface Props {
   project: Project
   state: TransientState
   /** What went wrong. */
-  errors: string[]
   /** The moment that is looked at. */
   moment: Moment | null
   onPick: (moment: Moment | null) => void
@@ -72,7 +69,6 @@ export const looksKeyOf = (projectId: string) => `transient.looks.${projectId}`
 export function TransientChart({
   project,
   state,
-  errors,
   moment,
   onPick,
   onShowInSchematic,
@@ -203,7 +199,6 @@ export function TransientChart({
         <>
           <VersionMessages project={project} />
           {[
-            ...errors,
             ...(detail.error
               ? [`This part only shows as a summary. ${detail.error.message}`]
               : []),
@@ -211,9 +206,6 @@ export function TransientChart({
           ].map((message) => (
             <ErrorBar key={message} message={message} />
           ))}
-          {result && standing === "current" && (
-            <NoteList notes={notesOf(result)} />
-          )}
           {result && (
             <ScopeBar scope={scope} channels={shown} isDark={isDark} />
           )}

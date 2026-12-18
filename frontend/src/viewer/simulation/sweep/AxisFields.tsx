@@ -1,7 +1,6 @@
 import { Field } from "@/components/Field"
 import { rangeHelp } from "@/viewer/simulation/help"
 import { NumberField } from "@/components/NumberField"
-import { exactQuantity } from "@/components/quantity"
 import { SelectMenu } from "@/components/SelectMenu"
 import {
   axisOf,
@@ -20,9 +19,9 @@ interface Props {
   isUnsaved: boolean
   /** What the step was before a swap changed it. Null when it did not. */
   stepBefore: number | null
-  /** What it comes to, when it can be done. */
-  values: number[] | undefined
   onChange: ((axis: SweepAxis | null) => void) | null
+  /** The other axis, whose parameter cannot be chosen for this one too. */
+  other?: { name: string; axis: SweepAxis | null }
 }
 
 const none = "none"
@@ -54,16 +53,19 @@ export function AxisFields({
   options,
   isUnsaved,
   stepBefore,
-  values,
   onChange,
+  other,
 }: Props) {
   const unit = axis && options.find((o) => keyOf(o) === keyOf(axis))?.unit
   const choices = options.map((option) => ({
     value: keyOf(option),
     name: nameOf(option),
     group: groups[option.kind],
+    why:
+      other?.axis && keyOf(other.axis) === keyOf(option)
+        ? `On the ${other.name}`
+        : undefined,
   }))
-  const last = values?.at(-1)
 
   return (
     <>
@@ -118,12 +120,6 @@ export function AxisFields({
             ? "a curve needs more points."
             : "so many traces cannot be told apart."}{" "}
           Swap again to get it back.
-        </p>
-      )}
-      {axis && last !== undefined && last !== axis.to && (
-        <p className="text-muted-foreground">
-          The last value is {exactQuantity(last, unit ?? "")}: the steps do not
-          end at {exactQuantity(axis.to, unit ?? "")}.
         </p>
       )}
     </>

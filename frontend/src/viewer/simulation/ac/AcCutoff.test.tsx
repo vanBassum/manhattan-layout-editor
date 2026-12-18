@@ -2,7 +2,14 @@ import { screen, waitFor } from "@testing-library/react"
 import { expect, test } from "vitest"
 
 import { chart, open, run } from "@/test/acPage"
-import { backend, button, choose, user } from "@/test/simulationPage"
+import {
+  backend,
+  button,
+  choose,
+  hasNotice,
+  notice,
+  user,
+} from "@/test/simulationPage"
 
 const callouts = () =>
   [...chart().querySelectorAll("[data-callout]")].map((c) => c.textContent)
@@ -20,9 +27,8 @@ test("−3 dB points show when somebody asks for them, from the reference that w
       "−3 dB at 1.73 kHz",
     ])
   )
-  expect(screen.getByRole("list", { name: "Notes" })).toHaveTextContent(
-    "No −3 dB point below 1000 Hz."
-  )
+  await notice("No −3 dB point below 1000 Hz.")
+  await user.click(button("View"))
 
   const field = screen.getByRole("textbox", {
     name: "Frequency of the reference",
@@ -35,7 +41,7 @@ test("−3 dB points show when somebody asks for them, from the reference that w
   backend.measurements.length = 0
   await choose(/^−3 dB points: From the gain/, "Off")
   expect(callouts()).toEqual([])
-  expect(screen.queryByRole("list", { name: "Notes" })).toBeNull()
+  expect(await hasNotice("No −3 dB point below 1000 Hz.")).toBe(false)
   expect(backend.measurements).toEqual([])
 })
 

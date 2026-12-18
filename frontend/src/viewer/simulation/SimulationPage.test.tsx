@@ -46,7 +46,10 @@ const drawn = (text: string) => within(drawing()).findByText(text)
 const isDrawn = (text: string) => within(drawing()).queryByText(text) !== null
 const panel = () => screen.getByRole("complementary", { name: "Simulation" })
 const status = () =>
-  screen.getByRole("button", { name: /^Measurement/ }).textContent
+  screen
+    .getByRole("button", { name: /^Measurement/ })
+    .getAttribute("aria-label")
+    ?.replace("Measurement: ", "")
 const button = (name: string) => screen.getByRole("button", { name })
 
 async function change(label: string, value: string) {
@@ -199,13 +202,14 @@ test("a wrong answer of the simulator gives no numbers, and can be measured agai
   backend.simulatorProblem = "It does not add up."
   await open()
 
-  await within(panel()).findByText("It does not add up.")
-  expect(status()).toBe("Invalid")
+  await waitFor(() => expect(status()).toBe("Invalid"))
   expect(isDrawn("1 V")).toBe(false)
 
   backend.simulatorProblem = null
   await user.click(screen.getByRole("button", { name: /^Measurement/ }))
-  await user.click(await screen.findByRole("button", { name: "Measure again" }))
+  const told = await screen.findByRole("dialog")
+  expect(within(told).getByText("It does not add up.")).toBeVisible()
+  await user.click(within(told).getByRole("button", { name: "Measure again" }))
   await drawn("1 V")
 })
 

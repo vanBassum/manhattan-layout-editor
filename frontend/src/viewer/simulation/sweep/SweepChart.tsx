@@ -3,7 +3,6 @@ import { useCallback, useMemo, useState, type ReactNode } from "react"
 import { ChartPanel, type Standing } from "@/chart/ChartPanel"
 import { useIsDark } from "@/settings/useIsDark"
 import { useStored } from "@/settings/useStored"
-import { ErrorBar } from "@/viewer/ErrorBar"
 import { VersionMessages } from "@/viewer/ProjectLayout"
 import {
   rowOf,
@@ -39,7 +38,6 @@ interface Props {
   standing: Standing
   isRunning: boolean
   /** What went wrong. */
-  errors: string[]
   onChannels: ((channels: SweepChannel[]) => void) | null
   /** The point that is looked at, and the curve it was picked on. */
   picked: (PickedPoint & { curve: string }) | null
@@ -57,7 +55,6 @@ export function SweepChart({
   result,
   standing,
   isRunning,
-  errors,
   onChannels,
   picked,
   onPick,
@@ -109,9 +106,6 @@ export function SweepChart({
       messages={
         <>
           <VersionMessages project={project} />
-          {errors.map((message) => (
-            <ErrorBar key={message} message={message} />
-          ))}
         </>
       }
       pointedAt={

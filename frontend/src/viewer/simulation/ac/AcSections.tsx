@@ -1,6 +1,5 @@
 import type { ReactNode } from "react"
 
-import type { Schemas } from "@/api/client"
 import { SelectMenu } from "@/components/SelectMenu"
 import { quantity } from "@/components/quantity"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -96,12 +95,6 @@ export function AcSections({ state, draft }: Props) {
               {problem}
             </p>
           ))}
-        {isFresh && !state.isStuck && setup.frequencies !== null && (
-          <p className="pt-1.5 text-xs text-muted-foreground">
-            {sizeOf(setup.frequencies, setup.traces?.values.length ?? 1)}
-            {isLog && `, ${ac.points} per decade`}
-          </p>
-        )}
       </PanelSection>
       <PanelSection
         id="ac.excitation"
@@ -158,9 +151,6 @@ export function AcSections({ state, draft }: Props) {
                 change?.({ excitation: { ...excitation, phase } })
               )}
             </Field>
-            <p className="pt-1.5 text-xs text-muted-foreground">
-              {biasOf(excitation, setup.bench)}
-            </p>
           </>
         )}
       </PanelSection>
@@ -177,19 +167,3 @@ export function AcSections({ state, draft }: Props) {
     </>
   )
 }
-
-/** What the signal comes on top of. It stays as it is. */
-function biasOf(
-  { kind, subject }: Schemas["ExcitationData"],
-  { sources }: Schemas["BenchView"]
-): string {
-  const source = sources.find(({ net }) => net === subject)
-  return kind === "voltage" && source
-    ? `On top of the ${quantity(source.volts, "V")} DC of ${subject}.`
-    : `On top of the direct current of ${subject}.`
-}
-
-const sizeOf = (frequencies: number, traces: number) =>
-  traces > 1
-    ? `${frequencies} frequencies × ${traces} traces = ${frequencies * traces} points`
-    : `${frequencies} frequencies`

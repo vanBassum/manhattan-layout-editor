@@ -29,7 +29,7 @@ interface Props extends BenchProps {
 }
 
 /** The direct voltages on the circuit, from outside. */
-export function SourcesSection({ notes = {}, ...props }: Props) {
+export function SourcesSection(props: Props) {
   const { bench, draft } = props
   const change = setterOf(props)
   const set =
@@ -85,9 +85,6 @@ export function SourcesSection({ notes = {}, ...props }: Props) {
                 onSet={set && ((value) => set(net, value))}
               />
             </Overridden>
-            {notes[net] && (
-              <p className="text-xs text-muted-foreground">{notes[net]}</p>
-            )}
             <Choice pending={pending} draft={draft} />
           </Field>
         )

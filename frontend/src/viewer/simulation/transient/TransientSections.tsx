@@ -22,7 +22,6 @@ import { SignalFields } from "@/viewer/simulation/transient/SignalFields"
 import {
   fieldsSweptBy,
   keyOfSource,
-  noteOnSweep,
   waveformNames,
   type Signal,
 } from "@/viewer/simulation/transient/transient"
@@ -198,11 +197,6 @@ export function TransientSections({ state, draft, isSpectrum }: Props) {
               {problem}
             </p>
           ))}
-        {isFresh && !state.isStuck && time && (
-          <p className="pt-1.5 text-xs text-muted-foreground">
-            {sizeOf(time.steps ?? 0, setup.traces?.values.length ?? 1)}
-          </p>
-        )}
       </PanelSection>
       {isSpectrum && <SpectrumSection state={state} draft={draft} />}
       <PanelSection
@@ -237,19 +231,12 @@ export function TransientSections({ state, draft, isSpectrum }: Props) {
           </ToggleGroup>
         </Field>
         <Field name="Check" help={timeHelp.check}>
-          <div className="flex items-center gap-2">
-            <Switch
-              aria-label="Accuracy check"
-              checked={isVerified}
-              disabled={!change}
-              onCheckedChange={(next) => change?.({ isVerified: next })}
-            />
-            <span
-              className={isVerified ? "text-muted-foreground" : "text-warning"}
-            >
-              {isVerified ? "Estimates the error" : "Off: no error is known"}
-            </span>
-          </div>
+          <Switch
+            aria-label="Accuracy check"
+            checked={isVerified}
+            disabled={!change}
+            onCheckedChange={(next) => change?.({ isVerified: next })}
+          />
         </Field>
       </PanelSection>
       <ParameterSweep
@@ -260,7 +247,6 @@ export function TransientSections({ state, draft, isSpectrum }: Props) {
         options={setup.options}
         isUnsaved={isUnsaved}
         values={isFresh ? setup.traces?.values : undefined}
-        note={noteOnSweep(activeTraces, signals)}
         onChange={change}
       />
     </>
@@ -277,11 +263,3 @@ function summaryOf({ subject, waveform }: Signal): string {
     ? `${name} · ${quantity(waveform.hertz, "Hz")}`
     : name
 }
-
-/** The simulator takes more of them where it has to. */
-const sizeOf = (steps: number, traces: number) =>
-  `${quantityOfSteps(steps)} steps or more` +
-  (traces > 1 ? ` for each of ${traces} traces` : "")
-
-const quantityOfSteps = (steps: number) =>
-  Number(steps.toPrecision(2)).toLocaleString("en")

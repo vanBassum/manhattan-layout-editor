@@ -11,6 +11,8 @@ export interface SelectOption<T extends string> {
   group?: string
   /** Before the name. */
   icon?: ReactNode
+  /** Why it cannot be chosen now: then it is grey, with this beside it. */
+  why?: string
 }
 
 interface Props<T extends string> {
@@ -106,10 +108,14 @@ export function SelectMenu<T extends string>({
                       <Combobox.Item
                         key={option.value}
                         value={option}
-                        className="flex min-h-7 cursor-default items-center gap-2 rounded-md px-2 py-1.5 outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+                        disabled={option.why !== undefined}
+                        className="flex min-h-7 cursor-default items-center gap-2 rounded-md px-2 py-1.5 outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:text-muted-foreground"
                       >
                         {option.icon}
                         <span className="min-w-0 flex-1">{option.name}</span>
+                        {option.why && (
+                          <span className="text-2xs">{option.why}</span>
+                        )}
                         <Combobox.ItemIndicator>
                           <Check className="size-3.5" />
                         </Combobox.ItemIndicator>

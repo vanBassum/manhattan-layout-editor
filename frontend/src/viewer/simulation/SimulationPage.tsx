@@ -4,9 +4,9 @@ import { SelectMenu } from "@/components/SelectMenu"
 import { Choice } from "@/drafts/Choice"
 import { isBlocked } from "@/drafts/useDraft"
 import { useStored } from "@/settings/useStored"
+import { HeaderAction } from "@/shell/HeaderAction"
 import { isAbout, type CardSubject, type OpenCard } from "@/viewer/canvas/cards"
 import type { Design } from "@/viewer/design"
-import { ErrorBar } from "@/viewer/ErrorBar"
 import { HistorySection } from "@/viewer/panel/HistorySection"
 import { SidePanel } from "@/viewer/panel/SidePanel"
 import { ProjectFrame } from "@/viewer/ProjectFrame"
@@ -20,11 +20,16 @@ import {
 import type { AnalysisView } from "@/viewer/simulation/analysisView"
 import { findingsOfPoint } from "@/viewer/simulation/limits/limits"
 import { LimitsSection } from "@/viewer/simulation/limits/LimitsSection"
-import { MeasurementStatus } from "@/viewer/simulation/MeasurementStatus"
 import { ModelsSection } from "@/viewer/simulation/ModelsSection"
 import { ProbeCard } from "@/viewer/simulation/ProbeCard"
-import { Problems } from "@/viewer/simulation/Problems"
+import { operatingPointReport } from "@/viewer/simulation/operatingPointReport"
 import { RunButton } from "@/viewer/simulation/RunButton"
+import { SimulationStatus } from "@/viewer/simulation/SimulationStatus"
+import {
+  noticesOfFindings,
+  type Notice,
+  type Report,
+} from "@/viewer/simulation/status"
 import { SourcesSection } from "@/viewer/simulation/SourcesSection"
 import { useSweepState } from "@/viewer/simulation/sweep/useSweepState"
 import { useSweepView } from "@/viewer/simulation/sweep/useSweepView"
@@ -194,26 +199,7 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
     />
   )
   const panel = (
-    <SidePanel
-      side="right"
-      title="Simulation"
-      badge={
-        !isInSchematic || point?.hasStatus ? (
-          shown.status
-        ) : (
-          <MeasurementStatus
-            state={
-              atRest?.measurement.status ?? (error ? "failed" : "measuring")
-            }
-            measurement={atRest?.measurement}
-            onMeasureAgain={
-              point?.onMeasureAgain ?? (() => void operatingPoint.refetch())
-            }
-          />
-        )
-      }
-      initialWidth={320}
-    >
+    <SidePanel side="right" title="Simulation" initialWidth={320}>
       <div className="border-b p-2">
         <SelectMenu
           label="Analysis"
@@ -225,9 +211,6 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
           onChange={(next) => chooseAnalysis(() => next as Analysis)}
         />
       </div>
-      {isInSchematic && atRest && atRest.measurement.status !== "valid" && (
-        <Problems measurement={atRest.measurement} onShow={showPart} />
-      )}
       {shown.settings}
       {pendingChannels && isBlocked(pendingChannels) && (
         <div className="border-b px-3.5 py-2 text-ui">
@@ -236,7 +219,7 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
       )}
       {bench && (
         <>
-          <SourcesSection {...bench} notes={shown.sourceNotes} />
+          <SourcesSection {...bench} />
           {bench.bench.trimmers.length > 0 && <TrimmersSection {...bench} />}
           <TemperatureSection {...bench} />
           <ModelsSection {...bench} />
@@ -262,24 +245,47 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
       )}
     </SidePanel>
   )
-  const errors = [shown.state.error?.message, run.error].filter(
-    (text) => text != null
-  )
+  const own: Report =
+    !isInSchematic || point?.hasStatus
+      ? shown.report
+      : operatingPointReport({
+          state: atRest?.measurement.status ?? (error ? "failed" : "measuring"),
+          measurement: atRest?.measurement,
+          error,
+          onMeasureAgain: () => void operatingPoint.refetch(),
+        })
+  const report: Report = {
+    ...own,
+    notices: [
+      ...own.notices,
+      ...(point?.error
+        ? [{ kind: "failed", text: point.error.message } as const]
+        : []),
+      ...missingOf(setup?.bench.missing ?? [], showPart),
+      ...noticesOfFindings(findings, (reference) => {
+        chooseView(() => "schematic")
+        showPart(reference)
+      }),
+    ],
+    retry: own.retry ?? (point?.error ? point.onMeasureAgain : undefined),
+  }
 
   return (
     <>
-      {hasGraph && (
-        <RunButton
-          progress={run.progress}
-          canRun={start !== null}
-          onRun={() => start?.()}
-          onCancel={run.cancel}
-        />
-      )}
+      <HeaderAction>
+        <SimulationStatus report={report} isBusy={run.progress !== null} />
+        {hasGraph && (
+          <RunButton
+            progress={run.progress}
+            canRun={start !== null}
+            onRun={() => start?.()}
+            onCancel={run.cancel}
+          />
+        )}
+      </HeaderAction>
       {!isInSchematic ? (
         <ProjectLayout project={project} right={panel}>
           {(view === "spectrum" ? shown.spectrum! : shown.graph)({
-            errors,
             lead: viewButtons,
             onShowInSchematic: () => chooseView(() => "schematic"),
           })}
@@ -306,10 +312,6 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
           lead={viewButtons}
           messages={
             <>
-              {error && <ErrorBar message={error.message} />}
-              {errors.map((message) => (
-                <ErrorBar key={message} message={message} />
-              ))}
               {hasGraph && (
                 <p
                   role="status"
@@ -327,6 +329,20 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
     </>
   )
 }
+
+/** What has to be on the bench before it can be measured. A part can be shown; a model is of a value, which is not. */
+const missingOf = (
+  missing: { kind: string; subject: string | null; message: string }[],
+  onShow: (part: string) => void
+): Notice[] =>
+  missing.map(({ kind, subject, message }) => ({
+    kind: "input",
+    text: message,
+    actions:
+      subject !== null && kind !== "model" && kind !== "source"
+        ? [{ label: `Show ${subject}`, onClick: () => onShow(subject) }]
+        : [],
+  }))
 
 /** The design, with what was measured of it as it is now in the drawing. */
 const useWithReadings = (

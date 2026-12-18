@@ -1,12 +1,12 @@
 import { fireEvent, screen } from "@testing-library/react"
 
-import { button, openPage, user } from "@/test/simulationPage"
+import { button, detail, openPage, user } from "@/test/simulationPage"
 
 /** Nobody set a sweep, so it is the suggestion: IN from 0 to 10 V, with OUT as its channel. */
 export async function open() {
   await openPage()
   await user.click(sweepSwitch())
-  await screen.findByText("11 simulations")
+  await detail("Points", "11")
 }
 
 export const sweepSwitch = () => screen.getByRole("switch", { name: "Sweep" })
@@ -17,7 +17,7 @@ export const chart = () =>
 export const isValid = () =>
   screen.findByRole("button", { name: "Measurement: Valid" })
 
-export const old = /The circuit or the settings changed/
+export const outdated = { name: "Measurement: Outdated" }
 
 export async function run() {
   await user.click(button("Run"))

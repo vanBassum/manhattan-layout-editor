@@ -1,8 +1,15 @@
 import { act, screen, waitFor } from "@testing-library/react"
 import { expect, test } from "vitest"
 
-import { backend, button, choose, fill, user } from "@/test/simulationPage"
-import { open, chart, isValid, old, run, pointAt } from "@/test/sweepPage"
+import {
+  backend,
+  button,
+  choose,
+  detail,
+  fill,
+  user,
+} from "@/test/simulationPage"
+import { open, chart, isValid, outdated, run, pointAt } from "@/test/sweepPage"
 
 test("a sweep is measured when somebody asks for it, and read at its points", async () => {
   await open()
@@ -23,7 +30,7 @@ test("a second parameter gives a trace for each of its values, to show and hide"
   await open()
 
   await choose(/^Traces parameter/, "Temperature")
-  await screen.findByText("11 points × 4 traces = 44 simulations")
+  await detail("Simulations", "44")
   expect(
     screen.getByRole("textbox", { name: "Temperature" }).closest("[inert]")
   ).not.toBeNull()
@@ -45,7 +52,7 @@ test("the sweep and its channels are saved with the project, like any other chan
   await open()
   await fill("X-axis to", "5")
   await user.click(button("Add a channel"))
-  await screen.findByText("6 simulations")
+  await detail("Points", "6")
   expect(backend.changes).toEqual([])
 
   await user.click(button("Save"))
@@ -92,7 +99,7 @@ test("another channel needs no new measurement, and what it shows can be without
   expect(screen.getByRole("tooltip")).toHaveTextContent("|I(R1)|909.09 µA")
 
   expect(backend.measurements).toHaveLength(0)
-  expect(screen.queryByText(old)).toBeNull()
+  expect(screen.queryByRole("button", outdated)).toBeNull()
 })
 
 test("old curves stay to look at, but cannot be read", async () => {
@@ -101,13 +108,15 @@ test("old curves stay to look at, but cannot be read", async () => {
 
   act(() => backend.setR1("4k"))
 
-  expect(await screen.findByText(old)).toBeVisible()
+  expect(await screen.findByRole("button", outdated)).toBeVisible()
   pointAt(0.5)
   expect(screen.queryByRole("tooltip")).toBeNull()
-  expect(screen.queryByRole("button", { name: /^Measurement/ })).toBeNull()
+  expect(
+    screen.queryByRole("button", { name: "Measurement: Valid" })
+  ).toBeNull()
 
   await run()
-  expect(screen.queryByText(old)).toBeNull()
+  expect(screen.queryByRole("button", outdated)).toBeNull()
   pointAt(0.5)
   expect(screen.getByRole("tooltip")).toHaveTextContent("OUT1 V")
 })
@@ -115,14 +124,14 @@ test("old curves stay to look at, but cannot be read", async () => {
 test("saving the sweep does not make its result old", async () => {
   await open()
   await fill("X-axis to", "5")
-  await screen.findByText("6 simulations")
+  await detail("Points", "6")
   await run()
 
   await user.click(button("Save"))
   await waitFor(() => expect(button("Save")).toBeDisabled())
 
-  await screen.findByText("6 simulations")
-  expect(screen.queryByText(old)).toBeNull()
+  await detail("Points", "6")
+  expect(screen.queryByRole("button", outdated)).toBeNull()
 })
 
 test("it says how far it is, and can be stopped", async () => {
@@ -186,11 +195,11 @@ test("the parameters change places, with steps that are of use there", async () 
   await open()
   expect(button("Swap x-axis and traces")).toBeDisabled()
   await choose(/^Traces parameter/, "Temperature")
-  await screen.findByText(/4 traces/)
+  await detail("Traces", "4")
 
   await user.click(button("Swap x-axis and traces"))
 
-  await screen.findByText("38 points × 11 traces = 418 simulations")
+  await detail("Simulations", "418")
   expect(screen.getByRole("textbox", { name: "X-axis step" })).toHaveValue("2")
   expect(screen.getByText(/The swap changed the step from/)).toHaveTextContent(
     "from 25 °C to 2 °C: a curve needs more points."
@@ -198,7 +207,7 @@ test("the parameters change places, with steps that are of use there", async () 
 
   // Back, with everything as it was.
   await user.click(button("Swap x-axis and traces"))
-  await screen.findByText("11 points × 4 traces = 44 simulations")
+  await detail("Simulations", "44")
   expect(screen.getByRole("textbox", { name: "Traces step" })).toHaveValue("25")
   expect(screen.queryByText(/The swap changed/)).toBeNull()
 })
@@ -209,4 +218,15 @@ test("an i beside a setting tells what it is", async () => {
   await user.click(button("Help: Step"))
 
   expect(await screen.findByText(/misses a peak/)).toBeInTheDocument()
+})
+
+test("the parameter of the x-axis cannot be chosen for the traces too", async () => {
+  await open()
+  await user.click(screen.getByRole("combobox", { name: /^Traces parameter/ }))
+  const taken = await screen.findByRole("option", { name: /On the X-axis/ })
+  expect(taken).toHaveAttribute("aria-disabled", "true")
+  await user.click(taken)
+  expect(
+    screen.getByRole("combobox", { name: /^Traces parameter/ })
+  ).toHaveAccessibleName(/None$/)
 })

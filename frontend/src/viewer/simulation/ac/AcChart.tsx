@@ -4,7 +4,6 @@ import { ChartPanel } from "@/chart/ChartPanel"
 import type { ChartStyle } from "@/chart/types"
 import { useIsDark } from "@/settings/useIsDark"
 import { useStored } from "@/settings/useStored"
-import { ErrorBar } from "@/viewer/ErrorBar"
 import { VersionMessages } from "@/viewer/ProjectLayout"
 import { keyOf, titleOf, unitOf } from "@/viewer/simulation/ac/ac"
 import { AcChannels } from "@/viewer/simulation/ac/AcChannels"
@@ -14,7 +13,6 @@ import {
   sizesOf,
 } from "@/viewer/simulation/ac/acCurves"
 import { CutoffMenu } from "@/viewer/simulation/ac/CutoffMenu"
-import { AcNotes } from "@/viewer/simulation/ac/AcStatus"
 import type { AcState } from "@/viewer/simulation/ac/useAcState"
 import {
   rowOf,
@@ -33,7 +31,6 @@ interface Props {
   project: Project
   state: AcState
   /** What went wrong. */
-  errors: string[]
   /** The point that is looked at, and the curve it was picked on. */
   picked: (PickedPoint & { curve: string }) | null
   onPick: (point: (PickedPoint & { curve: string }) | null) => void
@@ -48,7 +45,6 @@ const bode: Partial<ChartStyle> = { isLogX: true }
 export function AcChart({
   project,
   state,
-  errors,
   picked,
   onPick,
   onShowInSchematic,
@@ -112,12 +108,6 @@ export function AcChart({
       messages={
         <>
           <VersionMessages project={project} />
-          {errors.map((message) => (
-            <ErrorBar key={message} message={message} />
-          ))}
-          {result && standing === "current" && (
-            <AcNotes result={result} gains={hasCutoffs ? gains : []} />
-          )}
         </>
       }
       pointedAt={

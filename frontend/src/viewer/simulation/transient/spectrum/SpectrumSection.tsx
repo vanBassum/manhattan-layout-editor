@@ -8,7 +8,6 @@ import { Field } from "@/components/Field"
 import { PanelSection } from "@/components/PanelSection"
 import { spectrumHelp } from "@/viewer/simulation/help"
 import {
-  binsToTellApart,
   windowNames,
   type WindowName,
 } from "@/viewer/simulation/transient/spectrum/spectrum"
@@ -28,7 +27,6 @@ export function SpectrumSection({
     return null
   }
   const { stretch } = setup.spectrum
-  const spacing = stretch?.spacing
   const isByHand = [
     spectrum.periods,
     spectrum.endsAt,
@@ -117,16 +115,6 @@ export function SpectrumSection({
         />
       </Field>
       <Choice pending={pendingSpectrum} draft={draft} />
-      {spacing && (
-        <p className="pt-1.5 text-xs text-muted-foreground">
-          Bins of {quantity(spacing, "Hz")} · tells apart what is{" "}
-          {quantity(
-            spacing * binsToTellApart[stretch.window ?? "blackmanHarris"],
-            "Hz"
-          )}{" "}
-          apart
-        </p>
-      )}
     </PanelSection>
   )
 }

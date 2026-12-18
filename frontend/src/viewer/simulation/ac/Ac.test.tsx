@@ -6,6 +6,8 @@ import {
   backend,
   button,
   choose,
+  detail,
+  notice,
   openPage,
   sweep,
   user,
@@ -26,7 +28,8 @@ test("nothing is measured until somebody chooses where the signal comes in", asy
 
   await choose(/^Source of the signal/, "IN")
   await waitFor(() => expect(button("Run")).toBeEnabled())
-  expect(screen.getByText("41 frequencies, 10 per decade")).toBeVisible()
+  await detail("Frequencies", "41")
+  await detail("Per decade", "10")
 })
 
 test("the gain and the phase are read at a frequency, with round numbers", async () => {
@@ -76,13 +79,12 @@ test("the direct voltage of the source and the signal on top of it are told apar
 
   const signal = within(screen.getByRole("region", { name: "AC signal" }))
   const sources = within(screen.getByRole("region", { name: "DC sources" }))
-  expect(signal.getByText("On top of the 11 V DC of IN.")).toBeVisible()
-  expect(sources.getByText("+ 1 V AC, see AC signal")).toBeVisible()
+  await detail("Signal", "1 V AC on top of the 11 V DC of IN")
 
   const field = signal.getByRole("textbox", { name: "AC amplitude" })
   await user.clear(field)
   await user.type(field, "0.5{Enter}")
-  expect(await sources.findByText("+ 500 mV AC, see AC signal")).toBeVisible()
+  await detail("Signal", "500 mV AC on top of the 11 V DC of IN")
   expect(sources.getByLabelText("Voltage of IN")).toHaveValue("11")
 
   // At rest there is no signal.
@@ -124,7 +126,7 @@ test("a channel that comes back after another run is measured again", async () =
   const field = screen.getByRole("textbox", { name: "Voltage of IN" })
   await user.clear(field)
   await user.type(field, "5{Enter}")
-  await screen.findByText(/The circuit or the settings changed/)
+  await screen.findByRole("button", { name: "Measurement: Outdated" })
   await waitFor(() => expect(button("Run")).toBeEnabled())
   await run()
   expect(asked()).toBe(3)
@@ -145,7 +147,7 @@ test("a result is not called valid as long as a channel is not in it, and that i
   expect(
     await screen.findByRole("button", { name: "Measurement: Incomplete" })
   ).toBeVisible()
-  expect(await screen.findByText("The simulator is busy.")).toBeVisible()
+  await notice("The simulator is busy.")
   expect(asked()).toBe(2)
 
   backend.analysisProblem = null
@@ -163,7 +165,7 @@ test("a change of the circuit makes the curves old, and they are not measured ag
   await user.type(field, "1000000{Enter}")
 
   expect(
-    await screen.findByText(/The circuit or the settings changed/)
+    await screen.findByRole("button", { name: "Measurement: Outdated" })
   ).toBeVisible()
   expect(asked()).toBe(before)
 })
@@ -172,15 +174,11 @@ test("a trace that failed is told, with the others still there", async () => {
   backend.failedTraces = [1]
   await open()
   await sweep("Temperature")
-  await screen.findByText(
-    "41 frequencies × 4 traces = 164 points, 10 per decade"
-  )
+  await detail("Points", "164")
   await user.click(button("Run"))
 
   await screen.findByRole("button", { name: "Measurement: 1 of 4 failed" })
-  expect(screen.getByRole("list", { name: "Notes" })).toHaveTextContent(
-    "25 °C: It does not add up."
-  )
+  await notice("25 °C: It does not add up.")
   pointAt(0.5)
   expect(screen.getByRole("tooltip")).toHaveTextContent("50 °C-53.01 dB-45 °")
   expect(screen.getByText("Set by the sweep")).toBeInTheDocument()

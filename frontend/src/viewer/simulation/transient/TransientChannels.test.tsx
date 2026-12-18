@@ -1,7 +1,14 @@
 import { screen, waitFor } from "@testing-library/react"
 import { expect, test } from "vitest"
 
-import { backend, button, choose, fill, user } from "@/test/simulationPage"
+import {
+  backend,
+  button,
+  choose,
+  fill,
+  notice,
+  user,
+} from "@/test/simulationPage"
 import { openWithSignal, run } from "@/test/transientPage"
 
 const asked = () =>
@@ -32,7 +39,7 @@ test("a channel that comes back after another run is measured again", async () =
   await screen.findByRole("button", { name: "Measurement: Valid" })
   await user.click(button("Remove CH3"))
   await fill("Amplitude of IN", "2")
-  await screen.findByText(/The circuit or the settings changed/)
+  await screen.findByRole("button", { name: "Measurement: Outdated" })
   await run()
   await screen.findByRole("button", { name: "Measurement: Valid" })
   const before = asked()
@@ -54,6 +61,6 @@ test("a result is not called valid as long as a channel is not in it, and that i
   expect(
     await screen.findByRole("button", { name: "Measurement: Incomplete" })
   ).toBeVisible()
-  expect(await screen.findByText("The simulator is busy.")).toBeVisible()
+  await notice("The simulator is busy.")
   expect(asked()).toBe(before + 1)
 })

@@ -353,7 +353,7 @@ flowchart LR
   checker --> outcome["within, exceeded<br/>of unknown"]
 ```
 
-- **Drie dingen blijven gescheiden**: of de berekening klopt (`MeasurementStatus`), of het onderdeel het aankan (limieten), en of het model te vertrouwen is (nog niet gebouwd). Een overschrijding verandert de status van een meting nooit.
+- **Drie dingen blijven gescheiden**: of de berekening klopt (de status van `operatingPointReport`), of het onderdeel het aankan (limieten), en of het model te vertrouwen is (nog niet gebouwd). Een overschrijding verandert de status van een meting nooit.
 - **[`LimitChecker`](../backend/src/Manhattan.Application/Limits/LimitChecker.cs) is de enige die controleert.** Een nieuwe analyse geeft hem echte spanningen en stromen, als `Solution`. Een amplitude uit een AC-analyse is dat niet. Voor een sweep zet de analyse de `Solution` in `PointResult.State`.
 - **`unknown` is nooit hetzelfde als goed.** Bijvoorbeeld een vermogen dat voor de temperatuur van de behuizing geldt. De viewer toont daarom nergens een groen vinkje.
 - **[`AppliedLimits`](../backend/src/Manhattan.Domain/Limits/AppliedLimits.cs) kiest de set**: de gekozen, of de enige die bij waarde en behuizing past. Bij twijfel geldt er geen, met een waarschuwing.
@@ -480,7 +480,7 @@ flowchart LR
 - **Elke keuzelijst is een [`SelectMenu`](../frontend/src/components/SelectMenu.tsx)**, zodat je er altijd in kunt zoeken door te typen. Alleen een menu met acties, zoals Export, is een `DropdownMenu`.
 - **Zet iets anders een instelling**, zoals de sweep, dan komt er een [`Overridden`](../frontend/src/components/Overridden.tsx) omheen. Die legt over het veld waardoor het komt. De eigen waarde blijft staan.
 - **Uitleg bij een instelling** is een `Help` in [`help.tsx`](../frontend/src/viewer/simulation/help.tsx): één of twee zinnen, met eventueel een figuur. `Field` en `PanelSection` zetten er een `i` achter.
-- **Een analyse die even duurt** gebruikt [`useRun`](../frontend/src/viewer/simulation/useRun.ts) en [`RunButton`](../frontend/src/viewer/simulation/RunButton.tsx). Die staat naast Save, werkt met Ctrl+Enter en toont de voortgang.
+- **Een analyse die even duurt** gebruikt [`useRun`](../frontend/src/viewer/simulation/useRun.ts) en [`RunButton`](../frontend/src/viewer/simulation/RunButton.tsx). Die staat naast Save, werkt met Ctrl+Enter en toont de voortgang. Ervoor staat `SimulationStatus` met het `Report` van de analyse: status, meldingen en Simulation details, voor elke analyse op dezelfde plek (zie [ui-bibliotheek.md](ui-bibliotheek.md)).
 - **Een nieuwe weergave** is een regel in [`views.ts`](../frontend/src/shell/views.ts) en een route in `App.tsx`. Tabs en balk werken dan vanzelf.
 - **Licht en donker** staan samen in elke kleur (`light-dark()` in `index.css` en `inks.ts`). Alleen `data-theme` op de pagina kiest.
 - **Zoomen verandert alleen de `transform`** van de tekening. De lijst zelf wordt dan niet opnieuw getekend.
