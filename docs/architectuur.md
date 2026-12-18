@@ -173,7 +173,7 @@ flowchart LR
 | Oude versie terugzetten | Nieuwe versie met die inhoud, dus ook weer ongedaan te maken |
 | Project verwijderen | Het gaat in de prullenbak, met alle versies |
 
-In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 9 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Omdat versies blijven bestaan, moet elk oud formaat leesbaar blijven. Een test bewaakt dat met een vast voorbeeld. Bij het lezen controleert het domein of het geheel klopt.
+In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 10 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Manhattan is nog volop in ontwikkeling en er zijn geen projecten die bewaard moeten blijven: een formaat mag gewoon veranderen, zonder migratie. De oude formaten die nu nog leesbaar zijn, blijven dat zolang het niets kost. Bij het lezen controleert het domein of het geheel klopt.
 
 ## De MCP-server
 
@@ -436,7 +436,7 @@ flowchart LR
 
 - **Pas als alles slaagt**, komt er een nieuw image. De server kijkt elke paar minuten of `:main` veranderd is. De configuratie van de server staat in een eigen, besloten repository.
 - **Terugzetten** is `:main` naar een eerder image laten wijzen. Zie de [README](../README.md#going-live-and-back).
-- **De database gaat niet mee terug.** Een migratie mag daarom niets weghalen of hernoemen dat de vorige versie nog gebruikt. Opruimen kan een versie later. Hetzelfde geldt voor het formaat van een ontwerp: leer een versie eerst het nieuwe formaat lezen, en laat pas een volgende het schrijven.
+- **De database gaat niet mee terug.** Zolang er geen projecten zijn die bewaard moeten blijven, gaat een nieuw formaat of een migratie in één keer live, zonder tussenversie. Projecten weghalen gebeurt nooit zonder overleg.
 
 ## Afspraken
 

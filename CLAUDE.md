@@ -7,7 +7,10 @@ then. The commands are in [README.md](README.md). Before you build or change any
 
 - Rules of the design live only in `Manhattan.Domain`, which depends on nothing.
 - A design only changes through `ProjectEditor`, with a `DesignEdit`. MCP tools and endpoints hold no logic.
-- Stored versions are kept forever: a changed storage format still has to read the old ones.
+- Manhattan is still in full development and holds no project data that has to be kept. A storage format may simply
+  change: no migrations of any weight, no in-between releases for older formats, no extra architecture for backwards
+  compatibility. Compatibility that is already there may stay as long as it costs nothing. Never delete existing
+  projects without asking.
 - Never edit `frontend/src/api/schema.ts` or `backend/openapi.json` by hand; both are generated.
 - No compatibility with the old editor's code or project format is needed. Look things up with
   `git show editor-v1:<path>`.
