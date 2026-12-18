@@ -63,11 +63,10 @@ test("it measures by itself, and the readings are in the drawing as far as someb
   expect(status()).toBe("Valid")
 
   await user.click(button("View"))
-  expect(await screen.findByRole("button", { name: "Powers" })).toHaveAttribute(
-    "aria-pressed",
-    "false"
-  )
-  await user.click(button("Voltages"))
+  expect(
+    await screen.findByRole("checkbox", { name: "Powers" })
+  ).not.toBeChecked()
+  await user.click(screen.getByRole("checkbox", { name: "Voltages" }))
   expect(isDrawn("1 V")).toBe(false)
 })
 

@@ -1,4 +1,3 @@
-import { cn } from "cn"
 import {
   Crosshair,
   Download,
@@ -11,6 +10,7 @@ import {
 import type { ReactNode } from "react"
 
 import { canBeLogX } from "@/chart/sight"
+import { MenuCheck, MenuNote, MenuSection } from "@/components/ViewMenu"
 import type { ChartData, ChartStyle } from "@/chart/types"
 import { Toolbar, ToolbarButton, ToolbarDivider } from "@/components/Toolbar"
 import {
@@ -91,47 +91,49 @@ export function ChartToolbar({
             <PopoverTrigger
               render={<ToolbarButton name="View">{<Eye />}</ToolbarButton>}
             />
-            <PopoverContent align="end" className="w-60 gap-1">
-              {!data?.raster && (
-                <>
-                  {/* Decibels and degrees are never logarithmic, so then it has no use. */}
-                  {scales.length > 0 && (
-                    <Check
-                      text="Logarithmic y-axis"
-                      isOn={isLogY}
-                      isPossible
-                      onToggle={() =>
-                        onStyleChange((current) => ({
-                          ...current,
-                          logScales: [
-                            ...current.logScales.filter(
-                              (id) => !scales.includes(id)
-                            ),
-                            ...(isLogY ? [] : scales),
-                          ],
-                        }))
+            <PopoverContent align="end" className="w-64 gap-0">
+              <MenuSection title="Graph">
+                {!data?.raster && (
+                  <>
+                    {/* Decibels and degrees are never logarithmic, so then it has no use. */}
+                    {scales.length > 0 && (
+                      <MenuCheck
+                        text="Logarithmic y-axis"
+                        isOn={isLogY}
+                        onToggle={() =>
+                          onStyleChange((current) => ({
+                            ...current,
+                            logScales: [
+                              ...current.logScales.filter(
+                                (id) => !scales.includes(id)
+                              ),
+                              ...(isLogY ? [] : scales),
+                            ],
+                          }))
+                        }
+                      />
+                    )}
+                    <MenuCheck
+                      text="Logarithmic x-axis"
+                      isOn={style.isLogX}
+                      why={
+                        data !== null && canBeLogX(data)
+                          ? undefined
+                          : "The x-axis starts at 0 or below."
                       }
+                      onToggle={() => change({ isLogX: !style.isLogX })}
                     />
-                  )}
-                  <Check
-                    text="Logarithmic x-axis"
-                    isOn={style.isLogX}
-                    isPossible={data !== null && canBeLogX(data)}
-                    onToggle={() => change({ isLogX: !style.isLogX })}
-                  />
-                </>
-              )}
-              <Check
-                text="A dot on every point"
-                isOn={style.hasPoints}
-                isPossible
-                onToggle={() => change({ hasPoints: !style.hasPoints })}
-              />
-              {!data?.raster && (
-                <p className="pb-1 text-muted-foreground">
-                  Right-click an axis to set its range.
-                </p>
-              )}
+                  </>
+                )}
+                <MenuCheck
+                  text="A dot on every point"
+                  isOn={style.hasPoints}
+                  onToggle={() => change({ hasPoints: !style.hasPoints })}
+                />
+                {!data?.raster && (
+                  <MenuNote>Right-click an axis to set its range.</MenuNote>
+                )}
+              </MenuSection>
               {viewMenu}
             </PopoverContent>
           </Popover>
@@ -193,35 +195,5 @@ export function ChartToolbar({
       </ToolbarButton>
       {tools}
     </Toolbar>
-  )
-}
-
-function Check({
-  text,
-  isOn,
-  isPossible,
-  onToggle,
-}: {
-  text: string
-  isOn: boolean
-  isPossible: boolean
-  onToggle: () => void
-}) {
-  return (
-    <label
-      className={cn(
-        "flex min-h-7 items-center gap-2",
-        isPossible ? "cursor-pointer" : "text-muted-foreground"
-      )}
-    >
-      <input
-        type="checkbox"
-        checked={isOn}
-        disabled={!isPossible}
-        onChange={onToggle}
-        className="size-4 accent-primary"
-      />
-      {text}
-    </label>
   )
 }

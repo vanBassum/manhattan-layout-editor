@@ -1,5 +1,5 @@
 import { SelectMenu } from "@/components/SelectMenu"
-import { HelpHint } from "@/components/HelpHint"
+import { MenuNote, MenuSection } from "@/components/ViewMenu"
 import { exactQuantity, parseQuantity } from "@/components/quantity"
 import { ValueField } from "@/components/ValueField"
 import type { CutoffChoice } from "@/viewer/simulation/ac/cutoff"
@@ -21,11 +21,7 @@ interface Props {
 /** Whether the −3 dB points show, and what they are measured from. */
 export function CutoffMenu({ choice, hasGain, onChange }: Props) {
   return (
-    <section aria-label="−3 dB points" className="space-y-1.5 border-t py-2">
-      <h3 className="flex items-center gap-0.5 font-semibold">
-        −3 dB points
-        <HelpHint {...cutoffHelp} />
-      </h3>
+    <MenuSection title="−3 dB points" help={cutoffHelp}>
       <SelectMenu
         label="−3 dB points"
         value={choice.from}
@@ -45,10 +41,10 @@ export function CutoffMenu({ choice, hasGain, onChange }: Props) {
         />
       )}
       {choice.from !== "off" && !hasGain && (
-        <p className="text-muted-foreground">
+        <MenuNote>
           They show on a curve of the gain. There is none in sight.
-        </p>
+        </MenuNote>
       )}
-    </section>
+    </MenuSection>
   )
 }

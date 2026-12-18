@@ -12,6 +12,7 @@ import {
 import { ChartPanel } from "@/chart/ChartPanel"
 import { nearestIndex, type Range } from "@/chart/range"
 import { useIsDark } from "@/settings/useIsDark"
+import { MenuCheck, MenuSection } from "@/components/ViewMenu"
 import { useStored } from "@/settings/useStored"
 import { VersionMessages } from "@/viewer/ProjectLayout"
 import {
@@ -225,17 +226,13 @@ export function TransientChart({
           : rowOf(pointedAt, result.traces.unit)
       }
       viewMenu={
-        <>
-          <label className="flex min-h-7 cursor-pointer items-center gap-2">
-            <input
-              type="checkbox"
-              checked={hasBand}
-              onChange={() => changeHasBand((current) => !current)}
-              className="size-4 accent-primary"
-            />
-            Part of the spectrum
-          </label>
-        </>
+        <MenuSection title="Spectrum">
+          <MenuCheck
+            text="Part of the spectrum"
+            isOn={hasBand}
+            onToggle={() => changeHasBand((current) => !current)}
+          />
+        </MenuSection>
       }
       frame={result ? scope.frame : undefined}
       overlay={(places) => (
