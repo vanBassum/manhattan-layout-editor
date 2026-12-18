@@ -1,3 +1,4 @@
+using Manhattan.Domain;
 using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Simulation;
@@ -80,6 +81,57 @@ internal sealed class AcTable(PreparedAc prepared, CutoffReference? cutoff)
                },
         ],
     };
+
+    /// <summary>
+    /// Only the frequencies from <paramref name="from"/> to <paramref name="to"/>, and of those at most about
+    /// <paramref name="mostPoints"/>: the first, the lowest, the highest and the last of every stretch of each curve. So a
+    /// resonance is always there. The −3 dB points were found before, of all frequencies.
+    /// </summary>
+    public static AcResult Within(AcResult result, double? from, double? to, int mostPoints)
+    {
+        if (from > to)
+        {
+            throw new DomainException("From has to be below to.");
+        }
+
+        var inside = Enumerable.Range(0, result.Frequencies.Count)
+            .Where(k => !(result.Frequencies[k] < from) && !(result.Frequencies[k] > to)).ToArray();
+        var curves = result.Responses.SelectMany(response => response.Traces)
+            .SelectMany(trace => new[] { trace.Gain, trace.Magnitude, trace.Phase, trace.UnwrappedPhase, trace.GroupDelay })
+            .OfType<IReadOnlyList<double?>>()
+            .Select(curve => inside.Select(k => curve[k]).ToArray()).ToArray();
+        // Along a logarithmic axis every decade gets as many stretches.
+        var along = inside.Select(k => result.Ac.IsLogarithmic ? Math.Log10(result.Frequencies[k]) : result.Frequencies[k]).ToArray();
+        var kept = inside.Length == 0 ? [] : TransientSummary.Of(along, curves, mostPoints).Select(k => inside[k]).ToArray();
+        if (kept.Length == result.Frequencies.Count)
+        {
+            return result;
+        }
+
+        IReadOnlyList<double?>? Keep(IReadOnlyList<double?>? curve) => curve is null ? null : [.. kept.Select(k => curve[k])];
+        return result with
+        {
+            Frequencies = [.. kept.Select(k => result.Frequencies[k])],
+            Responses =
+            [
+                .. result.Responses.Select(response => response with
+                {
+                    Traces =
+                    [
+                        .. response.Traces.Select(curves => curves with
+                        {
+                            Gain = Keep(curves.Gain),
+                            Magnitude = Keep(curves.Magnitude),
+                            Phase = Keep(curves.Phase),
+                            UnwrappedPhase = Keep(curves.UnwrappedPhase),
+                            GroupDelay = Keep(curves.GroupDelay),
+                        }),
+                    ],
+                }),
+            ],
+            Measured = result.Frequencies.Count,
+        };
+    }
 
     private void Skip(string reason)
     {

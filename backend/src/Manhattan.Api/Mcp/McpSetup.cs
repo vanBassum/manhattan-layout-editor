@@ -32,7 +32,8 @@ internal static class McpSetup
         then lay out the islands, and then place the parts with their leads on them.
 
         To measure a circuit, put sources, trimmer positions and models on it with edit_design, and then use a tool that
-        starts with measure_. get_bench says what is still missing.
+        starts with measure_. get_bench says what is still missing. To see a measurement as the user sees it, use plot;
+        screenshot with at shows one point of it in the schematic.
 
         Coordinates: x to the right, y down, rotation clockwise. The schematic is in grid steps of 0.1 inch, whole numbers.
         The board is in mm.
@@ -50,7 +51,7 @@ internal static class McpSetup
 
         services.AddMcpServer(options =>
             {
-                options.ServerInfo = new() { Name = "manhattan", Title = "Manhattan Layout Editor", Version = "1.0" };
+                options.ServerInfo = new() { Name = "manhattan", Title = "Manhattan Layout Editor", Version = Revision.Current };
                 options.ServerInstructions = Instructions;
             })
             .WithHttpTransport(options => options.Stateless = true)
@@ -72,7 +73,8 @@ internal static class McpSetup
         {
             foreach (var tool in options.ToolCollection ?? [])
             {
-                tool.ProtocolTool.InputSchema = ToolSchema.WriteOut(tool.ProtocolTool.InputSchema);
+                tool.ProtocolTool.InputSchema = ToolSchema.WithShortEdits(
+                    ToolSchema.WriteOut(tool.ProtocolTool.InputSchema), SimulationTools.Temporary);
             }
         });
         return services;

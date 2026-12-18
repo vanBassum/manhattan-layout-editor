@@ -31,6 +31,15 @@ const colors: Record<Ink, string> = {
   current: "light-dark(#cf5c00, #fb923c)",
   power: "light-dark(#a21caf, #e879f9)",
   warning: "var(--warning)",
+  // The hues of palette.ts, for a graph that the backend draws.
+  series1: "light-dark(#257de0, #338ced)",
+  series2: "light-dark(#f47230, #e76624)",
+  series3: "light-dark(#00b894, #00a888)",
+  series4: "light-dark(#f2a600, #d28e05)",
+  series5: "light-dark(#ee7fac, #e24d8b)",
+  series6: "light-dark(#008a17, #0aac23)",
+  series7: "light-dark(#6a4ce2, #9887ef)",
+  series8: "light-dark(#ec4647, #eb6263)",
 }
 
 export const colorOf = (ink: Schemas["Ink"]) => (ink ? colors[ink] : "none")

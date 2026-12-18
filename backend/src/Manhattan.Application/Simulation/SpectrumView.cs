@@ -89,7 +89,12 @@ public sealed record SpectrumReference(double Hertz, double Rms, bool IsSignal);
 
 /// <param name="Rms">Null when it is below the limit, so that nothing is known but that.</param>
 /// <param name="Decibels">In dBc. When it is below the limit this is the limit.</param>
-public sealed record Harmonic(int Number, double Hertz, double? Rms, double Decibels);
+public sealed record Harmonic(int Number, double Hertz, double? Rms, double Decibels)
+{
+    /// <summary>Said in so many words: a model reads a number in dBc as a value, also where it is only the limit.</summary>
+    [Description("Whether it is too small to be told from an error in the calculation. Then decibels is that limit and no value: say \"below\" it.")]
+    public bool IsBelowLimit => Rms is null;
+}
 
 /// <param name="Percent">When it is below the limit this is the limit.</param>
 public sealed record Distortion(double Percent, bool IsBelowLimit);

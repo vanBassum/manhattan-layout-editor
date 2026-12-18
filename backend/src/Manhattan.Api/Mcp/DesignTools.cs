@@ -39,9 +39,11 @@ internal sealed class DesignTools(ProjectCatalog catalog, DesignReader designs, 
 
     [McpServerTool(Name = "screenshot", ReadOnly = true, OpenWorld = false)]
     [Description("A picture of the schematic or the board, with the coordinates of get_schematic or get_board along its edges. simulation is "
-        + "the schematic with its operating point in it: green voltages, orange collector and diode currents, purple power. Use it to judge "
+        + "the schematic with its operating point in it: green voltages, orange collector and diode currents, purple power; with at, a point "
+        + "of a sweep, a frequency or a moment instead. Use it to judge "
         + "what the data does not tell: whether it reads well, and whether things are in each other's way. In simulation, a part on yellow with a warning sign gets more than it can take. Red is a problem: an open pin or "
-        + "loose wire in the schematic, a lead that is not on its island on the board. A green dot is a lead on its own island; pin 1 is square.")]
+        + "loose wire in the schematic, a lead that is not on its island on the board. A green dot is a lead on its own island; pin 1 is square. "
+        + "Graphs of a measurement are made by plot.")]
     public async Task<ImageContentBlock> Screenshot(
         [Description(Project)] string project,
         [Description("What to show.")] DesignSide view,
@@ -49,9 +51,16 @@ internal sealed class DesignTools(ProjectCatalog catalog, DesignReader designs, 
         [Description("Only this part of it, larger: [x, y, width, height], in mm for the board and in grid steps for the others. "
             + "Left out: everything.")]
         double[]? region = null,
-        [Description(OldVersion)] int? version = null) =>
+        [Description(OldVersion)] int? version = null,
+        [Description("Edits for this picture only, with the fields that edit_design gives them: nothing is saved.")]
+        IReadOnlyList<CircuitEdit>? temporary = null,
+        [Description("Only with the view simulation: which point of a measurement to show in place of the operating point. "
+            + "Give one of x, hertz and seconds. It is measured again with the setup of the design and the temporary edits.")]
+        SimulationMoment? at = null,
+        [Description("light or dark.")] Theme theme = Theme.Light) =>
         ImageContentBlock.FromBytes(
-            await designs.GetScreenshotAsync(await FindAsync(project, cancellationToken), view, region, version, cancellationToken),
+            await designs.GetScreenshotAsync(
+                await FindAsync(project, cancellationToken), view, region, version, temporary ?? [], at, cancellationToken, theme),
             "image/png");
 
     [McpServerTool(Name = "list_components", ReadOnly = true, OpenWorld = false)]

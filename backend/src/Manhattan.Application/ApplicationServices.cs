@@ -22,6 +22,7 @@ public static class ApplicationServices
             .AddScoped<SweepRunner>()
             .AddScoped<AcAnalysis>()
             .AddScoped<TransientAnalysis>()
+            .AddScoped<Plots>()
             .AddScoped<Admission>()
             .AddScoped<Sessions>()
             .AddScoped<AiConnections>();

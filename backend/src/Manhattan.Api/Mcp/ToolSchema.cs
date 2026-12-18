@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Manhattan.Application.Edits;
 
 namespace Manhattan.Api.Mcp;
 
@@ -35,6 +36,29 @@ internal static class ToolSchema
             default:
                 return node?.DeepClone();
         }
+    }
+
+    /// <summary>
+    /// Temporary edits by their names only: they have the fields that edit_design gives them. Written out in full they
+    /// would make every tool that measures as long as edit_design, and the list of tools four times as long.
+    /// </summary>
+    public static JsonElement WithShortEdits(JsonElement schema, string parameter)
+    {
+        var root = JsonNode.Parse(schema.GetRawText())!;
+        if (root["properties"]?[parameter] is JsonObject edits)
+        {
+            edits["type"] = new JsonArray("array", "null");
+            edits["items"] = new JsonObject
+            {
+                ["type"] = "object",
+                ["description"] = "An edit with the fields that edit_design describes for its type.",
+                ["properties"] = new JsonObject { ["type"] = new JsonObject { ["enum"] = new JsonArray([.. CircuitEdit.Types.Select(type => JsonValue.Create(type))]) } },
+                ["required"] = new JsonArray("type"),
+            };
+            edits.Remove("anyOf");
+        }
+
+        return JsonSerializer.SerializeToElement(root);
     }
 
     /// <param name="reference">A path from the root, such as "#/properties/edits/items".</param>

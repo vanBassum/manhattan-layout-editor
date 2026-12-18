@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Manhattan.Application.Drafts;
+using Manhattan.Application.Drawings;
 using Manhattan.Application.Edits;
 using Manhattan.Application.Limits;
 using Manhattan.Application.Projects;
@@ -94,7 +95,8 @@ public sealed class TransientAnalysis(IProjectRepository projects, ICircuitSimul
     /// <param name="to">Until when. Null for the end.</param>
     /// <returns>With a few points for each trace, for who reads all of them.</returns>
     public async Task<TransientResult> MeasureAsync(
-        Guid id, int? version, IReadOnlyList<CircuitEdit> temporary, double? from, double? to, CancellationToken cancellationToken)
+        Guid id, int? version, IReadOnlyList<CircuitEdit> temporary, double? from, double? to, CancellationToken cancellationToken,
+        int mostPoints = PointsToRead)
     {
         var (number, design) = await LoadAsync(id, version, temporary, cancellationToken);
         var prepared = PreparedTransient.Of(number, design);
@@ -103,11 +105,11 @@ public sealed class TransientAnalysis(IProjectRepository projects, ICircuitSimul
             prepared = PreparedTransient.Of(number, design, new(from ?? prepared.Time.Start, to ?? prepared.Time.Stop, prepared.Inputs));
         }
 
-        var result = (await MeasureAsync(prepared, PointsToRead, cancellationToken).LastAsync(cancellationToken)).Result!;
+        var result = (await MeasureAsync(prepared, mostPoints, cancellationToken).LastAsync(cancellationToken)).Result!;
         return result with { Limits = result.Limits?.ToRead() };
     }
 
-    /// <inheritdoc cref="MeasureAsync(Guid, int?, IReadOnlyList{CircuitEdit}, double?, double?, CancellationToken)"/>
+    /// <inheritdoc cref="MeasureAsync(Guid, int?, IReadOnlyList{CircuitEdit}, double?, double?, CancellationToken, int)"/>
     /// <param name="hasValues">Whether every frequency is given, and not only the harmonics and the highest peaks.</param>
     /// <returns>The spectrum of every channel.</returns>
     public async Task<SpectrumReport> MeasureSpectrumAsync(
@@ -128,15 +130,32 @@ public sealed class TransientAnalysis(IProjectRepository projects, ICircuitSimul
         Guid id, int? version, IReadOnlyList<DraftChange> changes, TransientPoint at, CancellationToken cancellationToken)
     {
         var prepared = await PrepareAsync(id, version, changes, null, false, cancellationToken);
-        var design = prepared.At(at);
+        var (design, measured) = await MeasureTraceAsync(prepared, prepared.At(at), cancellationToken);
+        return TransientFilm.Of(prepared.Version, at, prepared.Time, design, measured, prepared.Readings, prepared.ExceededIn(measured.Driven, measured.Solution!));
+    }
+
+    /// <summary>The schematic at the step nearest to <paramref name="seconds"/>, for a screenshot.</summary>
+    /// <param name="trace">The value of the parameter of the traces. Null when there are none.</param>
+    internal async Task<Drawing> DrawAsync(int version, Design design, double seconds, decimal? trace, CancellationToken cancellationToken)
+    {
+        var prepared = PreparedTransient.Of(version, design);
+        var (traced, measured) = await MeasureTraceAsync(prepared, prepared.Setup.At(design, trace), cancellationToken);
+        var solution = measured.Solution!;
+        var nearest = solution.Seconds[TransientFilm.PlaceOf(solution.Seconds, Math.Clamp(seconds, prepared.Time.Start, prepared.Time.Stop))];
+        var at = new TransientPoint(nearest, trace, prepared.Time.Start, prepared.Time.Stop, prepared.Inputs);
+        return TransientFilm.Of(prepared.Version, at, prepared.Time, traced, measured, prepared.Readings, prepared.ExceededIn(measured.Driven, solution)).Moment!;
+    }
+
+    /// <summary>One trace, with all of its steps.</summary>
+    private async Task<(Design Design, TransientMeasurement Measured)> MeasureTraceAsync(
+        PreparedTransient prepared, Design design, CancellationToken cancellationToken)
+    {
         var (driven, request) = (DrivenCircuit.Of(design), prepared.ToRequest());
         var answers = await new TimeBudget(clock, TimeLimit).DoWithinAsync(left => simulator.SolveTransientAsync([driven], request, left), cancellationToken);
         var measured = answers is null
             ? throw new DomainException($"Not measured: it took longer than {TimeLimit.TotalSeconds} seconds.")
             : TransientMeasurement.Of(driven, request, answers[0]);
-        return measured.Solution is not { } solution
-            ? throw new DomainException(measured.Problem ?? "Not measured.")
-            : TransientFilm.Of(prepared.Version, at, prepared.Time, design, measured, prepared.Readings, prepared.ExceededIn(driven, solution));
+        return measured.Solution is null ? throw new DomainException(measured.Problem ?? "Not measured.") : (design, measured);
     }
 
     private async Task<(int Number, Design Design)> LoadAsync(

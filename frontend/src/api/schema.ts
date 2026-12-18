@@ -646,6 +646,11 @@ export interface components {
             failed: components["schemas"]["FailedTrace"][];
             cutoff: null | components["schemas"]["CutoffReference"];
             method: null | components["schemas"]["AcMethod"];
+            /**
+             * Format: int32
+             * @description How many frequencies were measured. When there are fewer here, the highest and the lowest of every stretch are always there.
+             */
+            measured?: null | number;
         };
         AcSetupView: {
             bench: components["schemas"]["BenchView"];
@@ -1683,6 +1688,8 @@ export interface components {
             rms: null | number;
             /** Format: double */
             decibels: number;
+            /** @description Whether it is too small to be told from an error in the calculation. Then decibels is that limit and no value: say "below" it. */
+            isBelowLimit?: boolean;
         };
         InductorReading: {
             reference: string;
@@ -1698,7 +1705,7 @@ export interface components {
             amps: number;
         };
         /** @enum {unknown} */
-        Ink: "background" | "grid" | "ruler" | "rulerText" | "text" | "mutedText" | "symbol" | "symbolBody" | "wire" | "netName" | "copper" | "planeCopper" | "copperText" | "lead" | "lightBody" | "darkBody" | "blueBody" | "metal" | "bodyText" | "good" | "problem" | "unused" | "voltage" | "current" | "power" | "warning" | null;
+        Ink: "background" | "grid" | "ruler" | "rulerText" | "text" | "mutedText" | "symbol" | "symbolBody" | "wire" | "netName" | "copper" | "planeCopper" | "copperText" | "lead" | "lightBody" | "darkBody" | "blueBody" | "metal" | "bodyText" | "good" | "problem" | "unused" | "voltage" | "current" | "power" | "warning" | "series1" | "series2" | "series3" | "series4" | "series5" | "series6" | "series7" | "series8" | null;
         /** @enum {unknown} */
         IntegrationMethod: "trapezoidal" | "gear";
         /** @description Names the net at a point. Labels with the same name are one net, wherever they are. */

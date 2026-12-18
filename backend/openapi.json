@@ -2344,6 +2344,14 @@
                 "$ref": "#/components/schemas/AcMethod"
               }
             ]
+          },
+          "measured": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many frequencies were measured. When there are fewer here, the highest and the lowest of every stretch are always there.",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -6202,6 +6210,10 @@
           "decibels": {
             "type": "number",
             "format": "double"
+          },
+          "isBelowLimit": {
+            "type": "boolean",
+            "description": "Whether it is too small to be told from an error in the calculation. Then decibels is that limit and no value: say \"below\" it."
           }
         },
         "additionalProperties": false
@@ -6258,6 +6270,14 @@
           "current",
           "power",
           "warning",
+          "series1",
+          "series2",
+          "series3",
+          "series4",
+          "series5",
+          "series6",
+          "series7",
+          "series8",
           null
         ]
       },

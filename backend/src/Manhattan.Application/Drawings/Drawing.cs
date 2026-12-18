@@ -140,4 +140,21 @@ public enum Ink
 
     /// <summary>Something to look at that is no mistake in the drawing.</summary>
     Warning,
+
+    /// <summary>The curves of a graph, in the order in which they are given out, as in the viewer.</summary>
+    Series1,
+    Series2,
+    Series3,
+    Series4,
+    Series5,
+    Series6,
+    Series7,
+    Series8,
+}
+
+/// <summary>The colours that a picture is drawn in.</summary>
+public enum Theme
+{
+    Light,
+    Dark,
 }

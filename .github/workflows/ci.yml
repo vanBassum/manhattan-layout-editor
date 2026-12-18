@@ -88,7 +88,7 @@ jobs:
       - run: docker logout
       - run: echo "VERSION=sha-$(git rev-parse --short=12 HEAD)" >> "$GITHUB_ENV"
       - run: >
-          docker build -t "$IMAGE:$VERSION" -t "$IMAGE:main"
+          docker build -t "$IMAGE:$VERSION" -t "$IMAGE:main" --build-arg "REVISION=${{ github.sha }}"
           --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}"
           --label "org.opencontainers.image.revision=${{ github.sha }}" .
       - name: The image starts, updates the database and serves the viewer
@@ -102,7 +102,7 @@ jobs:
             -e Auth__Oidc__ClientId=ci \
             -e Auth__Oidc__ClientSecret=ci \
             "$IMAGE:$VERSION"
-          if ! curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8080/api/health \
+          if ! curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8080/api/health | grep -q "${GITHUB_SHA::12}" \
             || ! curl -fsS http://localhost:8080/ | grep -q '<div id="root">'; then
             docker logs manhattan
             exit 1

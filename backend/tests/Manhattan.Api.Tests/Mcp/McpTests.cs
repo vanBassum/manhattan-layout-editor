@@ -285,11 +285,19 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
 
         var measured = await CallAsync(mcp, "measure_frequency_response", new { project = "Test", cutoff = new { hertz = 10 } });
 
-        Assert.Equal(501, measured.GetProperty("frequencies").GetArrayLength());
+        // Of 501 frequencies a model gets a summary, with the ends; the −3 dB point is of all of them.
+        var frequencies = measured.GetProperty("frequencies").EnumerateArray().Select(frequency => frequency.GetDouble()).ToArray();
+        Assert.Equal(501, measured.GetProperty("measured").GetInt32());
+        Assert.InRange(frequencies.Length, 100, 220);
+        Assert.Equal([10, 1e6], [frequencies[0], frequencies[^1]]);
         var curves = Assert.Single(measured.GetProperty("responses").EnumerateArray()).GetProperty("traces")[0];
-        Assert.Equal(501, curves.GetProperty("gain").GetArrayLength());
+        Assert.Equal(frequencies.Length, curves.GetProperty("gain").GetArrayLength());
         Assert.False(curves.TryGetProperty("phase", out _));
         Assert.Equal(1001, Assert.Single(curves.GetProperty("cutoff").GetProperty("points").EnumerateArray()).GetDouble(), 0.5);
+
+        var detail = await CallAsync(mcp, "measure_frequency_response", new { project = "Test", from = 500, to = 2000 });
+        Assert.All(detail.GetProperty("frequencies").EnumerateArray(), frequency => Assert.InRange(frequency.GetDouble(), 500, 2000));
+        Assert.Equal(61, detail.GetProperty("frequencies").GetArrayLength());
 
         var tried = await CallAsync(mcp, "measure_frequency_response", new
         {
@@ -365,7 +373,91 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
         };
         var spectrum = (await CallAsync(mcp, "measure_spectrum", new { project = "Test", temporary = new[] { longer } })).GetProperty("spectrum").GetProperty("traces")[0];
         Assert.Equal(10, spectrum.GetProperty("stretch").GetProperty("periods").GetInt32());
-        Assert.Equal(-9.54, spectrum.GetProperty("curves")[0].GetProperty("harmonics")[1].GetProperty("decibels").GetDouble(), 0.01);
+        var harmonics = spectrum.GetProperty("curves")[0].GetProperty("harmonics");
+        Assert.Equal(-9.54, harmonics[1].GetProperty("decibels").GetDouble(), 0.01);
+        Assert.False(harmonics[1].GetProperty("isBelowLimit").GetBoolean());
+
+        // A square has no even harmonics: what is said of the second is only the limit, and it says so.
+        Assert.True(harmonics[0].GetProperty("isBelowLimit").GetBoolean());
+        Assert.False(harmonics[0].TryGetProperty("rms", out _));
+    }
+
+    [Fact]
+    public async Task Sees_any_point_of_a_measurement_in_the_schematic_and_what_a_change_would_do()
+    {
+        await using var api = new ApiFactory(postgres, settings: await ngspice.SettingsAsync());
+        await using var mcp = await api.ConnectAssistantAsync();
+        await CallAsync(mcp, "create_project", new { name = "Test" });
+        await EditAsync(
+            mcp,
+            1,
+            new { type = "add_part", reference = "R1", component = "resistor", value = "1k", x = 10, y = 10, nets = new[] { new { pin = "1", net = "IN" } } },
+            new { type = "add_part", reference = "C1", component = "capacitor", value = "159nF", x = 20, y = 10, nets = new[] { new { pin = "2", net = "GND" } } },
+            new { type = "add_wires", wires = new[] { new[] { new[] { 12, 10 }, new[] { 19, 10 } } } },
+            new { type = "set_source", net = "IN", volts = 1 },
+            new { type = "set_sweep", sweep = new { x = new { kind = "voltage", subject = "IN", from = 0, to = 5, step = 1 } } },
+            new { type = "set_ac", ac = new { from = 10, to = 1e5, points = 10, excitation = new { kind = "voltage", subject = "IN" } } },
+            new
+            {
+                type = "set_transient",
+                transient = new { signals = new[] { new { kind = "voltage", subject = "IN", waveform = new { type = "sine", offset = 0, amplitude = 1, hertz = 1e3 } } } },
+            });
+
+        var resting = await ScreenshotAsync(mcp, new { project = "Test", view = "simulation" });
+        var other = await ScreenshotAsync(mcp, new { project = "Test", view = "simulation", temporary = new[] { new { type = "set_source", net = "IN", volts = 3 } } });
+        var swept = await ScreenshotAsync(mcp, new { project = "Test", view = "simulation", at = new { x = 3 } });
+        Assert.NotEqual(resting.Pixels, other.Pixels);
+        Assert.Equal(other.Pixels, swept.Pixels);
+
+        var heard = await ScreenshotAsync(mcp, new { project = "Test", view = "simulation", at = new { hertz = 1000 } });
+        var moment = await ScreenshotAsync(mcp, new { project = "Test", view = "simulation", at = new { seconds = 2.5e-4 } });
+        Assert.NotEqual(resting.Pixels, heard.Pixels);
+        Assert.NotEqual(heard.Pixels, moment.Pixels);
+
+        var dark = await ScreenshotAsync(mcp, new { project = "Test", view = "schematic", theme = "dark" });
+        Assert.True(dark.GetPixel(dark.Width / 2, dark.Height - 2).Red < 40);
+
+        Assert.Contains("view simulation", TextOf(await TryAsync(mcp, "screenshot", new { project = "Test", view = "schematic", at = new { hertz = 1000 } })), StringComparison.Ordinal);
+        Assert.Contains("one of x, hertz and seconds", TextOf(await TryAsync(mcp, "screenshot", new { project = "Test", view = "simulation", at = new { hertz = 1000, seconds = 1e-3 } })), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Sees_the_graph_of_every_measurement()
+    {
+        await using var api = new ApiFactory(postgres, settings: await ngspice.SettingsAsync());
+        await using var mcp = await api.ConnectAssistantAsync();
+        await CallAsync(mcp, "create_project", new { name = "Test" });
+        await EditAsync(
+            mcp,
+            1,
+            new { type = "add_part", reference = "R1", component = "resistor", value = "1k", nets = new[] { new { pin = "1", net = "IN" }, new { pin = "2", net = "OUT" } } },
+            new { type = "add_part", reference = "D1", component = "diode", value = "1N4148", nets = new[] { new { pin = "1", net = "OUT" }, new { pin = "2", net = "GND" } } },
+            new { type = "add_part", reference = "C1", component = "capacitor", value = "159nF", nets = new[] { new { pin = "1", net = "OUT" }, new { pin = "2", net = "GND" } } },
+            new { type = "set_model", value = "1N4148", origin = "A test", text = ".model 1N4148 D(IS=2.52n RS=0.568 N=1.752 CJO=4p M=0.4 TT=20n)" },
+            new { type = "set_source", net = "IN", volts = 0 },
+            new { type = "set_sweep", sweep = new { x = new { kind = "voltage", subject = "IN", from = -2, to = 2, step = 0.05 } } },
+            new { type = "set_channels", channels = new[] { new { reading = "OUT" }, new { reading = "I(R1)" } } },
+            new { type = "set_ac", ac = new { from = 10, to = 1e6, points = 50, excitation = new { kind = "voltage", subject = "IN" } } },
+            new { type = "set_ac_channels", channels = new[] { new { reading = "OUT", reference = "IN", quantity = "gain" }, new { reading = "OUT", reference = "IN", quantity = "phase" } } },
+            new
+            {
+                type = "set_transient",
+                transient = new { signals = new[] { new { kind = "voltage", subject = "IN", waveform = new { type = "sine", offset = 0, amplitude = 2, hertz = 1e3 } } }, stop = 0.02 },
+            },
+            new { type = "set_transient_channels", channels = new[] { new { reading = "IN" }, new { reading = "OUT" } } });
+
+        foreach (var analysis in new[] { "sweep", "frequencyResponse", "transient", "spectrum" })
+        {
+            var (image, caption) = await PlotAsync(mcp, new { project = "Test", analysis });
+            Assert.Equal((1200, 675), (image.Width, image.Height));
+            Assert.Contains("version 2", caption, StringComparison.Ordinal);
+        }
+
+        var (dark, _) = await PlotAsync(mcp, new { project = "Test", analysis = "transient", channels = new[] { "OUT" }, x = new[] { 0.01, 0.012 }, width = 600, height = 400, theme = "dark" });
+        Assert.Equal((600, 400), (dark.Width, dark.Height));
+        Assert.True(dark.GetPixel(2, 2).Red < 40);
+
+        Assert.Contains("two axes", TextOf(await TryAsync(mcp, "plot", new { project = "Test", analysis = "transient", channels = new[] { "OUT", "I(R1)", "P(R1)" } })), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -448,6 +540,8 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
         var tools = await mcp.ListToolsAsync(cancellationToken: Token);
 
         Assert.Contains(tools, tool => tool.Name == "edit_design");
+        // The list goes along with every question to the model: what it costs, it costs every time.
+        Assert.InRange(tools.Sum(tool => tool.JsonSchema.GetRawText().Length + tool.Description.Length), 0, 75_000);
         Assert.All(tools, tool =>
         {
             Assert.False(string.IsNullOrEmpty(tool.Description), tool.Name);
@@ -470,9 +564,19 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
 
     private static async Task<SKBitmap> ScreenshotAsync(McpClient mcp, object arguments)
     {
-        var image = Assert.IsType<ImageContentBlock>(Assert.Single((await TryAsync(mcp, "screenshot", arguments)).Content));
+        var answer = Assert.Single((await TryAsync(mcp, "screenshot", arguments)).Content);
+        Assert.False(answer is TextContentBlock, (answer as TextContentBlock)?.Text);
+        var image = Assert.IsType<ImageContentBlock>(answer);
         Assert.Equal("image/png", image.MimeType);
         return SKBitmap.Decode(image.DecodedData.Span);
+    }
+
+    private static async Task<(SKBitmap Image, string Caption)> PlotAsync(McpClient mcp, object arguments)
+    {
+        var answer = await TryAsync(mcp, "plot", arguments);
+        Assert.False(answer.IsError ?? false, (answer.Content[0] as TextContentBlock)?.Text);
+        var image = Assert.IsType<ImageContentBlock>(answer.Content[0]);
+        return (SKBitmap.Decode(image.DecodedData.Span), Assert.IsType<TextContentBlock>(answer.Content[1]).Text);
     }
 
     private static async Task<CallToolResult> TryAsync(McpClient mcp, string tool, object arguments) =>

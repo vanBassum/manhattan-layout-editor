@@ -70,7 +70,7 @@ internal static class DesignEndpoints
     private static async Task<FileContentHttpResult> GetImageAsync(
         DesignReader designs, Guid id, DesignSide side, string? region, int? version, CancellationToken cancellationToken) =>
         TypedResults.File(
-            await designs.GetScreenshotAsync(id, side, ParseRegion(region), version, cancellationToken), "image/png");
+            await designs.GetScreenshotAsync(id, side, ParseRegion(region), version, [], null, cancellationToken), "image/png");
 
     private static double[]? ParseRegion(string? region) => region?.Split(',')
         .Select(number => double.TryParse(number, CultureInfo.InvariantCulture, out var value)

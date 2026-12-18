@@ -1,9 +1,12 @@
 using System.ComponentModel;
 using Manhattan.Application.Designs;
+using Manhattan.Application.Drawings;
 using Manhattan.Application.Edits;
 using Manhattan.Application.Limits;
 using Manhattan.Application.Projects;
 using Manhattan.Application.Simulation;
+using Manhattan.Domain.Simulation;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
 namespace Manhattan.Api.Mcp;
@@ -11,10 +14,17 @@ namespace Manhattan.Api.Mcp;
 /// <summary>What a design is measured with, and a tool for every instrument.</summary>
 [McpServerToolType]
 internal sealed class SimulationTools(
-    ProjectCatalog catalog, DesignReader designs, OperatingPoint operatingPoint, SweepRunner sweep, AcAnalysis ac, TransientAnalysis transient)
+    ProjectCatalog catalog, DesignReader designs, OperatingPoint operatingPoint, SweepRunner sweep, AcAnalysis ac, TransientAnalysis transient,
+    Plots plots)
 {
     private const string Project = ProjectTools.ProjectParameter;
     private const string OldVersion = "The version to look at. Left out: the current one.";
+
+    /// <summary>The name of the parameter with edits for one measurement.</summary>
+    internal const string Temporary = "temporary";
+
+    private const string TemporaryEdits = "Edits for this measurement only, with the fields that edit_design gives them: nothing is saved. "
+        + "Use it to try other values or settings.";
 
     [McpServerTool(Name = "get_bench", ReadOnly = true, OpenWorld = false)]
     [Description("What a design is measured with: the sources, how the trimmers are set, the temperature and the SPICE models, and what is "
@@ -48,7 +58,7 @@ internal sealed class SimulationTools(
         [Description(Project)] string project,
         CancellationToken cancellationToken,
         [Description(OldVersion)] int? version = null,
-        [Description("Edits as edit_design takes them, for this measurement only: nothing is saved. Use it to try other values or settings.")]
+        [Description(TemporaryEdits)]
         IReadOnlyList<CircuitEdit>? temporary = null) =>
         await operatingPoint.MeasureAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], cancellationToken);
 
@@ -63,7 +73,7 @@ internal sealed class SimulationTools(
         [Description(Project)] string project,
         CancellationToken cancellationToken,
         [Description(OldVersion)] int? version = null,
-        [Description("Edits as edit_design takes them, for this measurement only: nothing is saved.")]
+        [Description(TemporaryEdits)]
         IReadOnlyList<CircuitEdit>? temporary = null,
         [Description("The readings to give, such as \"Ic(Q2)\" or \"VOUT\". Left out: the channels of the design. Every one adds a number for each point.")]
         IReadOnlyList<string>? readings = null) =>
@@ -73,19 +83,21 @@ internal sealed class SimulationTools(
     [Description("Measures how the circuit answers small signals around its operating point, over a range of frequencies: gain, magnitude, phase, "
         + "unwrapped phase and group delay. It uses the setup and the channels of the design, as get_bench gives them in ac and acChannels. Somebody "
         + "has to choose the source where the signal comes in (the excitation of set_ac): ask the user when it is not clear. To try something "
-        + "else, give set_ac and set_ac_channels as temporary edits. Every curve has a number for each frequency, so for a short answer ask for "
-        + "10 points per decade; look for a −3 dB point or a resonance with more. A trace without an answer that can be trusted has no curves, and "
+        + "else, give set_ac and set_ac_channels as temporary edits. Of the frequencies there are about 200 at most, with the highest and the lowest "
+        + "of every stretch: measured says how many there were, and with from and to you get a part in detail. A trace without an answer that can be trusted has no curves, and "
         + "failed says why. Warnings and notes say what to look out for. The measurement is linear: it does not see clipping, distortion or "
         + "whether the circuit oscillates, and an amplitude is never held against what a part can take.")]
     public async Task<AcResult> MeasureFrequencyResponse(
         [Description(Project)] string project,
         CancellationToken cancellationToken,
         [Description(OldVersion)] int? version = null,
-        [Description("Edits as edit_design takes them, for this measurement only: nothing is saved.")]
+        [Description(TemporaryEdits)]
         IReadOnlyList<CircuitEdit>? temporary = null,
         [Description("Give it to find where the gain is 3 dB less than at a reference. Left out: no −3 dB points.")]
-        CutoffReference? cutoff = null) =>
-        await ac.MeasureAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], cutoff, cancellationToken);
+        CutoffReference? cutoff = null,
+        [Description("From which frequency to give points, in Hz.")] double? from = null,
+        [Description("Up to which frequency to give points, in Hz.")] double? to = null) =>
+        await ac.MeasureAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], cutoff, from, to, cancellationToken);
 
     [McpServerTool(Name = "measure_transient", ReadOnly = true, OpenWorld = false)]
     [Description("Measures what the circuit does over the time, with a sine, pulse, square, triangle or step on one or more of its sources: voltages, "
@@ -103,7 +115,7 @@ internal sealed class SimulationTools(
         [Description(Project)] string project,
         CancellationToken cancellationToken,
         [Description(OldVersion)] int? version = null,
-        [Description("Edits as edit_design takes them, for this measurement only: nothing is saved.")]
+        [Description(TemporaryEdits)]
         IReadOnlyList<CircuitEdit>? temporary = null,
         [Description("From when to give points, in s. The error is only given without from and to.")] double? from = null,
         [Description("Until when to give points, in s.")] double? to = null) =>
@@ -121,11 +133,55 @@ internal sealed class SimulationTools(
         [Description(Project)] string project,
         CancellationToken cancellationToken,
         [Description(OldVersion)] int? version = null,
-        [Description("Edits as edit_design takes them, for this measurement only: nothing is saved.")]
+        [Description(TemporaryEdits)]
         IReadOnlyList<CircuitEdit>? temporary = null,
         [Description("Whether to give the value at every frequency as well. That is a lot to read: the peaks and the harmonics are always there.")]
         bool values = false) =>
         await transient.MeasureSpectrumAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], values, cancellationToken);
+
+    [McpServerTool(Name = "plot", ReadOnly = true, OpenWorld = false)]
+    [Description("A graph of a measurement as a picture, as the viewer shows it: a sweep, a frequency response (Bode), a measurement over "
+        + "the time, or its spectrum with the harmonics and the limit of the calculation in grey. It is measured with the setup of the design, "
+        + "like the measure_ tools, which give the numbers. Every unit gets an axis, and there are two: choose channels with at most two units. "
+        + "The text beside it says what is on the axes, and what to look out for. To see the circuit at one point, use screenshot with at.")]
+    public async Task<IEnumerable<ContentBlock>> Plot(
+        [Description(Project)] string project,
+        [Description("Which measurement: sweep, frequencyResponse, transient or spectrum.")] PlotKind analysis,
+        CancellationToken cancellationToken,
+        [Description(OldVersion)] int? version = null,
+        [Description(TemporaryEdits)] IReadOnlyList<CircuitEdit>? temporary = null,
+        [Description("The readings to show, such as \"VOUT\" or \"Ic(Q1)\"; of a frequency response also a ratio such as \"VOUT/VIN\". "
+            + "Left out: the channels of the design.")]
+        IReadOnlyList<string>? channels = null,
+        [Description("Of a frequency response with channels: what to show of each. Left out: gain and phase. A reading without a ratio has a magnitude instead of a gain.")]
+        IReadOnlyList<AcQuantity>? quantities = null,
+        [Description("[from, to] along the horizontal axis, in its unit. Of a frequency response and over the time, that part is measured in detail.")]
+        double[]? x = null,
+        [Description("[from, to] of the left axis.")] double[]? y = null,
+        [Description("[from, to] of the right axis.")] double[]? y2 = null,
+        [Description("In pixels, from 400 to 2400.")] int width = 1200,
+        [Description("In pixels, from 300 to 1600.")] int height = 675,
+        [Description("light or dark.")] Theme theme = Theme.Light)
+    {
+        var picture = await plots.PlotAsync(
+            await FindAsync(project, cancellationToken),
+            new()
+            {
+                Analysis = analysis,
+                Version = version,
+                Temporary = temporary ?? [],
+                Channels = channels,
+                Quantities = quantities,
+                X = x,
+                Y = y,
+                Y2 = y2,
+                Width = width,
+                Height = height,
+                Theme = theme,
+            },
+            cancellationToken);
+        return [ImageContentBlock.FromBytes(picture.Png, "image/png"), new TextContentBlock { Text = picture.Caption }];
+    }
 
     private Task<Guid> FindAsync(string project, CancellationToken cancellationToken) =>
         catalog.FindAsync(project, deleted: false, cancellationToken);
