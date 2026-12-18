@@ -19,7 +19,7 @@ public interface IDrawingRenderer
 {
     /// <param name="scale">How many pixels one unit of the drawing is.</param>
     /// <returns>A PNG.</returns>
-    byte[] RenderPng(Drawing drawing, double scale);
+    byte[] RenderPng(Drawing drawing, double scale, Theme theme = Theme.Light);
 }
 
 /// <summary>A drawing with a grid and the coordinates along its edges, to find back in the data what is in the picture.</summary>

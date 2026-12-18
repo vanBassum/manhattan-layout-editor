@@ -1,9 +1,12 @@
 using System.ComponentModel;
 using Manhattan.Application.Designs;
+using Manhattan.Application.Drawings;
 using Manhattan.Application.Edits;
 using Manhattan.Application.Limits;
 using Manhattan.Application.Projects;
 using Manhattan.Application.Simulation;
+using Manhattan.Domain.Simulation;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
 namespace Manhattan.Api.Mcp;
@@ -11,7 +14,8 @@ namespace Manhattan.Api.Mcp;
 /// <summary>What a design is measured with, and a tool for every instrument.</summary>
 [McpServerToolType]
 internal sealed class SimulationTools(
-    ProjectCatalog catalog, DesignReader designs, OperatingPoint operatingPoint, SweepRunner sweep, AcAnalysis ac, TransientAnalysis transient)
+    ProjectCatalog catalog, DesignReader designs, OperatingPoint operatingPoint, SweepRunner sweep, AcAnalysis ac, TransientAnalysis transient,
+    Plots plots)
 {
     private const string Project = ProjectTools.ProjectParameter;
     private const string OldVersion = "The version to look at. Left out: the current one.";
@@ -134,6 +138,50 @@ internal sealed class SimulationTools(
         [Description("Whether to give the value at every frequency as well. That is a lot to read: the peaks and the harmonics are always there.")]
         bool values = false) =>
         await transient.MeasureSpectrumAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], values, cancellationToken);
+
+    [McpServerTool(Name = "plot", ReadOnly = true, OpenWorld = false)]
+    [Description("A graph of a measurement as a picture, as the viewer shows it: a sweep, a frequency response (Bode), a measurement over "
+        + "the time, or its spectrum with the harmonics and the limit of the calculation in grey. It is measured with the setup of the design, "
+        + "like the measure_ tools, which give the numbers. Every unit gets an axis, and there are two: choose channels with at most two units. "
+        + "The text beside it says what is on the axes, and what to look out for. To see the circuit at one point, use screenshot with at.")]
+    public async Task<IEnumerable<ContentBlock>> Plot(
+        [Description(Project)] string project,
+        [Description("Which measurement: sweep, frequencyResponse, transient or spectrum.")] PlotKind analysis,
+        CancellationToken cancellationToken,
+        [Description(OldVersion)] int? version = null,
+        [Description(TemporaryEdits)] IReadOnlyList<CircuitEdit>? temporary = null,
+        [Description("The readings to show, such as \"VOUT\" or \"Ic(Q1)\"; of a frequency response also a ratio such as \"VOUT/VIN\". "
+            + "Left out: the channels of the design.")]
+        IReadOnlyList<string>? channels = null,
+        [Description("Of a frequency response with channels: what to show of each. Left out: gain and phase. A reading without a ratio has a magnitude instead of a gain.")]
+        IReadOnlyList<AcQuantity>? quantities = null,
+        [Description("[from, to] along the horizontal axis, in its unit. Of a frequency response and over the time, that part is measured in detail.")]
+        double[]? x = null,
+        [Description("[from, to] of the left axis.")] double[]? y = null,
+        [Description("[from, to] of the right axis.")] double[]? y2 = null,
+        [Description("In pixels, from 400 to 2400.")] int width = 1200,
+        [Description("In pixels, from 300 to 1600.")] int height = 675,
+        [Description("light or dark.")] Theme theme = Theme.Light)
+    {
+        var picture = await plots.PlotAsync(
+            await FindAsync(project, cancellationToken),
+            new()
+            {
+                Analysis = analysis,
+                Version = version,
+                Temporary = temporary ?? [],
+                Channels = channels,
+                Quantities = quantities,
+                X = x,
+                Y = y,
+                Y2 = y2,
+                Width = width,
+                Height = height,
+                Theme = theme,
+            },
+            cancellationToken);
+        return [ImageContentBlock.FromBytes(picture.Png, "image/png"), new TextContentBlock { Text = picture.Caption }];
+    }
 
     private Task<Guid> FindAsync(string project, CancellationToken cancellationToken) =>
         catalog.FindAsync(project, deleted: false, cancellationToken);

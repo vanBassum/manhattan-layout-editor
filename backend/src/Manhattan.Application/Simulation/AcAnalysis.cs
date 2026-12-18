@@ -73,12 +73,12 @@ public sealed class AcAnalysis(IProjectRepository projects, ICircuitSimulator si
     /// <returns>Only the quantities that a channel looks at, at about <see cref="PointsToRead"/> frequencies at most.</returns>
     public async Task<AcResult> MeasureAsync(
         Guid id, int? version, IReadOnlyList<CircuitEdit> temporary, CutoffReference? cutoff, double? from, double? to,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, int mostPoints = PointsToRead)
     {
         var (_, loaded) = await projects.LoadAsync(id, version, cancellationToken);
         var prepared = PreparedAc.Of(loaded.Number, temporary.Count > 0 ? DesignEdit.ApplyAll(loaded.Design, temporary) : loaded.Design);
         var result = (await MeasureAsync(prepared, cutoff, cancellationToken).LastAsync(cancellationToken)).Result!;
-        return AcTable.Within(AcTable.OnlyAsked(result, prepared.Channels), from, to, PointsToRead);
+        return AcTable.Within(AcTable.OnlyAsked(result, prepared.Channels), from, to, mostPoints);
     }
 
     /// <summary>For a model to read: as many as a transient gives.</summary>

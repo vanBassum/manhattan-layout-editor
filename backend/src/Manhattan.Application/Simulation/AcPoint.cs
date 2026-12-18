@@ -45,7 +45,8 @@ public sealed record DrawnAcPoint(
             things,
             MeasuredStretch.Of(design, circuit, things, stretches, ampsInto),
             [.. things.SelectMany(thing => thing.Readings).Select(reading => AcShape.Of(at, beside, reading, k))],
-            DrawingView.Of(drawing)) { Picture = drawing };
+            DrawingView.Of(drawing))
+        { Picture = drawing };
     }
 }
 

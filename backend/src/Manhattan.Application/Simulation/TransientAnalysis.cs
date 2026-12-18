@@ -95,7 +95,8 @@ public sealed class TransientAnalysis(IProjectRepository projects, ICircuitSimul
     /// <param name="to">Until when. Null for the end.</param>
     /// <returns>With a few points for each trace, for who reads all of them.</returns>
     public async Task<TransientResult> MeasureAsync(
-        Guid id, int? version, IReadOnlyList<CircuitEdit> temporary, double? from, double? to, CancellationToken cancellationToken)
+        Guid id, int? version, IReadOnlyList<CircuitEdit> temporary, double? from, double? to, CancellationToken cancellationToken,
+        int mostPoints = PointsToRead)
     {
         var (number, design) = await LoadAsync(id, version, temporary, cancellationToken);
         var prepared = PreparedTransient.Of(number, design);
@@ -104,11 +105,11 @@ public sealed class TransientAnalysis(IProjectRepository projects, ICircuitSimul
             prepared = PreparedTransient.Of(number, design, new(from ?? prepared.Time.Start, to ?? prepared.Time.Stop, prepared.Inputs));
         }
 
-        var result = (await MeasureAsync(prepared, PointsToRead, cancellationToken).LastAsync(cancellationToken)).Result!;
+        var result = (await MeasureAsync(prepared, mostPoints, cancellationToken).LastAsync(cancellationToken)).Result!;
         return result with { Limits = result.Limits?.ToRead() };
     }
 
-    /// <inheritdoc cref="MeasureAsync(Guid, int?, IReadOnlyList{CircuitEdit}, double?, double?, CancellationToken)"/>
+    /// <inheritdoc cref="MeasureAsync(Guid, int?, IReadOnlyList{CircuitEdit}, double?, double?, CancellationToken, int)"/>
     /// <param name="hasValues">Whether every frequency is given, and not only the harmonics and the highest peaks.</param>
     /// <returns>The spectrum of every channel.</returns>
     public async Task<SpectrumReport> MeasureSpectrumAsync(

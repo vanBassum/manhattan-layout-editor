@@ -1705,7 +1705,7 @@ export interface components {
             amps: number;
         };
         /** @enum {unknown} */
-        Ink: "background" | "grid" | "ruler" | "rulerText" | "text" | "mutedText" | "symbol" | "symbolBody" | "wire" | "netName" | "copper" | "planeCopper" | "copperText" | "lead" | "lightBody" | "darkBody" | "blueBody" | "metal" | "bodyText" | "good" | "problem" | "unused" | "voltage" | "current" | "power" | "warning" | null;
+        Ink: "background" | "grid" | "ruler" | "rulerText" | "text" | "mutedText" | "symbol" | "symbolBody" | "wire" | "netName" | "copper" | "planeCopper" | "copperText" | "lead" | "lightBody" | "darkBody" | "blueBody" | "metal" | "bodyText" | "good" | "problem" | "unused" | "voltage" | "current" | "power" | "warning" | "series1" | "series2" | "series3" | "series4" | "series5" | "series6" | "series7" | "series8" | null;
         /** @enum {unknown} */
         IntegrationMethod: "trapezoidal" | "gear";
         /** @description Names the net at a point. Labels with the same name are one net, wherever they are. */
