@@ -16,7 +16,7 @@ export function SpectrumProblemBar({
   return (
     <div
       role="status"
-      className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1.5 text-[13px]"
+      className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1.5 text-ui"
     >
       <span className="text-warning">{message}</span>
       {onChange && stop != null && (

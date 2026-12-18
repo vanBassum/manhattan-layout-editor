@@ -17,7 +17,7 @@ export function Problems({
     return null
   }
   return (
-    <div className="border-b px-2 py-1.5 text-[13px]">
+    <div className="border-b px-2 py-1.5 text-ui">
       {problem && <p className="px-1.5 py-1 text-destructive">{problem}</p>}
       <ul>
         {others.map(({ kind, subject, message }) => {

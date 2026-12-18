@@ -1,6 +1,6 @@
 import type { DesignNet } from "@/viewer/design"
 import { ListButton } from "@/viewer/panel/ListButton"
-import { PanelSection } from "@/viewer/panel/PanelSection"
+import { PanelSection } from "@/components/PanelSection"
 import type { Selected, Selection } from "@/viewer/selection"
 
 interface Props {

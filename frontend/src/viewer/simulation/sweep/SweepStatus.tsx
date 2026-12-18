@@ -8,7 +8,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { Field } from "@/viewer/panel/Field"
+import { Field } from "@/components/Field"
 import type { SweepResult } from "@/viewer/simulation/sweep/sweep"
 
 /** Whether all of the curves can be trusted, and how that was found out. */

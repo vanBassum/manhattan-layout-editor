@@ -1,13 +1,13 @@
 import { Choice } from "@/drafts/Choice"
-import { Field } from "@/viewer/panel/Field"
-import { PanelSection } from "@/viewer/panel/PanelSection"
+import { Field } from "@/components/Field"
+import { PanelSection } from "@/components/PanelSection"
 import {
   overrideOf,
   setterOf,
   type BenchProps,
 } from "@/viewer/simulation/bench"
 import { trimmersHelp } from "@/viewer/simulation/help"
-import { NumberField } from "@/viewer/simulation/NumberField"
+import { NumberField } from "@/components/NumberField"
 import { Overridden } from "@/components/Overridden"
 import { TrimmerSlider } from "@/viewer/simulation/TrimmerSlider"
 
@@ -21,6 +21,9 @@ export function TrimmersSection(props: BenchProps) {
       id="trimmers"
       title="Trimmers"
       help={trimmersHelp(bench.trimmers[0].percent)}
+      summary={bench.trimmers
+        .map(({ reference, percent }) => `${reference} ${percent ?? "?"} %`)
+        .join(", ")}
     >
       {bench.trimmers.map(({ reference, percent: measured }) => {
         const pending = draft?.pendingOf({

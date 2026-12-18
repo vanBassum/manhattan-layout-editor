@@ -465,7 +465,7 @@ flowchart LR
 | [src/viewer/simulation/transient](../frontend/src/viewer/simulation/transient) | Metingen over de tijd: signalen, tijd, de oscilloscoop (`scope.ts`, `ScopeBar`), de automatische metingen, en het doorlopen van momenten in het schema (`film.ts`, `TimeStrip`). In `spectrum` staat de weergave Spectrum, met het venster om te verslepen (`window.ts`, `WindowStrip`). |
 | [src/viewer/simulation/channels](../frontend/src/viewer/simulation/channels) | Wat kanalen van elke analyse delen: de kaart, de kleuren, en welke eenheid een as krijgt (`channelChart.ts`). |
 | [src/chart](../frontend/src/chart) | De grafiek voor alle analyses: assen, zoomen, aflezen en cursors. Ze weet niet waar de curves over gaan. |
-| [src/components](../frontend/src/components) | Bouwstenen, met die van shadcn/ui in `ui` |
+| [src/components](../frontend/src/components) | De bouwstenen voor de hele applicatie, met die van shadcn/ui in `ui`. Welke er zijn en wanneer je welke gebruikt, staat in [ui-bibliotheek.md](ui-bibliotheek.md). |
 
 - **Gegevens** komen via hooks. De hooks krijgen de client via `ApiProvider`. Servergegevens staan alleen in TanStack Query, niet in eigen state.
 - **Een versie verandert nooit**, dus de viewer haalt elke versie één keer op. Alleen de lijst met versies wordt ververst; die zegt welke de huidige is.
@@ -479,7 +479,7 @@ flowchart LR
 - **Elk gemeten getal gaat door [`quantity.ts`](../frontend/src/components/quantity.ts)**: drie cijfers die tellen, met het voorvoegsel dat past. Wie iets aanwijst of een cursor zet, leest er vijf (`preciseQuantity`). Wat je instelt houdt al zijn cijfers (`exactQuantity`), en een CSV ook. `Quantity.Text` doet in de backend hetzelfde voor het schema en voor meldingen.
 - **Elke keuzelijst is een [`SelectMenu`](../frontend/src/components/SelectMenu.tsx)**, zodat je er altijd in kunt zoeken door te typen. Alleen een menu met acties, zoals Export, is een `DropdownMenu`.
 - **Zet iets anders een instelling**, zoals de sweep, dan komt er een [`Overridden`](../frontend/src/components/Overridden.tsx) omheen. Die legt over het veld waardoor het komt. De eigen waarde blijft staan.
-- **Uitleg bij een instelling** is een `Help` in [`help.tsx`](../frontend/src/viewer/simulation/help.tsx): één of twee zinnen, met eventueel een figuur. `Field` en `PanelSection` zetten er een `i` voor neer.
+- **Uitleg bij een instelling** is een `Help` in [`help.tsx`](../frontend/src/viewer/simulation/help.tsx): één of twee zinnen, met eventueel een figuur. `Field` en `PanelSection` zetten er een `i` achter.
 - **Een analyse die even duurt** gebruikt [`useRun`](../frontend/src/viewer/simulation/useRun.ts) en [`RunButton`](../frontend/src/viewer/simulation/RunButton.tsx). Die staat naast Save, werkt met Ctrl+Enter en toont de voortgang.
 - **Een nieuwe weergave** is een regel in [`views.ts`](../frontend/src/shell/views.ts) en een route in `App.tsx`. Tabs en balk werken dan vanzelf.
 - **Licht en donker** staan samen in elke kleur (`light-dark()` in `index.css` en `inks.ts`). Alleen `data-theme` op de pagina kiest.

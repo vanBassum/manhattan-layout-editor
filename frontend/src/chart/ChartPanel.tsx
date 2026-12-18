@@ -239,7 +239,7 @@ export function ChartPanel({
         {standing === "old" && (
           <p
             role="status"
-            className="shrink-0 border-b bg-muted px-3 py-1.5 text-[13px]"
+            className="shrink-0 border-b bg-muted px-3 py-1.5 text-ui"
           >
             The circuit or the settings changed. Run it again to read the
             curves.
@@ -262,7 +262,7 @@ export function ChartPanel({
               overlay={overlay}
             />
           ) : (
-            <p className="absolute inset-0 grid place-items-center text-[13px] text-muted-foreground">
+            <p className="absolute inset-0 grid place-items-center text-ui text-muted-foreground">
               {placeholder}
             </p>
           )}

@@ -1,0 +1,99 @@
+# De UI-bibliotheek
+
+Eén manier om iets in te stellen, te tonen en te melden, in de hele applicatie: schema, print, simulatie, projecten en
+instellingen. Een nieuwe analyse of weergave krijgt zo vanzelf dezelfde bediening, meldingen, help en vormgeving.
+
+## Regels
+
+- **De bibliotheek is applicatiebreed.** Wat niet over de simulatie gaat, staat in `src/components`.
+- **Verbeter wat er is.** Mist een component iets, dan krijgt het dat erbij. Er komt geen tweede naast.
+- **Geen wrapper die niets toevoegt.** Een `ToggleGroup` met `variant="outline"` is al de segmented control. Een
+  `SelectMenu` in een `Field` is al het keuzeveld.
+- **Geen eigen versie van een patroon dat er al is.** Zelf een label met een veld bouwen, een statusknop of een balk met
+  een melding mag niet: gebruik het component, of verbeter het.
+- **Geen universeel component met tientallen parameters.** Een component doet één ding. Wat maar op één plek voorkomt,
+  blijft daar.
+
+## De lagen
+
+| Laag | Map | Wat erin staat |
+|---|---|---|
+| Tokens | [`index.css`](../frontend/src/index.css), en voor uPlot en de tekening `chart/palette.ts` en `canvas/inks.ts` | Kleuren in licht en donker, tekstgroottes, maten |
+| Generiek | [`src/components`](../frontend/src/components), met shadcn/ui in `ui` | Bouwstenen zonder kennis van een ontwerp of simulatie |
+| Gedeeld door de simulatie | [`src/viewer/simulation`](../frontend/src/viewer/simulation) en `channels/` | Wat elke analyse deelt: status, kanalen, de afspraak `AnalysisView` |
+| Per analyse | `ac/`, `sweep/`, `transient/`, `transient/spectrum/` | Alleen de inhoud van de secties, de curves, de figuren bij de help en welke meldingen er zijn |
+
+## Tokens
+
+| Soort | Token | Gebruik |
+|---|---|---|
+| Kleur | `background`, `card`, `muted`, `primary`, `accent`, `border`, `input` | Vlakken, randen, de actieve keuze |
+| Status | `good`, `warning`, `warning-line`, `destructive`, met `-soft` | Geldig, buiten de specificatie, fout |
+| Tekst | `text-ui` (13px), `text-2xs` (11px), `text-3xs` (10px), naast Tailwinds `text-xs` en `text-sm` | Panelen; kleine opschriften; assen en markeringen |
+| Maat | `w-label` (68px) | De naam voor elk veld in een paneel |
+| Hoek | `rounded-sm` tot `rounded-4xl`, uit `--radius` | |
+
+Elke kleur heeft een lichte en een donkere kant in `light-dark()`. Een hex-waarde staat alleen in `index.css`, en in
+`palette.ts` en `inks.ts` voor wat geen CSS kan lezen. Een losse `text-[13px]` of `w-[68px]` is een token dat nog
+ontbreekt: voeg het toe.
+
+## De componenten
+
+### Generiek (`src/components`)
+
+| Component | Wat het is | Stand |
+|---|---|---|
+| `Field` | Een naam met een instelling of feit erachter. Elke naam even breed, en aan het eind altijd plaats voor help of één knop (`action`), zodat de velden van een paneel op dezelfde plek beginnen en eindigen. | Er |
+| `ValueField` | Een tekstveld dat telt bij Enter en bij verlaten; Escape zet het terug. De eenheid staat rechts in het veld. `onClear` zet het terug op wat vanzelf gekozen wordt, dat de placeholder noemt (`Auto · 30 ms`). Alleen het veld met focus krijgt een kleur. | Er |
+| `NumberField` | Een `ValueField` voor een getal | Er |
+| `SelectMenu` | Elke keuzelijst, met zoeken door te typen. Een menu met acties is een `DropdownMenu`. | Er |
+| `ToggleGroup` (`variant="outline"`) | De segmented control | Er |
+| `Switch` | Aan of uit | Er |
+| `PanelSection` | Een deel van een paneel dat dicht kan. `badge` is altijd te zien (aantal, fout); `summary` alleen als het dicht is, in grijs (`Sine · 1 kHz`). | Er |
+| `HelpHint` | Uitleg bij één instelling | Wordt `ContextHelp` (stap 3) |
+| `Overridden` | Legt over een veld dat iets anders het nu bepaalt | Er |
+| `IconButton`, `ToolButton` | Knop met alleen een icoon, knop in een werkbalk | Worden `ToolbarButton` (stap 6) |
+| `ContextHelp` | Eén paneel per sectie, over de grafiek, vast te zetten. Een figuur bovenaan met korte tekst eronder; het veld waar je op staat licht op in de figuur. | Stap 3 |
+| `FloatingPanel` | Een venster in de grafiek: verslepen, aan een rand vastzetten, sluiten, de plaats onthouden per analyse, mee in een PNG. Komt uit de kaart van `canvas/ProbeCard`. | Stap 4 |
+| `RangeInput` | From en To, met een keuze tussen Step en Points. Losse waarden zijn er niet. | Stap 5 |
+
+### Gedeeld door de simulatie
+
+| Component | Wat het is | Stand |
+|---|---|---|
+| `Notice` (model) | Een melding als gegeven: soort (fout, waarschuwing, verouderd, informatie), tekst en eventueel het veld. Een analyse geeft meldingen, geen opgemaakte balk. | Stap 2 |
+| `StatusButton` | Naast Run en Save: `✓ Valid` of `⚠ 2`, met alle meldingen van de simulatie in een paneel. Vervangt de vier statusknoppen en de balken boven de grafiek. | Stap 2 |
+| `SimulationDetails` | Bij Run: wat er berekend is (punten, stappen, resolutie, toleranties) en na afloop de rekentijd | Stap 2 |
+| `ChannelCard` | Een kanaal: kleur, oogje, naam en weg; daaronder meting, Scale en Offset. Dicht alleen een label. | Er, compact in stap 5 |
+| `ChartPanel` | De grafiek van elke analyse | Er |
+| `RunButton` | Starten, voortgang, afbreken | Er |
+
+Een simulatiefout en een onderdeel buiten zijn specificatie blijven verschillende meldingen: een geldige simulatie kan
+een onmogelijke schakeling beschrijven.
+
+## Ontwerpdoelen
+
+1. **Help:** één ⓘ per sectie, rechts. Bij een veldnaam een subtiele ⓘ die hetzelfde paneel opent, met dat deel gemarkeerd.
+2. **Meldingen:** op één plek, bij de statusknop. Wat niet samen kan, is niet te kiezen: een parameter op de X-as is
+   grijs bij Traces.
+3. **Rechterkolom:** één veld per regel, alles uitgelijnd, eenheden rechts in het veld, Advanced dicht, en alleen wat
+   bij de weergave hoort. Een dichte sectie zegt in het kort wat ze is.
+4. **Technische getallen** zoals aantallen punten en stappen staan in Simulation details, de uitleg in de help.
+5. **Sweep en traces:** elke analyse heeft een eigen X-as en optioneel traces over een parameter, met `RangeInput`.
+6. **Measurements, Harmonics, Cursors en Legend** zijn zwevende vensters, alleen als je ze aanzet. Het Analysis window
+   blijft onder de grafiek.
+7. **Channels:** smal, vier regels hoog; dicht alleen een label zoals `CH1 VIN`.
+8. **Schema:** blijft. Boven de tekening een korte aanduiding van het meetpunt, zoals `1 kHz · RV1 25%`.
+
+## Volgorde
+
+Elke stap wordt bekeken voordat de volgende begint.
+
+| Stap | Wat |
+|---|---|
+| 1 | Tokens en de rechterkolom: `Field`, `ValueField` en `PanelSection` verbeterd en in `components`, de signalen één veld per regel, samenvattingen |
+| 2 | Meldingen als gegevens, `StatusButton`, `SimulationDetails`; de vier statusknoppen en de balken weg |
+| 3 | `ContextHelp`: de help per sectie, met figuren die oplichten |
+| 4 | `FloatingPanel`, en daarin Measurements, Harmonics, Cursors en Legend |
+| 5 | Compacte `ChannelCard` en `RangeInput` |
+| 6 | Gelijk trekken: werkbalken (`Toolbar`, `ChartToolbar`, `ScopeBar`), de velden in dialogen en menu's |

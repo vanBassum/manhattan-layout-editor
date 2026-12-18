@@ -10,7 +10,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { Field } from "@/viewer/panel/Field"
+import { Field } from "@/components/Field"
 import { quantity } from "@/components/quantity"
 
 /** Failed: there is no answer from the backend. */

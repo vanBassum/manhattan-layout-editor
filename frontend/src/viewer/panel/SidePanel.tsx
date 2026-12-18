@@ -54,7 +54,7 @@ export function SidePanel({
           )}
         >
           <Inward className="size-4" />
-          <span className="text-[11px] font-semibold tracking-wider uppercase [writing-mode:vertical-rl]">
+          <span className="text-2xs font-semibold tracking-wider uppercase [writing-mode:vertical-rl]">
             {title}
           </span>
         </button>

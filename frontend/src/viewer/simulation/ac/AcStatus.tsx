@@ -8,7 +8,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { Field } from "@/viewer/panel/Field"
+import { Field } from "@/components/Field"
 import { IncompleteText } from "@/viewer/simulation/IncompleteText"
 import { NoteList } from "@/viewer/simulation/NoteList"
 import type { AcChannel, AcResult } from "@/viewer/simulation/ac/ac"

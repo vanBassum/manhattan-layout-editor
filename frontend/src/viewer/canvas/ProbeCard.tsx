@@ -52,7 +52,7 @@ export function ProbeCard({
         onPointerUp={() => (last.current = null)}
         onPointerCancel={() => (last.current = null)}
       >
-        <span className="text-[13px] font-semibold">{title}</span>
+        <span className="text-ui font-semibold">{title}</span>
         <span className="flex-1 truncate text-muted-foreground">
           {subtitle}
         </span>

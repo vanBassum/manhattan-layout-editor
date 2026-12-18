@@ -184,7 +184,7 @@ export function LimitsDialog({ opened, limits, draft, onClose }: Props) {
             {existing ? `Limits ${existing.name}` : "New limits"}
           </DialogTitle>
         </DialogHeader>
-        <form onSubmit={submit} className="space-y-3 text-[13px]">
+        <form onSubmit={submit} className="space-y-3 text-ui">
           <div className="grid grid-cols-2 gap-2">
             {!existing && text("name", "Name", "Metal film 0.25 W")}
             {text("manufacturer", "Manufacturer")}

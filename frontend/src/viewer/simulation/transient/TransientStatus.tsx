@@ -8,7 +8,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { Field } from "@/viewer/panel/Field"
+import { Field } from "@/components/Field"
 import { IncompleteText } from "@/viewer/simulation/IncompleteText"
 import type { TransientResult } from "@/viewer/simulation/transient/transient"
 import { errorsOf } from "@/viewer/simulation/transient/transientCurves"

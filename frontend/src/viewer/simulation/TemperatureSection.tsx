@@ -1,14 +1,15 @@
 import { Choice } from "@/drafts/Choice"
-import { Field } from "@/viewer/panel/Field"
-import { PanelSection } from "@/viewer/panel/PanelSection"
+import { Field } from "@/components/Field"
+import { PanelSection } from "@/components/PanelSection"
 import {
   overrideOf,
   setterOf,
   type BenchProps,
 } from "@/viewer/simulation/bench"
 import { temperatureHelp } from "@/viewer/simulation/help"
-import { NumberField } from "@/viewer/simulation/NumberField"
+import { NumberField } from "@/components/NumberField"
 import { Overridden } from "@/components/Overridden"
+import { quantity } from "@/components/quantity"
 
 export function TemperatureSection(props: BenchProps) {
   const { bench, draft } = props
@@ -19,7 +20,12 @@ export function TemperatureSection(props: BenchProps) {
   })
   const edit = pending?.change.edit
   return (
-    <PanelSection id="temperature" title="Temperature" help={temperatureHelp}>
+    <PanelSection
+      id="temperature"
+      title="Temperature"
+      help={temperatureHelp}
+      summary={quantity(bench.temperature, "°C")}
+    >
       <Field name="All parts">
         <Overridden
           by={overrideOf(props, { type: "set_temperature", celsius: 0 })}

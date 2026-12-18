@@ -1,7 +1,7 @@
 import type { ProjectDraft } from "@/drafts/useDraft"
 import type { Design } from "@/viewer/design"
 import { NetDetails } from "@/viewer/panel/NetDetails"
-import { PanelSection } from "@/viewer/panel/PanelSection"
+import { PanelSection } from "@/components/PanelSection"
 import { PartDetails } from "@/viewer/panel/PartDetails"
 import type { Selected, Selection } from "@/viewer/selection"
 

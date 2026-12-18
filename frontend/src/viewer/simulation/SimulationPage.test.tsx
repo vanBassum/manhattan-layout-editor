@@ -14,6 +14,7 @@ import { beforeEach, expect, test } from "vitest"
 import { App } from "@/App"
 import { AppProviders } from "@/AppProviders"
 import { FakeBackend } from "@/test/FakeBackend"
+import { voltagesOf } from "@/viewer/simulation/SourcesSection"
 
 let backend: FakeBackend
 let user: ReturnType<typeof userEvent.setup>
@@ -315,4 +316,15 @@ test("a probe is put elsewhere by its bar", async () => {
   fireEvent.pointerMove(bar, { clientX: 400, clientY: 400 })
 
   expect(parseFloat(probe.style.left) - before).toBeCloseTo(40)
+})
+
+test("a closed section says in short what it is set to, and an open one does not", async () => {
+  await openMeasured()
+  const sources = within(panel()).getByRole("region", { name: "DC sources" })
+  const heading = within(sources).getAllByRole("button")[0]
+  expect(heading.textContent).not.toContain("11 V")
+  await user.click(heading)
+  expect(heading.textContent).toContain("11 V")
+  expect(voltagesOf([12, -12])).toBe("±12 V")
+  expect(voltagesOf([5, 3.3])).toBe("5 V, 3.3 V")
 })

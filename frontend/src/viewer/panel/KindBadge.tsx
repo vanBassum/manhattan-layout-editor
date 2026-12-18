@@ -22,7 +22,7 @@ export function KindBadge({
     <span
       aria-hidden
       className={cn(
-        "flex h-[18px] w-[22px] shrink-0 items-center justify-center rounded text-[10px] font-bold text-white",
+        "flex h-[18px] w-[22px] shrink-0 items-center justify-center rounded text-3xs font-bold text-white",
         colors[letter] ?? "bg-[#6b747d]",
         className
       )}

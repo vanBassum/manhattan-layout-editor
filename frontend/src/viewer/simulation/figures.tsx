@@ -47,7 +47,7 @@ export function StepFigure() {
       (x) => [x + 5, height(x)] as const
     )
   return (
-    <div className="grid grid-cols-2 gap-3 text-center text-[11px] text-muted-foreground">
+    <div className="grid grid-cols-2 gap-3 text-center text-2xs text-muted-foreground">
       {(
         [
           ["Large step", 6],

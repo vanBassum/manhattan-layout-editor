@@ -36,7 +36,7 @@ export function ScopeBar({ scope, channels, isDark }: Props) {
     <div
       role="group"
       aria-label="Oscilloscope"
-      className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 border-b px-3 py-1.5 text-[13px]"
+      className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 border-b px-3 py-1.5 text-ui"
     >
       <Knob name="Time/div">
         <IconButton

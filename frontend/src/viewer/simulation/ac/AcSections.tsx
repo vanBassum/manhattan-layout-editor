@@ -7,15 +7,15 @@ import { ValueField } from "@/components/ValueField"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Choice } from "@/drafts/Choice"
 import type { ProjectDraft } from "@/drafts/useDraft"
-import { Field } from "@/viewer/panel/Field"
-import { PanelSection } from "@/viewer/panel/PanelSection"
+import { Field } from "@/components/Field"
+import { PanelSection } from "@/components/PanelSection"
 import type { AcState } from "@/viewer/simulation/ac/useAcState"
 import {
   parameterSweepHelp,
   excitationHelp,
   frequencyHelp,
 } from "@/viewer/simulation/help"
-import { NumberField } from "@/viewer/simulation/NumberField"
+import { NumberField } from "@/components/NumberField"
 import { ParameterSweep } from "@/viewer/simulation/sweep/ParameterSweep"
 
 interface Props {
@@ -55,16 +55,13 @@ export function AcSections({ state, draft }: Props) {
     value: number,
     onSet: (value: number) => void
   ): ReactNode => (
-    // As wide as the fields that have help behind them.
-    <div className="mr-6">
-      <ValueField
-        label={label}
-        value={exactQuantity(value, "Hz")}
-        isUnsaved={isUnsaved}
-        accepts={(text) => parseQuantity(text, "Hz") !== null}
-        onSet={change && ((text) => onSet(parseQuantity(text, "Hz")!))}
-      />
-    </div>
+    <ValueField
+      label={label}
+      value={exactQuantity(value, "Hz")}
+      isUnsaved={isUnsaved}
+      accepts={(text) => parseQuantity(text, "Hz") !== null}
+      onSet={change && ((text) => onSet(parseQuantity(text, "Hz")!))}
+    />
   )
   return (
     <>
@@ -72,6 +69,7 @@ export function AcSections({ state, draft }: Props) {
         id="ac.frequencies"
         title="Frequencies"
         help={frequencyHelp.range}
+        summary={`${quantity(ac.from, "Hz")} – ${quantity(ac.to, "Hz")}`}
       >
         <Field name="From">
           {frequency("Lowest frequency", ac.from, (from) => change?.({ from }))}
@@ -83,7 +81,7 @@ export function AcSections({ state, draft }: Props) {
           <ToggleGroup
             aria-label="Spacing"
             variant="outline"
-            className="w-full py-1 pr-6"
+            className="w-full"
             disabled={!change}
             value={[isLog ? "log" : "linear"]}
             onValueChange={([next]) =>
@@ -115,54 +113,60 @@ export function AcSections({ state, draft }: Props) {
           </p>
         )}
       </PanelSection>
-      <PanelSection id="ac.excitation" title="AC signal" help={excitationHelp}>
+      <PanelSection
+        id="ac.excitation"
+        title="AC signal"
+        help={excitationHelp}
+        summary={
+          excitation
+            ? `${excitation.subject} · ${quantity(
+                excitation.amplitude ?? 1,
+                excitation.kind === "voltage" ? "V" : "A"
+              )}`
+            : undefined
+        }
+      >
         <Field name="Source">
-          <div className="mr-6 py-1">
-            <SelectMenu
-              label="Source of the signal"
-              value={excitation ? keyOfSource(excitation) : null}
-              fallback={excitation?.subject ?? "Choose"}
-              options={setup.excitations.map((source) => ({
-                value: keyOfSource(source),
-                name: source.subject,
-                group:
-                  source.kind === "voltage"
-                    ? "Voltage sources"
-                    : "Current sources",
-              }))}
-              onChange={
-                change &&
-                ((key) => {
-                  const chosen = setup.excitations.find(
-                    (source) => keyOfSource(source) === key
-                  )
-                  if (chosen) {
-                    change({ excitation: { ...excitation, ...chosen } })
-                  }
-                })
-              }
-            />
-          </div>
+          <SelectMenu
+            label="Source of the signal"
+            value={excitation ? keyOfSource(excitation) : null}
+            fallback={excitation?.subject ?? "Choose"}
+            options={setup.excitations.map((source) => ({
+              value: keyOfSource(source),
+              name: source.subject,
+              group:
+                source.kind === "voltage"
+                  ? "Voltage sources"
+                  : "Current sources",
+            }))}
+            onChange={
+              change &&
+              ((key) => {
+                const chosen = setup.excitations.find(
+                  (source) => keyOfSource(source) === key
+                )
+                if (chosen) {
+                  change({ excitation: { ...excitation, ...chosen } })
+                }
+              })
+            }
+          />
         </Field>
         {excitation && (
           <>
             <Field name="Amplitude">
-              <div className="mr-6">
-                {number(
-                  "AC amplitude",
-                  excitation.amplitude ?? 1,
-                  excitation.kind === "voltage" ? "V" : "A",
-                  (amplitude) =>
-                    change?.({ excitation: { ...excitation, amplitude } })
-                )}
-              </div>
+              {number(
+                "AC amplitude",
+                excitation.amplitude ?? 1,
+                excitation.kind === "voltage" ? "V" : "A",
+                (amplitude) =>
+                  change?.({ excitation: { ...excitation, amplitude } })
+              )}
             </Field>
             <Field name="Phase">
-              <div className="mr-6">
-                {number("AC phase", excitation.phase ?? 0, "°", (phase) =>
-                  change?.({ excitation: { ...excitation, phase } })
-                )}
-              </div>
+              {number("AC phase", excitation.phase ?? 0, "°", (phase) =>
+                change?.({ excitation: { ...excitation, phase } })
+              )}
             </Field>
             <p className="pt-1.5 text-xs text-muted-foreground">
               {biasOf(excitation, setup.bench)}

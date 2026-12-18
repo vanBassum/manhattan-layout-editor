@@ -6,7 +6,7 @@ import { IconButton } from "@/components/IconButton"
 import { Switch } from "@/components/ui/switch"
 import { Choice } from "@/drafts/Choice"
 import type { ProjectDraft } from "@/drafts/useDraft"
-import { PanelSection } from "@/viewer/panel/PanelSection"
+import { PanelSection } from "@/components/PanelSection"
 import { sweepHelp, tracesHelp, xAxisHelp } from "@/viewer/simulation/help"
 import { AxisFields } from "@/viewer/simulation/sweep/AxisFields"
 import { stepBeforeSwap } from "@/viewer/simulation/sweep/sweep"
@@ -33,6 +33,11 @@ export function SweepSection({ state, draft, onToggle }: Props) {
       id="sweep"
       title="Sweep"
       help={sweepHelp}
+      summary={
+        state.isEnabled && setup?.traces
+          ? `${setup.traces.values.length} traces`
+          : undefined
+      }
       action={
         <Switch
           aria-label="Sweep"

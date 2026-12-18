@@ -5,6 +5,7 @@ import { useState } from "react"
 import { MiniChart } from "@/chart/MiniChart"
 import type { Schemas } from "@/api/client"
 import { IconButton } from "@/components/IconButton"
+import { Field } from "@/components/Field"
 import { exactQuantity, parseQuantity, quantity } from "@/components/quantity"
 import { Overridden } from "@/components/Overridden"
 import { SelectMenu } from "@/components/SelectMenu"
@@ -71,72 +72,71 @@ export function SignalFields({
       aria-label={`Signal on ${subject}`}
       className="space-y-1 border-b py-2 first:pt-0 last:border-b-0"
     >
-      <div className="flex items-center gap-1">
-        <div className="min-w-0 flex-1">
-          <SelectMenu
-            label="Source of the signal"
-            value={keyOfSource(signal)}
-            fallback={subject}
-            options={sources.map((source) => ({
-              value: keyOfSource(source),
-              name: source.subject,
-              group:
-                source.kind === "voltage"
-                  ? "Voltage sources"
-                  : "Current sources",
-            }))}
-            onChange={
-              onChange &&
-              ((key) => {
-                const chosen = sources.find(
-                  (source) => keyOfSource(source) === key
-                )
-                if (chosen) {
-                  const { kind, subject } = chosen
-                  onChange({ kind, subject, waveform })
-                }
-              })
-            }
-          />
-        </div>
-        <div className="min-w-0 flex-1">
-          <SelectMenu<WaveformType | typeof direct>
-            label={`Signal on ${subject}`}
-            value={waveform?.type ?? direct}
-            options={[
-              ...Object.entries(waveformNames).map(([value, name]) => ({
-                value: value as WaveformType,
-                name,
-              })),
-              { value: direct, name: "DC" },
-            ]}
-            onChange={
-              onChange &&
-              ((type) =>
-                onChange({
-                  ...signal,
-                  waveform:
-                    option?.waveforms.find((wave) => wave.type === type) ??
-                    null,
-                }))
-            }
-          />
-        </div>
-        <IconButton
-          label={`Remove the signal on ${subject}`}
-          size="icon-sm"
-          className="text-muted-foreground"
-          disabled={!onRemove}
-          onClick={() => onRemove?.()}
-        >
-          <X />
-        </IconButton>
-      </div>
+      <Field
+        name="Source"
+        action={
+          <IconButton
+            label={`Remove the signal on ${subject}`}
+            size="icon-xs"
+            className="text-muted-foreground"
+            disabled={!onRemove}
+            onClick={() => onRemove?.()}
+          >
+            <X />
+          </IconButton>
+        }
+      >
+        <SelectMenu
+          label="Source of the signal"
+          value={keyOfSource(signal)}
+          fallback={subject}
+          options={sources.map((source) => ({
+            value: keyOfSource(source),
+            name: source.subject,
+            group:
+              source.kind === "voltage" ? "Voltage sources" : "Current sources",
+          }))}
+          onChange={
+            onChange &&
+            ((key) => {
+              const chosen = sources.find(
+                (source) => keyOfSource(source) === key
+              )
+              if (chosen) {
+                const { kind, subject } = chosen
+                onChange({ kind, subject, waveform })
+              }
+            })
+          }
+        />
+      </Field>
+      <Field name="Waveform">
+        <SelectMenu<WaveformType | typeof direct>
+          label={`Signal on ${subject}`}
+          value={waveform?.type ?? direct}
+          options={[
+            ...Object.entries(waveformNames).map(([value, name]) => ({
+              value: value as WaveformType,
+              name,
+            })),
+            { value: direct, name: "DC" },
+          ]}
+          onChange={
+            onChange &&
+            ((type) =>
+              onChange({
+                ...signal,
+                waveform:
+                  option?.waveforms.find((wave) => wave.type === type) ?? null,
+              }))
+          }
+        />
+      </Field>
       {waveform ? (
         <>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-            {fieldsOf[waveform.type].map(({ key, name, label, unit }) => (
-              <div key={key} className="relative">
+          {fieldsOf[waveform.type].map(({ key, name, label, unit }) => (
+            <Field key={key} name={name}>
+              <div className="relative">
                 {hasEdges && key === "fall" && (
                   <EdgeLink
                     isLinked={areLinked}
@@ -153,7 +153,6 @@ export function SignalFields({
                   />
                 )}
                 <QuantityField
-                  name={name}
                   label={`${label} of ${subject}`}
                   isSwept={swept.includes(key)}
                   value={valueOf(waveform, key)}
@@ -162,8 +161,8 @@ export function SignalFields({
                   onSet={onChange && ((value) => change(key, value))}
                 />
               </div>
-            ))}
-          </div>
+            </Field>
+          ))}
           {preview && (
             <Preview
               name={subject}
@@ -212,9 +211,8 @@ function EdgeLink({
   )
 }
 
-/** A value as people write it, such as "200 ns" or "20k", with its name close in front of it. */
+/** A value as people write it, such as "200 ns" or "20k". */
 function QuantityField({
-  name,
   label,
   isSwept,
   value,
@@ -222,7 +220,6 @@ function QuantityField({
   isUnsaved,
   onSet,
 }: {
-  name: string
   label: string
   isSwept: boolean
   value: number
@@ -231,20 +228,15 @@ function QuantityField({
   onSet: ((value: number) => void) | null
 }) {
   return (
-    <div className="flex items-center gap-1">
-      <span className="w-10 shrink-0 text-muted-foreground">{name}</span>
-      <div className="min-w-0 flex-1">
-        <Overridden by={isSwept ? "By sweep" : null}>
-          <ValueField
-            label={label}
-            value={exactQuantity(value, unit)}
-            isUnsaved={isUnsaved}
-            accepts={(text) => parseQuantity(text, unit) !== null}
-            onSet={onSet && ((text) => onSet(parseQuantity(text, unit)!))}
-          />
-        </Overridden>
-      </div>
-    </div>
+    <Overridden by={isSwept ? "By sweep" : null}>
+      <ValueField
+        label={label}
+        value={exactQuantity(value, unit)}
+        isUnsaved={isUnsaved}
+        accepts={(text) => parseQuantity(text, unit) !== null}
+        onSet={onSet && ((text) => onSet(parseQuantity(text, unit)!))}
+      />
+    </Overridden>
   )
 }
 

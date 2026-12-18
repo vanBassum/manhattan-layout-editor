@@ -1,6 +1,8 @@
 import { cn } from "cn"
+import { X } from "lucide-react"
 import { useState, type KeyboardEvent } from "react"
 
+import { IconButton } from "@/components/IconButton"
 import { Input } from "@/components/ui/input"
 
 interface Props {
@@ -15,6 +17,8 @@ interface Props {
   accepts?: (text: string) => boolean
   /** Null when it cannot be changed. */
   onSet: ((value: string) => void) | null
+  /** Gives the value back to what is chosen by itself, which the placeholder says. Only while there is a value. */
+  onClear?: () => void
 }
 
 /** Counts with Enter and when the field is left. Escape gives the old value back. */
@@ -26,6 +30,7 @@ export function ValueField({
   isUnsaved,
   accepts = () => true,
   onSet,
+  onClear,
 }: Props) {
   const [typed, setTyped] = useState({ text: value, of: value })
 
@@ -51,6 +56,7 @@ export function ValueField({
     }
   }
 
+  const canClear = onClear !== undefined && value !== ""
   return (
     <div className="relative">
       <Input
@@ -66,13 +72,24 @@ export function ValueField({
         className={cn(
           "read-only:opacity-60",
           unit && (unit.length > 1 ? "pr-7" : "pr-5"),
-          isUnsaved && "border-primary"
+          canClear && "pr-6"
         )}
       />
       {unit && (
         <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-muted-foreground">
           {unit}
         </span>
+      )}
+      {canClear && (
+        <IconButton
+          label={`${label} by itself`}
+          size="icon-xs"
+          className="absolute inset-y-0 right-1 my-auto text-muted-foreground"
+          disabled={!onSet}
+          onClick={onClear}
+        >
+          <X />
+        </IconButton>
       )}
     </div>
   )

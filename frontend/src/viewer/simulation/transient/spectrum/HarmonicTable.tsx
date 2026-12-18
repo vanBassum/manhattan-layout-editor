@@ -45,7 +45,7 @@ export function HarmonicTable({
   return (
     <section
       aria-label="Harmonics"
-      className="flex shrink-0 gap-4 border-t px-3 py-2 text-[13px]"
+      className="flex shrink-0 gap-4 border-t px-3 py-2 text-ui"
     >
       <div className="w-32 shrink-0 space-y-1">
         <p className="font-semibold">Harmonics</p>

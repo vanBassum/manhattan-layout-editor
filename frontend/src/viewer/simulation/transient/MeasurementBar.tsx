@@ -56,7 +56,7 @@ export function MeasurementBar<TKind extends string>({
       aria-label="Measurements"
       className={cn(
         "flex shrink-0 items-center gap-2 border-t px-3",
-        isProminent ? "py-1.5 text-sm" : "py-1 text-[13px]"
+        isProminent ? "py-1.5 text-sm" : "py-1 text-ui"
       )}
     >
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-0.5">

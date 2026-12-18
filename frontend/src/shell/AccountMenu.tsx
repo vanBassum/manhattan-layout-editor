@@ -40,7 +40,7 @@ export function AccountMenu() {
           />
         }
       >
-        <span className="flex size-7 items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-accent-foreground">
+        <span className="flex size-7 items-center justify-center rounded-full bg-accent text-2xs font-semibold text-accent-foreground">
           {initialsOf(me.name || me.email)}
         </span>
       </DropdownMenuTrigger>

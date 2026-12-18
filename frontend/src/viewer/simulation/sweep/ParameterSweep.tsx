@@ -2,7 +2,7 @@ import { useState } from "react"
 
 import type { Help } from "@/components/HelpHint"
 import { Switch } from "@/components/ui/switch"
-import { PanelSection } from "@/viewer/panel/PanelSection"
+import { PanelSection } from "@/components/PanelSection"
 import { AxisFields } from "@/viewer/simulation/sweep/AxisFields"
 import type { SweepAxis, SweepOption } from "@/viewer/simulation/sweep/sweep"
 
@@ -42,6 +42,7 @@ export function ParameterSweep({
       id={id}
       title="Sweep"
       help={help}
+      summary={isOn && values ? `${values.length} traces` : undefined}
       action={
         <Switch
           aria-label="Sweep"

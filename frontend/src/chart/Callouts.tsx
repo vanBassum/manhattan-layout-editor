@@ -19,7 +19,7 @@ interface Props {
 }
 
 const nameLook =
-  "absolute rounded bg-card/85 px-1 text-[11px] leading-4 font-medium whitespace-nowrap tabular-nums"
+  "absolute rounded bg-card/85 px-1 text-2xs leading-4 font-medium whitespace-nowrap tabular-nums"
 
 /** Places on the curves that have a name, and levels that those are compared with. */
 export function Callouts({

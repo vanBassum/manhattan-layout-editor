@@ -1,7 +1,4 @@
-import { X } from "lucide-react"
-
 import type { Help } from "@/components/HelpHint"
-import { IconButton } from "@/components/IconButton"
 import {
   exactQuantity,
   parseNumber,
@@ -12,8 +9,8 @@ import { SelectMenu } from "@/components/SelectMenu"
 import { ValueField } from "@/components/ValueField"
 import { Choice } from "@/drafts/Choice"
 import type { ProjectDraft } from "@/drafts/useDraft"
-import { Field } from "@/viewer/panel/Field"
-import { PanelSection } from "@/viewer/panel/PanelSection"
+import { Field } from "@/components/Field"
+import { PanelSection } from "@/components/PanelSection"
 import { spectrumHelp } from "@/viewer/simulation/help"
 import {
   binsToTellApart,
@@ -53,34 +50,17 @@ export function SpectrumSection({
     onSet: (value: number | null) => void
   ) => (
     <Field name={name} help={help}>
-      <div className="flex items-center gap-1">
-        <div className="min-w-0 flex-1">
-          <ValueField
-            label={name}
-            value={value == null ? "" : write(value)}
-            placeholder={
-              automatic == null ? "Auto" : `Auto · ${write(automatic)}`
-            }
-            isUnsaved={pendingSpectrum !== undefined}
-            accepts={(text) => text === "" || read(text) !== null}
-            onSet={
-              changeSpectrum &&
-              ((text) => onSet(text === "" ? null : read(text)))
-            }
-          />
-        </div>
-        {value != null && (
-          <IconButton
-            label={`${name} by itself`}
-            size="icon-xs"
-            className="text-muted-foreground"
-            disabled={!changeSpectrum}
-            onClick={() => onSet(null)}
-          >
-            <X />
-          </IconButton>
-        )}
-      </div>
+      <ValueField
+        label={name}
+        value={value == null ? "" : write(value)}
+        placeholder={automatic == null ? "Auto" : `Auto · ${write(automatic)}`}
+        isUnsaved={pendingSpectrum !== undefined}
+        accepts={(text) => text === "" || read(text) !== null}
+        onSet={
+          changeSpectrum && ((text) => onSet(text === "" ? null : read(text)))
+        }
+        onClear={() => onSet(null)}
+      />
     </Field>
   )
 
@@ -90,6 +70,9 @@ export function SpectrumSection({
       title="Spectrum"
       help={spectrumHelp.section}
       badge={isByHand ? "Manual" : undefined}
+      summary={
+        windowNames[spectrum.window ?? stretch?.window ?? "blackmanHarris"]
+      }
     >
       {field(
         "Periods",

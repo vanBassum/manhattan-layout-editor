@@ -8,7 +8,7 @@ import { UnsavedDot } from "@/drafts/UnsavedDot"
 import { isBlocked, type ProjectDraft } from "@/drafts/useDraft"
 import { targetOf } from "@/viewer/edits"
 import { ListButton } from "@/viewer/panel/ListButton"
-import { PanelSection } from "@/viewer/panel/PanelSection"
+import { PanelSection } from "@/components/PanelSection"
 import { limitsHelp } from "@/viewer/simulation/help"
 import type {
   LimitFindings,

@@ -1,7 +1,7 @@
 import { SelectMenu } from "@/components/SelectMenu"
 import { Choice } from "@/drafts/Choice"
 import type { ProjectDraft } from "@/drafts/useDraft"
-import { Field } from "@/viewer/panel/Field"
+import { Field } from "@/components/Field"
 import type { LimitsView, PartLimits } from "@/viewer/simulation/limits/limits"
 
 interface Props {

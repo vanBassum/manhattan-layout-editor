@@ -17,7 +17,7 @@ export function NoteList({ notes }: { notes: Note[] }) {
   return notes.length === 0 ? null : (
     <ul
       aria-label="Notes"
-      className="shrink-0 border-b px-3 py-1.5 text-[13px] text-warning"
+      className="shrink-0 border-b px-3 py-1.5 text-ui text-warning"
     >
       {notes.slice(0, maxNotes).map((note) => (
         <li

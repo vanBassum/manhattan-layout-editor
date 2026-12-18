@@ -1,6 +1,6 @@
 import type { Schemas } from "@/api/client"
 import { ListButton } from "@/viewer/panel/ListButton"
-import { PanelSection } from "@/viewer/panel/PanelSection"
+import { PanelSection } from "@/components/PanelSection"
 
 interface Props {
   history: Schemas["ProjectHistory"]
@@ -39,7 +39,7 @@ export function HistorySection({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block wrap-break-word">{summary}</span>
-                <span className="block text-[11px] text-muted-foreground">
+                <span className="block text-2xs text-muted-foreground">
                   {timeFormat.format(new Date(createdAt))}
                   {number === history.version && " · current"}
                 </span>

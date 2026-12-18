@@ -2,7 +2,8 @@
 
 Search [docs/architectuur.md](docs/architectuur.md) for the part you change and read that section: it has the layers,
 what belongs where, and the decisions already made. Read all of it only when you change the structure, and keep it true
-then. The commands are in [README.md](README.md).
+then. The commands are in [README.md](README.md). Before you build or change anything on the screen, read
+[docs/ui-bibliotheek.md](docs/ui-bibliotheek.md): which component to use, the tokens, and what is still to come.
 
 - Rules of the design live only in `Manhattan.Domain`, which depends on nothing.
 - A design only changes through `ProjectEditor`, with a `DesignEdit`. MCP tools and endpoints hold no logic.

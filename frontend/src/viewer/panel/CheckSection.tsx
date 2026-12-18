@@ -1,7 +1,7 @@
 import { cn } from "cn"
 
 import type { Design, Side } from "@/viewer/design"
-import { PanelSection } from "@/viewer/panel/PanelSection"
+import { PanelSection } from "@/components/PanelSection"
 
 interface Props {
   side: Side
@@ -48,7 +48,7 @@ function Verdict({ count }: { count: number }) {
   return (
     <span
       className={cn(
-        "rounded-full px-2 py-0.5 text-[11px] font-medium",
+        "rounded-full px-2 py-0.5 text-2xs font-medium",
         count === 0
           ? "bg-good-soft text-good"
           : "bg-destructive-soft text-destructive"

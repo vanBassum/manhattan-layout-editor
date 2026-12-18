@@ -1,7 +1,6 @@
-import { Plus, X } from "lucide-react"
+import { Plus } from "lucide-react"
 
 import { exactQuantity, parseQuantity, quantity } from "@/components/quantity"
-import { IconButton } from "@/components/IconButton"
 import { SelectMenu } from "@/components/SelectMenu"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
@@ -9,8 +8,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { ValueField } from "@/components/ValueField"
 import { Choice } from "@/drafts/Choice"
 import type { ProjectDraft } from "@/drafts/useDraft"
-import { Field } from "@/viewer/panel/Field"
-import { PanelSection } from "@/viewer/panel/PanelSection"
+import { Field } from "@/components/Field"
+import { PanelSection } from "@/components/PanelSection"
 import {
   parameterSweepHelp,
   signalsHelp,
@@ -24,6 +23,7 @@ import {
   fieldsSweptBy,
   keyOfSource,
   noteOnSweep,
+  waveformNames,
   type Signal,
   type TransientSetup,
 } from "@/viewer/simulation/transient/transient"
@@ -53,35 +53,19 @@ export function TransientSections({ state, draft }: Props) {
     onSet: (value: number | null) => void
   ) => (
     <Field name={name}>
-      <div className="flex items-center gap-1">
-        <div className="min-w-0 flex-1">
-          <ValueField
-            label={name}
-            value={value === null ? "" : exactQuantity(value, "s")}
-            placeholder={
-              automatic === undefined
-                ? "Auto"
-                : `Auto · ${quantity(automatic, "s")}`
-            }
-            isUnsaved={isUnsaved}
-            accepts={(text) => text === "" || parseQuantity(text, "s") !== null}
-            onSet={change && ((text) => onSet(parseQuantity(text, "s")))}
-          />
-        </div>
-        <div className="w-5 shrink-0">
-          {value !== null && automatic !== undefined && (
-            <IconButton
-              label={`${name} by itself`}
-              size="icon-xs"
-              className="text-muted-foreground"
-              disabled={!change}
-              onClick={() => onSet(null)}
-            >
-              <X />
-            </IconButton>
-          )}
-        </div>
-      </div>
+      <ValueField
+        label={name}
+        value={value === null ? "" : exactQuantity(value, "s")}
+        placeholder={
+          automatic === undefined
+            ? "Auto"
+            : `Auto · ${quantity(automatic, "s")}`
+        }
+        isUnsaved={isUnsaved}
+        accepts={(text) => text === "" || parseQuantity(text, "s") !== null}
+        onSet={change && ((text) => onSet(parseQuantity(text, "s")))}
+        onClear={automatic === undefined ? undefined : () => onSet(null)}
+      />
     </Field>
   )
   const free = setup.sources.filter(
@@ -98,6 +82,7 @@ export function TransientSections({ state, draft }: Props) {
         title="Signals"
         help={signalsHelp}
         badge={signals.length > 1 ? signals.length : undefined}
+        summary={signals.map(summaryOf).join(", ") || "None"}
       >
         {signals.map((signal, k) => (
           <SignalFields
@@ -188,6 +173,11 @@ export function TransientSections({ state, draft }: Props) {
         id="transient.time"
         title="Simulation time"
         help={timeHelp.range}
+        summary={
+          (transient.stop ?? time?.stop) === undefined
+            ? undefined
+            : quantity(transient.stop ?? time!.stop!, "s")
+        }
       >
         {seconds("Start", transient.start ?? 0, undefined, (start) =>
           change?.({ start: start ?? 0 })
@@ -230,7 +220,7 @@ export function TransientSections({ state, draft }: Props) {
           <ToggleGroup
             aria-label="Method"
             variant="outline"
-            className="w-full py-1"
+            className="w-full"
             disabled={!change}
             value={[transient.method ?? "trapezoidal"]}
             onValueChange={([method]) =>
@@ -275,6 +265,17 @@ export function TransientSections({ state, draft }: Props) {
       />
     </>
   )
+}
+
+/** Such as "Sine · 1 kHz". */
+function summaryOf({ subject, waveform }: Signal): string {
+  if (!waveform) {
+    return `${subject} DC`
+  }
+  const name = waveformNames[waveform.type]
+  return "hertz" in waveform
+    ? `${name} · ${quantity(waveform.hertz, "Hz")}`
+    : name
 }
 
 /** As the last answer has it: while somebody types it stays, until there is a new one. */

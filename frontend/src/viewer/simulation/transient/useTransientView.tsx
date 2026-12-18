@@ -146,7 +146,7 @@ function Extent({ film, name }: { film: Film; name: string }) {
   const extent = extentOf(film, name)
   return (
     extent && (
-      <p className="-mt-1.5 pb-0.5 text-right text-[11px] leading-tight text-muted-foreground tabular-nums">
+      <p className="-mt-1.5 pb-0.5 text-right text-2xs leading-tight text-muted-foreground tabular-nums">
         {extent.range}
         {extent.mean !== null && ` · mean ${extent.mean}`}
       </p>

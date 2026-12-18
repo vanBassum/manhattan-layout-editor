@@ -172,7 +172,7 @@ function Handle({
       aria-hidden
       title={title}
       className={cn(
-        "absolute z-[4] cursor-ns-resize touch-none text-[11px] leading-4 font-semibold text-background",
+        "absolute z-[4] cursor-ns-resize touch-none text-2xs leading-4 font-semibold text-background",
         className
       )}
       style={{ width: size.width, height: size.height, ...style }}

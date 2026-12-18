@@ -230,7 +230,7 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
       )}
       {shown.settings}
       {pendingChannels && isBlocked(pendingChannels) && (
-        <div className="border-b px-3.5 py-2 text-[13px]">
+        <div className="border-b px-3.5 py-2 text-ui">
           <Choice pending={pendingChannels} draft={draft} />
         </div>
       )}
@@ -313,7 +313,7 @@ function Bench({ project }: { project: ReturnType<typeof useProject> }) {
               {hasGraph && (
                 <p
                   role="status"
-                  className="flex min-h-8 items-center gap-2 border-b px-3 text-[13px] text-muted-foreground"
+                  className="flex min-h-8 items-center gap-2 border-b px-3 text-ui text-muted-foreground"
                 >
                   {shown.explanation}
                 </p>
