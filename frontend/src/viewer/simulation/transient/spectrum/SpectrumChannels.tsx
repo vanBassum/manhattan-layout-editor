@@ -52,7 +52,7 @@ export function SpectrumChannels({
               ])
           : undefined
       }
-      card={(k, isOpen) => {
+      card={(k, isOpen, onOpen) => {
         const { reading } = channels[k]
         const own = readings.find(({ name }) => name === reading)
         const { unit, look } = shown[k]
@@ -64,7 +64,9 @@ export function SpectrumChannels({
             unit={unit}
             look={look}
             size={sizes[k]}
+            label={reading}
             isOpen={isOpen}
+            onOpen={onOpen}
             isDark={isDark}
             problem={own ? undefined : `${reading} is not in the circuit.`}
             waiting={

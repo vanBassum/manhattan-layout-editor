@@ -169,3 +169,14 @@ test("closing the window of the cursors takes them away", async () => {
   await user.click(button("Close Cursors"))
   expect(screen.queryByRole("slider", { name: "Cursor A" })).toBeNull()
 })
+
+test("folded, a channel is only a label, and that unfolds them again", async () => {
+  await open()
+  await run()
+  expect(screen.getByRole("combobox", { name: /^Scale of CH1/ })).toBeVisible()
+
+  await user.click(button("Fold the channels"))
+  expect(screen.queryByRole("combobox", { name: /^Scale of CH1/ })).toBeNull()
+  await user.click(button("CH1 OUT"))
+  expect(screen.getByRole("combobox", { name: /^Scale of CH1/ })).toBeVisible()
+})
