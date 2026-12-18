@@ -22,7 +22,6 @@ import {
   type ChartView,
   type ChartX,
 } from "@/chart/types"
-import { CursorTable } from "@/chart/CursorTable"
 import { CurveCanvas } from "@/chart/CurveCanvas"
 import { boxOf, type PlotBox } from "@/chart/layout"
 import { limitsOf, placesOfLimits } from "@/chart/limitPlaces"
@@ -505,19 +504,6 @@ export function Chart({
                 onMove={(next) => moveCursor(which as 0 | 1, next)}
               />
             ))}
-            {cursors && (
-              <div
-                className="pointer-events-none absolute max-h-[70%] overflow-hidden rounded-lg bg-popover/95 px-2.5 py-2 text-xs shadow-md ring-1 ring-foreground/10"
-                style={{ right: box.right + 8, top: box.top + 8 }}
-              >
-                <CursorTable
-                  x={x}
-                  curves={curves}
-                  at={cursors}
-                  isLog={sight.x.isLog}
-                />
-              </div>
-            )}
             {index !== null && shown && pointer && curves.length > 0 && (
               <Reading at={pointer} space={size}>
                 <ValueTable

@@ -41,7 +41,6 @@ test("a second parameter gives a trace for each of its values, to show and hide"
   pointAt(1)
   expect(screen.getByRole("tooltip")).toHaveTextContent("75 °C984.09 mV")
 
-  await user.click(button("View"))
   await user.click(await screen.findByRole("checkbox", { name: "75 °C" }))
   pointAt(1)
   expect(screen.getByRole("tooltip")).toHaveTextContent("50 °C959.09 mV")

@@ -528,6 +528,7 @@ flowchart LR
 - **Grafieken onder elkaar**, met een gedeelde frequentie-as. Handig voor gain, fase en groepsvertraging samen, die nu met drie eenheden om twee assen vragen.
 - **Grafieken via MCP.** De AI krijgt van een sweep nu alleen getallen. Met een plaatje kan ze de vorm van een curve ook zien, zoals `screenshot` dat voor het schema doet. De grafiek wordt nu in de viewer getekend, dus de backend moet dat dan ook kunnen.
 - **Subcircuits** (`.SUBCKT`). Nodig voor opamps en complexere modellen. `SpiceModel` leest nu alleen een `.model` met getallen. Ook bij een subcircuit mag geen tekst van buiten rechtstreeks naar ngspice. Een onvoltooide poging uit de oude editor staat in de branch `archive/subcircuit-simulation`.
+- **Help verfijnen** (na UI-stap 3). De teksten, de figuren en de vage ⓘ bij velden van [`ContextHelp`](../frontend/src/components/ContextHelp.tsx) nalopen: figuren voor de secties die er nog geen hebben, en kijken of een ⓘ bij elk veld rustig genoeg is.
 - **Zelfopwarming**, als los vraagstuk voor later. Alle onderdelen hebben nu dezelfde temperatuur, dus thermisch weglopen is niet te zien.
 
 Vier kleine punten uit de [audit](audit-2026-12.md#c-kleiner), op te pakken als er toch aan die bestanden gewerkt wordt:

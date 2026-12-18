@@ -1,3 +1,7 @@
+import { List } from "lucide-react"
+import type { ReactNode } from "react"
+
+import type { Floating } from "@/chart/ChartPanel"
 import { shadeOf } from "@/chart/palette"
 import { rowOf } from "@/viewer/simulation/channels/channelChart"
 import { Button } from "@/components/ui/button"
@@ -27,7 +31,7 @@ export function TracesList({
   onPoint,
 }: Props) {
   return (
-    <section aria-label="Traces" className="border-t pt-2">
+    <div>
       <div className="flex items-center gap-1 pb-1">
         <h3 className="flex-1 font-semibold">{name}</h3>
         <Button size="sm" variant="outline" onClick={() => onHide([])}>
@@ -37,7 +41,7 @@ export function TracesList({
           None
         </Button>
       </div>
-      <div className="flex max-h-64 flex-col overflow-y-auto">
+      <div className="flex flex-col">
         {values.map((value, index) => {
           const isShown = !hidden.has(value)
           return (
@@ -81,6 +85,21 @@ export function TracesList({
           )
         })}
       </div>
-    </section>
+    </div>
   )
 }
+
+/** The traces as a window over the graph, when there are several. */
+export const legendOf = (list: ReactNode): Floating[] =>
+  list
+    ? [
+        {
+          title: "Legend",
+          icon: <List />,
+          corner: "top-left",
+          isResizable: true,
+          isShownAtFirst: true,
+          content: list,
+        },
+      ]
+    : []

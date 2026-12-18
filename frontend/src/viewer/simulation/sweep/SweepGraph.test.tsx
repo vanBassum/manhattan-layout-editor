@@ -136,14 +136,36 @@ test("a hidden trace does not hide that value of another parameter", async () =>
   await choose(/^Traces parameter/, "Temperature")
   await detail("Simulations", "44")
   await run()
-  await user.click(button("View"))
   await user.click(await screen.findByRole("checkbox", { name: "0 °C" }))
-  await user.keyboard("{Escape}")
 
   await user.click(button(/^Swap/))
   await screen.findByRole("button", outdated)
   await run()
 
-  await user.click(button("View"))
   expect(await screen.findByRole("checkbox", { name: "0 V" })).toBeChecked()
+})
+
+test("the traces are in a window over the graph, that can be closed and shown again", async () => {
+  await open()
+  await choose(/^Traces parameter/, "Temperature")
+  await run()
+  const legend = () => screen.queryByRole("region", { name: "Legend" })
+  expect(legend()).toHaveTextContent("75 °C")
+
+  await user.click(button("Close Legend"))
+  expect(legend()).toBeNull()
+  expect(button("Legend")).toHaveAttribute("aria-pressed", "false")
+
+  await user.click(button("Legend"))
+  expect(legend()).toBeVisible()
+})
+
+test("closing the window of the cursors takes them away", async () => {
+  await open()
+  await run()
+  await user.click(button("Cursors"))
+  expect(screen.getByRole("slider", { name: "Cursor A" })).toBeVisible()
+
+  await user.click(button("Close Cursors"))
+  expect(screen.queryByRole("slider", { name: "Cursor A" })).toBeNull()
 })

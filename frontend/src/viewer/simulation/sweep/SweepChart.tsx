@@ -28,7 +28,7 @@ import {
   type SweepResult,
   type SweepSetup,
 } from "@/viewer/simulation/sweep/sweep"
-import { TracesList } from "@/viewer/simulation/sweep/TracesList"
+import { legendOf, TracesList } from "@/viewer/simulation/sweep/TracesList"
 import type { Project } from "@/viewer/useProject"
 
 interface Props {
@@ -117,22 +117,6 @@ export function SweepChart({
           ? null
           : rowOf(pointedAt, result.traces.unit)
       }
-      viewMenu={
-        result?.traces && (
-          <TracesList
-            name={result.traces.name}
-            unit={result.traces.unit}
-            values={result.traces.values}
-            hues={looks.filter((look) => !look.isHidden).map(({ hue }) => hue)}
-            hidden={hiddenTraces}
-            isDark={isDark}
-            onHide={(next) =>
-              changeHidden(() => ({ of: parameter, values: next }))
-            }
-            onPoint={setPointedAt}
-          />
-        )
-      }
       picked={
         picked &&
         result && {
@@ -150,6 +134,26 @@ export function SweepChart({
         result && onPick({ curve: id, x: index, trace: traceOf(result, curve) })
       }
       lead={lead}
+      panels={[
+        ...legendOf(
+          result?.traces && (
+            <TracesList
+              name={result.traces.name}
+              unit={result.traces.unit}
+              values={result.traces.values}
+              hues={looks
+                .filter((look) => !look.isHidden)
+                .map(({ hue }) => hue)}
+              hidden={hiddenTraces}
+              isDark={isDark}
+              onHide={(next) =>
+                changeHidden(() => ({ of: parameter, values: next }))
+              }
+              onPoint={setPointedAt}
+            />
+          )
+        ),
+      ]}
       onProblem={exportProblem(onNotice)}
       undo={undo.take}
       redo={redo.take}

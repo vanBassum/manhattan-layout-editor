@@ -17,7 +17,7 @@ import { useLooks, type Look } from "@/viewer/simulation/channels/looks"
 import { spectrumMeasurementsHelp } from "@/viewer/simulation/help"
 import { HistoryTools } from "@/viewer/simulation/HistoryTools"
 import { noHidden } from "@/viewer/simulation/sweep/hiddenTraces"
-import { TracesList } from "@/viewer/simulation/sweep/TracesList"
+import { legendOf, TracesList } from "@/viewer/simulation/sweep/TracesList"
 import { MeasurementBar } from "@/viewer/simulation/transient/MeasurementBar"
 import {
   chartOfSpectrum,
@@ -215,7 +215,12 @@ export function SpectrumChart({
               changeLook((current) => ({ ...current, ...update }))
             }
           />
-          {result?.traces && (
+        </>
+      }
+      lead={lead}
+      panels={[
+        ...legendOf(
+          result?.traces && (
             <TracesList
               name={result.traces.name}
               unit={result.traces.unit}
@@ -228,10 +233,9 @@ export function SpectrumChart({
               }
               onPoint={setPointedAt}
             />
-          )}
-        </>
-      }
-      lead={lead}
+          )
+        ),
+      ]}
       onProblem={exportProblem(onNotice)}
       undo={undo.take}
       redo={redo.take}

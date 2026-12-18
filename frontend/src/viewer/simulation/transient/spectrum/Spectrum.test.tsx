@@ -151,7 +151,6 @@ test("every trace has its spectrum, and one that is hidden does not count", asyn
   await toSpectrum()
   expect(measurements().getByText("1 % – 4 %")).toBeVisible()
 
-  await user.click(button("View"))
   await user.click(await screen.findByRole("checkbox", { name: "75 °C" }))
   expect(measurements().getByText("1 % – 3 %")).toBeVisible()
 })

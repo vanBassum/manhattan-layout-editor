@@ -12,6 +12,13 @@ import type {
   ChartStyle,
   ChartView,
 } from "@/chart/types"
+import { CursorTable } from "@/chart/CursorTable"
+import {
+  FloatingLayer,
+  FloatingPanel,
+  type Corner,
+} from "@/components/FloatingPanel"
+import { ToolButton } from "@/components/ToolButton"
 import { useIsDark } from "@/settings/useIsDark"
 import { useStored } from "@/settings/useStored"
 import { useShortcuts } from "@/components/useShortcuts"
@@ -30,6 +37,22 @@ export interface Frame {
   /** Everything in sight. */
   fit: () => void
 }
+
+/** A window over the graph with what is read of it, and a button in the toolbar to show it. */
+export interface Floating {
+  title: string
+  icon: ReactNode
+  /** Where it is until somebody moves it. */
+  corner?: Corner
+  isResizable?: boolean
+  isShownAtFirst?: boolean
+  /** Small buttons in its bar. */
+  actions?: ReactNode
+  /** Null while there is nothing to read: then its button is there and the window is not. */
+  content: ReactNode | null
+}
+
+const noneChosen: Record<string, boolean> = {}
 
 interface Props {
   /** How it is drawn as long as nobody chose. It has to be stable. */
@@ -67,6 +90,8 @@ interface Props {
   lead?: ReactNode
   /** Told why a file was not made, and null once one was. */
   onProblem?: (text: string | null) => void
+  /** Windows over the graph, each with its button before the tools. */
+  panels?: Floating[]
   /** More buttons for the toolbar. */
   tools?: ReactNode
   undo?: () => void
@@ -116,6 +141,7 @@ export function ChartPanel({
   everything,
   lead,
   onProblem,
+  panels = [],
   tools,
   undo,
   redo,
@@ -132,6 +158,17 @@ export function ChartPanel({
     null
   )
   const data = useMemo(() => dataFor?.(isDark) ?? null, [dataFor, isDark])
+  const [chosenPanels, changeChosenPanels] = useStored(
+    `${storageKey}.panels`,
+    noneChosen
+  )
+  const isShown = ({ title, isShownAtFirst = false }: Floating) =>
+    chosenPanels[title] ?? isShownAtFirst
+  const toggle = (panel: Floating) =>
+    changeChosenPanels((current) => ({
+      ...current,
+      [panel.title]: !isShown(panel),
+    }))
 
   const subject = data ? subjectOf(data) : ""
   const [framedFrom, framedTo] = frame?.range ?? []
@@ -249,7 +286,26 @@ export function ChartPanel({
         }
         viewMenu={viewMenu}
         lead={lead}
-        tools={tools}
+        tools={
+          <>
+            {panels.map((panel) => (
+              <ToolButton
+                key={panel.title}
+                name={panel.title}
+                aria-pressed={isShown(panel)}
+                className={
+                  isShown(panel)
+                    ? "bg-accent text-accent-foreground"
+                    : undefined
+                }
+                onClick={() => toggle(panel)}
+              >
+                {panel.icon}
+              </ToolButton>
+            ))}
+            {tools}
+          </>
+        }
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto rounded-lg border bg-card">
         {messages}
@@ -273,6 +329,44 @@ export function ChartPanel({
             <p className="absolute inset-0 grid place-items-center text-ui text-muted-foreground">
               {placeholder}
             </p>
+          )}
+          {data && sight && (
+            <FloatingLayer storageKey={storageKey}>
+              {view.cursors && canRead && (
+                <FloatingPanel
+                  title="Cursors"
+                  onClose={() =>
+                    changeView((current) => ({
+                      ...current,
+                      cursors: undefined,
+                    }))
+                  }
+                >
+                  <CursorTable
+                    x={data.x}
+                    curves={data.curves}
+                    at={view.cursors}
+                    isLog={sight.x.isLog}
+                  />
+                </FloatingPanel>
+              )}
+              {panels.map(
+                (panel) =>
+                  isShown(panel) &&
+                  panel.content !== null && (
+                    <FloatingPanel
+                      key={panel.title}
+                      title={panel.title}
+                      corner={panel.corner}
+                      isResizable={panel.isResizable}
+                      actions={panel.actions}
+                      onClose={() => toggle(panel)}
+                    >
+                      {panel.content}
+                    </FloatingPanel>
+                  )
+              )}
+            </FloatingLayer>
           )}
           {busy && (
             <p
