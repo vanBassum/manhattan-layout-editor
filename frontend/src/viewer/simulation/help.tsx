@@ -1,6 +1,11 @@
 import type { HelpPart, SectionHelp } from "@/components/ContextHelp"
 import type { Help } from "@/components/HelpHint"
-import { StepFigure, TrimmerFigure } from "@/viewer/simulation/figures"
+import {
+  SignalFigure,
+  StepFigure,
+  TimeFigure,
+  TrimmerFigure,
+} from "@/viewer/simulation/figures"
 
 /**
  * What there is to know about the settings beside the drawing: one help for each section, with a part for every field
@@ -118,7 +123,44 @@ export const excitationHelp: SectionHelp = {
 export const signalsHelp: SectionHelp = {
   title: "Signals",
   text: "What the sources do from t = 0. Several can have one at the same time. A source without one keeps its direct value, and so does the design: nothing here changes it.",
+  figure: (lit) => <SignalFigure lit={lit} />,
   parts: [
+    {
+      name: "Amplitude",
+      text: "From the middle to the top: the peak. From the bottom to the top is twice as much.",
+    },
+    { name: "Offset", text: "The middle, that the sine goes around." },
+    {
+      name: "Frequency",
+      text: "How many periods there are in a second.",
+    },
+    {
+      name: "Phase",
+      text: "Where in its period the sine begins, once the delay is over. At 90° it begins at the top.",
+    },
+    {
+      name: "Delay",
+      text: "How long the signal stays at its first level before it begins.",
+    },
+    { name: "Low", text: "The lowest level." },
+    { name: "High", text: "The highest level." },
+    {
+      name: "Rise",
+      text: "How long it takes to go from the low to the high level, all the way.",
+    },
+    { name: "Fall", text: "How long it takes to go back." },
+    { name: "Width", text: "How long a pulse stays high, between its edges." },
+    {
+      name: "Period",
+      text: "From the beginning of one pulse to that of the next.",
+    },
+    { name: "Duty cycle", text: "The part of a period that it is high." },
+    {
+      name: "Rising",
+      text: "The part of a period that it goes up. At 50 % it goes up as fast as it goes down.",
+    },
+    { name: "From", text: "The level before the step." },
+    { name: "To", text: "The level after the step." },
     {
       name: "Before",
       text: "Rest: every source is at its direct value, and goes to the first level of its signal in the time of an edge. First level: as if it was there forever, so that a coupling capacitor is already charged.",
@@ -129,6 +171,7 @@ export const signalsHelp: SectionHelp = {
 export const timeHelp: SectionHelp = {
   title: "Simulation time",
   text: "How long the circuit is followed.",
+  figure: (lit) => <TimeFigure lit={lit} />,
   facts: [["At most", "200,000 steps for a trace"]],
   parts: [
     {

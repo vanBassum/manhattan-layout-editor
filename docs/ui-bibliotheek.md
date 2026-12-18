@@ -50,10 +50,10 @@ ontbreekt: voeg het toe.
 | `ToggleGroup` (`variant="outline"`) | De segmented control | Er |
 | `Switch` | Aan of uit | Er |
 | `PanelSection` | Een deel van een paneel dat dicht kan. `badge` is altijd te zien (aantal, fout); `summary` alleen als het dicht is, in grijs (`Sine · 1 kHz`). | Er |
-| `HelpHint` | Uitleg bij één instelling | Wordt `ContextHelp` (stap 3) |
+| `HelpHint` | Uitleg bij iets in de balken boven en onder de grafiek (meetwaarden, scope, −3 dB) | Er; gaat in stap 6 ook naar `ContextHelp` |
 | `Overridden` | Legt over een veld dat iets anders het nu bepaalt | Er |
 | `IconButton`, `ToolButton` | Knop met alleen een icoon, knop in een werkbalk | Worden `ToolbarButton` (stap 6) |
-| `ContextHelp` | Eén paneel per sectie, over de grafiek, vast te zetten. Een figuur bovenaan met korte tekst eronder; het veld waar je op staat licht op in de figuur. | Stap 3 |
+| `ContextHelp` | Eén kaart per sectie, naast het paneel, vast te zetten. `PanelSection` krijgt een `SectionHelp`: tekst, figuur en een deel per veld, onder de naam van dat veld. Een `Field` met zo'n naam krijgt vanzelf een vage ⓘ; het veld waar je op staat of in typt licht op in de lijst en in de figuur (`figure(lit)`). Figuren staan in `viewer/simulation/figures.tsx`. | Er |
 | `FloatingPanel` | Een venster in de grafiek: verslepen, aan een rand vastzetten, sluiten, de plaats onthouden per analyse, mee in een PNG. Komt uit de kaart van `canvas/ProbeCard`. | Stap 4 |
 | `RangeInput` | From en To, met een keuze tussen Step en Points. Losse waarden zijn er niet. | Stap 5 |
 
