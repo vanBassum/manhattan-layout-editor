@@ -88,6 +88,28 @@ Wat niet samen kan, is niet te kiezen: een `SelectMenu`-optie met `why` is grijs
 X-axis`). Een regel van het ontwerp blijft in het domein; de frontend grijst alleen uit wat zeker niet kan, en de
 backend zegt de rest als `input`-melding.
 
+## Storybook
+
+Elk herbruikbaar component heeft een story ernaast (`Naam.stories.tsx`), met echte voorbeelddata en zijn toestanden.
+`pnpm storybook` in `frontend` start het op http://localhost:6178, zonder backend. Licht en donker gaan via dezelfde
+instelling als in de app (`useTheme`), dus ook kleuren uit code volgen. Wat alleen stories gebruiken, staat in
+[`src/stories`](../frontend/src/stories): de plekken waar een component in de app staat (`inPanel`, `inGraph`), de
+Foundations en voorbeeldkanalen. De productiebuild neemt geen story mee: niets in de app importeert ze.
+
+Nog afhankelijk van de app, gezien bij het maken van de stories:
+
+1. **`isDark` als prop.** `ChannelCard`, `Measurements`, `TracesList`, `HarmonicTable` en `ScopeBar` krijgen het van
+   hun ouder, omdat `colorOf(hue, isDark)` een kleur in code maakt. Een CSS-variabele per kleur met `light-dark()`
+   maakt de prop overbodig.
+2. **`Floating` en `FloatingWindow` staan in `chart/ChartPanel`.** Daardoor hangen `measurementsPanel`,
+   `harmonicsPanel` en `legendOf` van de hele grafiek af, terwijl `FloatingPanel` zelf generiek is.
+3. **Onthouden zonder keuze.** `PanelSection` en `FloatingPanel` bewaren open/dicht en plaats altijd zelf
+   (`useStored`); van buitenaf zijn ze niet te sturen, en elke story heeft een eigen id nodig.
+4. **Help vindt het paneel via de DOM.** `ContextHelp` zoekt `closest("aside")` om naast het paneel te openen; buiten
+   een `aside` komt de kaart naast de knop.
+5. **Een badge van een sectie is geen component.** Checks, Nets, Limits en Models maken elk hun eigen telling of
+   waarschuwing met eigen klassen. `ChannelCard` en `readingOptions` (met het API-type) delen ook één bestand.
+
 ## Ontwerpdoelen
 
 1. **Help:** één ⓘ per sectie, rechts. Bij een veldnaam een subtiele ⓘ die hetzelfde paneel opent, met dat deel gemarkeerd.

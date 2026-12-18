@@ -366,16 +366,11 @@ export function ChartPanel({
                 (panel) =>
                   isShown(panel) &&
                   panel.content !== null && (
-                    <FloatingPanel
+                    <FloatingWindow
                       key={panel.title}
-                      title={panel.title}
-                      corner={panel.corner}
-                      isResizable={panel.isResizable}
-                      actions={panel.actions}
+                      panel={panel}
                       onClose={() => toggle(panel)}
-                    >
-                      {panel.content}
-                    </FloatingPanel>
+                    />
                   )
               )}
             </FloatingLayer>
@@ -410,3 +405,24 @@ const cursorAt = (
   { x: { range, isLog } }: Sight,
   thirds: 1 | 2
 ) => x.values[nearestIndex(x.values, valueAt(thirds / 3, range, isLog), isLog)]
+
+/** The window of one of the panels of a graph. */
+export function FloatingWindow({
+  panel,
+  onClose,
+}: {
+  panel: Floating
+  onClose: () => void
+}) {
+  return (
+    <FloatingPanel
+      title={panel.title}
+      corner={panel.corner}
+      isResizable={panel.isResizable}
+      actions={panel.actions}
+      onClose={onClose}
+    >
+      {panel.content}
+    </FloatingPanel>
+  )
+}

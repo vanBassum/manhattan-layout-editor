@@ -14,6 +14,8 @@ then. The commands are in [README.md](README.md). Before you build or change any
 - Never edit `frontend/src/api/schema.ts` or `backend/openapi.json` by hand; both are generated.
 - No compatibility with the old editor's code or project format is needed. Look things up with
   `git show editor-v1:<path>`.
+- A new reusable component gets a Storybook story beside it (`Name.stories.tsx`): the real component, with realistic
+  data and its states, such as disabled, invalid, collapsed and with a warning. Stories need no backend.
 - Whatever is offered to choose from has a test that really uses every choice. A status is only "Valid" when all that is
   shown was measured.
 - Test behaviour and rules, not wiring. No abstraction without a use today.
