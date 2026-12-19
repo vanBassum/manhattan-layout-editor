@@ -527,6 +527,9 @@ beoordeeld; er wordt niets vooruit ontworpen.
   maken stopt tegen de buurman.
 - **Maximaliseren is tijdelijk.** Het paneel vult de werkbank tot je het terugzet; de indeling verandert er niet van,
   en na herladen is het weer gewoon.
+- **Een paneel heeft alleen een titelbalk** met de knop om de werkbank te vullen. Het schema erop is alleen de
+  tekening (`hasToolbar={false}` van `DrawingArea`): zoomen en schuiven gaan met de muis, F past alles in beeld. De
+  werkbalk staat in de schema-editor; instellingen van de weergave komen later in het menu van het paneel.
 - **Waar de panelen staan, onthoudt de browser** (`bench.<project>`). Het zegt niets over het ontwerp, dus het staat
   niet in de backend en maakt het project niet "niet bewaard".
 - **Wat de instrumenten instellen, hoort wel bij het ontwerp**: het staat in de meetopstelling (`Bench`), zodat een

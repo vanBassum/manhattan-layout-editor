@@ -28,22 +28,21 @@ export function BenchPage() {
             title: "Schematic",
             icon: <SchematicIcon />,
             content: (
-              <div className="flex min-h-0 flex-1 flex-col p-1.5">
-                <DrawingArea
-                  projectId={id}
-                  name="simulation"
-                  design={design}
-                  selected={
-                    design ? findSelected(design, project.selection) : null
-                  }
-                  onSelect={select}
-                  undo={project.undo}
-                  redo={project.redo}
-                >
-                  <VersionMessages project={project} />
-                  {error && <ErrorBar message={error.message} />}
-                </DrawingArea>
-              </div>
+              <DrawingArea
+                projectId={id}
+                name="simulation"
+                design={design}
+                selected={
+                  design ? findSelected(design, project.selection) : null
+                }
+                onSelect={select}
+                undo={project.undo}
+                redo={project.redo}
+                hasToolbar={false}
+              >
+                <VersionMessages project={project} />
+                {error && <ErrorBar message={error.message} />}
+              </DrawingArea>
             ),
           },
         ]}

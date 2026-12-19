@@ -80,9 +80,9 @@ test("the tab of the bench leads to the circuit on the bench", async () => {
 
   await user.click(within(benches).getByRole("link", { name: "Bench" }))
   expect(address()).toBe("/projects/p1/bench")
-  expect(
-    await screen.findByRole("region", { name: "Schematic" })
-  ).toBeInTheDocument()
+  // Only the drawing: the toolbar is in the editor.
+  const panel = await screen.findByRole("region", { name: "Schematic" })
+  expect(within(panel).queryByRole("button", { name: "Fit" })).toBeNull()
   expect(
     within(benches).getByRole("link", { current: "page" })
   ).toHaveTextContent("Bench")

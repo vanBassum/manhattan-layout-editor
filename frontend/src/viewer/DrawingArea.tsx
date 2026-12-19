@@ -1,3 +1,4 @@
+import { cn } from "cn"
 import { useMemo, useRef, type ReactNode } from "react"
 
 import { useStored } from "@/settings/useStored"
@@ -37,6 +38,11 @@ interface Props {
   probes?: Probes
   /** Buttons before the others in the toolbar. */
   lead?: ReactNode
+  /**
+   * False: only the drawing, edge to edge, as in a panel on the bench. Zooming and moving go on with the mouse and
+   * the keys.
+   */
+  hasToolbar?: boolean
   /** Messages about the drawing. */
   children: ReactNode
   /** Below the drawing, which then has less room. */
@@ -71,6 +77,7 @@ export function DrawingArea({
   redo,
   probes,
   lead,
+  hasToolbar = true,
   children,
   foot,
 }: Props) {
@@ -158,10 +165,15 @@ export function DrawingArea({
 
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 md:order-2">
-      <Toolbar name={name} view={view} undo={undo} redo={redo} lead={lead} />
+      {hasToolbar && (
+        <Toolbar name={name} view={view} undo={undo} redo={redo} lead={lead} />
+      )}
       <div
         {...hover.handlers}
-        className="relative min-h-0 flex-1 overflow-hidden rounded-lg border bg-canvas"
+        className={cn(
+          "relative min-h-0 flex-1 overflow-hidden bg-canvas",
+          hasToolbar && "rounded-lg border"
+        )}
       >
         <DesignCanvas
           svg={svg}
