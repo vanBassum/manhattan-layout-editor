@@ -93,6 +93,17 @@ public sealed class WireCurrentsTests
     }
 
     [Fact]
+    public void A_supply_on_the_bench_delivers_at_its_terminals_whichever_way_the_wire_is_drawn()
+    {
+        // Both wires are drawn from the pin to the terminal.
+        var design = Wired([(2, 0), (6, 0)], [(2, 20), (6, 20)])
+            .SetLabels([new(new(6, 0), "C", LabelStyle.Terminal), new(new(6, 20), "E", LabelStyle.Terminal)])
+            .SetSupply(new("V1", SupplyKind.Voltage, 5, "C", "E"));
+
+        Assert.Equal(["(2, 0) > (6, 0): 3", "(6, 20) > (2, 20): 2"], Currents(design));
+    }
+
+    [Fact]
     public void A_wire_to_a_label_that_leads_nowhere_has_no_current()
     {
         var design = Wired([(2, 0), (2, 20)], [(2, 10), (6, 10)]).SetLabels([new(new(6, 10), "OUT")]);

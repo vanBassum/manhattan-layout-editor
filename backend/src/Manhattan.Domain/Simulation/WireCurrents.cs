@@ -60,7 +60,7 @@ public static class WireCurrents
         {
             var start = Side(piece, piece.Start);
             var end = Side(piece, piece.End);
-            var hasSource = design.Bench.Sources.ContainsKey(connectivity.NetOf(piece) ?? "");
+            var hasSource = IsDriven(design, connectivity.NetOf(piece));
             if (start.Contains(piece.End) || (start.Overlaps(openAt) && end.Overlaps(openAt))
                 || (hasSource && !start.Overlaps(openAt) && !end.Overlaps(openAt)))
             {
@@ -115,12 +115,17 @@ public static class WireCurrents
         }
     }
 
-    /// <summary>Where a current can come in or go out: through the same label elsewhere, a source or ground.</summary>
+    /// <summary>Whether a source or a supply on the bench delivers on the net: at its labels.</summary>
+    private static bool IsDriven(Design design, string? net) =>
+        net is not null && (design.Bench.Sources.ContainsKey(net)
+            || design.Bench.Supplies.Values.Any(supply => supply.Positive == net || supply.Negative == net));
+
+    /// <summary>Where a current can come in or go out: through the same label elsewhere, a source, a supply or ground.</summary>
     private static HashSet<GridPoint> OpenLabels(Design design, Connectivity connectivity) =>
     [
         .. design.Wiring.Labels.GroupBy(label => connectivity.NetAt(label.Position))
             .Where(net => net.Select(label => connectivity.GroupOf(label.Position)).Distinct().Count() > 1
-                || design.Bench.Sources.ContainsKey(net.Key ?? "")
+                || IsDriven(design, net.Key)
                 || net.Any(label => NetLabel.IsGround(label.Name)))
             .SelectMany(net => net.Select(label => label.Position)),
     ];

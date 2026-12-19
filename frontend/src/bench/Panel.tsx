@@ -46,7 +46,7 @@ export function Panel({
         {...(canMove ? moveHandle : {})}
         onDoubleClick={onToggleMaximized}
         className={cn(
-          "flex h-10 shrink-0 touch-none items-center gap-2 border-b pr-1.5 pl-3 select-none",
+          "flex h-9 shrink-0 touch-none items-center gap-2 border-b pr-1.5 pl-3 select-none",
           canMove && "cursor-grab active:cursor-grabbing"
         )}
       >

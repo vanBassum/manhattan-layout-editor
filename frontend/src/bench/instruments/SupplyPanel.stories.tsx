@@ -5,13 +5,13 @@ import { fn } from "storybook/test"
 import { SupplyPanel } from "@/bench/instruments/SupplyPanel"
 import { Panel } from "@/bench/Panel"
 
-/** A DC source on the bench, at the size it comes there: 5 by 4 cells. Here on the terminals of a 2N3904. */
+/** A DC source on the bench, at the size it comes there: 5 by 3 cells. Here on the terminals of a 2N3904. */
 const meta: Meta<typeof SupplyPanel> = {
   title: "Bench/SupplyPanel",
   component: SupplyPanel,
   decorators: [
     (Story, { args }) => (
-      <div className="h-[256px] w-[320px] p-1.5">
+      <div className="h-[192px] w-[320px] p-1.5">
         <Panel
           title={`${args.supply.name} · DC ${args.supply.kind === "voltage" ? "Voltage" : "Current"} Source`}
           icon={<BatteryMedium />}

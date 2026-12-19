@@ -83,15 +83,18 @@ test("while it runs, every change is measured again", async () => {
   expect(current).toHaveTextContent("—")
 })
 
-test("a current source can be connected to any two terminals, and says which way it drives", async () => {
+test("a current source can be connected to any two terminals", async () => {
   await openBench()
   await add("DC Current Source")
   const panel = await screen.findByRole("region", {
     name: "I1 · DC Current Source",
   })
-  expect(within(panel).getByLabelText("From GND to IN")).toBeVisible()
+  const end = (name: string) =>
+    within(panel).getByRole("combobox", { name: new RegExp(`^${name} of I1`) })
+  expect(end("From")).toHaveTextContent("GND")
+  expect(end("To")).toHaveTextContent("IN")
 
-  await user.click(within(panel).getByRole("combobox", { name: /^From of I1/ }))
+  await user.click(end("From"))
   // The other end cannot be on the same terminal.
   expect(await screen.findByRole("option", { name: /^IN/ })).toHaveAttribute(
     "aria-disabled",
@@ -99,7 +102,7 @@ test("a current source can be connected to any two terminals, and says which way
   )
   await user.click(screen.getByRole("option", { name: "OUT" }))
 
-  expect(await within(panel).findByLabelText("From OUT to IN")).toBeVisible()
+  await waitFor(() => expect(end("From")).toHaveTextContent("OUT"))
   await user.click(screen.getByRole("button", { name: "Run" }))
   // 1 mA through 11 kΩ.
   await waitFor(() =>

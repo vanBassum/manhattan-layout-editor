@@ -1,5 +1,3 @@
-import { ArrowRight } from "lucide-react"
-
 import { Field } from "@/components/Field"
 import { NumberField } from "@/components/NumberField"
 import { quantity } from "@/components/quantity"
@@ -49,7 +47,7 @@ export function SupplyPanel({
     )
   }
   return (
-    <div className="flex flex-col gap-1 p-3 text-sm">
+    <div className="flex flex-col px-3 py-1.5 text-sm">
       <Field name={isVoltage ? "Voltage" : "Current"}>
         <NumberField
           label={`${isVoltage ? "Voltage" : "Current"} of ${supply.name}`}
@@ -68,19 +66,9 @@ export function SupplyPanel({
         <>
           {end("From", "negative")}
           {end("To", "positive")}
-          <Field name="Direction">
-            <span
-              aria-label={`From ${supply.negative} to ${supply.positive}`}
-              className="flex items-center gap-1.5"
-            >
-              {supply.negative}
-              <ArrowRight className="size-3.5 text-muted-foreground" />
-              {supply.positive}
-            </span>
-          </Field>
         </>
       )}
-      <Field name={isVoltage ? "Delivers" : "Across"} isRight>
+      <Field name={isVoltage ? "Current" : "Voltage"} isRight>
         <output
           aria-label={`${isVoltage ? "Current" : "Voltage"} of ${supply.name}`}
         >
