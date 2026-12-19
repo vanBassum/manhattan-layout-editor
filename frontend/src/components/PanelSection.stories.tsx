@@ -5,8 +5,7 @@ import { Field } from "@/components/Field"
 import { IconButton } from "@/components/IconButton"
 import { NumberField } from "@/components/NumberField"
 import { PanelSection } from "@/components/PanelSection"
-import { inPanel } from "@/stories/frames"
-import { timeHelp } from "@/viewer/simulation/help"
+import { inPanel, timeHelp } from "@/stories/frames"
 
 const fields = (
   <>

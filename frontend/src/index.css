@@ -19,6 +19,7 @@
   --font-heading: var(--font-sans);
   --font-sans: "Inter Variable", sans-serif;
   --color-selection: var(--selection);
+  --color-sidebar: var(--sidebar);
   --color-canvas: var(--canvas);
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
@@ -61,32 +62,38 @@
 /* Every colour has a light and a dark side; color-scheme says which one counts. */
 :root {
   color-scheme: light dark;
-  --background: light-dark(#eef0f3, #131518);
-  --foreground: light-dark(#1f2328, #e3e6ea);
-  --card: light-dark(#ffffff, #1c1f24);
+  /* The stock neutral preset of shadcn/ui, as FlexUI has it. */
+  --background: light-dark(oklch(1 0 0), oklch(0.145 0 0));
+  --foreground: light-dark(oklch(0.145 0 0), oklch(0.985 0 0));
+  --card: light-dark(oklch(1 0 0), oklch(0.205 0 0));
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
-  --primary: light-dark(#3b5bdb, #5b7cfa);
-  --primary-foreground: #ffffff;
+  --primary: light-dark(oklch(0.205 0 0), oklch(0.922 0 0));
+  --primary-foreground: light-dark(oklch(0.985 0 0), oklch(0.205 0 0));
   --secondary: var(--muted);
   --secondary-foreground: var(--foreground);
-  --muted: light-dark(#f3f4f7, #252930);
-  --muted-foreground: light-dark(#626b75, #9aa3ad);
-  --accent: light-dark(#e7ecfd, #232f52);
-  --accent-foreground: light-dark(#3b5bdb, #9db1ff);
+  --muted: light-dark(oklch(0.97 0 0), oklch(0.269 0 0));
+  --muted-foreground: light-dark(oklch(0.556 0 0), oklch(0.708 0 0));
+  --accent: light-dark(oklch(0.97 0 0), oklch(0.269 0 0));
+  --accent-foreground: light-dark(oklch(0.205 0 0), oklch(0.985 0 0));
+  --destructive: light-dark(
+    oklch(0.577 0.245 27.325),
+    oklch(0.704 0.191 22.216)
+  );
+  --border: light-dark(oklch(0.922 0 0), oklch(1 0 0 / 10%));
+  --input: light-dark(oklch(0.922 0 0), oklch(1 0 0 / 15%));
+  --ring: light-dark(oklch(0.708 0 0), oklch(0.556 0 0));
+  --sidebar: light-dark(oklch(0.985 0 0), oklch(0.205 0 0));
+  /* Manhattan's own: how a measurement is, the drawing, and what is selected in it. */
   --good: light-dark(#23713a, #51cf66);
   --good-soft: light-dark(#e6f4ea, #1d3324);
-  --destructive: light-dark(#c90f0f, #ff6b6b);
   --destructive-soft: light-dark(#fde8e8, #3d1f1f);
   --warning: light-dark(#946200, #f0bf4c);
   --warning-line: light-dark(#e08a00, #d99a1c);
-  --border: light-dark(#dde1e6, #30353d);
-  --input: light-dark(#c7cdd4, #434a54);
-  --ring: var(--primary);
   --canvas: light-dark(#ffffff, #16181c);
   --selection: light-dark(#2f6bff, #7ea0ff);
-  --radius: 0.5rem;
+  --radius: 0.625rem;
 }
 
 [data-theme="light"] {

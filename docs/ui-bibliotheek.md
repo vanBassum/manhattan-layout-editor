@@ -1,7 +1,7 @@
 # De UI-bibliotheek
 
-Eén manier om iets in te stellen, te tonen en te melden, in de hele applicatie: schema, print, simulatie, projecten en
-instellingen. Een nieuwe analyse of weergave krijgt zo vanzelf dezelfde bediening, meldingen, help en vormgeving.
+Eén manier om iets in te stellen, te tonen en te melden, in de hele applicatie: schema, print, werkbank, projecten en
+instellingen. Een nieuw instrument of een nieuwe weergave krijgt zo vanzelf dezelfde bediening, help en vormgeving.
 
 ## Regels
 
@@ -16,12 +16,11 @@ instellingen. Een nieuwe analyse of weergave krijgt zo vanzelf dezelfde bedienin
 
 ## De lagen
 
-| Laag                      | Map                                                                                                           | Wat erin staat                                                                                |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Tokens                    | [`index.css`](../frontend/src/index.css), en voor uPlot en de tekening `chart/palette.ts` en `canvas/inks.ts` | Kleuren in licht en donker, tekstgroottes, maten                                              |
-| Generiek                  | [`src/components`](../frontend/src/components), met shadcn/ui in `ui`                                         | Bouwstenen zonder kennis van een ontwerp of simulatie                                         |
-| Gedeeld door de simulatie | [`src/viewer/simulation`](../frontend/src/viewer/simulation) en `channels/`                                   | Wat elke analyse deelt: status, kanalen, de afspraak `AnalysisView`                           |
-| Per analyse               | `ac/`, `sweep/`, `transient/`, `transient/spectrum/`                                                          | Alleen de inhoud van de secties, de curves, de figuren bij de help en welke meldingen er zijn |
+| Laag     | Map                                                                                                           | Wat erin staat                                        |
+| -------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Tokens   | [`index.css`](../frontend/src/index.css), en voor uPlot en de tekening `chart/palette.ts` en `canvas/inks.ts` | Kleuren in licht en donker, tekstgroottes, maten      |
+| Generiek | [`src/components`](../frontend/src/components), met shadcn/ui in `ui`                                         | Bouwstenen zonder kennis van een ontwerp of simulatie |
+| Werkbank | [`src/bench`](../frontend/src/bench)                                                                          | Het raster met panelen; straks de instrumenten        |
 
 ## Tokens
 
@@ -58,36 +57,17 @@ ontbreekt: voeg het toe.
 | `IconButton`                        | Knop met alleen een icoon, buiten een werkbalk; wat hij doet staat in de tooltip                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Er    |
 | `ContextHelp`                       | Eén kaart per sectie, naast het paneel, vast te zetten. `PanelSection` krijgt een `SectionHelp`: tekst, figuur en een deel per veld, onder de naam van dat veld. Een `Field` met zo'n naam krijgt vanzelf een vage ⓘ; het veld waar je op staat of in typt licht op in de lijst en in de figuur (`figure(lit)`). Figuren staan in `viewer/simulation/figures.tsx`.                                                                                                                                                                                                                                    | Er    |
 | `FloatingPanel`                     | Een venster over de grafiek, in de stijl van `canvas/ProbeCard`: verslepen aan de balk, sluiten met het kruis, groter maken waar dat helpt (`isResizable`). De plaats is een deel van de ruimte (0 links/boven, 1 rechts/onder), zodat het in zijn hoek blijft als de grafiek van maat verandert; plaats en maat worden onthouden per grafiek, dus per analyse en weergave. Een grafiek geeft ze aan `ChartPanel` als `panels` (`Floating`): elk krijgt zijn knop in de werkbalk. Measurements, Harmonics, Cursors en Legend zijn er nu zo. Met _Include panels_ in Export komen ze in de PNG en SVG. | Er    |
-| `RangeInput`                        | From en To, en Spacing: Step (de afstand tussen twee waarden), Points (hoeveel waarden, beide grenzen erbij: 0 tot 100 in 3 points is 0, 50 en 100), Log (hoeveel waarden, elk dezelfde factor groter; From boven 0) of List (de waarden zelf, met komma's, zoals -40, 25, 125). Omschakelen houdt de waarden zo gelijk als het gaat. Voor de X-as en de traces van elke analyse; de frequenties van AC houden hun eigen Points per decade.                                                                                                                                                                                                                                                         | Er    |
+| `RangeInput`                        | From en To, en Spacing: Step (de afstand tussen twee waarden), Points (hoeveel waarden, beide grenzen erbij: 0 tot 100 in 3 points is 0, 50 en 100), Log (hoeveel waarden, elk dezelfde factor groter; From boven 0) of List (de waarden zelf, met komma's, zoals -40, 25, 125). Omschakelen houdt de waarden zo gelijk als het gaat. Voor de X-as en de traces van elke analyse; de frequenties van AC houden hun eigen Points per decade.                                                                                                                                                           | Er    |
 
-### Gedeeld door de simulatie
+### De werkbank (`src/bench`)
 
-| Component                                                             | Wat het is                                                                                                                                                                                                                                                                                                                                                                                                        | Stand |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| `Report` ([`status.ts`](../frontend/src/viewer/simulation/status.ts)) | Wat een analyse over haar simulatie zegt, als gegevens: de status, de meldingen (`Notice`) en de details. Elke analyse maakt er een met een gewone functie (`acReport`, `sweepReport`, `transientReport`, `operatingPointReport`); er komt geen opgemaakte balk of eigen statusknop meer.                                                                                                                         | Er    |
-| `SimulationStatus`                                                    | Naast Run en Save: `● Valid` met `⚠ 2` als er iets te bekijken is, `⌄`. Eén kaart met: Status (alleen als er meldingen zijn, per soort, met knoppen zoals `Show R1` of `Set Stop to 30 ms`), Simulation (wat de instellingen opleveren: punten, stappen, bins), Last run (simulator, versie, rekentijd) en Accuracy. Uitleg staat achter de ⓘ van een groep. Exportfouten komen hier ook, als Export and loading. | Er    |
-| `XAxisCard`                                                           | Wat langs x staat bij een sweep: de parameter, of een meetwaarde met \|x\|. Staat vóór de kanalen en klapt met ze dicht (`X Ic(Q1)`). Kiezen meet niets opnieuw.                                                                                                                                                                                                                                           | Er    |
-| `ChannelCard`                                                         | Een kanaal in vier regels, 14rem breed (AC 18rem): oogje, naam, koppeling, kleur en weg; wat het meet; Scale (getypt per divisie, met prefix: 500m, 2.5, 10k; leeg of Auto past hem vanzelf); Offset. Dichtgeklapt alleen een label met kleur, nummer en wat het toont (`● CH1 OUT`); dat klapt ze weer open.                                                                                                                                                                                     | Er    |
-| `ChartPanel`                                                          | De grafiek van elke analyse                                                                                                                                                                                                                                                                                                                                                                                       | Er    |
-| `RunButton`                                                           | Starten, voortgang, afbreken                                                                                                                                                                                                                                                                                                                                                                                      | Er    |
+| Component | Wat het is                                                                                                                                                                                                                                          | Stand |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `Board`   | Het raster van 24 × 12 vakken dat de pagina vult, met de panelen erop. Verslepen aan de titel, groter of kleiner aan elke kant of hoek; het springt naar de vakken en bedekt nooit een ander paneel. Lichtgrijs (`muted`), met een stip op elk vak. | Er    |
+| `Panel`   | Een kaart op de werkbank: icoon, titel en de knop om de werkbank tijdelijk te vullen (ook met een dubbelklik op de titel). Wat erop staat, schaalt mee.                                                                                             | Er    |
 
-De soorten melding blijven gescheiden, in deze volgorde:
-
-| Soort       | Wanneer                                                       | Te zien                                    |
-| ----------- | ------------------------------------------------------------- | ------------------------------------------ |
-| `failed`    | Geen antwoord, of niet voor elke trace                        | Rood, status Failed of `1 of 4 failed`     |
-| `input`     | Iets ontbreekt of kan niet in wat is ingesteld                | Rood; ook bij de sectie waar het zit       |
-| `outdated`  | Het antwoord is van een eerdere schakeling of instelling      | Status Outdated                            |
-| `uncertain` | Er is een antwoord, maar hoe goed is niet bekend of niet goed | Amber, status zoals `Accuracy not checked` |
-| `limit`     | Een onderdeel krijgt meer dan het aankan                      | Amber, met `Show`; de status blijft Valid  |
-| `note`      | Goed om te weten voor het lezen van de curves                 | Grijs, telt niet mee in `⚠`                |
-
-Een simulatiefout en een onderdeel buiten zijn specificatie blijven verschillende meldingen: een geldige simulatie kan
-een onmogelijke schakeling beschrijven.
-
-Wat niet samen kan, is niet te kiezen: een `SelectMenu`-optie met `why` is grijs, met de reden ernaast (`On the
-X-axis`). Een regel van het ontwerp blijft in het domein; de frontend grijst alleen uit wat zeker niet kan, en de
-backend zegt de rest als `input`-melding.
+De oude simulatie-UI, met `SimulationStatus`, `ChannelCard`, `XAxisCard`, `RunButton` en de soorten meldingen, staat
+onder de tag `simulation-ui-v1`. Wat daarvan terugkomt, komt met het instrument dat het nodig heeft.
 
 ## Storybook
 
@@ -95,13 +75,12 @@ Elk herbruikbaar component heeft een story ernaast (`Naam.stories.tsx`), met ech
 `pnpm storybook` in `frontend` start het op http://localhost:6178, zonder backend. Licht en donker gaan via dezelfde
 instelling als in de app (`useTheme`), dus ook kleuren uit code volgen. Wat alleen stories gebruiken, staat in
 [`src/stories`](../frontend/src/stories): de plekken waar een component in de app staat (`inPanel`, `inGraph`), de
-Foundations en voorbeeldkanalen. De productiebuild neemt geen story mee: niets in de app importeert ze.
+Foundations en voorbeeldhelp. De productiebuild neemt geen story mee: niets in de app importeert ze.
 
 Nog afhankelijk van de app, gezien bij het maken van de stories:
 
-1. **`isDark` als prop.** `ChannelCard`, `Measurements`, `TracesList`, `HarmonicTable` en `ScopeBar` krijgen het van
-   hun ouder, omdat `colorOf(hue, isDark)` een kleur in code maakt. Een CSS-variabele per kleur met `light-dark()`
-   maakt de prop overbodig.
+1. **`isDark` als prop.** `colorOf(hue, isDark)` in `chart/palette.ts` maakt een kleur in code. Een CSS-variabele per
+   kleur met `light-dark()` maakt de prop overbodig.
 2. **`Floating` en `FloatingWindow` staan in `chart/ChartPanel`.** Daardoor hangen `measurementsPanel`,
    `harmonicsPanel` en `legendOf` van de hele grafiek af, terwijl `FloatingPanel` zelf generiek is.
 3. **Onthouden zonder keuze.** `PanelSection` en `FloatingPanel` bewaren open/dicht en plaats altijd zelf
@@ -111,29 +90,12 @@ Nog afhankelijk van de app, gezien bij het maken van de stories:
 5. **Een badge van een sectie is geen component.** Checks, Nets, Limits en Models maken elk hun eigen telling of
    waarschuwing met eigen klassen. `ChannelCard` en `readingOptions` (met het API-type) delen ook één bestand.
 
-## Ontwerpdoelen
-
-1. **Help:** één ⓘ per sectie, rechts. Bij een veldnaam een subtiele ⓘ die hetzelfde paneel opent, met dat deel gemarkeerd.
-2. **Meldingen:** op één plek, bij de statusknop. Wat niet samen kan, is niet te kiezen: een parameter op de X-as is
-   grijs bij Traces.
-3. **Rechterkolom:** één veld per regel, alles uitgelijnd, eenheden rechts in het veld, Advanced dicht, en alleen wat
-   bij de weergave hoort. Een dichte sectie zegt in het kort wat ze is.
-4. **Technische getallen** zoals aantallen punten en stappen staan in de kaart van de status, de uitleg achter een ⓘ.
-5. **Sweep en traces:** elke analyse heeft een eigen X-as en optioneel traces over een parameter, met `RangeInput`.
-6. **Measurements, Harmonics, Cursors en Legend** zijn zwevende vensters, alleen als je ze aanzet. Het Analysis window
-   blijft onder de grafiek.
-7. **Channels:** smal, vier regels hoog; dicht alleen een label zoals `CH1 VIN`.
-8. **Schema:** blijft. Boven de tekening een korte aanduiding van het meetpunt, zoals `1 kHz · RV1 25%`.
-
 ## Volgorde
 
-Elke stap wordt bekeken voordat de volgende begint.
+Elke stap wordt bekeken voordat de volgende begint. De stappen van de oude simulatie-UI staan onder de tag
+`simulation-ui-v1`.
 
-| Stap | Wat                                                                                                                                             |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | Tokens en de rechterkolom: `Field`, `ValueField` en `PanelSection` verbeterd en in `components`, de signalen één veld per regel, samenvattingen |
-| 2    | Meldingen als gegevens (`Report`), `SimulationStatus` met één kaart voor meldingen en details; de vier statusknoppen en de balken weg           |
-| 3    | `ContextHelp`: de help per sectie, met figuren die oplichten                                                                                    |
-| 4    | `FloatingPanel`, en daarin Measurements, Harmonics, Cursors en Legend                                                                           |
-| 5    | Compacte `ChannelCard` en `RangeInput`                                                                                                          |
-| 6    | Gelijk trekken: werkbalken (`Toolbar`, `ChartToolbar`, `ScopeBar`), de velden in dialogen en menu's                                             |
+| Stap | Wat                                                                                           |
+| ---- | --------------------------------------------------------------------------------------------- |
+| 1    | De shell als FlexUI, de oude simulatie-UI eruit, een werkbank met het schema als enige paneel |
+| 2    | Een DC-voeding als eerste instrument                                                          |

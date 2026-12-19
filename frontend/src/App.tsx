@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router"
 
 import { ConnectPage } from "@/access/ConnectPage"
+import { BenchPage } from "@/bench/BenchPage"
 import { LoginPage } from "@/access/LoginPage"
 import { SignedIn } from "@/access/SignedIn"
 import { SettingsPage } from "@/settings/SettingsPage"
@@ -8,7 +9,6 @@ import { useApplyTheme } from "@/settings/useTheme"
 import { AppShell } from "@/shell/AppShell"
 import { StartPage } from "@/shell/StartPage"
 import { ProjectPage } from "@/viewer/ProjectPage"
-import { SimulationPage } from "@/viewer/simulation/SimulationPage"
 
 export function App() {
   useApplyTheme()
@@ -26,10 +26,7 @@ export function App() {
             path="/projects/:projectId/board"
             element={<ProjectPage side="board" />}
           />
-          <Route
-            path="/projects/:projectId/simulation"
-            element={<SimulationPage />}
-          />
+          <Route path="/projects/:projectId/bench" element={<BenchPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
         <Route path="/connect" element={<ConnectPage />} />

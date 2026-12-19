@@ -1,0 +1,38 @@
+import type { Meta, StoryObj } from "@storybook/react-vite"
+import { fn } from "storybook/test"
+
+import { Panel } from "@/bench/Panel"
+import { SchematicIcon } from "@/shell/SchematicIcon"
+
+/** The frame around what stands on the bench. */
+const meta: Meta<typeof Panel> = {
+  title: "Bench/Panel",
+  component: Panel,
+  decorators: [
+    (Story) => (
+      <div className="h-[260px] w-[420px]">
+        <Story />
+      </div>
+    ),
+  ],
+  args: {
+    title: "Schematic",
+    icon: <SchematicIcon />,
+    isMaximized: false,
+    isActive: false,
+    onToggleMaximized: fn(),
+    moveHandle: {},
+    children: <p className="p-3 text-sm text-muted-foreground">Content</p>,
+  },
+}
+export default meta
+type Story = StoryObj<typeof Panel>
+
+export const Default: Story = {}
+export const BeingDragged: Story = { args: { isActive: true } }
+/** Filling the bench for a while: it cannot be moved then. */
+export const Maximized: Story = { args: { isMaximized: true } }
+/** A long title is cut off, the button stays. */
+export const LongTitle: Story = {
+  args: { title: "Schematic of the amplifier with its power supply" },
+}

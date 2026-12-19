@@ -4,7 +4,7 @@ import { useState } from "react"
 import { FloatingWindow, type Floating } from "@/chart/ChartPanel"
 import { FloatingLayer } from "@/components/FloatingPanel"
 import { Button } from "@/components/ui/button"
-import type { ShownChannel } from "@/viewer/simulation/channels/channelChart"
+import type { SectionHelp } from "@/components/ContextHelp"
 
 /**
  * Only for stories: where a component lives in the app, without the app. A side panel is an aside, as in SidePanel,
@@ -61,18 +61,30 @@ export function ShownPanel({
   )
 }
 
-/** Channels of an amplifier, in the colours of the palette. */
-export const channelsOfAnAmplifier: ShownChannel[] = [
-  {
-    key: "VIN",
-    title: "VIN",
-    unit: "V",
-    look: { hue: 0, isHidden: false, perDivision: null, offset: 0 },
-  },
-  {
-    key: "OUT",
-    title: "OUT",
-    unit: "V",
-    look: { hue: 1, isHidden: false, perDivision: null, offset: 0 },
-  },
-]
+/** Help of a section with three settings, as a panel would have it. */
+export const timeHelp: SectionHelp = {
+  title: "Simulation time",
+  text: "How long the circuit is followed.",
+  facts: [["At most", "200,000 steps for a trace"]],
+  parts: [
+    {
+      name: "Start",
+      text: "It is always calculated from 0, so a later start only leaves out how the circuit settles.",
+    },
+    {
+      name: "Stop",
+      text: "The end of the measurement.",
+      facts: [["By itself", "3 periods of every signal"]],
+    },
+    {
+      name: "Max step",
+      text: "The longest time between two points. A smaller one is more accurate and takes longer.",
+    },
+  ],
+}
+
+/** Help of one thing, without parts. */
+export const measurementsHelp: SectionHelp = {
+  title: "Measurements",
+  text: "Values measured from the curve on the screen, such as its peak-to-peak voltage.",
+}

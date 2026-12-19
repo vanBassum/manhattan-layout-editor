@@ -179,7 +179,9 @@ test("each side keeps its own place and both share the selection, per project an
   expect(outlined()).toEqual([])
   expect(place()).toBe(fitted)
 
-  await user.click(screen.getByRole("link", { name: "Divider" }))
+  // And with the first one again.
+  cleanup()
+  await open("/projects/p1/schematic")
   await waitFor(() => expect(outlined()).toEqual(["R1"]))
   expect(place()).toBe(before)
 })
@@ -191,9 +193,12 @@ async function setR1(value: string) {
 }
 const save = () => screen.getByRole("button", { name: "Save" })
 const dot = () =>
-  within(screen.getByRole("link", { name: /Divider/ })).queryByRole("img", {
-    name: "Not saved",
-  })
+  within(screen.getByRole("button", { name: /Project Divider/ })).queryByRole(
+    "img",
+    {
+      name: "Not saved",
+    }
+  )
 const onlyEdit = (version: number, value: string) => [
   {
     path: "edits",

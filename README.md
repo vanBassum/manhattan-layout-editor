@@ -65,33 +65,18 @@ me the schematic and the board." Every change is a version that can be undone an
 
 Keep the project open at http://localhost:5178 while the assistant works: changes show up by themselves.
 
-| To                                                         | Do                                                                                                                                                           |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Open, copy or begin a project                              | The folder at the top left; each gets a tab, which the browser remembers                                                                                     |
-| Zoom and move                                              | Wheel and drag, or two fingers; F shows everything                                                                                                           |
-| Light up a part, a net or a pin                            | Click it, in the drawing or in the list; Esc to stop                                                                                                         |
-| Hide or fade a layer, such as the bodies over the copper   | View                                                                                                                                                         |
-| Change the value of a part                                 | Select it, type, Enter                                                                                                                                       |
-| Save all changes as one version                            | Save, or Ctrl+S. Until then the tab of the project has a dot, and the assistant does not see them                                                            |
-| Drop all changes                                           | The arrow beside Save > Discard changes                                                                                                                      |
-| Undo and redo what is not saved                            | Ctrl+Z and Ctrl+Y                                                                                                                                            |
-| Measure the circuit at rest                                | Simulation, at the left; it measures by itself after every change                                                                                            |
-| See what a part or a piece of wire does                    | Point at it in Simulation. A click leaves its card open, to change its value or to drag it elsewhere                                                         |
-| Choose which readings are in the schematic                 | View: voltages, currents and powers. Zoom in for those that had no room                                                                                      |
-| See which parts get more than they can take                | Simulation > Limits. Give them limits there, or ask the assistant to fill them in from the datasheets                                                        |
-| See how the circuit changes with a parameter               | Simulation > switch Sweep on, choose what changes, then Run, or Ctrl+Enter                                                                                   |
-| See the gain and phase over the frequency                  | Simulation > Analysis > Frequency response (AC), choose the source of the signal, then Run                                                                   |
-| See what happens over the time                             | Simulation > Analysis > Transient, add a signal, then Run                                                                                                    |
-| Use that graph as an oscilloscope                          | Set the time per division, the position and the trigger above it, and the scale, offset and coupling of each channel below it. The simulation stays as it is |
-| Read the frequency, rise time or overshoot                 | Below that graph; + adds a measurement                                                                                                                       |
-| See the harmonics and the THD of a signal                  | In that graph: Spectrum. Below it, drag the part of the measurement that it is of. Harmonics shows them all in a table                                       |
-| Go through the moments of that in the schematic            | Click the curve > Show in schematic, and drag the strip below it, or use the arrow keys                                                                      |
-| See where the gain is 3 dB less                            | In that graph: View > −3 dB points, and choose what they are measured from                                                                                   |
-| See one point of a graph in the schematic                  | Click the curve > Show in schematic                                                                                                                          |
-| Zoom and move in a graph                                   | Wheel and drag; the wheel over an axis zooms that one                                                                                                        |
-| Set the range of an axis, or make it logarithmic           | Right-click it                                                                                                                                               |
-| Take a graph along, or its values                          | Export                                                                                                                                                       |
-| See or restore an older version, also one of the assistant | History                                                                                                                                                      |
+| To                                                         | Do                                                                                                                                   |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Open, copy or begin a project                              | The name of the project at the top left. A browser tab holds one project, and goes on with it                                        |
+| Zoom and move                                              | Wheel and drag, or two fingers; F shows everything                                                                                   |
+| Light up a part, a net or a pin                            | Click it, in the drawing or in the list; Esc to stop                                                                                 |
+| Hide or fade a layer, such as the bodies over the copper   | View                                                                                                                                 |
+| Change the value of a part                                 | Select it, type, Enter                                                                                                               |
+| Save all changes as one version                            | Save, or Ctrl+S. Until then the name of the project has a dot, and the assistant does not see them                                   |
+| Drop all changes                                           | The arrow beside Save > Discard changes                                                                                              |
+| Undo and redo what is not saved                            | Ctrl+Z and Ctrl+Y                                                                                                                    |
+| Put the circuit on the bench                               | Bench, at the left or in the top bar. Drag a panel by its title, resize it from any side; a double click fills the bench for a while |
+| See or restore an older version, also one of the assistant | History                                                                                                                              |
 
 ## Who may come in
 

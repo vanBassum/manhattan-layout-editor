@@ -5,8 +5,7 @@ import { ContextHelp } from "@/components/ContextHelp"
 import { Field } from "@/components/Field"
 import { IconButton } from "@/components/IconButton"
 import { NumberField } from "@/components/NumberField"
-import { inPanel } from "@/stories/frames"
-import { timeHelp } from "@/viewer/simulation/help"
+import { inPanel, timeHelp } from "@/stories/frames"
 
 const meta: Meta<typeof Field> = {
   title: "Form controls/Field",

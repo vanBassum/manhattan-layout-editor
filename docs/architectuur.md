@@ -6,20 +6,22 @@ Dit document beschrijft de opzet en wat daarvan al werkt. De oude browser-editor
 
 ## Stand van zaken
 
-| Stap | Resultaat | Status |
-|---|---|---|
-| 1 | Nieuwe backend en frontend, projecten in PostgreSQL | Klaar |
-| 2 | Schema, print en hun regels in C# | Klaar |
-| 3 | Versies per project, MCP-server, screenshots | Klaar |
-| 4 | Viewer voor schema en print, met live updates | Klaar |
-| 5 | Inloggen via Authentik, ook voor AI-assistenten | Klaar |
-| 6 | Online op de eigen server: https://manhattan.vanbassum.com | Klaar |
-| 7 | Simulatie: DC-werkpunt, sweep, AC, Transient en Spectrum, met component limits | Klaar |
-| 8 | Nieuwe UI voor de simulatie, in zes stappen, en Storybook | Klaar |
+| Stap | Resultaat                                                                        | Status                    |
+| ---- | -------------------------------------------------------------------------------- | ------------------------- |
+| 1    | Nieuwe backend en frontend, projecten in PostgreSQL                              | Klaar                     |
+| 2    | Schema, print en hun regels in C#                                                | Klaar                     |
+| 3    | Versies per project, MCP-server, screenshots                                     | Klaar                     |
+| 4    | Viewer voor schema en print, met live updates                                    | Klaar                     |
+| 5    | Inloggen via Authentik, ook voor AI-assistenten                                  | Klaar                     |
+| 6    | Online op de eigen server: https://manhattan.vanbassum.com                       | Klaar                     |
+| 7    | Simulatie: DC-werkpunt, sweep, AC, Transient en Spectrum, met component limits   | Klaar                     |
+| 8    | Nieuwe UI voor de simulatie, in zes stappen, en Storybook                        | Klaar, en weer weggehaald |
+| 9    | De werkbank: een shell als FlexUI, de oude simulatie-UI eruit, een lege werkbank | Klaar                     |
+| 10   | Het eerste instrument: een DC-voeding                                            | Volgt                     |
 
-Een AI-assistent kan een volledig ontwerp maken en bekijken. In de viewer kijk je live mee, licht je onderdelen en netten uit, pas je waarden aan, ga je terug in de geschiedenis en meet je hoe de schakeling zich instelt, hoe ze op kleine signalen reageert, hoe ze zich in de tijd gedraagt en welke vervorming ze geeft.
+Een AI-assistent kan een volledig ontwerp maken en bekijken. In de viewer kijk je live mee, licht je onderdelen en netten uit, pas je waarden aan en ga je terug in de geschiedenis. Via MCP meet de AI hoe de schakeling zich instelt, hoe ze op kleine signalen reageert, hoe ze zich in de tijd gedraagt en welke vervorming ze geeft.
 
-Het project ligt sinds 18 december 2026 stil. Wat nog open staat, staat in de [backlog](#backlog).
+Sinds 19 december 2026 wordt de viewer een virtuele werkbank: een schakeling waar je meetinstrumenten en bronnen aan koppelt, in plaats van een scherm per SPICE-analyse. De simulatie-UI was sneller complex geworden dan ze kon. Hij is weggehaald en komt instrument voor instrument terug, elk apart beoordeeld; zie [De werkbank](#de-werkbank). Backend, MCP en de opgeslagen projecten zijn ongewijzigd. Wat verder open staat, staat in de [backlog](#backlog).
 
 Alleen één persoon heeft toegang. Zie [Wie erin mag](#wie-erin-mag).
 
@@ -34,12 +36,12 @@ flowchart TD
   api --> infra --> app --> domain
 ```
 
-| Laag | Wat erin hoort | Wat er niet in hoort |
-|---|---|---|
-| [Domain](../backend/src/Manhattan.Domain) | Het ontwerp en alle regels erover, in gewone C# | Pakketten, database, HTTP, JSON |
-| [Application](../backend/src/Manhattan.Application) | Bewerkingen, versies, gegevens om te lezen, tekeningen, metingen, wie toegang heeft, en de interfaces naar buiten | Regels van het ontwerp, EF Core |
-| [Infrastructure](../backend/src/Manhattan.Infrastructure) | De uitwerking van die interfaces: EF Core, migraties, het tekenen van een PNG en ngspice | Beslissingen |
-| [Api](../backend/src/Manhattan.Api) | Endpoints, MCP-tools, inloggen, beveiliging, foutantwoorden en het koppelen van alles in `Program.cs` | Regels en queries |
+| Laag                                                      | Wat erin hoort                                                                                                    | Wat er niet in hoort            |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| [Domain](../backend/src/Manhattan.Domain)                 | Het ontwerp en alle regels erover, in gewone C#                                                                   | Pakketten, database, HTTP, JSON |
+| [Application](../backend/src/Manhattan.Application)       | Bewerkingen, versies, gegevens om te lezen, tekeningen, metingen, wie toegang heeft, en de interfaces naar buiten | Regels van het ontwerp, EF Core |
+| [Infrastructure](../backend/src/Manhattan.Infrastructure) | De uitwerking van die interfaces: EF Core, migraties, het tekenen van een PNG en ngspice                          | Beslissingen                    |
+| [Api](../backend/src/Manhattan.Api)                       | Endpoints, MCP-tools, inloggen, beveiliging, foutantwoorden en het koppelen van alles in `Program.cs`             | Regels en queries               |
 
 ## Het domein
 
@@ -62,15 +64,15 @@ flowchart LR
   design --> limits
 ```
 
-| Map | Wat erin zit |
-|---|---|
-| [Designs](../backend/src/Manhattan.Domain/Designs) | `Design` en alle bewerkingen, `Part`, `Netlist` |
-| [Schematics](../backend/src/Manhattan.Domain/Schematics) | Draden en labels, wat er verbonden is (`Connectivity`), draden die meebewegen (`WireFollower`) |
-| [Boards](../backend/src/Manhattan.Domain/Boards) | Eilanden, aansluitdraden en wat er mis is (`BoardAnalysis`) |
-| [Library](../backend/src/Manhattan.Domain/Library) | Componenten met symbool en behuizingen, en de ingebouwde bibliotheek |
+| Map                                                      | Wat erin zit                                                                                                             |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| [Designs](../backend/src/Manhattan.Domain/Designs)       | `Design` en alle bewerkingen, `Part`, `Netlist`                                                                          |
+| [Schematics](../backend/src/Manhattan.Domain/Schematics) | Draden en labels, wat er verbonden is (`Connectivity`), draden die meebewegen (`WireFollower`)                           |
+| [Boards](../backend/src/Manhattan.Domain/Boards)         | Eilanden, aansluitdraden en wat er mis is (`BoardAnalysis`)                                                              |
+| [Library](../backend/src/Manhattan.Domain/Library)       | Componenten met symbool en behuizingen, en de ingebouwde bibliotheek                                                     |
 | [Simulation](../backend/src/Manhattan.Domain/Simulation) | De meetopstelling (`Bench`), signalen (`Waveform`), SPICE-modellen, en het schema als elektrische schakeling (`Circuit`) |
-| [Limits](../backend/src/Manhattan.Domain/Limits) | Wat een onderdeel aankan volgens zijn datasheet (`LimitSet`), en welke set voor welk onderdeel geldt |
-| [Geometry](../backend/src/Manhattan.Domain/Geometry) | Punten, rechthoeken en gebieden (`Region`) |
+| [Limits](../backend/src/Manhattan.Domain/Limits)         | Wat een onderdeel aankan volgens zijn datasheet (`LimitSet`), en welke set voor welk onderdeel geldt                     |
+| [Geometry](../backend/src/Manhattan.Domain/Geometry)     | Punten, rechthoeken en gebieden (`Region`)                                                                               |
 
 **De regels die je moet kennen**
 
@@ -83,11 +85,11 @@ flowchart LR
 
 **Waarom een onderdeel niet op de print staat**
 
-| | Wanneer | Is het een probleem? |
-|---|---|---|
-| `NeedsFootprint` | De behuizing is nog niet gekozen | Ja, van de print (`FootprintMissing`). Simuleren kan gewoon |
-| `IsKeptOffBoard` | Met opzet, via `keep_off_board`, zoals de belasting | Nee |
-| Geen van beide | De component heeft geen behuizingen, zoals een ideale bron | Nee |
+|                  | Wanneer                                                    | Is het een probleem?                                        |
+| ---------------- | ---------------------------------------------------------- | ----------------------------------------------------------- |
+| `NeedsFootprint` | De behuizing is nog niet gekozen                           | Ja, van de print (`FootprintMissing`). Simuleren kan gewoon |
+| `IsKeptOffBoard` | Met opzet, via `keep_off_board`, zoals de belasting        | Nee                                                         |
+| Geen van beide   | De component heeft geen behuizingen, zoals een ideale bron | Nee                                                         |
 
 - Krijgt een onderdeel een andere component zonder zijn behuizing, dan gaat het van de print tot er een nieuwe gekozen is. Met maar één mogelijkheid blijft het op zijn plek.
 - In opslagformaat 1 tot en met 5 kon een behuizing niet ontbreken. Wat daar niet op de print staat, geldt als met opzet. Bestaande ontwerpen houden de behuizing die ze hebben, ook als die toen vanzelf gekozen is.
@@ -104,13 +106,13 @@ Problemen zijn geen fouten maar gegevens: `CheckSchematic` en `AnalyzeBoard` gev
 
 **Anders dan in de oude editor**
 
-| Oud | Nu |
-|---|---|
-| Een onderdeel stond op vier plekken, die gelijk moesten blijven | Een onderdeel draagt alles zelf |
-| Maten kwamen uit de naam van de behuizing, met tekstpatronen | Een behuizing heeft maten; de bibliotheek biedt een vaste lijst |
-| Twee netten die van naam wisselden, hielden het verkeerde koper | Koper volgt de pinnen |
-| Een nek smaller dan de snede gold als heel | Telt als onderbroken |
-| Een verplaatst symbool kon ongemerkt een ander net raken | De draad gaat eromheen, of de verplaatsing wordt geweigerd |
+| Oud                                                             | Nu                                                              |
+| --------------------------------------------------------------- | --------------------------------------------------------------- |
+| Een onderdeel stond op vier plekken, die gelijk moesten blijven | Een onderdeel draagt alles zelf                                 |
+| Maten kwamen uit de naam van de behuizing, met tekstpatronen    | Een behuizing heeft maten; de bibliotheek biedt een vaste lijst |
+| Twee netten die van naam wisselden, hielden het verkeerde koper | Koper volgt de pinnen                                           |
+| Een nek smaller dan de snede gold als heel                      | Telt als onderbroken                                            |
+| Een verplaatst symbool kon ongemerkt een ander net raken        | De draad gaat eromheen, of de verplaatsing wordt geweigerd      |
 
 De tests bouwen beide voorbeeldprojecten van de oude editor na en vergelijken de netten en de plek van elke aansluitdraad met wat die editor ervan maakte.
 
@@ -148,12 +150,12 @@ flowchart LR
 - **Alleen een [`CircuitEdit`](../backend/src/Manhattan.Application/Edits/CircuitEdit.cs) kan wachten**: een bewerking die verandert wat de schakeling doet, niet hoe ze getekend is. Elke instelling heeft er hoogstens één.
 - **Een wijziging onthoudt op welke versie ze gemaakt is.** Daarmee ziet [`Draft`](../backend/src/Manhattan.Application/Drafts/Draft.cs) of een ander intussen iets bewaard heeft:
 
-| Wat een ander bewaarde | Wat er gebeurt |
-|---|---|
-| Een andere instelling | De wijziging schuift mee naar de nieuwe versie |
+| Wat een ander bewaarde             | Wat er gebeurt                                   |
+| ---------------------------------- | ------------------------------------------------ |
+| Een andere instelling              | De wijziging schuift mee naar de nieuwe versie   |
 | Dezelfde instelling, andere waarde | Het veld toont beide, en Save wacht op een keuze |
-| Dezelfde waarde | De wijziging vervalt |
-| Het onderdeel is weg | Save wacht tot de wijziging weg is |
+| Dezelfde waarde                    | De wijziging vervalt                             |
+| Het onderdeel is weg               | Save wacht tot de wijziging weg is               |
 
 - **Tabs overschrijven elkaar niet.** [`DraftStore`](../frontend/src/drafts/DraftStore.ts) schrijft nooit zijn hele lijst weg, maar voert elke stap uit op wat er op dat moment opgeslagen is, in één transactie. Andere tabs krijgen bericht en lezen het opnieuw.
 - **Undo in de viewer** gaat alleen over wat niet bewaard is, ook na Discard. Terug naar een versie gaat via History.
@@ -168,13 +170,13 @@ flowchart LR
   v2 --> v4["4 na undo: iets anders"] --> v5["5 terug naar versie 3"]
 ```
 
-| Actie | Wat er gebeurt |
-|---|---|
-| Bewerken | Nieuwe versie, met de huidige als ouder |
-| Undo | Het project gaat naar de ouder; er komt geen versie bij |
-| Redo | Het project gaat naar de nieuwste versie die van de huidige is gemaakt |
-| Oude versie terugzetten | Nieuwe versie met die inhoud, dus ook weer ongedaan te maken |
-| Project verwijderen | Het gaat in de prullenbak, met alle versies |
+| Actie                   | Wat er gebeurt                                                         |
+| ----------------------- | ---------------------------------------------------------------------- |
+| Bewerken                | Nieuwe versie, met de huidige als ouder                                |
+| Undo                    | Het project gaat naar de ouder; er komt geen versie bij                |
+| Redo                    | Het project gaat naar de nieuwste versie die van de huidige is gemaakt |
+| Oude versie terugzetten | Nieuwe versie met die inhoud, dus ook weer ongedaan te maken           |
+| Project verwijderen     | Het gaat in de prullenbak, met alle versies                            |
 
 In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 10 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Manhattan is nog volop in ontwikkeling en er zijn geen projecten die bewaard moeten blijven: een formaat mag gewoon veranderen, zonder migratie. De oude formaten die nu nog leesbaar zijn, blijven dat zolang het niets kost. Bij het lezen controleert het domein of het geheel klopt.
 
@@ -182,13 +184,13 @@ In de database is een ontwerp één JSON-document per versie, met een formaatnum
 
 Staat op `/api/mcp`. De tools staan in [Mcp](../backend/src/Manhattan.Api/Mcp) en bevatten geen logica: ze zoeken het project op en roepen Application aan.
 
-| Doel | Tools |
-|---|---|
-| Projecten | `list_projects`, `create_project`, `duplicate_project`, `rename_project`, `delete_project`, `undelete_project` |
-| Lezen | `get_schematic`, `get_board`, `get_bench`, `get_limits`, `screenshot`, `list_components`, `get_component` |
-| Wijzigen | `edit_design`, met alle soorten bewerkingen |
-| Meten | `measure_operating_point`, `measure_sweep`, `measure_frequency_response`, `measure_transient`, `measure_spectrum` |
-| Geschiedenis | `undo`, `redo`, `list_versions`, `restore_version` |
+| Doel         | Tools                                                                                                             |
+| ------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Projecten    | `list_projects`, `create_project`, `duplicate_project`, `rename_project`, `delete_project`, `undelete_project`    |
+| Lezen        | `get_schematic`, `get_board`, `get_bench`, `get_limits`, `screenshot`, `list_components`, `get_component`         |
+| Wijzigen     | `edit_design`, met alle soorten bewerkingen                                                                       |
+| Meten        | `measure_operating_point`, `measure_sweep`, `measure_frequency_response`, `measure_transient`, `measure_spectrum` |
+| Geschiedenis | `undo`, `redo`, `list_versions`, `restore_version`                                                                |
 
 - **Een project** is zijn naam of zijn id. Een naam die twee keer voorkomt, geeft een fout met de id's.
 - **Lezen** kan van elke versie, als gegevens en als plaatje. De coördinaten langs de rand van het plaatje zijn die uit de gegevens.
@@ -221,6 +223,8 @@ flowchart LR
 
 Elke meting is een los instrument met één gezamenlijke basis: het ontwerp met zijn meetopstelling. Het eerste instrument is het DC-werkpunt. De keuzes en de meetmethode staan in [het voorstel](voorstel-simulatie.md).
 
+Alle analyses hieronder werken in de backend en via MCP. De viewer toont ze sinds de werkbank niet meer; wat hieronder over de viewer staat, gaat over de oude, onder de tag `simulation-ui-v1`.
+
 ```mermaid
 flowchart LR
   design["Design<br/>+ tijdelijke bewerkingen"] --> circuit["Circuit<br/>elementen, en wat er ontbreekt"]
@@ -239,23 +243,21 @@ flowchart LR
 - **Het schema is het meetinstrument.** Er is geen lijst met meetwaarden ernaast. Spanning en stroom staan in het schema; de rest komt bij het aanwijzen van een onderdeel of een draad.
 - **Een meetwaarde wordt op het scherm nooit groter dan 13 pixels**, dus bij inzoomen komt er ruimte vrij. [`ReadingsDrawing`](../backend/src/Manhattan.Application/Drawings/ReadingsDrawing.cs) zoekt voor elke waarde de grootste maat waarop ze niets bedekt (`FitsUpTo`). Wie tekent, laat haar weg zolang ze groter zou zijn.
 - **Stroom en spanning staan bij de pijlen op de draden.** Elke pijl heeft zijn stroom, en elk net heeft één spanning. Is daarvoor bij geen pijl plek, dan staat ze bij een andere draad van dat net. Bij ruimtegebrek verdwijnt de stroom aan de tweede kant van een weerstand het eerst, want die is gelijk aan de eerste.
-- **Een draad is verdeeld in stukken zonder aftakking** ([`MeasuredStretch`](../backend/src/Manhattan.Application/Simulation/MeasuredStretch.cs)), met overal dezelfde stroom. Aanwijzen gaat per stuk, niet per net. Een *trace* is iets anders: een curve in een grafiek.
+- **Een draad is verdeeld in stukken zonder aftakking** ([`MeasuredStretch`](../backend/src/Manhattan.Application/Simulation/MeasuredStretch.cs)), met overal dezelfde stroom. Aanwijzen gaat per stuk, niet per net. Een _trace_ is iets anders: een curve in een grafiek.
 - **De pijlen op de draden volgen uit de stromen van de pinnen.** [`WireCurrents`](../backend/src/Manhattan.Domain/Simulation/WireCurrents.cs) telt per draadstuk op wat er doorheen moet. Waar dat niet vastligt, zoals in een lus van draden, komt geen pijl. Hij rekent met complexe getallen; een gelijkstroom is er een zonder imaginair deel.
 - **Elke meetwaarde heeft een vaste naam**, zoals `Ic(Q2)`, `I(R12)` of `VOUT` ([`MeasuredThing`](../backend/src/Manhattan.Application/Simulation/MeasuredThing.cs)). De details in de viewer gebruiken die vorm, dus ze weten niets van soorten onderdelen.
 - **Elk antwoord wordt op één plek beoordeeld**: [`Measurement`](../backend/src/Manhattan.Application/Simulation/Measurement.cs). Alle instrumenten gebruiken die.
-- **Een nieuwe analyse** is een klasse naast [`OperatingPoint`](../backend/src/Manhattan.Application/Simulation/OperatingPoint.cs), met een endpoint en een MCP-tool. In de viewer is het een naam in [`analysis.ts`](../frontend/src/viewer/simulation/analysis.ts) en een hook die een [`AnalysisView`](../frontend/src/viewer/simulation/analysisView.ts) geeft.
-- **[`SimulationPage`](../frontend/src/viewer/simulation/SimulationPage.tsx) kent geen enkele analyse.** Elke analyse levert zelf haar instellingen, grafiek, status, uitleg, kleine grafieken en het punt dat in het schema staat (`useSweepView`, `useAcView`, `useTransientView`). De pagina meet alleen het werkpunt, en heeft de kaartjes en de meetopstelling.
-- **Een analyse met een eigen as gebruikt [`useAnalysisState`](../frontend/src/viewer/simulation/useAnalysisState.ts)**: de instellingen, wat nog niet bewaard is, of een resultaat nog telt, en het vanzelf aanvullen als er een kanaal bij komt. Alleen dat is gedeeld. Kanalen, curves en panelen verschillen te veel.
+- **Een nieuwe analyse** is een klasse naast [`OperatingPoint`](../backend/src/Manhattan.Application/Simulation/OperatingPoint.cs), met een endpoint en een MCP-tool.
 
 ### Analyse, sweep en weergave
 
 Dit zijn drie losse dingen. Het waarom staat in [het voorstel](voorstel-analyse-en-sweep.md).
 
-| | Zegt | Waar |
-|---|---|---|
-| Analyse | Wat we berekenen | `OperatingPoint` |
-| Sweep | Wat er verandert terwijl we dat herhalen; kan bij elke analyse, en kan uit | `Sweep`, `SweepRunner` |
-| Weergave | Hoe we het bekijken: Schematic of Graph, en met welke kanalen | De viewer, en `Bench.Channels` |
+|          | Zegt                                                                       | Waar                           |
+| -------- | -------------------------------------------------------------------------- | ------------------------------ |
+| Analyse  | Wat we berekenen                                                           | `OperatingPoint`               |
+| Sweep    | Wat er verandert terwijl we dat herhalen; kan bij elke analyse, en kan uit | `Sweep`, `SweepRunner`         |
+| Weergave | Hoe we het bekijken: Schematic of Graph, en met welke kanalen              | De viewer, en `Bench.Channels` |
 
 ```mermaid
 flowchart LR
@@ -267,7 +269,7 @@ flowchart LR
 
 - **[`SweepRunner`](../backend/src/Manhattan.Application/Simulation/SweepRunner.cs) kent de analyse niet.** Hij loopt de punten langs, meldt de voortgang en vult de tabel. [`IPointAnalysis`](../backend/src/Manhattan.Application/Simulation/IPointAnalysis.cs) geeft één waarde per meetwaarde. Een analyse met een eigen as, zoals frequentie, past daar nog niet in.
 - **De sweep zegt alleen wat er gemeten wordt; de grafiek kiest zelf wat langs x staat.** [`Bench.X`](../backend/src/Manhattan.Domain/Simulation/Bench.cs) is een meetwaarde, zoals `Ic(Q1)`, met `set_x_axis`. Null is de parameter, dus oudere projecten veranderen niet. Een resultaat heeft alle meetwaarden als kolom en `inputs` hangt er niet van af, dus een andere x kiezen meet niets opnieuw.
-- **Langs een meetwaarde heeft elke trace haar eigen x, in de volgorde van de sweep.** Er wordt niet gesorteerd: dat zou de curve iets anders laten zeggen. Een punt zonder x is een gat. De viewer ([`curves.ts`](../frontend/src/viewer/simulation/sweep/curves.ts)) en `Plots` doen dit elk voor hun eigen tekening; de regel is in beide getest. uPlot tekent daarvoor in mode 2: elke curve heeft eigen x.
+- **Langs een meetwaarde heeft elke trace haar eigen x, in de volgorde van de sweep.** Er wordt niet gesorteerd: dat zou de curve iets anders laten zeggen. Een punt zonder x is een gat. De viewer ([`curves.ts`](https://github.com/vanBassum/manhattan-layout-editor/blob/simulation-ui-v1/frontend/src/viewer/simulation/sweep/curves.ts)) en `Plots` doen dit elk voor hun eigen tekening; de regel is in beide getest. uPlot tekent daarvoor in mode 2: elke curve heeft eigen x.
 - **Een as van een sweep gaat met een stap, een aantal punten, logaritmisch of met de waarden zelf** ([`SweepAxis`](../backend/src/Manhattan.Domain/Simulation/Sweep.cs)). Logaritmisch is elke waarde dezelfde factor groter, los van hoe de grafiek is getekend. Waarden zelf worden van laag naar hoog gemeten, elk één keer. Dit staat sinds opslagformaat 11 in een project.
 - **Eén punt van een sweep bekijken** is dat punt opnieuw meten (`SweepPoint`). Het verzoek noemt de `inputs` van het resultaat. Zijn die niet meer gelijk, dan wordt het geweigerd. Een test bewaakt dat alle waarden exact die van de sweep zijn. De meetopstelling verandert er niet van.
 
@@ -298,7 +300,7 @@ flowchart LR
 - **Elke trace wordt twee keer gemeten**: op de frequenties en vlak ernaast. Uit het faseverschil volgt de groepsvertraging.
 - **Complexe getallen blijven in de backend.** Een resultaat bevat per kanaal alle vijf de grootheden, dus een andere kiezen vraagt geen nieuwe meting.
 - **De −3 dB-punten rekent de backend uit**, met de referentie uit het verzoek. Het resultaat zegt welke dat was, dus de viewer toont nooit punten van een andere. Een andere referentie kiezen meet vanzelf opnieuw.
-- **Meldingen die alleen in hun getallen verschillen, zijn er samen één** ([`acCurves.ts`](../frontend/src/viewer/simulation/ac/acCurves.ts)), met de rest erachter om uit te klappen.
+- **Meldingen die alleen in hun getallen verschillen, zijn er samen één** ([`acCurves.ts`](https://github.com/vanBassum/manhattan-layout-editor/blob/simulation-ui-v1/frontend/src/viewer/simulation/ac/acCurves.ts)), met de rest erachter om uit te klappen.
 - **Een amplitude telt nooit als belasting.** `LimitChecker` krijgt ze niet.
 - **Eén punt in het schema bekijken** is dezelfde trace opnieuw meten ([`AcPoint`](../backend/src/Manhattan.Application/Simulation/AcPoint.cs)), net als bij een sweep. Het verzoek noemt de exacte frequentie, de trace en de `inputs` van het resultaat. Past een daarvan niet, dan wordt het geweigerd. Een test bewaakt dat elke waarde exact die van de curve is.
 - **In het schema staan dan alleen amplitudes, zonder pijlen**, want de stroom gaat heen en weer. [`DrawnReadings`](../backend/src/Manhattan.Application/Drawings/DrawnReadings.cs) zegt wat een meting in het schema schrijft, voor beide analyses.
@@ -323,11 +325,11 @@ flowchart LR
 - **Een meting begint in rust**, met elke bron op zijn gelijkspanning.
 - **De nauwkeurigheid is een tweede berekening** met een halve stap en strengere toleranties ([`TransientAccuracy`](../backend/src/Manhattan.Application/Simulation/TransientAccuracy.cs)). Het is een indicatie, geen garantie, en kan uit. De viewer zegt dan "Accuracy not checked".
 - **Elk punt is een echte rekenstap, en elke trace houdt zijn eigen stappen.** Zijn het er te veel, dan houdt [`TransientSummary`](../backend/src/Manhattan.Application/Simulation/TransientSummary.cs) van elk stukje tijd per kanaal de eerste, laagste, hoogste en laatste. Een korte piek valt dus nooit weg.
-- **Inzoomen meet alleen opnieuw** als er in beeld een samenvatting staat ([`detail.ts`](../frontend/src/viewer/simulation/transient/detail.ts)). Het verzoek heeft dan een `window`. Een CSV vraagt met `isComplete` alle stappen.
+- **Inzoomen meet alleen opnieuw** als er in beeld een samenvatting staat ([`detail.ts`](https://github.com/vanBassum/manhattan-layout-editor/blob/simulation-ui-v1/frontend/src/viewer/simulation/transient/detail.ts)). Het verzoek heeft dan een `window`. Een CSV vraagt met `isComplete` alle stappen.
 - **Een moment in het schema is een film** ([`TransientFilm`](../backend/src/Manhattan.Application/Simulation/TransientFilm.cs)): die trace opnieuw gemeten, met hoogstens circa 500 rekenstappen uit wat in beeld was. Slepen vraagt dus niets aan de backend. De tekening heeft plek voor de langste tekst van elke waarde, zodat er niets verspringt; de viewer vult de teksten in.
 - **Een sweep over een signaal** verandert dat signaal in de meetopstelling van elke trace. De tijd is voor alle traces dezelfde.
 - **De automatische metingen** (Vpp, frequentie, stijgtijd, overshoot) komen uit de backend, van alle rekenstappen ([`WaveMeasurements`](../backend/src/Manhattan.Application/Simulation/WaveMeasurements.cs)). Ze staan in elk antwoord, ook via MCP, en hangen niet af van wat er in beeld is.
-- **De oscilloscoop is alleen een manier van kijken** ([`scope.ts`](../frontend/src/viewer/simulation/transient/scope.ts)). Tijdbasis, positie, trigger, V/div, offset en koppeling staan in de browser en nooit in het ontwerp. Draaien aan een knop verandert de meting dus niet, en maakt het project niet "niet bewaard".
+- **De oscilloscoop is alleen een manier van kijken** ([`scope.ts`](https://github.com/vanBassum/manhattan-layout-editor/blob/simulation-ui-v1/frontend/src/viewer/simulation/transient/scope.ts)). Tijdbasis, positie, trigger, V/div, offset en koppeling staan in de browser en nooit in het ontwerp. Draaien aan een knop verandert de meting dus niet, en maakt het project niet "niet bewaard".
 
 ### Spectrum
 
@@ -409,12 +411,12 @@ flowchart LR
 - **[`Admission`](../backend/src/Manhattan.Application/Access/Admission.cs) kijkt bij elk verzoek opnieuw.** Een ander adres in de instellingen sluit het oude account dus meteen buiten, met zijn tokens.
 - **Geheimen van Manhattan** staan alleen als hash in de database. Het ID-token van Authentik staat er wel leesbaar in: de browser neemt het mee bij het uitloggen, zodat Authentik weet wie het is. In Manhattan geeft het nergens toegang toe.
 
-| | Browser | AI-assistent |
-|---|---|---|
-| Bewijs | Cookie, niet leesbaar voor scripts | Token in `Authorization` |
-| Geldig | 8 uur na het laatste gebruik, hoogstens 7 dagen | 90 dagen |
-| Stoppen | Uitloggen, onder de accountknop | **AI assistants** in de instellingen |
-| Werkt op | Alles behalve MCP | Alleen MCP |
+|          | Browser                                         | AI-assistent                         |
+| -------- | ----------------------------------------------- | ------------------------------------ |
+| Bewijs   | Cookie, niet leesbaar voor scripts              | Token in `Authorization`             |
+| Geldig   | 8 uur na het laatste gebruik, hoogstens 7 dagen | 90 dagen                             |
+| Stoppen  | Uitloggen, onder de accountknop                 | **AI assistants** in de instellingen |
+| Werkt op | Alles behalve MCP                               | Alleen MCP                           |
 
 **Een AI-assistent verbinden** gaat volgens OAuth 2.1, zoals MCP voorschrijft. Manhattan geeft de tokens zelf uit; Authentik speelt alleen mee als je nog moet inloggen.
 
@@ -453,40 +455,34 @@ flowchart LR
 
 ## Frontend
 
-| Map | Inhoud |
-|---|---|
-| [src/api](../frontend/src/api) | De client en de live updates. `schema.ts` is gegenereerd, nooit met de hand wijzigen. |
-| [src/access](../frontend/src/access) | Inloggen, uitloggen en AI-assistenten toelaten |
-| [src/projects](../frontend/src/projects) | Het venster met alle projecten: openen, kopiëren en een nieuw project |
-| [src/shell](../frontend/src/shell) | Wat om elke pagina heen staat: tabs, en de balk met projecten, weergaven, instellingen en account |
-| [src/settings](../frontend/src/settings) | De instellingenpagina, en wat deze browser onthoudt |
-| [src/drafts](../frontend/src/drafts) | Wat niet bewaard is: de opslag in de browser, undo, Save en kiezen bij een conflict |
-| [src/viewer](../frontend/src/viewer) | Eén project: ophalen, selecteren en wijzigen. `useProject` en `ProjectFrame` zijn wat alle weergaven delen; `ProjectPage` is het schema of de print. |
-| [src/viewer/simulation](../frontend/src/viewer/simulation) | De weergave Simulation. `SimulationPage` heeft één rechterkolom voor Schematic en Graph. |
-| [src/viewer/canvas](../frontend/src/viewer/canvas) | De tekening met raster en linialen, zoomen, schuiven en aanklikken |
-| [src/viewer/panel](../frontend/src/viewer/panel) | De panelen naast de tekening: onderdelen links, eigenschappen, controles en geschiedenis rechts |
-| [src/viewer/simulation/sweep](../frontend/src/viewer/simulation/sweep) | De sweep: instellingen, traces en kanalen. `curves.ts` maakt van een resultaat wat de grafiek toont. `ParameterSweep` is de sweep van AC en Transient. |
-| [src/viewer/simulation/limits](../frontend/src/viewer/simulation/limits) | De limieten: de sectie, het venster en wat er op een kaartje staat. Welke limiet bij welk onderdeel hoort, zegt de backend. |
-| [src/viewer/simulation/ac](../frontend/src/viewer/simulation/ac) | De frequentiekarakteristiek: instellingen, kanalen en curves. |
-| [src/viewer/simulation/transient](../frontend/src/viewer/simulation/transient) | Metingen over de tijd: signalen, tijd, de oscilloscoop (`scope.ts`, `ScopeBar`), de automatische metingen, en het doorlopen van momenten in het schema (`film.ts`, `TimeStrip`). In `spectrum` staat de weergave Spectrum, met het venster om te verslepen (`window.ts`, `WindowStrip`). |
-| [src/viewer/simulation/channels](../frontend/src/viewer/simulation/channels) | Wat kanalen van elke analyse delen: de kaart, de kleuren, en welke eenheid een as krijgt (`channelChart.ts`). |
-| [src/chart](../frontend/src/chart) | De grafiek voor alle analyses: assen, zoomen, aflezen en cursors. Ze weet niet waar de curves over gaan. |
-| [src/components](../frontend/src/components) | De bouwstenen voor de hele applicatie, met die van shadcn/ui in `ui`. Welke er zijn en wanneer je welke gebruikt, staat in [ui-bibliotheek.md](ui-bibliotheek.md). |
+| Map                                                | Inhoud                                                                                                                                                                    |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [src/api](../frontend/src/api)                     | De client en de live updates. `schema.ts` is gegenereerd, nooit met de hand wijzigen.                                                                                     |
+| [src/access](../frontend/src/access)               | Inloggen, uitloggen en AI-assistenten toelaten                                                                                                                            |
+| [src/projects](../frontend/src/projects)           | Het venster met alle projecten: openen, kopiëren en een nieuw project                                                                                                     |
+| [src/shell](../frontend/src/shell)                 | Wat om elke pagina heen staat: de balk bovenin met de naam van het project, de tabs van de werkbank en Save, en links de weergaven, instellingen en account               |
+| [src/settings](../frontend/src/settings)           | De instellingenpagina, en wat deze browser onthoudt                                                                                                                       |
+| [src/drafts](../frontend/src/drafts)               | Wat niet bewaard is: de opslag in de browser, undo, Save en kiezen bij een conflict                                                                                       |
+| [src/viewer](../frontend/src/viewer)               | Eén project: ophalen, selecteren en wijzigen. `useProject` en `ProjectFrame` zijn wat alle weergaven delen; `ProjectPage` is het schema of de print.                      |
+| [src/bench](../frontend/src/bench)                 | De werkbank: het raster met panelen (`Board`, `Panel`, `layout.ts`) en waar ze staan (`useBenchLayout`).                                                                  |
+| [src/viewer/canvas](../frontend/src/viewer/canvas) | De tekening met raster en linialen, zoomen, schuiven en aanklikken                                                                                                        |
+| [src/viewer/panel](../frontend/src/viewer/panel)   | De panelen naast de tekening: onderdelen links, eigenschappen, controles en geschiedenis rechts                                                                           |
+| [src/chart](../frontend/src/chart)                 | De grafiek: assen, zoomen, aflezen en cursors. Ze weet niet waar de curves over gaan. Bewaard voor een instrument dat haar nodig heeft; nu gebruikt niets in de app haar. |
+| [src/components](../frontend/src/components)       | De bouwstenen voor de hele applicatie, met die van shadcn/ui in `ui`. Welke er zijn en wanneer je welke gebruikt, staat in [ui-bibliotheek.md](ui-bibliotheek.md).        |
 
 - **Gegevens** komen via hooks. De hooks krijgen de client via `ApiProvider`. Servergegevens staan alleen in TanStack Query, niet in eigen state.
 - **Een versie verandert nooit**, dus de viewer haalt elke versie één keer op. Alleen de lijst met versies wordt ververst; die zegt welke de huidige is.
 - **De selectie is alleen een naam** (`R1`, `R1.2` of `GND`). Daardoor blijft ze staan bij een nieuwe versie, en geldt ze voor schema en print samen. Bestaat het niet meer, dan is er niets geselecteerd, tot het terugkomt.
-- **De start** (`/`) gaat verder in het project dat je het laatst bekeek. Is er geen tab open, dan staat er een lege editor met het projectenvenster.
+- **Eén project per browsertab.** Het adres zegt welk project; er zijn geen projecttabs in de app. De naam linksboven opent alle projecten. De start (`/`) gaat verder in het project dat deze browser het laatst bekeek (`last-visit`); bestaat dat niet meer, dan staat er een lege pagina met het projectenvenster.
 - **De instellingen** staan los van een project. Het laatste project blijft daar de actieve tab, met zijn weergaven in de balk.
-- **De browser onthoudt** via `useStored` (localStorage) hoe je kijkt: open tabs, thema, breedte van de panelen en lagen. De selectie per project, zoom en positie ook per weergave. Het staat niet in de backend, want het zegt niets over het ontwerp.
+- **De browser onthoudt** via `useStored` (localStorage) hoe je kijkt: het laatste project, thema, breedte van de panelen en lagen. De selectie per project, zoom en positie ook per weergave. Het staat niet in de backend, want het zegt niets over het ontwerp.
 - **De positie is een punt van de tekening** dat in het midden ligt, met de schaal. Zo klopt ze ook in een venster van een andere grootte. Zolang je niet zelf zoomt of schuift, blijft alles in beeld.
 - **Een tekening en een meting horen bij een versie en wat daarop niet bewaard is.** Dat samen is de sleutel van de query, dus een antwoord dat te laat komt, raakt nooit op het scherm. Tot een nieuwe meting er is, staat er geen getal, ook geen oud.
 - **Een weergave die iets over een onderdeel of draad te zeggen heeft**, geeft `probes` mee. De tekening regelt dan zelf het aanwijzen, oplichten en de plaats van het kaartje. Klikken selecteert dan niet, maar laat het kaartje open staan, als een meetprobe. De browser onthoudt ze. Een kaartje bij een draad onthoudt een punt op die draad, want de volgorde van de stukken is bij elke meting anders.
 - **Elk gemeten getal gaat door [`quantity.ts`](../frontend/src/components/quantity.ts)**: drie cijfers die tellen, met het voorvoegsel dat past. Wie iets aanwijst of een cursor zet, leest er vijf (`preciseQuantity`). Wat je instelt houdt al zijn cijfers (`exactQuantity`), en een CSV ook. `Quantity.Text` doet in de backend hetzelfde voor het schema en voor meldingen.
 - **Elke keuzelijst is een [`SelectMenu`](../frontend/src/components/SelectMenu.tsx)**, zodat je er altijd in kunt zoeken door te typen. Alleen een menu met acties, zoals Export, is een `DropdownMenu`.
 - **Zet iets anders een instelling**, zoals de sweep, dan komt er een [`Overridden`](../frontend/src/components/Overridden.tsx) omheen. Die legt over het veld waardoor het komt. De eigen waarde blijft staan.
-- **Uitleg bij een instelling** is een `Help` in [`help.tsx`](../frontend/src/viewer/simulation/help.tsx): één of twee zinnen, met eventueel een figuur. `Field` en `PanelSection` zetten er een `i` achter.
-- **Een analyse die even duurt** gebruikt [`useRun`](../frontend/src/viewer/simulation/useRun.ts) en [`RunButton`](../frontend/src/viewer/simulation/RunButton.tsx). Die staat naast Save, werkt met Ctrl+Enter en toont de voortgang. Ervoor staat `SimulationStatus` met het `Report` van de analyse: status, meldingen (ook van exports) en wat er berekend is, in één kaart, voor elke analyse op dezelfde plek (zie [ui-bibliotheek.md](ui-bibliotheek.md)).
+- **Uitleg bij een instelling** is een `SectionHelp` van [`ContextHelp`](../frontend/src/components/ContextHelp.tsx): één of twee zinnen, met eventueel een figuur. `Field` en `PanelSection` zetten er een `i` achter.
 - **Een nieuwe weergave** is een regel in [`views.ts`](../frontend/src/shell/views.ts) en een route in `App.tsx`. Tabs en balk werken dan vanzelf.
 - **Licht en donker** staan samen in elke kleur (`light-dark()` in `index.css` en `inks.ts`). Alleen `data-theme` op de pagina kiest.
 - **Zoomen verandert alleen de `transform`** van de tekening. De lijst zelf wordt dan niet opnieuw getekend.
@@ -497,16 +493,16 @@ flowchart LR
 
 [`ChartPanel`](../frontend/src/chart/ChartPanel.tsx) is de hele grafiek met alles wat je ermee kunt doen. Een analyse geeft alleen curves, en wat eronder en in View komt. Zo werkt elke analyzer hetzelfde.
 
-| Doen | Gevolg |
-|---|---|
-| Wiel, of wiel boven een as | Zoomt horizontaal, of alleen die as |
-| Slepen | Verschuift |
-| F of Fit | Alles in beeld |
-| Muis in de grafiek | Tabel met alle waarden. Dicht bij een curve licht zijn trace op en vervaagt de rest. |
-| Rechtsklik op een as | Bereik, lineair of logaritmisch, en passend maken |
-| Cursors | Twee lijnen om te verslepen, ook met de pijltjes, met het verschil in X en Y |
-| View | Assen, punten, en welke traces je ziet |
-| Export | PNG, SVG of CSV van wat er te zien is |
+| Doen                       | Gevolg                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------ |
+| Wiel, of wiel boven een as | Zoomt horizontaal, of alleen die as                                                  |
+| Slepen                     | Verschuift                                                                           |
+| F of Fit                   | Alles in beeld                                                                       |
+| Muis in de grafiek         | Tabel met alle waarden. Dicht bij een curve licht zijn trace op en vervaagt de rest. |
+| Rechtsklik op een as       | Bereik, lineair of logaritmisch, en passend maken                                    |
+| Cursors                    | Twee lijnen om te verslepen, ook met de pijltjes, met het verschil in X en Y         |
+| View                       | Assen, punten, en welke traces je ziet                                               |
+| Export                     | PNG, SVG of CSV van wat er te zien is                                                |
 
 - **De browser onthoudt** zoom, assen en cursors per project en analyse (`storageKey`).
 - **Een vast raster** (`ChartData.raster`) verdeelt het scherm in 10 × 8 vakken. De assen volgen dan de divisies, en het bereik komt van buiten (`frame`). Alleen Transient gebruikt het.
@@ -518,6 +514,27 @@ flowchart LR
 - **Er staat geen legenda**, zodat de grafiek alle ruimte krijgt. De tabel bij de muis zegt welke curve welke is; een geëxporteerd plaatje heeft wel een legenda.
 - **Een plaatje is altijd licht en even groot**, zodat je twee metingen naast elkaar kunt leggen.
 - **Alleen [`CurveCanvas`](../frontend/src/chart/CurveCanvas.tsx) kent uPlot.** Wat eroverheen ligt, zoals cursors en de tabel, is gewone React. Een SVG tekenen we zelf, want uPlot kan alleen pixels.
+
+### De werkbank
+
+Een virtuele elektronicawerkbank: de schakeling, met meetinstrumenten en bronnen eraan, in plaats van een scherm per
+SPICE-analyse. De vorm komt uit het proof of concept FlexUI. Er komt één instrument tegelijk bij, en elk wordt apart
+beoordeeld; er wordt niets vooruit ontworpen.
+
+- **Een raster van 24 × 12 vakken dat het scherm vult** ([`layout.ts`](../frontend/src/bench/layout.ts)), zonder
+  zoomen of schuiven. Een paneel gaat aan zijn titel mee en wordt aan elke kant of hoek groter, als een venster. Het
+  springt naar de vakken en bedekt nooit een ander: een verplaatsing naar een bezette plek gebeurt niet, en groter
+  maken stopt tegen de buurman.
+- **Maximaliseren is tijdelijk.** Het paneel vult de werkbank tot je het terugzet; de indeling verandert er niet van,
+  en na herladen is het weer gewoon.
+- **Waar de panelen staan, onthoudt de browser** (`bench.<project>`). Het zegt niets over het ontwerp, dus het staat
+  niet in de backend en maakt het project niet "niet bewaard".
+- **Wat de instrumenten instellen, hoort wel bij het ontwerp**: het staat in de meetopstelling (`Bench`), zodat een
+  versie een meting vastlegt, net als nu.
+- **Eén tab per meetopstelling.** Een project heeft er nu één, de `Bench` van het ontwerp, dus er is één tab. Meer
+  opstellingen vragen een ander opslagformaat; dat komt pas als het nodig is.
+- **Het thema is de neutrale preset van shadcn/ui**, als in FlexUI, met de eigen kleuren van Manhattan voor de
+  status, de tekening en de selectie.
 
 ## Van endpoint naar frontend
 
@@ -567,11 +584,7 @@ Niets hiervan is begonnen. Experimenten en archiefbranches (`archive/*`) blijven
 - **Help verfijnen.** De teksten, de figuren en de vage ⓘ bij velden van
   [`ContextHelp`](../frontend/src/components/ContextHelp.tsx) nalopen: figuren voor secties die er nog geen hebben, en
   kijken of een ⓘ bij elk veld rustig genoeg is.
-- **Vier kleine punten uit de [audit](audit-2026-12.md#c-kleiner):**
-  - C2: "Add a source" in [`SourcesSection`](../frontend/src/viewer/simulation/SourcesSection.tsx) is een
-    `DropdownMenu`, geen doorzoekbare `SelectMenu`.
-  - C4: [`help.tsx`](../frontend/src/viewer/simulation/help.tsx) noemt zelf grenzen zoals 50 traces en 175 °C. Laat de
-    setup ze meegeven.
+- **Twee kleine punten uit de [audit](audit-2026-12.md#c-kleiner):**
   - C8: wie in Authentik een ander e-mailadres krijgt, komt er niet meer in tot de rij in `accounts` is aangepast
     ([`Admission`](../backend/src/Manhattan.Application/Access/Admission.cs)).
   - C9: knijpzoomen in grafieken ([`useWheel`](../frontend/src/chart/useWheel.ts)) gaat circa zeven keer trager dan in

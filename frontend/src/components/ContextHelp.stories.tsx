@@ -4,9 +4,7 @@ import { ContextHelp, HelpButton } from "@/components/ContextHelp"
 import { Field } from "@/components/Field"
 import { HelpHint } from "@/components/HelpHint"
 import { NumberField } from "@/components/NumberField"
-import { SelectMenu } from "@/components/SelectMenu"
-import { inPanel, onCard } from "@/stories/frames"
-import { measurementsHelp, signalsHelp } from "@/viewer/simulation/help"
+import { inPanel, measurementsHelp, onCard, timeHelp } from "@/stories/frames"
 
 const meta: Meta = { title: "Layout/ContextHelp" }
 export default meta
@@ -20,36 +18,24 @@ type Story = StoryObj
 export const OfASection: Story = {
   decorators: [inPanel],
   render: () => (
-    <ContextHelp help={signalsHelp}>
+    <ContextHelp help={timeHelp}>
       <div className="flex items-center justify-between pb-1 font-semibold">
-        Signals <HelpButton />
+        Time <HelpButton />
       </div>
-      <Field name="Waveform">
-        <SelectMenu
-          label="Waveform"
-          value="sine"
-          options={[
-            { value: "sine", name: "Sine" },
-            { value: "pulse", name: "Pulse" },
-            { value: "square", name: "Square" },
-          ]}
-          onChange={() => {}}
-        />
-      </Field>
-      <Field name="Amplitude">
+      <Field name="Start">
         <NumberField
-          label="Amplitude"
-          value={1}
-          unit="Vpk"
+          label="Start"
+          value={0}
+          unit="s"
           isUnsaved={false}
           onSet={() => {}}
         />
       </Field>
-      <Field name="Frequency">
+      <Field name="Stop">
         <NumberField
-          label="Frequency"
-          value={1000}
-          unit="Hz"
+          label="Stop"
+          value={0.003}
+          unit="s"
           isUnsaved={false}
           onSet={() => {}}
         />
