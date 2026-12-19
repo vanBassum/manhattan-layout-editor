@@ -522,14 +522,16 @@ Een virtuele elektronicawerkbank: de schakeling, met meetinstrumenten en bronnen
 SPICE-analyse. De vorm komt uit het proof of concept FlexUI. Er komt één instrument tegelijk bij, en elk wordt apart
 beoordeeld; er wordt niets vooruit ontworpen.
 
-- **Vierkante vakken van vast 64 pixels** ([`layout.ts`](../frontend/src/bench/layout.ts)), naar rechts en naar
-  beneden zonder eind. Een paneel houdt zijn plek en maat in vakken, hoe groot het venster ook is. De werkbank zelf
-  zoomt niet; hij schuift (slepen op de werkbank zelf). Een schema of grafiek in een paneel zoomt wel, met zijn eigen
-  wiel. Een paneel gaat aan zijn titel mee en wordt aan elke kant of hoek groter, als een venster. Het springt naar
-  de vakken en bedekt nooit een ander: een verplaatsing naar een bezette plek gebeurt niet, en groter maken stopt
-  tegen de buurman. Er is geen semantische zoom en niets schikt zichzelf.
-- **Een paneel is een container** ([`Panel`](../frontend/src/bench/Panel.tsx)): een instrument laat bij weinig hoogte
-  eerst de details weg (`@container(max-height: …)`) in plaats van alles samen te persen.
+- **Vierkante vakken van 64 pixels op 100%** ([`layout.ts`](../frontend/src/bench/layout.ts)), naar rechts en naar
+  beneden zonder eind. Een paneel houdt zijn plek en maat in vakken, hoe groot het venster ook is. De werkbank zoomt
+  in vaste stappen (50, 75, 100, 125, 150 en 200%, `zoomLevels`; één tik van het wiel of een knop rechtsonder is één stap; Fit kiest de grootste stap waarin alles past) en schuift (slepen op de werkbank zelf); wiel en slepen op
+  een paneel zijn van het paneel. Een paneel gaat aan zijn titel mee en wordt aan elke kant of hoek groter, als een
+  venster. Het springt naar de vakken en bedekt nooit een ander: een verplaatsing naar een bezette plek gebeurt niet,
+  en groter maken stopt tegen de buurman. Er is geen semantische zoom en niets schikt zichzelf.
+- **Zoomen verandert alleen plek en maat van de panelen**, niet wat erin staat: tekst, iconen, knoppen, velden en
+  titelbalken houden hun schermgrootte. Een paneel is een container ([`Panel`](../frontend/src/bench/Panel.tsx)), en
+  een instrument laat bij weinig hoogte eerst de details weg (`@container(max-height: …)`) in plaats van onleesbaar
+  klein te worden. Het schema past zich als tekening aan zijn paneel aan.
 - **Instrumenten staan in een balk boven de werkbank** ([`InstrumentBar`](../frontend/src/bench/instruments/InstrumentBar.tsx)):
   klikken zet er een op de eerste vrije plek, slepen zet hem in het vak waar hij losgelaten wordt, als dat vrij is.
 - **Maximaliseren is tijdelijk.** Het paneel vult wat in beeld is tot je het terugzet; de indeling verandert er niet van,
