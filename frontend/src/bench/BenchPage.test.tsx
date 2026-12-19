@@ -28,7 +28,10 @@ async function openBench() {
 }
 
 async function add(name: string) {
-  await user.click(await screen.findByRole("button", { name: "Instrument" }))
+  // Until the terminals are known there is nothing to connect it to.
+  const button = await screen.findByRole("button", { name: "Instrument" })
+  await waitFor(() => expect(button).toBeEnabled())
+  await user.click(button)
   await user.click(await screen.findByRole("menuitem", { name }))
 }
 
