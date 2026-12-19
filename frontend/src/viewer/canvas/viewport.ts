@@ -108,3 +108,18 @@ const spreadOf = (points: ScreenPoint[], middle: ScreenPoint) =>
     (sum, point) => sum + Math.hypot(point.x - middle.x, point.y - middle.y),
     0
   )
+
+/**
+ * Where the pointer is in an element, in its own pixels. On a zoomed bench CSS makes the element smaller or larger on
+ * the screen than it is, and the drawing in it must not move faster or slower than the mouse.
+ */
+export function pointIn(
+  element: Element,
+  { clientX, clientY }: { clientX: number; clientY: number }
+): ScreenPoint {
+  const { left, top, width } = element.getBoundingClientRect()
+  const own =
+    element instanceof HTMLElement ? element.offsetWidth : element.clientWidth
+  const scale = own > 0 && width > 0 ? width / own : 1
+  return { x: (clientX - left) / scale, y: (clientY - top) / scale }
+}

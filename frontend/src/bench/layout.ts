@@ -1,8 +1,10 @@
 /**
- * Where panels stand on the bench. The bench is a grid of cells that always fills the screen: positions are in
- * cells, not pixels, so a larger window makes everything larger and nothing falls off.
+ * Where panels stand on the bench. The bench is a grid of square cells of a fixed size that goes on to the right and
+ * down: positions are in cells, so a panel keeps its place and size whatever the size of the window.
  */
-export const grid = { cols: 24, rows: 12 } as const
+
+/** The side of a cell, in pixels at 100%. */
+export const cell = 64
 
 /** The smallest a panel can get, in cells. */
 export const minSize = { w: 4, h: 2 } as const
@@ -15,22 +17,17 @@ export interface Rect {
 }
 
 export interface Placement extends Rect {
-  /** The instrument in it. */
+  /** What stands in it. */
   id: string
 }
 
-const clamp = (value: number, min: number, max: number) =>
-  Math.min(max, Math.max(min, value))
-
-/** The same rectangle, made to fit the grid. */
+/** The same rectangle, made to fit the grid: not left of or above it, and not smaller than the least. */
 export function fit({ x, y, w, h }: Rect): Rect {
-  const width = clamp(w, minSize.w, grid.cols)
-  const height = clamp(h, minSize.h, grid.rows)
   return {
-    x: clamp(x, 0, grid.cols - width),
-    y: clamp(y, 0, grid.rows - height),
-    w: width,
-    h: height,
+    x: Math.max(0, x),
+    y: Math.max(0, y),
+    w: Math.max(minSize.w, w),
+    h: Math.max(minSize.h, h),
   }
 }
 
@@ -58,19 +55,19 @@ export const edges: Edge[] = ["n", "e", "s", "w", "ne", "nw", "se", "sw"]
 
 /**
  * The rectangle with one side or corner moved by dx, dy cells. The opposite sides stay where they are; it never
- * gets smaller than minSize or leaves the grid.
+ * gets smaller than minSize or goes left of or above the grid.
  */
 export function stretch(from: Rect, edge: Edge, dx: number, dy: number): Rect {
   let { x, y, w, h } = from
-  if (edge.includes("e")) w = clamp(w + dx, minSize.w, grid.cols - x)
+  if (edge.includes("e")) w = Math.max(minSize.w, w + dx)
   if (edge.includes("w")) {
-    const left = clamp(x + dx, 0, x + w - minSize.w)
+    const left = Math.min(Math.max(0, x + dx), x + w - minSize.w)
     w = x + w - left
     x = left
   }
-  if (edge.includes("s")) h = clamp(h + dy, minSize.h, grid.rows - y)
+  if (edge.includes("s")) h = Math.max(minSize.h, h + dy)
   if (edge.includes("n")) {
-    const top = clamp(y + dy, 0, y + h - minSize.h)
+    const top = Math.min(Math.max(0, y + dy), y + h - minSize.h)
     h = y + h - top
     y = top
   }
@@ -96,4 +93,14 @@ export function stretchFree(
     }
   }
   return from
+}
+
+/** The rectangle around all panels, in cells; null without any. */
+export function boundsOf(layout: Rect[]): Rect | null {
+  if (layout.length === 0) return null
+  const left = Math.min(...layout.map((p) => p.x))
+  const top = Math.min(...layout.map((p) => p.y))
+  const right = Math.max(...layout.map((p) => p.x + p.w))
+  const bottom = Math.max(...layout.map((p) => p.y + p.h))
+  return { x: left, y: top, w: right - left, h: bottom - top }
 }

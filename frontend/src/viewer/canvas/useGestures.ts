@@ -7,7 +7,12 @@ import {
 } from "react"
 
 import type { ScreenPoint } from "@/components/cardPlace"
-import { follow, zoomAt, type Viewport } from "@/viewer/canvas/viewport"
+import {
+  follow,
+  pointIn,
+  zoomAt,
+  type Viewport,
+} from "@/viewer/canvas/viewport"
 
 /** A hand is never quite still: closer than this, in pixels, is a click and not a drag. */
 const dragFrom = 4
@@ -25,10 +30,8 @@ export function useGestures(
   const start = useRef<ScreenPoint>({ x: 0, y: 0 })
   const dragging = useRef(false)
 
-  function positionIn(event: { clientX: number; clientY: number }) {
-    const { left, top } = ref.current!.getBoundingClientRect()
-    return { x: event.clientX - left, y: event.clientY - top }
-  }
+  const positionIn = (event: { clientX: number; clientY: number }) =>
+    pointIn(ref.current!, event)
 
   // React listens to the wheel without the right to stop the page from zooming along.
   const latestMove = useRef(move)
@@ -40,8 +43,7 @@ export function useGestures(
     function zoom(event: Event) {
       const wheel = event as WheelEvent
       wheel.preventDefault()
-      const { left, top } = element.getBoundingClientRect()
-      const point = { x: wheel.clientX - left, y: wheel.clientY - top }
+      const point = pointIn(element, wheel)
       const pixels = wheel.deltaY * (wheel.deltaMode === 1 ? 30 : 1)
       // Two fingers on a touchpad come in as a wheel with Ctrl, in much smaller steps.
       const factor = Math.exp(-pixels * (wheel.ctrlKey ? 0.01 : 0.0015))

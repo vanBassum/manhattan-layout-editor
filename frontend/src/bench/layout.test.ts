@@ -1,18 +1,26 @@
 import { expect, test } from "vitest"
 
-import { fit, place, stretchFree, type Placement } from "@/bench/layout"
+import {
+  boundsOf,
+  fit,
+  place,
+  stretchFree,
+  type Placement,
+} from "@/bench/layout"
 
 const layout: Placement[] = [
   { id: "a", x: 0, y: 0, w: 10, h: 6 },
   { id: "b", x: 10, y: 0, w: 14, h: 6 },
 ]
 
-test("a panel stays on the grid and never gets smaller than the least", () => {
-  expect(fit({ x: 20, y: -3, w: 10, h: 1 })).toEqual({
-    x: 14,
-    y: 0,
-    w: 10,
-    h: 2,
+test("a panel stays right of and below the start of the grid, and never gets smaller than the least", () => {
+  expect(fit({ x: -2, y: -3, w: 1, h: 1 })).toEqual({ x: 0, y: 0, w: 4, h: 2 })
+  // There is no end to the right and down.
+  expect(fit({ x: 90, y: 40, w: 30, h: 20 })).toEqual({
+    x: 90,
+    y: 40,
+    w: 30,
+    h: 20,
   })
 })
 
@@ -40,4 +48,9 @@ test("a panel that is made larger stops against its neighbour", () => {
     w: 10,
     h: 9,
   })
+})
+
+test("the panels together take the rectangle around them", () => {
+  expect(boundsOf(layout)).toEqual({ x: 0, y: 0, w: 24, h: 6 })
+  expect(boundsOf([])).toBeNull()
 })

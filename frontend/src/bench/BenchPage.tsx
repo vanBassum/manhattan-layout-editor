@@ -10,7 +10,7 @@ import { useDesign } from "@/viewer/useDesign"
 import { useProject } from "@/viewer/useProject"
 
 /** Where the panels stand on a bench that was never changed: the circuit on the left, room for instruments beside it. */
-const start: Placement[] = [{ id: "schematic", x: 0, y: 0, w: 16, h: 12 }]
+const start: Placement[] = [{ id: "schematic", x: 0, y: 0, w: 14, h: 10 }]
 
 /** The project on its bench: the circuit, on a grid where instruments can stand beside it. */
 export function BenchPage() {
@@ -49,6 +49,8 @@ export function BenchPage() {
         maximizedId={bench.maximizedId}
         onPlace={bench.move}
         onToggleMaximized={bench.toggleMaximized}
+        view={bench.view}
+        onView={bench.changeView}
       />
     </div>
   )

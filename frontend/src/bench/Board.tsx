@@ -1,5 +1,6 @@
 import { cn } from "cn"
 import {
+  useEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -8,15 +9,19 @@ import {
 } from "react"
 
 import {
+  boundsOf,
+  cell,
   edges,
-  grid,
   stretchFree,
   type Edge,
   type Placement,
   type Rect,
 } from "@/bench/layout"
 import { Panel } from "@/bench/Panel"
+import { fitView, zoomAround, zoomStep } from "@/bench/view"
+import { ZoomControls } from "@/bench/ZoomControls"
 import { useElementSize } from "@/components/useElementSize"
+import type { Viewport } from "@/viewer/canvas/viewport"
 
 export interface BoardItem {
   placement: Placement
@@ -31,14 +36,19 @@ interface Props {
   /** A panel wants another place or size; the layout decides whether there is room. */
   onPlace: (id: string, to: Rect) => void
   onToggleMaximized: (id: string) => void
+  /** Where the bench is looked at, and how far zoomed. */
+  view: Viewport
+  onView: (update: (view: Viewport) => Viewport) => void
 }
 
-interface Drag {
-  id: string
-  mode: "move" | Edge
-  pointer: { x: number; y: number }
-  from: Rect
-}
+type Drag =
+  | {
+      id: string
+      mode: "move" | Edge
+      pointer: { x: number; y: number }
+      from: Rect
+    }
+  | { mode: "pan"; pointer: { x: number; y: number }; from: Viewport }
 
 /**
  * The grips that resize a panel: thin strips along the sides and squares on the corners. They lie in the gap
@@ -55,32 +65,68 @@ const grips: Record<Edge, string> = {
   sw: "bottom-0 left-0 size-3 cursor-nesw-resize",
 }
 
-/** Where a rectangle of cells is, as a share of the board: it grows and shrinks with the window. */
+/** Where a rectangle of cells is on the bench, in pixels at 100%. */
 const position = ({ x, y, w, h }: Rect): CSSProperties => ({
-  left: `${(x / grid.cols) * 100}%`,
-  top: `${(y / grid.rows) * 100}%`,
-  width: `${(w / grid.cols) * 100}%`,
-  height: `${(h / grid.rows) * 100}%`,
+  left: x * cell,
+  top: y * cell,
+  width: w * cell,
+  height: h * cell,
 })
 
+/** Whether a pointer or wheel event is on a panel, which then has it to itself. */
+const isOnPanel = (target: EventTarget) =>
+  target instanceof Element && target.closest("[data-panel]") !== null
+
 /**
- * The bench: a grid that fills the screen, with the panels on it. Drag a title bar to move a panel and any
- * side or corner to resize it, like a window; it snaps to the cells and never covers another panel.
+ * The bench: a grid of square cells with the panels on it. Drag the bench to move it, and the wheel zooms it; drag a
+ * title bar to move a panel and any side or corner to resize it, like a window. Panels snap to the cells and never
+ * cover each other. A panel that fills the bench fills what is in view, and leaves the layout as it is.
  */
 export function Board({
   items,
   maximizedId,
   onPlace,
   onToggleMaximized,
+  view,
+  onView,
 }: Props) {
   const board = useRef<HTMLDivElement>(null)
   const size = useElementSize(board)
   const [drag, setDrag] = useState<Drag | null>(null)
+  const step = cell * view.scale
 
-  function handles(item: BoardItem, mode: Drag["mode"]) {
+  // React listens to the wheel without the right to stop the page from scrolling along.
+  const latestView = useRef(onView)
+  useEffect(() => {
+    latestView.current = onView
+  })
+  useEffect(() => {
+    const element = board.current!
+    function zoom(event: WheelEvent) {
+      if (isOnPanel(event.target!)) return
+      event.preventDefault()
+      const { left, top } = element.getBoundingClientRect()
+      const point = { x: event.clientX - left, y: event.clientY - top }
+      const pixels = event.deltaY * (event.deltaMode === 1 ? 30 : 1)
+      // Two fingers on a touchpad come in as a wheel with Ctrl, in much smaller steps.
+      const factor = Math.exp(-pixels * (event.ctrlKey ? 0.01 : 0.0015))
+      latestView.current((now) => zoomAround(now, point, now.scale * factor))
+    }
+    element.addEventListener("wheel", zoom, { passive: false })
+    return () => element.removeEventListener("wheel", zoom)
+  }, [])
+
+  function zoomBy(factor: number) {
+    if (!size) return
+    const middle = { x: size.width / 2, y: size.height / 2 }
+    onView((now) => zoomAround(now, middle, now.scale * factor))
+  }
+
+  function handles(item: BoardItem, mode: "move" | Edge) {
     return {
       onPointerDown(event: PointerEvent<HTMLElement>) {
         if (event.button !== 0) return
+        event.stopPropagation()
         event.currentTarget.setPointerCapture(event.pointerId)
         setDrag({
           id: item.placement.id,
@@ -92,17 +138,13 @@ export function Board({
       onPointerMove(event: PointerEvent<HTMLElement>) {
         if (
           !drag ||
+          drag.mode === "pan" ||
           drag.id !== item.placement.id ||
-          drag.mode !== mode ||
-          !size
+          drag.mode !== mode
         )
           return
-        const dx = Math.round(
-          ((event.clientX - drag.pointer.x) / size.width) * grid.cols
-        )
-        const dy = Math.round(
-          ((event.clientY - drag.pointer.y) / size.height) * grid.rows
-        )
+        const dx = Math.round((event.clientX - drag.pointer.x) / step)
+        const dy = Math.round((event.clientY - drag.pointer.y) / step)
         const { x, y, w, h } = drag.from
         onPlace(
           drag.id,
@@ -123,63 +165,117 @@ export function Board({
     }
   }
 
+  const maximized = items.find((item) => item.placement.id === maximizedId)
+  const activeId = drag && drag.mode !== "pan" ? drag.id : null
+
+  function panel(item: BoardItem, isMaximized: boolean) {
+    const id = item.placement.id
+    return (
+      <Panel
+        title={item.title}
+        icon={item.icon}
+        isMaximized={isMaximized}
+        isActive={id === activeId}
+        onToggleMaximized={() => onToggleMaximized(id)}
+        moveHandle={handles(item, "move")}
+      >
+        {item.content}
+      </Panel>
+    )
+  }
+
   return (
-    <div className="relative size-full bg-muted p-3">
+    <div
+      ref={board}
+      aria-label="Bench"
+      className={cn(
+        "relative size-full touch-none overflow-hidden bg-muted",
+        drag?.mode === "pan" && "cursor-grabbing"
+      )}
+      style={{
+        backgroundImage:
+          "radial-gradient(color-mix(in oklch, var(--color-foreground) 14%, transparent) 1.2px, transparent 1.2px)",
+        backgroundSize: `${step}px ${step}px`,
+        backgroundPosition: `${view.x - step / 2}px ${view.y - step / 2}px`,
+      }}
+      onPointerDown={(event) => {
+        if (event.button !== 0 || isOnPanel(event.target) || maximized) return
+        event.currentTarget.setPointerCapture(event.pointerId)
+        setDrag({
+          mode: "pan",
+          pointer: { x: event.clientX, y: event.clientY },
+          from: view,
+        })
+      }}
+      onPointerMove={(event) => {
+        if (drag?.mode !== "pan") return
+        const { from, pointer } = drag
+        onView(() => ({
+          ...from,
+          x: from.x + event.clientX - pointer.x,
+          y: from.y + event.clientY - pointer.y,
+        }))
+      }}
+      onPointerUp={() => drag?.mode === "pan" && setDrag(null)}
+      onPointerCancel={() => drag?.mode === "pan" && setDrag(null)}
+    >
       <div
-        ref={board}
-        className="relative size-full"
+        className="absolute top-0 left-0 origin-top-left"
         style={{
-          backgroundImage:
-            "radial-gradient(color-mix(in oklch, var(--color-foreground) 14%, transparent) 1.2px, transparent 1.2px)",
-          backgroundSize: `${100 / grid.cols}% ${100 / grid.rows}%`,
-          backgroundPosition: "0 0",
+          transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
         }}
       >
         {items.map((item) => {
           const id = item.placement.id
-          const isMaximized = id === maximizedId
-          const isActive = drag?.id === id
+          const isActive = id === activeId
           return (
             <div
               key={id}
+              data-panel
               className={cn(
                 "absolute p-1.5",
                 !isActive &&
                   "transition-[left,top,width,height] duration-150 ease-out",
-                isMaximized && "z-20",
                 isActive && "z-10",
-                maximizedId && !isMaximized && "invisible"
+                maximized && "invisible"
               )}
-              style={position(
-                isMaximized
-                  ? { x: 0, y: 0, w: grid.cols, h: grid.rows }
-                  : item.placement
-              )}
+              style={position(item.placement)}
             >
-              <Panel
-                title={item.title}
-                icon={item.icon}
-                isMaximized={isMaximized}
-                isActive={isActive}
-                onToggleMaximized={() => onToggleMaximized(id)}
-                moveHandle={handles(item, "move")}
-              >
-                {item.content}
-              </Panel>
-              {!isMaximized &&
-                edges.map((edge) => (
-                  <div
-                    key={edge}
-                    {...handles(item, edge)}
-                    role="separator"
-                    aria-label={`Resize ${item.title} (${edge})`}
-                    className={cn("absolute z-10 touch-none", grips[edge])}
-                  />
-                ))}
+              {/* Filling the bench, it is not here, but over the bench: one of it at a time. */}
+              {item !== maximized && panel(item, false)}
+              {edges.map((edge) => (
+                <div
+                  key={edge}
+                  {...handles(item, edge)}
+                  role="separator"
+                  aria-label={`Resize ${item.title} (${edge})`}
+                  className={cn("absolute z-10 touch-none", grips[edge])}
+                />
+              ))}
             </div>
           )
         })}
       </div>
+      {maximized ? (
+        <div data-panel className="absolute inset-0 z-20 p-3">
+          {panel(maximized, true)}
+        </div>
+      ) : (
+        <div className="absolute right-3 bottom-3 z-20">
+          <ZoomControls
+            scale={view.scale}
+            onZoomOut={() => zoomBy(1 / zoomStep)}
+            onZoomIn={() => zoomBy(zoomStep)}
+            onReset={() => zoomBy(1 / view.scale)}
+            onFit={() =>
+              size &&
+              onView(() =>
+                fitView(boundsOf(items.map((i) => i.placement)), size)
+              )
+            }
+          />
+        </div>
+      )}
     </div>
   )
 }

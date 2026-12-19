@@ -61,10 +61,11 @@ ontbreekt: voeg het toe.
 
 ### De werkbank (`src/bench`)
 
-| Component | Wat het is                                                                                                                                                                                                                                          | Stand |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| `Board`   | Het raster van 24 × 12 vakken dat de pagina vult, met de panelen erop. Verslepen aan de titel, groter of kleiner aan elke kant of hoek; het springt naar de vakken en bedekt nooit een ander paneel. Lichtgrijs (`muted`), met een stip op elk vak. | Er    |
-| `Panel`   | Een kaart op de werkbank: icoon, titel en de knop om de werkbank tijdelijk te vullen (ook met een dubbelklik op de titel). Wat erop staat, schaalt mee.                                                                                             | Er    |
+| Component      | Wat het is                                                                                                                                                                                                                                                                                                            | Stand |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `Board`        | Het raster van vierkante vakken van 64 pixels op 100%, met de panelen erop. Slepen op de werkbank schuift, het wiel zoomt; verslepen aan de titel, groter of kleiner aan elke kant of hoek. Het springt naar de vakken en bedekt nooit een ander paneel. Lichtgrijs (`muted`), met een stip op elke hoek van een vak. | Er    |
+| `ZoomControls` | Rechtsonder op de werkbank: uitzoomen, het percentage (terug naar 100%), inzoomen en Fit. Weg zolang een paneel de werkbank vult.                                                                                                                                                                                     | Er    |
+| `Panel`        | Een kaart op de werkbank: icoon, titel en de knop om de werkbank tijdelijk te vullen (ook met een dubbelklik op de titel). Wat erop staat, schaalt mee.                                                                                                                                                               | Er    |
 
 De oude simulatie-UI, met `SimulationStatus`, `ChannelCard`, `XAxisCard`, `RunButton` en de soorten meldingen, staat
 onder de tag `simulation-ui-v1`. Wat daarvan terugkomt, komt met het instrument dat het nodig heeft.

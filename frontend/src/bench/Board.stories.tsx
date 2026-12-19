@@ -4,16 +4,27 @@ import { useState } from "react"
 
 import { Board, type BoardItem } from "@/bench/Board"
 import { place, type Placement } from "@/bench/layout"
+import { startView } from "@/bench/view"
+import type { Viewport } from "@/viewer/canvas/viewport"
 
 const start: Placement[] = [
-  { id: "a", x: 0, y: 0, w: 16, h: 12 },
-  { id: "b", x: 16, y: 0, w: 8, h: 5 },
+  { id: "a", x: 0, y: 0, w: 14, h: 10 },
+  { id: "b", x: 14, y: 0, w: 6, h: 4 },
 ]
 
-/** The board with its own state, so that dragging and resizing work here too. */
-function Playground({ layout: initial }: { layout: Placement[] }) {
+/** The board with its own state, so that dragging, resizing, zooming and moving work here too. */
+function Playground({
+  layout: initial,
+  view: initialView,
+  maximizedId: initialMaximized,
+}: {
+  layout: Placement[]
+  view: Viewport
+  maximizedId: string | null
+}) {
   const [layout, setLayout] = useState(initial)
-  const [maximizedId, setMaximizedId] = useState<string | null>(null)
+  const [view, setView] = useState(initialView)
+  const [maximizedId, setMaximizedId] = useState(initialMaximized)
   const items: BoardItem[] = layout.map((placement) => ({
     placement,
     title: `Panel ${placement.id.toUpperCase()}`,
@@ -33,26 +44,32 @@ function Playground({ layout: initial }: { layout: Placement[] }) {
         onToggleMaximized={(id) =>
           setMaximizedId((m) => (m === id ? null : id))
         }
+        view={view}
+        onView={setView}
       />
     </div>
   )
 }
 
 /**
- * The grid of 24 by 12 cells that fills the screen. Drag a title bar to move, any side or corner to resize; a double click
- * on the title fills the board.
+ * Square cells of 64 pixels at 100%, as far as you go to the right and down. Drag the bench to move it, the wheel zooms
+ * it; drag a title bar to move a panel, any side or corner to resize; a double click on the title fills the bench.
  */
 const meta: Meta<typeof Playground> = {
   title: "Bench/Board",
   component: Playground,
   parameters: { layout: "fullscreen" },
-  args: { layout: start },
+  args: { layout: start, view: startView, maximizedId: null },
 }
 export default meta
 type Story = StoryObj<typeof Playground>
 
-/** The circuit with one panel beside it. */
+/** The circuit with one panel beside it, at 100%. */
 export const Default: Story = {}
+/** Zoomed out: the panels keep their size in cells, the cells get smaller. */
+export const ZoomedOut: Story = { args: { view: { x: 16, y: 16, scale: 0.5 } } }
+/** One panel fills what is in view, for a while; the zoom buttons wait. */
+export const Maximized: Story = { args: { maximizedId: "a" } }
 /** The bench as a project first gets it: the circuit, and room beside it. */
 export const OnePanel: Story = { args: { layout: [start[0]] } }
 export const Empty: Story = { args: { layout: [] } }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react"
 
 import type { ScreenPoint } from "@/components/cardPlace"
+import { pointIn } from "@/viewer/canvas/viewport"
 
 interface Target {
   /** One of these is not null. */
@@ -64,10 +65,7 @@ export function useHover() {
 const isSame = (a: Target | null, b: Target | null) =>
   a?.part === b?.part && a?.wire === b?.wire
 
-function positionOf({ currentTarget, clientX, clientY }: PointerEvent) {
-  const { left, top } = currentTarget.getBoundingClientRect()
-  return { x: clientX - left, y: clientY - top }
-}
+const positionOf = (event: PointerEvent) => pointIn(event.currentTarget, event)
 
 function targetOf(event: PointerEvent): Target | null {
   const { part, wire } =

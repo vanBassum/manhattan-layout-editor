@@ -521,16 +521,20 @@ Een virtuele elektronicawerkbank: de schakeling, met meetinstrumenten en bronnen
 SPICE-analyse. De vorm komt uit het proof of concept FlexUI. Er komt één instrument tegelijk bij, en elk wordt apart
 beoordeeld; er wordt niets vooruit ontworpen.
 
-- **Een raster van 24 × 12 vakken dat het scherm vult** ([`layout.ts`](../frontend/src/bench/layout.ts)), zonder
-  zoomen of schuiven. Een paneel gaat aan zijn titel mee en wordt aan elke kant of hoek groter, als een venster. Het
-  springt naar de vakken en bedekt nooit een ander: een verplaatsing naar een bezette plek gebeurt niet, en groter
-  maken stopt tegen de buurman.
-- **Maximaliseren is tijdelijk.** Het paneel vult de werkbank tot je het terugzet; de indeling verandert er niet van,
+- **Vierkante vakken van 64 pixels op 100%** ([`layout.ts`](../frontend/src/bench/layout.ts)), naar rechts en naar
+  beneden zonder eind. Een paneel houdt zijn plek en maat in vakken, hoe groot het venster ook is. De werkbank zoomt
+  (25% tot 200%, met het wiel of de knoppen rechtsonder) en schuift (slepen op de werkbank zelf); wiel en slepen op
+  een paneel zijn van het paneel. Een paneel gaat aan zijn titel mee en wordt aan elke kant of hoek groter, als een
+  venster. Het springt naar de vakken en bedekt nooit een ander: een verplaatsing naar een bezette plek gebeurt niet,
+  en groter maken stopt tegen de buurman. Er is geen semantische zoom en niets schikt zichzelf.
+- **Een tekening op een gezoomde werkbank** rekent met de pixels van het element zelf (`pointIn` in
+  [`viewport.ts`](../frontend/src/viewer/canvas/viewport.ts)), zodat ze even snel gaat als de muis.
+- **Maximaliseren is tijdelijk.** Het paneel vult wat in beeld is tot je het terugzet; de indeling verandert er niet van,
   en na herladen is het weer gewoon.
 - **Een paneel heeft alleen een titelbalk** met de knop om de werkbank te vullen. Het schema erop is alleen de
   tekening (`hasToolbar={false}` van `DrawingArea`): zoomen en schuiven gaan met de muis, F past alles in beeld. De
   werkbalk staat in de schema-editor; instellingen van de weergave komen later in het menu van het paneel.
-- **Waar de panelen staan, onthoudt de browser** (`bench.<project>`). Het zegt niets over het ontwerp, dus het staat
+- **Waar de panelen staan en hoe je kijkt, onthoudt de browser** (`bench.<project>`, `bench.view.<project>`). Het zegt niets over het ontwerp, dus het staat
   niet in de backend en maakt het project niet "niet bewaard".
 - **Wat de instrumenten instellen, hoort wel bij het ontwerp**: het staat in de meetopstelling (`Bench`), zodat een
   versie een meting vastlegt, net als nu.
