@@ -39,8 +39,8 @@ import { useProject } from "@/viewer/useProject"
 const start: Placement[] = [{ id: "schematic", x: 0, y: 0, w: 14, h: 10 }]
 
 /** How large an instrument is when it comes on the bench, in cells. */
-const instrumentSize = { w: 5, h: 3 }
-const meterSize = { w: 4, h: 2 }
+const instrumentSize = { w: 5, h: 4 }
+const meterSize = { w: 4, h: 3 }
 
 const noSupplies: Supply[] = []
 const noMeters: Meter[] = []

@@ -5,13 +5,13 @@ import { fn } from "storybook/test"
 import { MeterPanel } from "@/bench/instruments/MeterPanel"
 import { Panel } from "@/bench/Panel"
 
-/** A multimeter on the bench, at the size it comes there: 4 by 2 cells. Here on the terminals of a 2N3904. */
+/** A multimeter on the bench, at the size it comes there: 4 by 3 cells. Here on the terminals of a 2N3904. */
 const meta: Meta<typeof MeterPanel> = {
   title: "Bench/MeterPanel",
   component: MeterPanel,
   decorators: [
     (Story, { args }) => (
-      <div className="h-[128px] w-[256px] p-1.5">
+      <div className="h-[192px] w-[256px] p-1.5">
         <Panel
           title={`${args.meter.name} · Multimeter`}
           icon={<Gauge />}

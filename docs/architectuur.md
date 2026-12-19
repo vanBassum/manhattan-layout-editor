@@ -524,8 +524,9 @@ beoordeeld; er wordt niets vooruit ontworpen.
 
 - **Vierkante vakken van 64 pixels op 100%** ([`layout.ts`](../frontend/src/bench/layout.ts)), naar rechts en naar
   beneden zonder eind. Een paneel houdt zijn plek en maat in vakken, hoe groot het venster ook is. De werkbank zoomt
-  in vaste stappen (50, 75, 100, 125, 150 en 200%, `zoomLevels`; één tik van het wiel of een knop rechtsonder is één stap; Fit kiest de grootste stap waarin alles past) en schuift (slepen op de werkbank zelf); wiel en slepen op
-  een paneel zijn van het paneel. Een paneel gaat aan zijn titel mee en wordt aan elke kant of hoek groter, als een
+  in vaste stappen (50, 75, 100, 125, 150 en 200%, `zoomLevels`; één tik van het wiel of een knop rechtsonder is één stap; Fit kiest de grootste stap waarin alles past) en schuift (slepen op de werkbank zelf). Het wiel zoomt de werkbank, ook boven een paneel; alleen een paneel dat
+  de werkbank vult, krijgt het wiel zelf, zodat een schema dan met zijn eigen zoom werkt. Slepen op een paneel is van
+  het paneel. Een paneel gaat aan zijn titel mee en wordt aan elke kant of hoek groter, als een
   venster. Het springt naar de vakken en bedekt nooit een ander: een verplaatsing naar een bezette plek gebeurt niet,
   en groter maken stopt tegen de buurman. Er is geen semantische zoom en niets schikt zichzelf.
 - **Zoomen verandert alleen plek en maat van de panelen**, niet wat erin staat: tekst, iconen, knoppen, velden en

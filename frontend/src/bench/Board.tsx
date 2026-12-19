@@ -81,7 +81,7 @@ const position = ({ x, y, w, h }: Rect, view: Viewport): CSSProperties => ({
   height: h * cell * view.scale,
 })
 
-/** Whether a pointer or wheel event is on a panel, which then has it to itself. */
+/** Whether a pointer event is on a panel, which then has it to itself. */
 const isOnPanel = (target: EventTarget) =>
   target instanceof Element && target.closest("[data-panel]") !== null
 
@@ -106,16 +106,20 @@ export function Board({
 
   // React listens to the wheel without the right to stop the page from scrolling along.
   const latestView = useRef(onView)
+  const isFilled = useRef(false)
   useEffect(() => {
     latestView.current = onView
+    isFilled.current = maximizedId !== null
   })
   useEffect(() => {
     const element = board.current!
     // The wheel turns until it has gone one notch, then the bench zooms one step.
     let turned = 0
+    // Over a panel too, before what is on it gets the wheel: a schematic zooms by itself only when it fills the bench.
     function zoom(event: WheelEvent) {
-      if (isOnPanel(event.target!)) return
+      if (isFilled.current) return
       event.preventDefault()
+      event.stopPropagation()
       const { left, top } = element.getBoundingClientRect()
       const point = { x: event.clientX - left, y: event.clientY - top }
       const pixels = event.deltaY * (event.deltaMode === 1 ? 30 : 1)
@@ -128,8 +132,8 @@ export function Board({
         zoomAround(now, point, levelFrom(now.scale, steps))
       )
     }
-    element.addEventListener("wheel", zoom, { passive: false })
-    return () => element.removeEventListener("wheel", zoom)
+    element.addEventListener("wheel", zoom, { capture: true, passive: false })
+    return () => element.removeEventListener("wheel", zoom, { capture: true })
   }, [])
 
   function zoomTo(scale: (now: number) => number) {

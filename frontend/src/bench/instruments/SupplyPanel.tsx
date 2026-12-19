@@ -2,7 +2,7 @@ import { Field } from "@/components/Field"
 import { NumberField } from "@/components/NumberField"
 import { quantity } from "@/components/quantity"
 import { TerminalPair } from "@/bench/instruments/TerminalPair"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Choice, InstrumentFace } from "@/bench/instruments/InstrumentFace"
 import {
   inMode,
   modeOf,
@@ -38,56 +38,44 @@ export function SupplyPanel({
   const change =
     onChange && ((to: Partial<Supply>) => onChange({ ...supply, ...to }))
   return (
-    <div className="flex h-full flex-col px-3 py-1.5 text-sm">
-      <ToggleGroup
-        aria-label={`Mode of ${supply.name}`}
-        variant="outline"
-        size="sm"
-        className="mb-1 w-full [@container(max-height:139px)]:hidden"
-        disabled={!onChange}
-        value={[supply.kind]}
-        onValueChange={([next]) => {
-          if (next && next !== supply.kind) {
-            onChange?.(inMode(supply, next as SupplyKind))
-          }
-        }}
-      >
-        {modes.map(({ kind, name }) => (
-          <ToggleGroupItem key={kind} value={kind} className="flex-1">
-            {name}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      <div className="[@container(max-height:69px)]:hidden">
-        <Field name={mode.name}>
-          <NumberField
-            label={`${mode.name} of ${supply.name}`}
-            value={supply.value}
-            unit={mode.unit}
-            isUnsaved={isUnsaved}
-            onSet={change && ((value) => change({ value }))}
-          />
-        </Field>
-      </div>
-      <div className="[@container(max-height:139px)]:hidden">
-        <Field name="Terminals">
-          <TerminalPair
-            name={supply.name}
-            positive={supply.positive}
-            negative={supply.negative}
-            terminals={terminals}
-            onChange={change}
-          />
-        </Field>
-      </div>
-      <div className="mt-auto flex items-baseline justify-between text-lg font-medium tabular-nums">
-        <output aria-label={`Voltage of ${supply.name}`}>
-          {reading ? quantity(reading.volts, "V") : "—"}
-        </output>
-        <output aria-label={`Current of ${supply.name}`}>
-          {reading ? quantity(reading.amps, "A") : "—"}
-        </output>
-      </div>
-    </div>
+    <InstrumentFace
+      readings={[
+        {
+          label: `Voltage of ${supply.name}`,
+          text: reading && quantity(reading.volts, "V"),
+        },
+        {
+          label: `Current of ${supply.name}`,
+          text: reading && quantity(reading.amps, "A"),
+        },
+      ]}
+    >
+      <Field name="Mode">
+        <Choice<SupplyKind>
+          label={`Mode of ${supply.name}`}
+          value={supply.kind}
+          options={modes.map(({ kind, name }) => ({ value: kind, name }))}
+          onChange={onChange && ((kind) => onChange(inMode(supply, kind)))}
+        />
+      </Field>
+      <Field name={mode.name}>
+        <NumberField
+          label={`${mode.name} of ${supply.name}`}
+          value={supply.value}
+          unit={mode.unit}
+          isUnsaved={isUnsaved}
+          onSet={change && ((value) => change({ value }))}
+        />
+      </Field>
+      <Field name="Terminals">
+        <TerminalPair
+          name={supply.name}
+          positive={supply.positive}
+          negative={supply.negative}
+          terminals={terminals}
+          onChange={change}
+        />
+      </Field>
+    </InstrumentFace>
   )
 }

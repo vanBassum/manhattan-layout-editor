@@ -1,6 +1,8 @@
 import { TerminalPair } from "@/bench/instruments/TerminalPair"
 import type { Meter, MeterReading } from "@/bench/instruments/meters"
+import { Field } from "@/components/Field"
 import { quantity } from "@/components/quantity"
+import { InstrumentFace } from "@/bench/instruments/InstrumentFace"
 
 interface Props {
   meter: Meter
@@ -16,14 +18,16 @@ interface Props {
 export function MeterPanel({ meter, terminals, reading, onChange }: Props) {
   const volts = reading?.volts
   return (
-    <div className="flex h-full flex-col justify-between gap-1 px-3 py-1.5 text-sm">
-      <output
-        aria-label={`Voltage of ${meter.name}`}
-        className="truncate text-right text-2xl font-medium tabular-nums"
-      >
-        {volts === undefined || volts === null ? "—" : quantity(volts, "V")}
-      </output>
-      <div className="[@container(max-height:75px)]:hidden">
+    <InstrumentFace
+      readings={[
+        {
+          label: `Voltage of ${meter.name}`,
+          text:
+            volts === undefined || volts === null ? null : quantity(volts, "V"),
+        },
+      ]}
+    >
+      <Field name="Terminals">
         <TerminalPair
           name={meter.name}
           positive={meter.positive}
@@ -31,7 +35,7 @@ export function MeterPanel({ meter, terminals, reading, onChange }: Props) {
           terminals={terminals}
           onChange={onChange && ((ends) => onChange({ ...meter, ...ends }))}
         />
-      </div>
-    </div>
+      </Field>
+    </InstrumentFace>
   )
 }
