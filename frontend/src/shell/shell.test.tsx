@@ -84,15 +84,8 @@ test("the tab of the bench leads to the circuit on the bench", async () => {
   const panel = await screen.findByRole("region", { name: "Schematic" })
   expect(within(panel).queryByRole("button", { name: "Fit" })).toBeNull()
 
-  // The bench zooms by itself, around its middle; the percentage goes back to 100%.
-  await user.click(screen.getByRole("button", { name: "Zoom in" }))
-  expect(
-    screen.getByRole("button", { name: "Zoom to 100%" })
-  ).toHaveTextContent("125%")
-  await user.click(screen.getByRole("button", { name: "Zoom to 100%" }))
-  expect(
-    screen.getByRole("button", { name: "Zoom to 100%" })
-  ).toHaveTextContent("100%")
+  // The bench itself does not zoom; only what is on a panel does.
+  expect(screen.queryByRole("button", { name: /zoom/i })).toBeNull()
   expect(
     within(benches).getByRole("link", { current: "page" })
   ).toHaveTextContent("Bench")

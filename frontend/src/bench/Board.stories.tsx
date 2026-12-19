@@ -4,22 +4,21 @@ import { useState } from "react"
 
 import { Board, type BoardItem } from "@/bench/Board"
 import { place, type Placement } from "@/bench/layout"
-import { startView } from "@/bench/view"
-import type { Viewport } from "@/viewer/canvas/viewport"
+import { startView, type BenchView } from "@/bench/view"
 
 const start: Placement[] = [
   { id: "a", x: 0, y: 0, w: 14, h: 10 },
   { id: "b", x: 14, y: 0, w: 6, h: 4 },
 ]
 
-/** The board with its own state, so that dragging, resizing, zooming and moving work here too. */
+/** The board with its own state, so that dragging, resizing and moving work here too. */
 function Playground({
   layout: initial,
   view: initialView,
   maximizedId: initialMaximized,
 }: {
   layout: Placement[]
-  view: Viewport
+  view: BenchView
   maximizedId: string | null
 }) {
   const [layout, setLayout] = useState(initial)
@@ -52,8 +51,7 @@ function Playground({
 }
 
 /**
- * Square cells of 64 pixels at 100%, as far as you go to the right and down. Drag the bench to move it, the wheel zooms
- * it; drag a title bar to move a panel, any side or corner to resize; a double click on the title fills the bench.
+ * Square cells of 64 pixels, as far as you go to the right and down. Drag the bench to move it; drag a title bar to move a panel, any side or corner to resize; a double click on the title fills the bench.
  */
 const meta: Meta<typeof Playground> = {
   title: "Bench/Board",
@@ -64,11 +62,9 @@ const meta: Meta<typeof Playground> = {
 export default meta
 type Story = StoryObj<typeof Playground>
 
-/** The circuit with one panel beside it, at 100%. */
+/** The circuit with one panel beside it. */
 export const Default: Story = {}
-/** Zoomed out: the panels keep their size in cells, the cells get smaller. */
-export const ZoomedOut: Story = { args: { view: { x: 16, y: 16, scale: 0.5 } } }
-/** One panel fills what is in view, for a while; the zoom buttons wait. */
+/** One panel fills what is in view, for a while. */
 export const Maximized: Story = { args: { maximizedId: "a" } }
 /** The bench as a project first gets it: the circuit, and room beside it. */
 export const OnePanel: Story = { args: { layout: [start[0]] } }

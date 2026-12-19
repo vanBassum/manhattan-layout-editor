@@ -7,9 +7,8 @@ import {
   type Placement,
   type Rect,
 } from "@/bench/layout"
-import { startView } from "@/bench/view"
+import { startView, type BenchView } from "@/bench/view"
 import { useStored } from "@/settings/useStored"
-import type { Viewport } from "@/viewer/canvas/viewport"
 
 /** What can stand on the bench without a place of its own yet: it gets the first free one. */
 export interface Newcomer {
@@ -46,7 +45,7 @@ export function useBenchLayout(
   newcomers: Newcomer[] = []
 ) {
   const [stored, change] = useStored<Placement[]>(`bench.${projectId}`, start)
-  const [view, changeView] = useStored<Viewport>(
+  const [view, changeView] = useStored<BenchView>(
     `bench.view.${projectId}`,
     startView
   )
