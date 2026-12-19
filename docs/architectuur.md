@@ -564,7 +564,11 @@ beoordeeld; er wordt niets vooruit ontworpen.
 - **Een multimeter** ([`Meter`](../backend/src/Manhattan.Domain/Simulation/Meter.cs), in `Bench.Meters`) meet de
   gelijkspanning van − naar + tussen twee aansluitpunten, zonder stroom te nemen: `V(M1)`, of `null` als een kant op
   een net zonder onderdelen zit. Hij zit niet in de netlist; zijn waarde volgt uit de spanningen van de netten.
-  Wijzigen gaat met `set_meter` en `remove_meter`. Hij wordt alleen bewaard als er een is, dus het opslagformaat bleef 12.
+  Wijzigen gaat met `set_meter` en `remove_meter`.
+- **Een instrument hernoemen** gaat met `rename_instrument` (via MCP in één bewerking). Op de werkbank klik je op
+  de naam in de titelbalk; daar is het een `remove_…` en een `set_…` onder de nieuwe naam, want in een concept staat
+  elke wijziging op zichzelf, en een hernoeming van iets wat nog niet bewaard is, zou dan niets doen. Het paneel houdt
+  zijn plek. Hij wordt alleen bewaard als er een is, dus het opslagformaat bleef 12.
 - **Run meet na elke wijziging opnieuw** (het werkpunt, met wat nog niet bewaard is); Stop haalt de metingen weg. Het
   schema toont dan de spanningen en stromen zoals de oude simulatie deed, en elke bron wat hij levert. Zonder Run wordt
   niets gemeten: de werkbank leest de opstelling dan via `POST /draft/bench`.

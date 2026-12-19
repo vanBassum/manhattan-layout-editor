@@ -95,6 +95,23 @@ public sealed record RemoveMeter : CircuitEdit
     internal override Setting SettingIn(Design design) => MeterSetting.Of(design.Bench.Meters.GetValueOrDefault(Name));
 }
 
+[Description("Gives a supply or a meter on the bench another name.")]
+public sealed record RenameInstrument : CircuitEdit
+{
+    [Description("Its name now, such as V1.")]
+    public required string Name { get; init; }
+
+    [Description("Not the reference of a part, nor the name of another instrument.")]
+    public required string NewName { get; init; }
+
+    public override Design Apply(Design design) => design.RenameInstrument(Name, NewName);
+
+    internal override Setting Setting => new($"called {NewName}");
+
+    internal override Setting SettingIn(Design design) =>
+        new(design.Bench.Supplies.ContainsKey(Name) || design.Bench.Meters.ContainsKey(Name) ? $"called {Name}" : "not on the bench");
+}
+
 internal static class MeterSetting
 {
     public static Setting Of(Meter? meter) =>

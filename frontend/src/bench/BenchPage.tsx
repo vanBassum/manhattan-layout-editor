@@ -25,6 +25,7 @@ import {
 import type { Placement } from "@/bench/layout"
 import { RunButton } from "@/bench/RunButton"
 import { useStored } from "@/settings/useStored"
+import type { CircuitEdit } from "@/viewer/edits"
 import { useBenchLayout } from "@/bench/useBenchLayout"
 import { useBenchSetup, useOperatingPoint } from "@/bench/useMeasurement"
 import { HeaderAction } from "@/shell/HeaderAction"
@@ -125,6 +126,16 @@ export function BenchPage() {
   const sources = supplies.map((supply): BoardItem => ({
     placement: placementOf(panelOf(supply.name)),
     title: `${supply.name} · DC Source`,
+    name: {
+      value: supply.name,
+      onRename:
+        draft &&
+        ((to) =>
+          rename(panelOf(supply.name), panelOf(to), [
+            removeSupply(supply.name),
+            setSupply({ ...supply, name: to }),
+          ])),
+    },
     icon: <DcSourceIcon />,
     onRemove: draft
       ? () => draft.set(version!, removeSupply(supply.name))
@@ -146,6 +157,16 @@ export function BenchPage() {
   const multimeters = meters.map((meter): BoardItem => ({
     placement: placementOf(meterPanelOf(meter.name)),
     title: `${meter.name} · Multimeter`,
+    name: {
+      value: meter.name,
+      onRename:
+        draft &&
+        ((to) =>
+          rename(meterPanelOf(meter.name), meterPanelOf(to), [
+            removeMeter(meter.name),
+            setMeter({ ...meter, name: to }),
+          ])),
+    },
     icon: <MultimeterIcon />,
     onRemove: draft
       ? () => draft.set(version!, removeMeter(meter.name))
@@ -164,6 +185,14 @@ export function BenchPage() {
     ),
   }))
 
+  /**
+   * Gives an instrument another name; its panel stays where it is. In a draft every change stands on its own, so it is
+   * the old one taken away and the same one under the new name.
+   */
+  function rename(from: string, to: string, edits: CircuitEdit[]) {
+    bench.rename(from, to)
+    for (const edit of edits) draft?.set(version!, edit)
+  }
   const why = !draft
     ? "An older version cannot be changed."
     : terminals.length < 2

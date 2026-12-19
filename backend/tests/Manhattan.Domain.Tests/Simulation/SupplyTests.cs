@@ -106,4 +106,19 @@ public sealed class SupplyTests
         Assert.Throws<DomainException>(() => design.SetSupply(Voltage with { Name = "M1" }));
         Assert.Empty(design.RemoveMeter("M1").Bench.Meters);
     }
+
+    [Fact]
+    public void An_instrument_is_renamed_to_a_name_that_nothing_else_has()
+    {
+        var design = Transistor.SetSupply(Voltage).SetMeter(new("M1", "B", "E"));
+
+        var renamed = design.RenameInstrument("V1", "VCE").RenameInstrument("M1", "VBE");
+
+        Assert.Equal(Voltage with { Name = "VCE" }, Assert.Single(renamed.Bench.Supplies).Value);
+        Assert.Equal(new Meter("VBE", "B", "E"), Assert.Single(renamed.Bench.Meters).Value);
+        Assert.Throws<DomainException>(() => design.RenameInstrument("V1", "M1"));
+        Assert.Throws<DomainException>(() => design.RenameInstrument("V1", "Q1"));
+        Assert.Throws<DomainException>(() => design.RenameInstrument("V1", " "));
+        Assert.Throws<DomainException>(() => design.RenameInstrument("X9", "X10"));
+    }
 }

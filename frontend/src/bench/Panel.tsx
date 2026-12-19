@@ -2,6 +2,7 @@ import { cn } from "cn"
 import { Maximize2, Minimize2, X } from "lucide-react"
 import type { HTMLAttributes, ReactNode } from "react"
 
+import { NameField } from "@/bench/NameField"
 import { IconButton } from "@/components/IconButton"
 
 interface Props {
@@ -15,6 +16,8 @@ interface Props {
   onRemove?: () => void
   /** Pointer handlers of the title bar, which moves the panel. */
   moveHandle: HTMLAttributes<HTMLElement>
+  /** The part of the title that can be changed, at its start, such as V1 of "V1 · DC Source". */
+  name?: { value: string; onRename: ((name: string) => void) | null }
   /** How much larger its content is drawn than it is laid out: the zoom of the bench, for a drawing. 1 by default. */
   contentScale?: number
   /** What is on the panel. */
@@ -34,6 +37,7 @@ export function Panel({
   onRemove,
   moveHandle,
   contentScale = 1,
+  name,
   children,
 }: Props) {
   const canMove = !isMaximized
@@ -54,7 +58,20 @@ export function Panel({
         )}
       >
         <span className="text-muted-foreground [&_svg]:size-4">{icon}</span>
-        <h2 className="min-w-0 flex-1 truncate text-sm font-medium">{title}</h2>
+        <h2 className="min-w-0 flex-1 truncate text-sm font-medium">
+          {name ? (
+            <>
+              <NameField
+                of={title}
+                name={name.value}
+                onRename={name.onRename}
+              />
+              {title.slice(name.value.length)}
+            </>
+          ) : (
+            title
+          )}
+        </h2>
         {/* The button does not start a drag. */}
         <div
           className="flex items-center"

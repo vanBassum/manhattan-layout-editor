@@ -74,6 +74,26 @@ public sealed partial record Design
         return this with { Bench = Bench.WithMeter(meter) };
     }
 
+    /// <summary>Gives a supply or a meter on the bench another name, which nothing else on the schematic or the bench has.</summary>
+    public Design RenameInstrument(string name, string newName)
+    {
+        if (newName == name)
+        {
+            return this;
+        }
+
+        if (Parts.ContainsKey(newName) || Bench.Supplies.ContainsKey(newName) || Bench.Meters.ContainsKey(newName))
+        {
+            throw new DomainException($"{newName} is already on the schematic or the bench. Choose another name.");
+        }
+
+        return Bench.Supplies.TryGetValue(name, out var supply)
+            ? this with { Bench = Bench.WithoutSupply(name).WithSupply(supply with { Name = newName }) }
+            : Bench.Meters.TryGetValue(name, out var meter)
+                ? this with { Bench = Bench.WithoutMeter(name).WithMeter(meter with { Name = newName }) }
+                : throw new DomainException($"There is no instrument {name} on the bench.");
+    }
+
     public Design RemoveMeter(string name) => Bench.Meters.ContainsKey(name)
         ? this with { Bench = Bench.WithoutMeter(name) }
         : throw new DomainException($"There is no meter {name} on the bench.");

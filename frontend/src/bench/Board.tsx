@@ -28,6 +28,8 @@ export interface BoardItem {
   title: string
   icon: ReactNode
   content: ReactNode
+  /** The part of the title that can be changed. */
+  name?: { value: string; onRename: ((name: string) => void) | null }
   /** Its content grows and shrinks with the bench, as a drawing does; else only the panel does. */
   zoomsAlong?: boolean
   /** Takes it off the bench; left out when it cannot go. */
@@ -210,6 +212,7 @@ export function Board({
         onRemove={item.onRemove}
         moveHandle={handles(item, "move")}
         contentScale={item.zoomsAlong && !isMaximized ? view.scale : 1}
+        name={item.name}
       >
         {item.content}
       </Panel>

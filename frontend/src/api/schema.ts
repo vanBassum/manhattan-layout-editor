@@ -860,7 +860,7 @@ export interface components {
             /** @description Without its sign, to compare an NPN with a PNP. */
             isAbsolute?: boolean;
         };
-        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetSupply"] | components["schemas"]["CircuitEditRemoveSupply"] | components["schemas"]["CircuitEditSetMeter"] | components["schemas"]["CircuitEditRemoveMeter"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetSweep"] | components["schemas"]["CircuitEditSetChannels"] | components["schemas"]["CircuitEditSetXAxis"] | components["schemas"]["CircuitEditSetAc"] | components["schemas"]["CircuitEditSetAcChannels"] | components["schemas"]["CircuitEditSetTransient"] | components["schemas"]["CircuitEditSetTransientChannels"] | components["schemas"]["CircuitEditSetSpectrum"] | components["schemas"]["CircuitEditSetLimits"] | components["schemas"]["CircuitEditUseLimits"];
+        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetSupply"] | components["schemas"]["CircuitEditRemoveSupply"] | components["schemas"]["CircuitEditSetMeter"] | components["schemas"]["CircuitEditRemoveMeter"] | components["schemas"]["CircuitEditRenameInstrument"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetSweep"] | components["schemas"]["CircuitEditSetChannels"] | components["schemas"]["CircuitEditSetXAxis"] | components["schemas"]["CircuitEditSetAc"] | components["schemas"]["CircuitEditSetAcChannels"] | components["schemas"]["CircuitEditSetTransient"] | components["schemas"]["CircuitEditSetTransientChannels"] | components["schemas"]["CircuitEditSetSpectrum"] | components["schemas"]["CircuitEditSetLimits"] | components["schemas"]["CircuitEditUseLimits"];
         /** @description Takes a meter off the bench. */
         CircuitEditRemoveMeter: {
             /** @enum {string} */
@@ -872,6 +872,15 @@ export interface components {
             /** @enum {string} */
             type: "remove_supply";
             name: string;
+        };
+        /** @description Gives a supply or a meter on the bench another name. */
+        CircuitEditRenameInstrument: {
+            /** @enum {string} */
+            type: "rename_instrument";
+            /** @description Its name now, such as V1. */
+            name: string;
+            /** @description Not the reference of a part, nor the name of another instrument. */
+            newName: string;
         };
         /** @description Says how the answer to small signals is measured, for measure_frequency_response and the viewer: the frequencies, where the signal comes in, and a parameter for traces. It changes nothing about the circuit. What to look at is set with set_ac_channels. */
         CircuitEditSetAc: {
@@ -1113,7 +1122,7 @@ export interface components {
              */
             hertz?: null | number;
         };
-        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditKeepOffBoard"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetSupply"] | components["schemas"]["DesignEditRemoveSupply"] | components["schemas"]["DesignEditSetMeter"] | components["schemas"]["DesignEditRemoveMeter"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"] | components["schemas"]["DesignEditSetXAxis"] | components["schemas"]["DesignEditSetAc"] | components["schemas"]["DesignEditSetAcChannels"] | components["schemas"]["DesignEditSetTransient"] | components["schemas"]["DesignEditSetTransientChannels"] | components["schemas"]["DesignEditSetSpectrum"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
+        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditKeepOffBoard"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetSupply"] | components["schemas"]["DesignEditRemoveSupply"] | components["schemas"]["DesignEditSetMeter"] | components["schemas"]["DesignEditRemoveMeter"] | components["schemas"]["DesignEditRenameInstrument"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"] | components["schemas"]["DesignEditSetXAxis"] | components["schemas"]["DesignEditSetAc"] | components["schemas"]["DesignEditSetAcChannels"] | components["schemas"]["DesignEditSetTransient"] | components["schemas"]["DesignEditSetTransientChannels"] | components["schemas"]["DesignEditSetSpectrum"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
         /** @description Puts more net labels in the schematic. */
         DesignEditAddLabels: {
             /** @enum {string} */
@@ -1267,6 +1276,15 @@ export interface components {
             type: "remove_wires";
             /** @description The wires to remove, from end to end, exactly as get_schematic gives them. */
             wires: unknown[];
+        };
+        /** @description Gives a supply or a meter on the bench another name. */
+        DesignEditRenameInstrument: {
+            /** @enum {string} */
+            type: "rename_instrument";
+            /** @description Its name now, such as V1. */
+            name: string;
+            /** @description Not the reference of a part, nor the name of another instrument. */
+            newName: string;
         };
         /** @description Gives a part another reference. Everything else about it stays. */
         DesignEditRenamePart: {

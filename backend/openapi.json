@@ -3218,6 +3218,9 @@
             "$ref": "#/components/schemas/CircuitEditRemoveMeter"
           },
           {
+            "$ref": "#/components/schemas/CircuitEditRenameInstrument"
+          },
+          {
             "$ref": "#/components/schemas/CircuitEditSetTrimmer"
           },
           {
@@ -3266,6 +3269,7 @@
             "remove_supply": "#/components/schemas/CircuitEditRemoveSupply",
             "set_meter": "#/components/schemas/CircuitEditSetMeter",
             "remove_meter": "#/components/schemas/CircuitEditRemoveMeter",
+            "rename_instrument": "#/components/schemas/CircuitEditRenameInstrument",
             "set_trimmer": "#/components/schemas/CircuitEditSetTrimmer",
             "set_temperature": "#/components/schemas/CircuitEditSetTemperature",
             "set_model": "#/components/schemas/CircuitEditSetModel",
@@ -3319,6 +3323,31 @@
         },
         "additionalProperties": false,
         "description": "Takes a supply off the bench."
+      },
+      "CircuitEditRenameInstrument": {
+        "required": [
+          "name",
+          "newName",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "rename_instrument"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name now, such as V1."
+          },
+          "newName": {
+            "type": "string",
+            "description": "Not the reference of a part, nor the name of another instrument."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Gives a supply or a meter on the bench another name."
       },
       "CircuitEditSetAc": {
         "required": [
@@ -4203,6 +4232,9 @@
             "$ref": "#/components/schemas/DesignEditRemoveMeter"
           },
           {
+            "$ref": "#/components/schemas/DesignEditRenameInstrument"
+          },
+          {
             "$ref": "#/components/schemas/DesignEditSetTrimmer"
           },
           {
@@ -4274,6 +4306,7 @@
             "remove_supply": "#/components/schemas/DesignEditRemoveSupply",
             "set_meter": "#/components/schemas/DesignEditSetMeter",
             "remove_meter": "#/components/schemas/DesignEditRemoveMeter",
+            "rename_instrument": "#/components/schemas/DesignEditRenameInstrument",
             "set_trimmer": "#/components/schemas/DesignEditSetTrimmer",
             "set_temperature": "#/components/schemas/DesignEditSetTemperature",
             "set_model": "#/components/schemas/DesignEditSetModel",
@@ -4710,6 +4743,31 @@
         },
         "additionalProperties": false,
         "description": "Removes wires."
+      },
+      "DesignEditRenameInstrument": {
+        "required": [
+          "name",
+          "newName",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "rename_instrument"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name now, such as V1."
+          },
+          "newName": {
+            "type": "string",
+            "description": "Not the reference of a part, nor the name of another instrument."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Gives a supply or a meter on the bench another name."
       },
       "DesignEditRenamePart": {
         "required": [

@@ -72,6 +72,13 @@ export function useBenchLayout(
         )
         return isFree(at, layout) ? [...layout, { id, ...at }] : layout
       }),
+    /** A panel that is called otherwise now keeps its place. */
+    rename: (from: string, to: string) =>
+      change((now) =>
+        layoutOf(now, start, newcomers).map((placement) =>
+          placement.id === from ? { ...placement, id: to } : placement
+        )
+      ),
     toggleMaximized: (id: string) =>
       setMaximizedId((now) => (now === id ? null : id)),
   }

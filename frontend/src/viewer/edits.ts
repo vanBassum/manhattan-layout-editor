@@ -19,6 +19,8 @@ export function targetOf(edit: CircuitEdit): string {
     case "set_meter":
     case "remove_meter":
       return `meter ${edit.name}`
+    case "rename_instrument":
+      return `name of ${edit.name}`
     case "set_model":
       return `${edit.type} ${edit.value}`
     case "set_limits":
@@ -57,6 +59,8 @@ export function partsOf(edit: CircuitEdit): [setting: string, text: string] {
       return [edit.name, "not on the bench"]
     case "set_meter":
       return [edit.name, `${edit.negative} to ${edit.positive}`]
+    case "rename_instrument":
+      return [edit.name, `called ${edit.newName}`]
     case "set_model":
       return [
         `Model of ${edit.value}`,
@@ -143,6 +147,8 @@ function phraseOf(edit: CircuitEdit): string {
       return `take ${edit.name} off the bench`
     case "set_meter":
       return `measure ${edit.name} from ${edit.negative} to ${edit.positive}`
+    case "rename_instrument":
+      return `rename ${edit.name} to ${edit.newName}`
     case "set_model":
       return edit.text === null
         ? `remove the model of ${edit.value}`

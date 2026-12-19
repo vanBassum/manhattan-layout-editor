@@ -574,6 +574,17 @@ function edited(circuit: Circuit, edit: Schemas["CircuitEdit"]): Circuit {
       delete supplies[edit.name]
       return { values, bench: { ...bench, supplies } }
     }
+    case "rename_instrument": {
+      const { name, newName } = edit
+      const supplies = { ...bench.supplies }
+      const meters = { ...bench.meters }
+      if (supplies[name])
+        supplies[newName] = { ...supplies[name], name: newName }
+      if (meters[name]) meters[newName] = { ...meters[name], name: newName }
+      delete supplies[name]
+      delete meters[name]
+      return { values, bench: { ...bench, supplies, meters } }
+    }
     case "set_meter": {
       const { name, positive, negative } = edit
       const meters = { ...bench.meters, [name]: { name, positive, negative } }
@@ -641,6 +652,10 @@ function settingOf(
     case "set_meter":
     case "remove_meter":
       return JSON.stringify(bench.meters[edit.name] ?? null)
+    case "rename_instrument":
+      return edit.name in bench.supplies || edit.name in bench.meters
+        ? `called ${edit.name}`
+        : "not on the bench"
     case "set_sweep":
       return JSON.stringify(bench.sweep)
     case "set_channels":

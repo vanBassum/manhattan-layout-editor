@@ -226,3 +226,22 @@ test("switched on, the wheel zooms the bench over a panel too, until the panel f
     screen.getByRole("button", { name: "Zoom to 100%" })
   ).toHaveTextContent("125%")
 })
+
+test("an instrument is renamed in its title bar, and stays where it is", async () => {
+  await openBench()
+  await add("DC Source")
+  const panel = await screen.findByRole("region", { name: "V1 · DC Source" })
+  const place = panel.parentElement!.style.cssText
+
+  await user.click(
+    within(panel).getByRole("button", { name: "Rename V1 · DC Source" })
+  )
+  const name = within(panel).getByRole("textbox", {
+    name: "Name of V1 · DC Source",
+  })
+  await user.clear(name)
+  await user.type(name, "VCE{Enter}")
+
+  const renamed = await screen.findByRole("region", { name: "VCE · DC Source" })
+  expect(renamed.parentElement!.style.cssText).toBe(place)
+})

@@ -42,3 +42,11 @@ export const Removable: Story = {
 }
 /** A drawing on a bench zoomed out to 50%: laid out as at 100%, drawn at half the size. */
 export const ContentZoomedOut: Story = { args: { contentScale: 0.5 } }
+/** An instrument, whose name can be changed in the title bar. */
+export const Renamable: Story = {
+  args: {
+    title: "V1 · DC Source",
+    name: { value: "V1", onRename: fn() },
+    onRemove: fn(),
+  },
+}
