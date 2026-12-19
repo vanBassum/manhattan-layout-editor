@@ -77,7 +77,8 @@ export function InstrumentFace({
           title="Not everything is in view: make the panel larger"
           className="absolute right-1 bottom-0.5 text-muted-foreground"
         >
-          <ChevronsDown className="size-3.5" />
+          {/* Towards the corner to drag. */}
+          <ChevronsDown className="size-3.5 -rotate-45" />
         </span>
       )}
     </div>
