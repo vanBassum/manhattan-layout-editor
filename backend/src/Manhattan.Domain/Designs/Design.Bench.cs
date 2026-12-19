@@ -35,6 +35,11 @@ public sealed partial record Design
             throw new DomainException($"{supply.Name} is a part of the schematic. Give the supply another name.");
         }
 
+        if (Bench.Meters.ContainsKey(supply.Name))
+        {
+            throw new DomainException($"{supply.Name} is a meter on the bench. Give the supply another name.");
+        }
+
         foreach (var net in new[] { supply.Positive, supply.Negative })
         {
             if (!Wiring.Labels.Any(label => label.Name == net))
@@ -49,6 +54,29 @@ public sealed partial record Design
     public Design RemoveSupply(string name) => Bench.Supplies.ContainsKey(name)
         ? this with { Bench = Bench.WithoutSupply(name) }
         : throw new DomainException($"There is no supply {name} on the bench.");
+
+    /// <summary>Puts a meter on the bench, or changes the one with its name. It connects to nets by their labels.</summary>
+    public Design SetMeter(Meter meter)
+    {
+        if (Parts.ContainsKey(meter.Name) || Bench.Supplies.ContainsKey(meter.Name))
+        {
+            throw new DomainException($"{meter.Name} is already on the schematic or the bench. Give the meter another name.");
+        }
+
+        foreach (var net in new[] { meter.Positive, meter.Negative })
+        {
+            if (!Wiring.Labels.Any(label => label.Name == net))
+            {
+                throw new DomainException($"There is no terminal \"{net}\" to connect {meter.Name} to. Put a terminal on the net first.");
+            }
+        }
+
+        return this with { Bench = Bench.WithMeter(meter) };
+    }
+
+    public Design RemoveMeter(string name) => Bench.Meters.ContainsKey(name)
+        ? this with { Bench = Bench.WithoutMeter(name) }
+        : throw new DomainException($"There is no meter {name} on the bench.");
 
     /// <param name="percent">How far the wiper is from the first pin; null when it is not known.</param>
     public Design SetTrimmer(string reference, double? percent) => Part(reference).Definition.Behavior == Behavior.Trimmer

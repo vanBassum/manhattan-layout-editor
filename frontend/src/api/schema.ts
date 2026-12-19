@@ -757,7 +757,9 @@ export interface components {
             sources: components["schemas"]["BenchSource"][];
             /** @description The instruments that drive the circuit between two terminals. */
             supplies: components["schemas"]["Supply"][];
-            /** @description What a supply can be connected to: every terminal, and ground. */
+            /** @description The instruments that measure a voltage between two terminals. */
+            meters: components["schemas"]["Meter"][];
+            /** @description What an instrument can be connected to: every terminal, and ground. */
             terminals: string[];
             /** @description All trimmers of the design. */
             trimmers: components["schemas"]["BenchTrimmer"][];
@@ -858,7 +860,13 @@ export interface components {
             /** @description Without its sign, to compare an NPN with a PNP. */
             isAbsolute?: boolean;
         };
-        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetSupply"] | components["schemas"]["CircuitEditRemoveSupply"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetSweep"] | components["schemas"]["CircuitEditSetChannels"] | components["schemas"]["CircuitEditSetXAxis"] | components["schemas"]["CircuitEditSetAc"] | components["schemas"]["CircuitEditSetAcChannels"] | components["schemas"]["CircuitEditSetTransient"] | components["schemas"]["CircuitEditSetTransientChannels"] | components["schemas"]["CircuitEditSetSpectrum"] | components["schemas"]["CircuitEditSetLimits"] | components["schemas"]["CircuitEditUseLimits"];
+        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetSupply"] | components["schemas"]["CircuitEditRemoveSupply"] | components["schemas"]["CircuitEditSetMeter"] | components["schemas"]["CircuitEditRemoveMeter"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetSweep"] | components["schemas"]["CircuitEditSetChannels"] | components["schemas"]["CircuitEditSetXAxis"] | components["schemas"]["CircuitEditSetAc"] | components["schemas"]["CircuitEditSetAcChannels"] | components["schemas"]["CircuitEditSetTransient"] | components["schemas"]["CircuitEditSetTransientChannels"] | components["schemas"]["CircuitEditSetSpectrum"] | components["schemas"]["CircuitEditSetLimits"] | components["schemas"]["CircuitEditUseLimits"];
+        /** @description Takes a meter off the bench. */
+        CircuitEditRemoveMeter: {
+            /** @enum {string} */
+            type: "remove_meter";
+            name: string;
+        };
         /** @description Takes a supply off the bench. */
         CircuitEditRemoveSupply: {
             /** @enum {string} */
@@ -892,6 +900,17 @@ export interface components {
             /** @description What parts call it by, such as "BD139", "BC546 SOT-23" or "Metal film 0.25 W". */
             name: string;
             set: null | components["schemas"]["LimitSetData"];
+        };
+        /** @description Puts a meter on the bench, or changes the one with this name: it measures the direct voltage between two terminals, and takes no current. It is not part of the schematic. */
+        CircuitEditSetMeter: {
+            /** @enum {string} */
+            type: "set_meter";
+            /** @description How it is known on the bench, such as M1. Not the reference of a part or the name of a supply. */
+            name: string;
+            /** @description The name of a terminal: the voltage is measured here. */
+            positive: string;
+            /** @description The name of a terminal: the voltage is measured from here. */
+            negative: string;
         };
         /** @description Says how all transistors or diodes with a value behave, with a SPICE model, or takes that model away. */
         CircuitEditSetModel: {
@@ -1094,7 +1113,7 @@ export interface components {
              */
             hertz?: null | number;
         };
-        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditKeepOffBoard"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetSupply"] | components["schemas"]["DesignEditRemoveSupply"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"] | components["schemas"]["DesignEditSetXAxis"] | components["schemas"]["DesignEditSetAc"] | components["schemas"]["DesignEditSetAcChannels"] | components["schemas"]["DesignEditSetTransient"] | components["schemas"]["DesignEditSetTransientChannels"] | components["schemas"]["DesignEditSetSpectrum"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
+        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditKeepOffBoard"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetSupply"] | components["schemas"]["DesignEditRemoveSupply"] | components["schemas"]["DesignEditSetMeter"] | components["schemas"]["DesignEditRemoveMeter"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"] | components["schemas"]["DesignEditSetXAxis"] | components["schemas"]["DesignEditSetAc"] | components["schemas"]["DesignEditSetAcChannels"] | components["schemas"]["DesignEditSetTransient"] | components["schemas"]["DesignEditSetTransientChannels"] | components["schemas"]["DesignEditSetSpectrum"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
         /** @description Puts more net labels in the schematic. */
         DesignEditAddLabels: {
             /** @enum {string} */
@@ -1224,6 +1243,12 @@ export interface components {
             /** @description Each [x, y], in grid steps. */
             positions: unknown[];
         };
+        /** @description Takes a meter off the bench. */
+        DesignEditRemoveMeter: {
+            /** @enum {string} */
+            type: "remove_meter";
+            name: string;
+        };
         /** @description Removes parts from the schematic and the board. Wires stay where they are. */
         DesignEditRemoveParts: {
             /** @enum {string} */
@@ -1319,6 +1344,17 @@ export interface components {
             /** @description What parts call it by, such as "BD139", "BC546 SOT-23" or "Metal film 0.25 W". */
             name: string;
             set: null | components["schemas"]["LimitSetData"];
+        };
+        /** @description Puts a meter on the bench, or changes the one with this name: it measures the direct voltage between two terminals, and takes no current. It is not part of the schematic. */
+        DesignEditSetMeter: {
+            /** @enum {string} */
+            type: "set_meter";
+            /** @description How it is known on the bench, such as M1. Not the reference of a part or the name of a supply. */
+            name: string;
+            /** @description The name of a terminal: the voltage is measured here. */
+            positive: string;
+            /** @description The name of a terminal: the voltage is measured from here. */
+            negative: string;
         };
         /** @description Says how all transistors or diodes with a value behave, with a SPICE model, or takes that model away. */
         DesignEditSetModel: {
@@ -1951,6 +1987,19 @@ export interface components {
         };
         /** @enum {unknown} */
         MeasurementStatus: "valid" | "notMeasured" | "invalid";
+        Meter: {
+            name: string;
+            positive: string;
+            negative: string;
+        };
+        MeterReading: {
+            name: string;
+            /**
+             * Format: double
+             * @description From its negative end to its positive one. Null when an end is on a net without parts.
+             */
+            volts: null | number;
+        };
         /** @enum {unknown} */
         ModelKind: "npn" | "pnp" | "diode";
         NamedLimitSet: {
@@ -1983,6 +2032,8 @@ export interface components {
             currentSources: components["schemas"]["CurrentSourceReading"][];
             /** @description The supplies on the bench. */
             supplies: components["schemas"]["SupplyReading"][];
+            /** @description The meters on the bench. */
+            meters: components["schemas"]["MeterReading"][];
         };
         OperatingPointRequest: {
             /** Format: int32 */
@@ -2101,7 +2152,7 @@ export interface components {
             dutyCycle?: null | number;
         };
         /** @enum {unknown} */
-        ReadingGroup: "sources" | "transistors" | "diodes" | "nets" | "resistors" | "capacitors" | "inductors" | "currentSources" | "supplies";
+        ReadingGroup: "sources" | "transistors" | "diodes" | "nets" | "resistors" | "capacitors" | "inductors" | "currentSources" | "supplies" | "meters";
         ResistorReading: {
             name: string;
             /**

@@ -1,4 +1,4 @@
-import { BatteryMedium } from "lucide-react"
+import { BatteryMedium, Gauge } from "lucide-react"
 import { useMemo, useState } from "react"
 
 import { Board, type BoardItem } from "@/bench/Board"
@@ -10,6 +10,13 @@ import {
   type Supply,
 } from "@/bench/instruments/supplies"
 import { SupplyPanel } from "@/bench/instruments/SupplyPanel"
+import { MeterPanel } from "@/bench/instruments/MeterPanel"
+import {
+  newMeter,
+  removeMeter,
+  setMeter,
+  type Meter,
+} from "@/bench/instruments/meters"
 import type { Placement } from "@/bench/layout"
 import { RunButton } from "@/bench/RunButton"
 import { useBenchLayout } from "@/bench/useBenchLayout"
@@ -28,8 +35,10 @@ const start: Placement[] = [{ id: "schematic", x: 0, y: 0, w: 14, h: 10 }]
 
 /** How large an instrument is when it comes on the bench, in cells. */
 const instrumentSize = { w: 5, h: 3 }
+const meterSize = { w: 4, h: 2 }
 
 const noSupplies: Supply[] = []
+const noMeters: Meter[] = []
 
 /**
  * The project on its bench: the circuit, with the instruments that drive it beside it. While it runs, every change is
@@ -44,11 +53,14 @@ export function BenchPage() {
   const measured = useOperatingPoint(id, version, changes, isRunning)
 
   const supplies = setup?.supplies ?? noSupplies
+  const meters = setup?.meters ?? noMeters
   const terminals = setup?.terminals ?? []
   const newcomers = useMemo(
-    () =>
-      supplies.map(({ name }) => ({ id: panelOf(name), ...instrumentSize })),
-    [supplies]
+    () => [
+      ...supplies.map(({ name }) => ({ id: panelOf(name), ...instrumentSize })),
+      ...meters.map(({ name }) => ({ id: meterPanelOf(name), ...meterSize })),
+    ],
+    [supplies, meters]
   )
   const bench = useBenchLayout(id, start, newcomers)
 
@@ -74,6 +86,7 @@ export function BenchPage() {
     draft && ((supply: Supply) => draft.set(version!, setSupply(supply)))
   const taken = [
     ...supplies.map(({ name }) => name),
+    ...meters.map(({ name }) => name),
     ...(design?.parts.map(({ reference }) => reference) ?? []),
   ]
 
@@ -98,8 +111,10 @@ export function BenchPage() {
       </DrawingArea>
     ),
   }
-  const instruments = supplies.map((supply, k): BoardItem => ({
-    placement: bench.layout[k + 1],
+  const placementOf = (id: string) =>
+    bench.layout.find((placement) => placement.id === id)!
+  const sources = supplies.map((supply): BoardItem => ({
+    placement: placementOf(panelOf(supply.name)),
     title: `${supply.name} · DC Source`,
     icon: <BatteryMedium />,
     onRemove: draft
@@ -119,6 +134,26 @@ export function BenchPage() {
       />
     ),
   }))
+  const multimeters = meters.map((meter): BoardItem => ({
+    placement: placementOf(meterPanelOf(meter.name)),
+    title: `${meter.name} · Multimeter`,
+    icon: <Gauge />,
+    onRemove: draft
+      ? () => draft.set(version!, removeMeter(meter.name))
+      : undefined,
+    content: (
+      <MeterPanel
+        meter={meter}
+        terminals={terminals}
+        reading={
+          measurement?.readings?.meters.find(
+            ({ name }) => name === meter.name
+          ) ?? null
+        }
+        onChange={draft && ((next) => draft.set(version!, setMeter(next)))}
+      />
+    ),
+  }))
 
   return (
     <div className="h-full">
@@ -129,7 +164,7 @@ export function BenchPage() {
         />
       </HeaderAction>
       <Board
-        items={[schematic, ...instruments]}
+        items={[schematic, ...sources, ...multimeters]}
         maximizedId={bench.maximizedId}
         onPlace={bench.move}
         onToggleMaximized={bench.toggleMaximized}
@@ -144,8 +179,12 @@ export function BenchPage() {
                   ? "Put two terminals in the schematic first."
                   : null
             }
-            onAdd={() => {
-              const supply = newSupply(taken, terminals)
+            onAdd={(instrument) => {
+              const meter =
+                instrument === "Multimeter" ? newMeter(taken, terminals) : null
+              const supply =
+                instrument === "DC Source" ? newSupply(taken, terminals) : null
+              if (meter) draft?.set(version!, setMeter(meter))
               if (supply) draft?.set(version!, setSupply(supply))
             }}
           />
@@ -156,3 +195,4 @@ export function BenchPage() {
 }
 
 const panelOf = (supply: string) => `supply.${supply}`
+const meterPanelOf = (meter: string) => `meter.${meter}`

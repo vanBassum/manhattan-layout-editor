@@ -75,6 +75,18 @@ public sealed class OperatingPointTests(NgspiceFixture ngspice)
     }
 
     [Fact]
+    public async Task A_meter_reads_the_voltage_between_its_terminals()
+    {
+        var design = Circuits.Of("R1 resistor 1k A B", "R2 resistor 3k B C")
+            .SetSupply(new("V1", SupplyKind.Voltage, 8, "A", "C")).SetMeter(new("M1", "B", "C"));
+        var circuit = new Circuit(design);
+
+        var readings = OperatingPointReadings.Of(circuit, await SolveAsync(design));
+
+        Assert.Equal(new MeterReading("M1", 6), Assert.Single(readings.Meters));
+    }
+
+    [Fact]
     public async Task A_transistor_between_a_voltage_and_a_current_supply()
     {
         // 10 µA from E to B, and 5 V on C over E: what a curve tracer does.

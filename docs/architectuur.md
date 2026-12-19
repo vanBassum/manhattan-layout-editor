@@ -18,6 +18,7 @@ Dit document beschrijft de opzet en wat daarvan al werkt. De oude browser-editor
 | 8    | Nieuwe UI voor de simulatie, in zes stappen, en Storybook                        | Klaar, en weer weggehaald |
 | 9    | De werkbank: een shell als FlexUI, de oude simulatie-UI eruit, een lege werkbank | Klaar                     |
 | 10   | Het eerste instrument: een DC Source, die een spanning of een stroom vasthoudt   | Klaar                     |
+| 11   | Een multimeter voor gelijkspanning tussen twee aansluitpunten                    | Klaar                     |
 
 Een AI-assistent kan een volledig ontwerp maken en bekijken. In de viewer kijk je live mee, licht je onderdelen en netten uit, pas je waarden aan en ga je terug in de geschiedenis. Via MCP meet de AI hoe de schakeling zich instelt, hoe ze op kleine signalen reageert, hoe ze zich in de tijd gedraagt en welke vervorming ze geeft.
 
@@ -555,6 +556,10 @@ beoordeeld; er wordt niets vooruit ontworpen.
   stroombron. Ze tellen mee in de stroombalans, en het werkpunt geeft per bron spanning, stroom en vermogen
   (`SupplyReading`). Ze worden alleen in rust gemeten: AC en Transient weigeren ze nog. Wijzigen gaat met
   `set_supply` en `remove_supply`, als concept tot Save, net als een waarde.
+- **Een multimeter** ([`Meter`](../backend/src/Manhattan.Domain/Simulation/Meter.cs), in `Bench.Meters`) meet de
+  gelijkspanning van − naar + tussen twee aansluitpunten, zonder stroom te nemen: `V(M1)`, of `null` als een kant op
+  een net zonder onderdelen zit. Hij zit niet in de netlist; zijn waarde volgt uit de spanningen van de netten.
+  Wijzigen gaat met `set_meter` en `remove_meter`. Hij wordt alleen bewaard als er een is, dus het opslagformaat bleef 12.
 - **Run meet na elke wijziging opnieuw** (het werkpunt, met wat nog niet bewaard is); Stop haalt de metingen weg. Het
   schema toont dan de spanningen en stromen zoals de oude simulatie deed, en elke bron wat hij levert. Zonder Run wordt
   niets gemeten: de werkbank leest de opstelling dan via `POST /draft/bench`.
@@ -562,6 +567,37 @@ beoordeeld; er wordt niets vooruit ontworpen.
   opstellingen vragen een ander opslagformaat; dat komt pas als het nodig is.
 - **Het thema is de neutrale preset van shadcn/ui**, als in FlexUI, met de eigen kleuren van Manhattan voor de
   status, de tekening en de selectie.
+
+### Simulatie en echte apparatuur
+
+De werkbank moet later ook echte meetopstellingen kunnen bedienen en uitlezen: apparaten via SCPI, USB of Ethernet, of
+eigen hardware zoals een ESP32. Daarvoor is nu niets gebouwd; dit zijn de afspraken, zodat dat later kan zonder de
+instrumenten om te bouwen.
+
+- **De werkbank is de abstractie, niet het instrument.** ngspice lost de hele opstelling in één keer op; een echte
+  opstelling is een verzameling losse apparaten. Er komt dus geen driver per instrument voor de simulatie. Wat
+  erachter zit, krijgt de opstelling en geeft momentopnames terug: een tijd, een status (`valid`, `notMeasured`,
+  `invalid`) en meetwaarden bij naam. De gesimuleerde werkbank is wat er nu is.
+- **Een instrument is instelling, meetwaarden en paneel.** De instelling (zoals `Supply` of `Meter`) zegt wat er
+  gebeurt, niet hoe: geen begrip uit ngspice of uit een driver. Een paneel krijgt instelling, meetwaarde en
+  `onChange`, en weet niet wat erachter zit. Een paneel toont alleen wat dat instrument echt zou kunnen meten; de
+  stromen overal in het schema zijn iets extra's van de simulatie.
+- **Alles heeft een adres.** Een meetwaarde heeft een vaste naam (`V(M1)`, `I(V1)`, `Ic(Q2)`, [`MeasuredThing`](../backend/src/Manhattan.Application/Simulation/MeasuredThing.cs)),
+  een instelling is een veld van een instrument met een naam (`V1.value`, `M1.positive`) en verandert met een
+  `DesignEdit`. Zo kan een latere **Controller** instellingen veranderen en een latere **Plotter** meetwaarden
+  verzamelen (vrije X- en Y-as, meer traces), los van elkaar en zonder dat een instrument ze kent. Beide zijn
+  optioneel.
+- **Een echt apparaat blijft met de hand te bedienen.** De werkbank stuurt het alleen tijdens Run, en leest wat het
+  werkelijk doet; aan de knoppen draaien mag. Stop betekent bij echte apparatuur: uitgangen uit.
+- **Waar een instrument echt op aansluit, hoort bij het lab, niet bij het ontwerp.** Het ontwerp zegt "V1 tussen C en
+  E"; dat V1 kanaal 1 van een bepaalde voeding is, staat ergens anders, zoals de indeling van de panelen nu.
+- **De server staat online, de hardware op het bureau.** Echte apparaten komen daarom via een lokaal programma dat
+  zelf verbinding maakt met Manhattan, niet via de backend.
+
+Bewust nog niet gebouwd: een driverlaag, dat lokale programma, koppelingen aan apparaten, veiligheidsgrenzen,
+momentopnames als stroom, triggers en synchronisatie, een Controller en een Plotter. Echte en gesimuleerde
+instrumenten in één opstelling mengen ook niet; dezelfde opstelling op beide meten en vergelijken wel, want de namen
+zijn gelijk.
 
 ## Van endpoint naar frontend
 

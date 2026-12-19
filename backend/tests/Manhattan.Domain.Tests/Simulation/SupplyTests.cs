@@ -92,4 +92,18 @@ public sealed class SupplyTests
         Assert.Equal(2, design.Bench.Supplies.Count);
         Assert.Empty(Gaps(design));
     }
+
+    [Fact]
+    public void A_meter_needs_two_terminals_and_a_name_of_its_own()
+    {
+        var design = Transistor.SetSupply(Voltage).SetMeter(new("M1", "B", "E"));
+
+        Assert.Equal(new Meter("M1", "B", "E"), Assert.Single(new Circuit(design).Meters));
+        Assert.Empty(Gaps(design));
+        Assert.Throws<DomainException>(() => design.SetMeter(new("M2", "B", "B")));
+        Assert.Throws<DomainException>(() => design.SetMeter(new("M2", "B", "X")));
+        Assert.Throws<DomainException>(() => design.SetMeter(new("V1", "B", "E")));
+        Assert.Throws<DomainException>(() => design.SetSupply(Voltage with { Name = "M1" }));
+        Assert.Empty(design.RemoveMeter("M1").Bench.Meters);
+    }
 }

@@ -13,6 +13,8 @@ namespace Manhattan.Application.Edits;
 [JsonDerivedType(typeof(SetSource), "set_source")]
 [JsonDerivedType(typeof(SetSupply), "set_supply")]
 [JsonDerivedType(typeof(RemoveSupply), "remove_supply")]
+[JsonDerivedType(typeof(SetMeter), "set_meter")]
+[JsonDerivedType(typeof(RemoveMeter), "remove_meter")]
 [JsonDerivedType(typeof(SetTrimmer), "set_trimmer")]
 [JsonDerivedType(typeof(SetTemperature), "set_temperature")]
 [JsonDerivedType(typeof(SetModel), "set_model")]

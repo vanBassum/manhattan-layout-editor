@@ -9,6 +9,8 @@ interface Bench {
   sources: Record<string, number>
   /** By name. */
   supplies: Record<string, Schemas["Supply"]>
+  /** By name. */
+  meters: Record<string, Schemas["Meter"]>
   percent: number | null
   temperature: number
   sweep: Schemas["SweepData"] | null
@@ -95,6 +97,7 @@ export class FakeBackend {
       bench: {
         sources: { IN: 11 },
         supplies: {},
+        meters: {},
         percent: 80,
         temperature: 25,
         sweep: null,
@@ -571,6 +574,16 @@ function edited(circuit: Circuit, edit: Schemas["CircuitEdit"]): Circuit {
       delete supplies[edit.name]
       return { values, bench: { ...bench, supplies } }
     }
+    case "set_meter": {
+      const { name, positive, negative } = edit
+      const meters = { ...bench.meters, [name]: { name, positive, negative } }
+      return { values, bench: { ...bench, meters } }
+    }
+    case "remove_meter": {
+      const meters = { ...bench.meters }
+      delete meters[edit.name]
+      return { values, bench: { ...bench, meters } }
+    }
     case "set_sweep":
       return { values, bench: { ...bench, sweep: edit.sweep } }
     case "set_channels":
@@ -625,6 +638,9 @@ function settingOf(
     case "set_supply":
     case "remove_supply":
       return JSON.stringify(bench.supplies[edit.name] ?? null)
+    case "set_meter":
+    case "remove_meter":
+      return JSON.stringify(bench.meters[edit.name] ?? null)
     case "set_sweep":
       return JSON.stringify(bench.sweep)
     case "set_channels":
@@ -723,6 +739,18 @@ function measured(
                 watts: volts * current,
               }
             }),
+            // Between the nets of the divider, measured from ground.
+            meters: Object.values(bench.meters).map((meter) => {
+              const on: Record<string, number> = {
+                GND: 0,
+                IN: bench.sources.IN,
+                OUT: out,
+              }
+              return {
+                name: meter.name,
+                volts: on[meter.positive] - on[meter.negative],
+              }
+            }),
           }
         : null,
       method: isValid
@@ -740,6 +768,7 @@ function measured(
         volts,
       })),
       supplies: Object.values(bench.supplies),
+      meters: Object.values(bench.meters),
       // Here every net of the divider has a terminal.
       terminals: ["GND", "IN", "OUT"],
       trimmers: [{ reference: "RV1", value: "10k", percent: bench.percent }],

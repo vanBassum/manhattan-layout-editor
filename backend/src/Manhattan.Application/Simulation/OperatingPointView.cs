@@ -59,7 +59,8 @@ public sealed record OperatingPointReadings(
     IReadOnlyList<CapacitorReading> Capacitors,
     IReadOnlyList<InductorReading> Inductors,
     IReadOnlyList<CurrentSourceReading> CurrentSources,
-    [property: Description("The supplies on the bench.")] IReadOnlyList<SupplyReading> Supplies)
+    [property: Description("The supplies on the bench.")] IReadOnlyList<SupplyReading> Supplies,
+    [property: Description("The meters on the bench.")] IReadOnlyList<MeterReading> Meters)
 {
     internal static OperatingPointReadings Of(Circuit circuit, Solution solution)
     {
@@ -111,6 +112,15 @@ public sealed record OperatingPointReadings(
                    let volts = solution.Volts[supply.Positive] - solution.Volts[supply.Negative]
                    let amps = solution.SupplyAmps[supply.Name]
                    select new SupplyReading(supply.Name, supply.Kind, Short(volts), Short(amps), Short(volts * amps)),
+            ],
+            [
+                .. from meter in circuit.Meters
+                   select new MeterReading(
+                       meter.Name,
+                       solution.Volts.TryGetValue(meter.Positive, out var positive)
+                           && solution.Volts.TryGetValue(meter.Negative, out var negative)
+                           ? Short(positive - negative)
+                           : null),
             ]);
     }
 
@@ -180,6 +190,11 @@ public sealed record SupplyReading(
     [property: Description("From its negative end to its positive one.")] double Volts,
     [property: Description("What it delivers out of its positive end; below 0 it takes current.")] double Amps,
     [property: Description("What it delivers.")] double Watts);
+
+/// <param name="Volts">Null when an end is on a net without parts.</param>
+public sealed record MeterReading(
+    string Name,
+    [property: Description("From its negative end to its positive one. Null when an end is on a net without parts.")] double? Volts);
 
 public sealed record CurrentSourceReading(
     string Reference,

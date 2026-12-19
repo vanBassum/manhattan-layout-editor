@@ -52,13 +52,15 @@ public sealed record MeasuredThing(ReadingGroup Group, string Name, string? Part
             null,
             null,
             [Voltage(supply.Name, supply.Volts), Current(supply.Name, supply.Amps), Power(supply.Name, supply.Watts)])),
+        .. readings.Meters.Select(meter => new MeasuredThing(
+            ReadingGroup.Meters, meter.Name, null, null, [new NamedReading($"V({meter.Name})", "Voltage", meter.Volts, "V")])),
     ];
 
     internal static MeasuredThing Of(ReadingGroup group, string name, params NamedReading[] readings) =>
         group switch
         {
             ReadingGroup.Sources or ReadingGroup.Nets => OfNet(group, name, readings),
-            ReadingGroup.Supplies => new(group, name, null, null, readings),
+            ReadingGroup.Supplies or ReadingGroup.Meters => new(group, name, null, null, readings),
             _ => OfPart(group, name, readings),
         };
 
@@ -86,6 +88,7 @@ public enum ReadingGroup
     Inductors,
     CurrentSources,
     Supplies,
+    Meters,
 }
 
 /// <param name="Name">The same in every measurement, so that it can be found again: "Ic(Q2)", "I(R12)", or "VOUT" for the voltage of a net.</param>

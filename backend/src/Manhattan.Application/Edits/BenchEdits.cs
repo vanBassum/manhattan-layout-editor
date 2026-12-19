@@ -63,6 +63,44 @@ public sealed record RemoveSupply : CircuitEdit
     internal override Setting SettingIn(Design design) => SupplySetting.Of(design.Bench.Supplies.GetValueOrDefault(Name));
 }
 
+[Description("Puts a meter on the bench, or changes the one with this name: it measures the direct voltage between two "
+    + "terminals, and takes no current. It is not part of the schematic.")]
+public sealed record SetMeter : CircuitEdit
+{
+    [Description("How it is known on the bench, such as M1. Not the reference of a part or the name of a supply.")]
+    public required string Name { get; init; }
+
+    [Description("The name of a terminal: the voltage is measured here.")]
+    public required string Positive { get; init; }
+
+    [Description("The name of a terminal: the voltage is measured from here.")]
+    public required string Negative { get; init; }
+
+    public override Design Apply(Design design) => design.SetMeter(new(Name, Positive, Negative));
+
+    internal override Setting Setting => MeterSetting.Of(new(Name, Positive, Negative));
+
+    internal override Setting SettingIn(Design design) => MeterSetting.Of(design.Bench.Meters.GetValueOrDefault(Name));
+}
+
+[Description("Takes a meter off the bench.")]
+public sealed record RemoveMeter : CircuitEdit
+{
+    public required string Name { get; init; }
+
+    public override Design Apply(Design design) => design.RemoveMeter(Name);
+
+    internal override Setting Setting => MeterSetting.Of(null);
+
+    internal override Setting SettingIn(Design design) => MeterSetting.Of(design.Bench.Meters.GetValueOrDefault(Name));
+}
+
+internal static class MeterSetting
+{
+    public static Setting Of(Meter? meter) =>
+        new(meter is null ? "not on the bench" : $"+ on {meter.Positive}, − on {meter.Negative}");
+}
+
 internal static class SupplySetting
 {
     public static Setting Of(Supply? supply) => new(supply switch

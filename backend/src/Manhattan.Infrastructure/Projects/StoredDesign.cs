@@ -233,6 +233,7 @@ internal sealed record StoredIsland(string Net, ImmutableArray<Rect> Rects, bool
 /// <param name="Trimmers">In percent, by reference.</param>
 /// <param name="Models">By the value of the parts they are for.</param>
 /// <param name="Supplies">Null before format 12.</param>
+/// <param name="Meters">Null without meters.</param>
 internal sealed record StoredBench(
     IReadOnlyDictionary<string, double> Sources,
     IReadOnlyDictionary<string, double> Trimmers,
@@ -246,7 +247,8 @@ internal sealed record StoredBench(
     ImmutableArray<Channel>? TransientChannels = null,
     SpectrumSetup? Spectrum = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Channel? X = null,
-    ImmutableArray<Supply>? Supplies = null)
+    ImmutableArray<Supply>? Supplies = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<Meter>? Meters = null)
 {
     public static StoredBench From(Bench bench) => new(
         bench.Sources,
@@ -261,13 +263,15 @@ internal sealed record StoredBench(
         bench.TransientChannels,
         bench.Spectrum,
         bench.X,
-        [.. bench.Supplies.Values]);
+        [.. bench.Supplies.Values],
+        bench.Meters.IsEmpty ? null : [.. bench.Meters.Values]);
 
     public Bench ToBench()
     {
         var bench = Bench.Empty.WithTemperature(Temperature);
         bench = Sources.Aggregate(bench, (bench, source) => bench.WithSource(source.Key, source.Value));
         bench = (Supplies ?? []).Aggregate(bench, (bench, supply) => bench.WithSupply(supply));
+        bench = (Meters ?? []).Aggregate(bench, (bench, meter) => bench.WithMeter(meter));
         bench = Trimmers.Aggregate(bench, (bench, trimmer) => bench.WithTrimmer(trimmer.Key, trimmer.Value))
             .WithSweep(Sweep?.ToSweep()).WithChannels(Channels ?? Sweep?.Channels).WithX(X)
             .WithAc(Ac?.ToAc()).WithAcChannels(AcChannels)

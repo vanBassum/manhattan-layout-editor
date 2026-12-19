@@ -6,7 +6,7 @@ export type SupplyKind = Schemas["SupplyKind"]
 export type SupplyReading = Schemas["SupplyReading"]
 
 /** Every instrument that can be put on the bench, in the order of the menu. */
-export const instruments = ["DC Source"] as const
+export const instruments = ["DC Source", "Multimeter"] as const
 
 export type Instrument = (typeof instruments)[number]
 
@@ -24,29 +24,41 @@ export const modes: {
 
 export const modeOf = (kind: SupplyKind) => modes.find((m) => m.kind === kind)!
 
-/** The first free name for a new source: V1, V2 and so on. A part of the schematic keeps its own reference. */
-export function nextName(taken: string[]): string {
+/** The first free name for a new instrument: V1, V2 and so on. A part of the schematic keeps its own reference. */
+export function nextName(taken: string[], prefix = "V"): string {
   for (let n = 1; ; n++) {
-    if (!taken.includes(`V${n}`)) return `V${n}`
+    if (!taken.includes(`${prefix}${n}`)) return `${prefix}${n}`
   }
 }
 
 /**
- * A new source, keeping a voltage, on two terminals so it can be measured at once: back to ground when there is a
- * terminal for it, as on a real bench, but any two will do. Null when there are not two terminals to connect it to.
+ * Two terminals for a new instrument, so it can be used at once: back to ground when there is a terminal for it, as on
+ * a real bench, but any two will do. Null when there are not two terminals to connect it to.
  */
-export function newSupply(taken: string[], terminals: string[]): Supply | null {
+export function endsOf(
+  terminals: string[]
+): { positive: string; negative: string } | null {
   if (terminals.length < 2) return null
   const negative =
     terminals.find((terminal) => terminal.toUpperCase() === "GND") ??
     terminals[1]
   return {
-    name: nextName(taken),
-    kind: "voltage",
-    value: modeOf("voltage").value,
     positive: terminals.find((terminal) => terminal !== negative)!,
     negative,
   }
+}
+
+/** A new source, keeping a voltage, on the terminals of {@link endsOf}. */
+export function newSupply(taken: string[], terminals: string[]): Supply | null {
+  const ends = endsOf(terminals)
+  return (
+    ends && {
+      name: nextName(taken),
+      kind: "voltage",
+      value: modeOf("voltage").value,
+      ...ends,
+    }
+  )
 }
 
 /** The same source keeping the other thing: at what that starts at, as its old value means nothing there. */

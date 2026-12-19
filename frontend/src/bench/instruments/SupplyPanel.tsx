@@ -1,7 +1,7 @@
 import { Field } from "@/components/Field"
 import { NumberField } from "@/components/NumberField"
 import { quantity } from "@/components/quantity"
-import { SelectMenu } from "@/components/SelectMenu"
+import { TerminalPair } from "@/bench/instruments/TerminalPair"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   inMode,
@@ -37,26 +37,6 @@ export function SupplyPanel({
   const mode = modeOf(supply.kind)
   const change =
     onChange && ((to: Partial<Supply>) => onChange({ ...supply, ...to }))
-  const end = (sign: string, which: "positive" | "negative") => {
-    const other = which === "positive" ? supply.negative : supply.positive
-    return (
-      <>
-        <span className="text-muted-foreground">{sign}</span>
-        <div className="min-w-0 flex-1">
-          <SelectMenu
-            label={`${which === "positive" ? "Positive" : "Negative"} of ${supply.name}`}
-            value={supply[which]}
-            options={terminals.map((terminal) => ({
-              value: terminal,
-              name: terminal,
-              why: terminal === other ? "The other end is here" : undefined,
-            }))}
-            onChange={change && ((terminal) => change({ [which]: terminal }))}
-          />
-        </div>
-      </>
-    )
-  }
   return (
     <div className="flex h-full flex-col px-3 py-1.5 text-sm">
       <ToggleGroup
@@ -88,10 +68,13 @@ export function SupplyPanel({
         />
       </Field>
       <Field name="Terminals">
-        <div className="flex items-center gap-1.5">
-          {end("+", "positive")}
-          {end("−", "negative")}
-        </div>
+        <TerminalPair
+          name={supply.name}
+          positive={supply.positive}
+          negative={supply.negative}
+          terminals={terminals}
+          onChange={change}
+        />
       </Field>
       <div className="mt-auto flex items-baseline justify-between text-lg font-medium tabular-nums">
         <output aria-label={`Voltage of ${supply.name}`}>

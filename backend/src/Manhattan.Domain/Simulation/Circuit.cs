@@ -34,6 +34,10 @@ public sealed class Circuit
     /// <summary>The supplies on the bench, with the nets of the circuit that their ends are on.</summary>
     public ImmutableArray<Supply> Supplies { get; }
 
+    /// <summary>The meters on the bench, with the nets of the circuit that their ends are on.</summary>
+    public IEnumerable<Meter> Meters => _bench.Meters.Values
+        .Select(meter => meter with { Positive = NetCalled(meter.Positive), Negative = NetCalled(meter.Negative) });
+
     /// <summary>
     /// The net that every voltage is measured from: ground, and without it the net that the first supply takes its
     /// current back on. A circuit needs no ground to be measured.

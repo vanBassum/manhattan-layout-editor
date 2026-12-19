@@ -2775,6 +2775,7 @@
           "version",
           "sources",
           "supplies",
+          "meters",
           "terminals",
           "trimmers",
           "temperature",
@@ -2809,12 +2810,19 @@
             },
             "description": "The instruments that drive the circuit between two terminals."
           },
+          "meters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Meter"
+            },
+            "description": "The instruments that measure a voltage between two terminals."
+          },
           "terminals": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "What a supply can be connected to: every terminal, and ground."
+            "description": "What an instrument can be connected to: every terminal, and ground."
           },
           "trimmers": {
             "type": "array",
@@ -3204,6 +3212,12 @@
             "$ref": "#/components/schemas/CircuitEditRemoveSupply"
           },
           {
+            "$ref": "#/components/schemas/CircuitEditSetMeter"
+          },
+          {
+            "$ref": "#/components/schemas/CircuitEditRemoveMeter"
+          },
+          {
             "$ref": "#/components/schemas/CircuitEditSetTrimmer"
           },
           {
@@ -3250,6 +3264,8 @@
             "set_source": "#/components/schemas/CircuitEditSetSource",
             "set_supply": "#/components/schemas/CircuitEditSetSupply",
             "remove_supply": "#/components/schemas/CircuitEditRemoveSupply",
+            "set_meter": "#/components/schemas/CircuitEditSetMeter",
+            "remove_meter": "#/components/schemas/CircuitEditRemoveMeter",
             "set_trimmer": "#/components/schemas/CircuitEditSetTrimmer",
             "set_temperature": "#/components/schemas/CircuitEditSetTemperature",
             "set_model": "#/components/schemas/CircuitEditSetModel",
@@ -3265,6 +3281,25 @@
             "use_limits": "#/components/schemas/CircuitEditUseLimits"
           }
         }
+      },
+      "CircuitEditRemoveMeter": {
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "remove_meter"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Takes a meter off the bench."
       },
       "CircuitEditRemoveSupply": {
         "required": [
@@ -3395,6 +3430,36 @@
         },
         "additionalProperties": false,
         "description": "Says what a kind of part can take, from its datasheet, or takes that away. It changes nothing about the circuit: measurements only tell which parts get too much."
+      },
+      "CircuitEditSetMeter": {
+        "required": [
+          "name",
+          "positive",
+          "negative",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_meter"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "How it is known on the bench, such as M1. Not the reference of a part or the name of a supply."
+          },
+          "positive": {
+            "type": "string",
+            "description": "The name of a terminal: the voltage is measured here."
+          },
+          "negative": {
+            "type": "string",
+            "description": "The name of a terminal: the voltage is measured from here."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Puts a meter on the bench, or changes the one with this name: it measures the direct voltage between two terminals, and takes no current. It is not part of the schematic."
       },
       "CircuitEditSetModel": {
         "required": [
@@ -4132,6 +4197,12 @@
             "$ref": "#/components/schemas/DesignEditRemoveSupply"
           },
           {
+            "$ref": "#/components/schemas/DesignEditSetMeter"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditRemoveMeter"
+          },
+          {
             "$ref": "#/components/schemas/DesignEditSetTrimmer"
           },
           {
@@ -4201,6 +4272,8 @@
             "set_source": "#/components/schemas/DesignEditSetSource",
             "set_supply": "#/components/schemas/DesignEditSetSupply",
             "remove_supply": "#/components/schemas/DesignEditRemoveSupply",
+            "set_meter": "#/components/schemas/DesignEditSetMeter",
+            "remove_meter": "#/components/schemas/DesignEditRemoveMeter",
             "set_trimmer": "#/components/schemas/DesignEditSetTrimmer",
             "set_temperature": "#/components/schemas/DesignEditSetTemperature",
             "set_model": "#/components/schemas/DesignEditSetModel",
@@ -4557,6 +4630,25 @@
         "additionalProperties": false,
         "description": "Removes the net labels at these points."
       },
+      "DesignEditRemoveMeter": {
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "remove_meter"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Takes a meter off the bench."
+      },
       "DesignEditRemoveParts": {
         "required": [
           "references",
@@ -4881,6 +4973,36 @@
         },
         "additionalProperties": false,
         "description": "Says what a kind of part can take, from its datasheet, or takes that away. It changes nothing about the circuit: measurements only tell which parts get too much."
+      },
+      "DesignEditSetMeter": {
+        "required": [
+          "name",
+          "positive",
+          "negative",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_meter"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "How it is known on the bench, such as M1. Not the reference of a part or the name of a supply."
+          },
+          "positive": {
+            "type": "string",
+            "description": "The name of a terminal: the voltage is measured here."
+          },
+          "negative": {
+            "type": "string",
+            "description": "The name of a terminal: the voltage is measured from here."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Puts a meter on the bench, or changes the one with this name: it measures the direct voltage between two terminals, and takes no current. It is not part of the schematic."
       },
       "DesignEditSetModel": {
         "required": [
@@ -7091,6 +7213,47 @@
           "invalid"
         ]
       },
+      "Meter": {
+        "required": [
+          "name",
+          "positive",
+          "negative"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "positive": {
+            "type": "string"
+          },
+          "negative": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MeterReading": {
+        "required": [
+          "name",
+          "volts"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "volts": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "From its negative end to its positive one. Null when an end is on a net without parts.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
       "ModelKind": {
         "enum": [
           "npn",
@@ -7176,7 +7339,8 @@
           "capacitors",
           "inductors",
           "currentSources",
-          "supplies"
+          "supplies",
+          "meters"
         ],
         "type": "object",
         "properties": {
@@ -7235,6 +7399,13 @@
               "$ref": "#/components/schemas/SupplyReading"
             },
             "description": "The supplies on the bench."
+          },
+          "meters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeterReading"
+            },
+            "description": "The meters on the bench."
           }
         },
         "additionalProperties": false
@@ -7661,7 +7832,8 @@
           "capacitors",
           "inductors",
           "currentSources",
-          "supplies"
+          "supplies",
+          "meters"
         ]
       },
       "ResistorReading": {

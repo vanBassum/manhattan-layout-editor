@@ -43,16 +43,20 @@ test("every instrument of the menu comes on the bench, as often as it is chosen"
     await add(name)
   }
 
-  for (const title of ["V1 · DC Source", "V2 · DC Source"]) {
+  const titles = [
+    "V1 · DC Source",
+    "V2 · DC Source",
+    "M1 · Multimeter",
+    "M2 · Multimeter",
+  ]
+  for (const title of titles) {
     expect(await screen.findByRole("region", { name: title })).toBeVisible()
   }
   // Each panel has a place of its own.
-  const places = ["V1", "V2"].map(
-    (name) =>
-      screen.getByRole("region", { name: `${name} · DC Source` }).parentElement!
-        .style.cssText
+  const places = titles.map(
+    (name) => screen.getByRole("region", { name }).parentElement!.style.cssText
   )
-  expect(new Set(places).size).toBe(2)
+  expect(new Set(places).size).toBe(titles.length)
 })
 
 test("while it runs, every change is measured again, keeping a voltage or a current", async () => {
@@ -124,4 +128,27 @@ test("an instrument can be taken off the bench again", async () => {
   await waitFor(() =>
     expect(screen.queryByRole("region", { name: "V1 · DC Source" })).toBeNull()
   )
+})
+
+test("a multimeter shows the voltage between its terminals while it runs", async () => {
+  await openBench()
+  await add("Multimeter")
+  const meter = await screen.findByRole("region", { name: "M1 · Multimeter" })
+  const reading = within(meter).getByRole("status", { name: "Voltage of M1" })
+  expect(reading).toHaveTextContent("—")
+
+  await user.click(screen.getByRole("button", { name: "Run" }))
+  // On IN against ground: the 11 V on the input of the divider.
+  await waitFor(() => expect(reading).toHaveTextContent("11 V"))
+
+  await user.click(
+    within(meter).getByRole("combobox", { name: /^Positive of M1/ })
+  )
+  await user.click(await screen.findByRole("option", { name: "OUT" }))
+  await waitFor(() => expect(reading).toHaveTextContent(/^1 V$/))
+  expect(backend.measurements.at(-1)?.changes.at(-1)?.edit).toMatchObject({
+    type: "set_meter",
+    positive: "OUT",
+    negative: "GND",
+  })
 })
