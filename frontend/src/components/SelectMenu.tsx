@@ -13,6 +13,8 @@ export interface SelectOption<T extends string> {
   icon?: ReactNode
   /** Why it cannot be chosen now: then it is grey, with this beside it. */
   why?: string
+  /** What choosing it does besides, such as "Swaps the ends": beside it, in small grey. It can be chosen. */
+  hint?: string
 }
 
 interface Props<T extends string> {
@@ -113,8 +115,10 @@ export function SelectMenu<T extends string>({
                       >
                         {option.icon}
                         <span className="min-w-0 flex-1">{option.name}</span>
-                        {option.why && (
-                          <span className="text-2xs">{option.why}</span>
+                        {(option.why ?? option.hint) && (
+                          <span className="text-2xs text-muted-foreground">
+                            {option.why ?? option.hint}
+                          </span>
                         )}
                         <Combobox.ItemIndicator>
                           <Check className="size-3.5" />

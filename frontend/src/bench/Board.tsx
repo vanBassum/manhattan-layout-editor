@@ -231,7 +231,10 @@ export function Board({
         backgroundPosition: `${view.x - step / 2}px ${view.y - step / 2}px`,
       }}
       onPointerDown={(event) => {
-        if (event.button !== 0 || isOnPanel(event.target) || maximized) return
+        // A list that opens from a panel is elsewhere in the page, but its events come here through React too.
+        const isOnBench = event.currentTarget.contains(event.target as Node)
+        if (event.button !== 0 || !isOnBench || isOnPanel(event.target)) return
+        if (maximized) return
         event.currentTarget.setPointerCapture(event.pointerId)
         setDrag({
           mode: "pan",

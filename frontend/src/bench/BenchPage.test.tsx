@@ -101,7 +101,7 @@ test("while it runs, every change is measured again, keeping a voltage or a curr
   expect([volts.textContent, amps.textContent]).toEqual(["—", "—"])
 })
 
-test("a source can be connected to any two terminals", async () => {
+test("a source can be connected to any two terminals, and its ends swapped", async () => {
   await openBench()
   await add("DC Source")
   const panel = await screen.findByRole("region", { name: "V1 · DC Source" })
@@ -111,14 +111,27 @@ test("a source can be connected to any two terminals", async () => {
   expect(end("Negative")).toHaveTextContent("GND")
 
   await user.click(end("Negative"))
-  // The other end cannot be on the same terminal.
-  expect(await screen.findByRole("option", { name: /^IN/ })).toHaveAttribute(
-    "aria-disabled",
-    "true"
-  )
-  await user.click(screen.getByRole("option", { name: "OUT" }))
-
+  // A press in the list is not a drag of the bench, though the list belongs to a panel on it.
+  const bench = screen.getByLabelText("Bench", { selector: "div" })
+  const place = () =>
+    screen.getByRole("region", { name: "Schematic" }).parentElement!.style
+      .cssText
+  const before = place()
+  const out = await screen.findByRole("option", { name: "OUT" })
+  fireEvent.pointerDown(out, { button: 0, clientX: 100, clientY: 100 })
+  fireEvent.pointerMove(bench, { clientX: 300, clientY: 300 })
+  fireEvent.pointerUp(bench)
+  expect(place()).toBe(before)
+  await user.click(out)
   await waitFor(() => expect(end("Negative")).toHaveTextContent("OUT"))
+
+  // The terminal of the other end swaps them, and the list says so.
+  await user.click(end("Negative"))
+  const swap = await screen.findByRole("option", { name: /^IN/ })
+  expect(swap).toHaveTextContent("Swaps + and −")
+  await user.click(swap)
+  await waitFor(() => expect(end("Negative")).toHaveTextContent("IN"))
+  expect(end("Positive")).toHaveTextContent("OUT")
 })
 
 test("an instrument can be taken off the bench again", async () => {

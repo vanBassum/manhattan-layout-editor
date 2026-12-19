@@ -11,7 +11,10 @@ interface Props {
   onChange: ((ends: { positive?: string; negative?: string }) => void) | null
 }
 
-/** The + and − of an instrument on one row, each on a terminal of the schematic but not on the same one. */
+/**
+ * The + and − of an instrument on one row, each on a terminal of the schematic but not on the same one: choosing the
+ * terminal of the other end swaps them, and the list says so.
+ */
 export function TerminalPair({
   name,
   positive,
@@ -32,10 +35,17 @@ export function TerminalPair({
             options={terminals.map((terminal) => ({
               value: terminal,
               name: terminal,
-              why: terminal === other ? "The other end is here" : undefined,
+              hint: terminal === other ? "Swaps + and −" : undefined,
             }))}
             onChange={
-              onChange && ((terminal) => onChange({ [which]: terminal }))
+              onChange &&
+              ((terminal) =>
+                onChange(
+                  // On the other end's terminal, the two ends change places.
+                  terminal === other
+                    ? { positive: negative, negative: positive }
+                    : { [which]: terminal }
+                ))
             }
           />
         </div>
