@@ -528,8 +528,12 @@ beoordeeld; er wordt niets vooruit ontworpen.
   een paneel zijn van het paneel. Een paneel gaat aan zijn titel mee en wordt aan elke kant of hoek groter, als een
   venster. Het springt naar de vakken en bedekt nooit een ander: een verplaatsing naar een bezette plek gebeurt niet,
   en groter maken stopt tegen de buurman. Er is geen semantische zoom en niets schikt zichzelf.
-- **Een tekening op een gezoomde werkbank** rekent met de pixels van het element zelf (`pointIn` in
-  [`viewport.ts`](../frontend/src/viewer/canvas/viewport.ts)), zodat ze even snel gaat als de muis.
+- **Zoomen verandert alleen plek en maat van de panelen**, niet wat erin staat: tekst, iconen, knoppen, velden en
+  titelbalken houden hun schermgrootte. Een paneel is een container ([`Panel`](../frontend/src/bench/Panel.tsx)), en
+  een instrument laat bij weinig hoogte eerst de details weg (`@container(max-height: …)`) in plaats van onleesbaar
+  klein te worden. Het schema past zich als tekening aan zijn paneel aan.
+- **Instrumenten staan in een balk boven de werkbank** ([`InstrumentBar`](../frontend/src/bench/instruments/InstrumentBar.tsx)):
+  klikken zet er een op de eerste vrije plek, slepen zet hem in het vak waar hij losgelaten wordt, als dat vrij is.
 - **Maximaliseren is tijdelijk.** Het paneel vult wat in beeld is tot je het terugzet; de indeling verandert er niet van,
   en na herladen is het weer gewoon.
 - **Een paneel heeft alleen een titelbalk** met de knop om de werkbank te vullen. Het schema erop is alleen de

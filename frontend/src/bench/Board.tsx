@@ -41,8 +41,8 @@ interface Props {
   /** Where the bench is looked at, and how far zoomed. */
   view: Viewport
   onView: (update: (view: Viewport) => Viewport) => void
-  /** Beside the zoom, in the corner: such as what to put on the bench. */
-  corner?: ReactNode
+  /** Something dragged from outside is dropped on the bench, at this cell. Left out: nothing can be dropped. */
+  onDrop?: (data: DataTransfer, at: { x: number; y: number }) => void
 }
 
 type Drag =
@@ -70,11 +70,15 @@ const grips: Record<Edge, string> = {
 }
 
 /** Where a rectangle of cells is on the bench, in pixels at 100%. */
-const position = ({ x, y, w, h }: Rect): CSSProperties => ({
-  left: x * cell,
-  top: y * cell,
-  width: w * cell,
-  height: h * cell,
+/**
+ * Where a panel is on the screen. Only its place and size follow the zoom: what is in it keeps its size on the
+ * screen, so text, buttons and title bars stay readable, and a small panel shows less.
+ */
+const position = ({ x, y, w, h }: Rect, view: Viewport): CSSProperties => ({
+  left: view.x + x * cell * view.scale,
+  top: view.y + y * cell * view.scale,
+  width: w * cell * view.scale,
+  height: h * cell * view.scale,
 })
 
 /** Whether a pointer or wheel event is on a panel, which then has it to itself. */
@@ -93,7 +97,7 @@ export function Board({
   onToggleMaximized,
   view,
   onView,
-  corner,
+  onDrop,
 }: Props) {
   const board = useRef<HTMLDivElement>(null)
   const size = useElementSize(board)
@@ -222,15 +226,24 @@ export function Board({
           y: from.y + event.clientY - pointer.y,
         }))
       }}
+      onDragOver={(event) => {
+        if (!onDrop) return
+        event.preventDefault()
+        event.dataTransfer.dropEffect = "copy"
+      }}
+      onDrop={(event) => {
+        if (!onDrop) return
+        event.preventDefault()
+        const { left, top } = event.currentTarget.getBoundingClientRect()
+        onDrop(event.dataTransfer, {
+          x: Math.floor((event.clientX - left - view.x) / step),
+          y: Math.floor((event.clientY - top - view.y) / step),
+        })
+      }}
       onPointerUp={() => drag?.mode === "pan" && setDrag(null)}
       onPointerCancel={() => drag?.mode === "pan" && setDrag(null)}
     >
-      <div
-        className="absolute top-0 left-0 origin-top-left"
-        style={{
-          transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
-        }}
-      >
+      <div className="absolute inset-0">
         {items.map((item) => {
           const id = item.placement.id
           const isActive = id === activeId
@@ -240,12 +253,10 @@ export function Board({
               data-panel
               className={cn(
                 "absolute p-1.5",
-                !isActive &&
-                  "transition-[left,top,width,height] duration-150 ease-out",
                 isActive && "z-10",
                 maximized && "invisible"
               )}
-              style={position(item.placement)}
+              style={position(item.placement, view)}
             >
               {/* Filling the bench, it is not here, but over the bench: one of it at a time. */}
               {item !== maximized && panel(item, false)}
@@ -271,7 +282,6 @@ export function Board({
           data-panel
           className="absolute right-3 bottom-3 z-20 flex items-center gap-2"
         >
-          {corner}
           <ZoomControls
             scale={view.scale}
             onZoomOut={() => zoomBy(1 / zoomStep)}

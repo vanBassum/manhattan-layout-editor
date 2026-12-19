@@ -43,7 +43,7 @@ export function SupplyPanel({
         aria-label={`Mode of ${supply.name}`}
         variant="outline"
         size="sm"
-        className="mb-1 w-full"
+        className="mb-1 w-full [@container(max-height:139px)]:hidden"
         disabled={!onChange}
         value={[supply.kind]}
         onValueChange={([next]) => {
@@ -58,24 +58,28 @@ export function SupplyPanel({
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      <Field name={mode.name}>
-        <NumberField
-          label={`${mode.name} of ${supply.name}`}
-          value={supply.value}
-          unit={mode.unit}
-          isUnsaved={isUnsaved}
-          onSet={change && ((value) => change({ value }))}
-        />
-      </Field>
-      <Field name="Terminals">
-        <TerminalPair
-          name={supply.name}
-          positive={supply.positive}
-          negative={supply.negative}
-          terminals={terminals}
-          onChange={change}
-        />
-      </Field>
+      <div className="[@container(max-height:69px)]:hidden">
+        <Field name={mode.name}>
+          <NumberField
+            label={`${mode.name} of ${supply.name}`}
+            value={supply.value}
+            unit={mode.unit}
+            isUnsaved={isUnsaved}
+            onSet={change && ((value) => change({ value }))}
+          />
+        </Field>
+      </div>
+      <div className="[@container(max-height:139px)]:hidden">
+        <Field name="Terminals">
+          <TerminalPair
+            name={supply.name}
+            positive={supply.positive}
+            negative={supply.negative}
+            terminals={terminals}
+            onChange={change}
+          />
+        </Field>
+      </div>
       <div className="mt-auto flex items-baseline justify-between text-lg font-medium tabular-nums">
         <output aria-label={`Voltage of ${supply.name}`}>
           {reading ? quantity(reading.volts, "V") : "—"}

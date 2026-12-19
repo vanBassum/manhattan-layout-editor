@@ -1,11 +1,16 @@
-import { BatteryMedium, Gauge } from "lucide-react"
 import { useMemo, useState } from "react"
 
 import { Board, type BoardItem } from "@/bench/Board"
-import { AddInstrument } from "@/bench/instruments/AddInstrument"
 import {
+  InstrumentBar,
+  iconOf,
+  instrumentType,
+} from "@/bench/instruments/InstrumentBar"
+import {
+  instruments,
   newSupply,
   removeSupply,
+  type Instrument,
   setSupply,
   type Supply,
 } from "@/bench/instruments/supplies"
@@ -116,7 +121,7 @@ export function BenchPage() {
   const sources = supplies.map((supply): BoardItem => ({
     placement: placementOf(panelOf(supply.name)),
     title: `${supply.name} · DC Source`,
-    icon: <BatteryMedium />,
+    icon: <DcSourceIcon />,
     onRemove: draft
       ? () => draft.set(version!, removeSupply(supply.name))
       : undefined,
@@ -137,7 +142,7 @@ export function BenchPage() {
   const multimeters = meters.map((meter): BoardItem => ({
     placement: placementOf(meterPanelOf(meter.name)),
     title: `${meter.name} · Multimeter`,
-    icon: <Gauge />,
+    icon: <MultimeterIcon />,
     onRemove: draft
       ? () => draft.set(version!, removeMeter(meter.name))
       : undefined,
@@ -155,44 +160,60 @@ export function BenchPage() {
     ),
   }))
 
+  const why = !draft
+    ? "An older version cannot be changed."
+    : terminals.length < 2
+      ? "Put two terminals in the schematic first."
+      : null
+  /** Puts an instrument on the bench: at a cell when it was dropped there, else at the first free place. */
+  function add(instrument: Instrument, at?: { x: number; y: number }) {
+    if (why) return
+    const meter =
+      instrument === "Multimeter" ? newMeter(taken, terminals) : null
+    const supply =
+      instrument === "DC Source" ? newSupply(taken, terminals) : null
+    if (at && meter)
+      bench.put(meterPanelOf(meter.name), { ...at, ...meterSize })
+    if (at && supply)
+      bench.put(panelOf(supply.name), { ...at, ...instrumentSize })
+    if (meter) draft?.set(version!, setMeter(meter))
+    if (supply) draft?.set(version!, setSupply(supply))
+  }
+
   return (
-    <div className="h-full">
+    <div className="flex h-full flex-col">
       <HeaderAction>
         <RunButton
           isRunning={isRunning}
           onToggle={() => setIsRunning((now) => !now)}
         />
       </HeaderAction>
-      <Board
-        items={[schematic, ...sources, ...multimeters]}
-        maximizedId={bench.maximizedId}
-        onPlace={bench.move}
-        onToggleMaximized={bench.toggleMaximized}
-        view={bench.view}
-        onView={bench.changeView}
-        corner={
-          <AddInstrument
-            why={
-              !draft
-                ? "An older version cannot be changed."
-                : terminals.length < 2
-                  ? "Put two terminals in the schematic first."
-                  : null
-            }
-            onAdd={(instrument) => {
-              const meter =
-                instrument === "Multimeter" ? newMeter(taken, terminals) : null
-              const supply =
-                instrument === "DC Source" ? newSupply(taken, terminals) : null
-              if (meter) draft?.set(version!, setMeter(meter))
-              if (supply) draft?.set(version!, setSupply(supply))
-            }}
-          />
-        }
-      />
+      <div className="border-b bg-muted p-2">
+        <InstrumentBar why={why} onAdd={(instrument) => add(instrument)} />
+      </div>
+      <div className="min-h-0 flex-1">
+        <Board
+          items={[schematic, ...sources, ...multimeters]}
+          maximizedId={bench.maximizedId}
+          onPlace={bench.move}
+          onToggleMaximized={bench.toggleMaximized}
+          view={bench.view}
+          onView={bench.changeView}
+          onDrop={(data, at) => {
+            const instrument = data.getData(instrumentType)
+            if (isInstrument(instrument)) add(instrument, at)
+          }}
+        />
+      </div>
     </div>
   )
 }
+
+const DcSourceIcon = iconOf["DC Source"]
+const MultimeterIcon = iconOf.Multimeter
+
+const isInstrument = (name: string): name is Instrument =>
+  (instruments as readonly string[]).includes(name)
 
 const panelOf = (supply: string) => `supply.${supply}`
 const meterPanelOf = (meter: string) => `meter.${meter}`

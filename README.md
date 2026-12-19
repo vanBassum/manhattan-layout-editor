@@ -65,20 +65,20 @@ me the schematic and the board." Every change is a version that can be undone an
 
 Keep the project open at http://localhost:5178 while the assistant works: changes show up by themselves.
 
-| To                                                         | Do                                                                                                                                   |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Open, copy or begin a project                              | The name of the project at the top left. A browser tab holds one project, and goes on with it                                        |
-| Zoom and move                                              | Wheel and drag, or two fingers; F shows everything                                                                                   |
-| Light up a part, a net or a pin                            | Click it, in the drawing or in the list; Esc to stop                                                                                 |
-| Hide or fade a layer, such as the bodies over the copper   | View                                                                                                                                 |
-| Change the value of a part                                 | Select it, type, Enter                                                                                                               |
-| Save all changes as one version                            | Save, or Ctrl+S. Until then the name of the project has a dot, and the assistant does not see them                                   |
-| Drop all changes                                           | The arrow beside Save > Discard changes                                                                                              |
-| Undo and redo what is not saved                            | Ctrl+Z and Ctrl+Y                                                                                                                    |
-| Put the circuit on the bench                               | Bench, at the left or in the top bar. Drag a panel by its title, resize it from any side; a double click fills the bench for a while |
-| Drive the circuit with a DC source                         | Bench > + Instrument at the bottom right. Choose its terminals and value on its panel; Run measures again after every change         |
-| Measure a voltage with a multimeter                        | Bench > + Instrument > Multimeter. Choose its + and −; Run shows the voltage between them                                            |
-| See or restore an older version, also one of the assistant | History                                                                                                                              |
+| To                                                         | Do                                                                                                                                               |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Open, copy or begin a project                              | The name of the project at the top left. A browser tab holds one project, and goes on with it                                                    |
+| Zoom and move                                              | Wheel and drag, or two fingers; F shows everything                                                                                               |
+| Light up a part, a net or a pin                            | Click it, in the drawing or in the list; Esc to stop                                                                                             |
+| Hide or fade a layer, such as the bodies over the copper   | View                                                                                                                                             |
+| Change the value of a part                                 | Select it, type, Enter                                                                                                                           |
+| Save all changes as one version                            | Save, or Ctrl+S. Until then the name of the project has a dot, and the assistant does not see them                                               |
+| Drop all changes                                           | The arrow beside Save > Discard changes                                                                                                          |
+| Undo and redo what is not saved                            | Ctrl+Z and Ctrl+Y                                                                                                                                |
+| Put the circuit on the bench                               | Bench, at the left or in the top bar. Drag a panel by its title, resize it from any side; a double click fills the bench for a while             |
+| Drive the circuit with a DC source                         | Bench > click or drag DC Source from the bar above the bench. Choose its terminals and value on its panel; Run measures again after every change |
+| Measure a voltage with a multimeter                        | Bench > click or drag Multimeter from the bar above the bench. Choose its + and −; Run shows the voltage between them                            |
+| See or restore an older version, also one of the assistant | History                                                                                                                                          |
 
 ## Who may come in
 

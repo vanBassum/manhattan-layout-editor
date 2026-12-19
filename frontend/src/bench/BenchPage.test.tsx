@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react"
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router"
 import { beforeEach, expect, test } from "vitest"
@@ -29,10 +35,9 @@ async function openBench() {
 
 async function add(name: string) {
   // Until the terminals are known there is nothing to connect it to.
-  const button = await screen.findByRole("button", { name: "Instrument" })
+  const button = await screen.findByRole("button", { name })
   await waitFor(() => expect(button).toBeEnabled())
   await user.click(button)
-  await user.click(await screen.findByRole("menuitem", { name }))
 }
 
 test("every instrument of the menu comes on the bench, as often as it is chosen", async () => {
@@ -151,4 +156,28 @@ test("a multimeter shows the voltage between its terminals while it runs", async
     positive: "OUT",
     negative: "GND",
   })
+})
+
+test("an instrument dragged to the bench stands where it is dropped", async () => {
+  await openBench()
+  const bench = screen.getByLabelText("Bench", { selector: "div" })
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Multimeter" })).toBeEnabled()
+  )
+
+  // The bench is looked at from (16, 16) at 100%, with cells of 64 pixels: cell (20, 3).
+  // jsdom has no drag events, so a mouse event carries what was dragged.
+  const drop = new MouseEvent("drop", {
+    bubbles: true,
+    clientX: 16 + 20 * 64 + 10,
+    clientY: 16 + 3 * 64 + 10,
+  })
+  Object.defineProperty(drop, "dataTransfer", {
+    value: { getData: () => "Multimeter" },
+  })
+  fireEvent(bench, drop)
+
+  const panel = await screen.findByRole("region", { name: "M1 · Multimeter" })
+  expect(panel.parentElement!.style.left).toBe(`${16 + 20 * 64}px`)
+  expect(panel.parentElement!.style.top).toBe(`${16 + 3 * 64}px`)
 })

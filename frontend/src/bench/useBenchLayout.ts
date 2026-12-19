@@ -1,6 +1,12 @@
 import { useCallback, useState } from "react"
 
-import { findRoom, place, type Placement, type Rect } from "@/bench/layout"
+import {
+  findRoom,
+  isFree,
+  place,
+  type Placement,
+  type Rect,
+} from "@/bench/layout"
 import { startView } from "@/bench/view"
 import { useStored } from "@/settings/useStored"
 import type { Viewport } from "@/viewer/canvas/viewport"
@@ -58,6 +64,14 @@ export function useBenchLayout(
         change((now) => place(layoutOf(now, start, newcomers), id, to)),
       [change, start, newcomers]
     ),
+    /** Gives a panel that is not on the bench yet its place, when that is free; else it gets the first free one. */
+    put: (id: string, at: Rect) =>
+      change((now) => {
+        const layout = layoutOf(now, start, newcomers).filter(
+          (placement) => placement.id !== id
+        )
+        return isFree(at, layout) ? [...layout, { id, ...at }] : layout
+      }),
     toggleMaximized: (id: string) =>
       setMaximizedId((now) => (now === id ? null : id)),
   }

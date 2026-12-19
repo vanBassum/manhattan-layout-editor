@@ -19,17 +19,19 @@ export function MeterPanel({ meter, terminals, reading, onChange }: Props) {
     <div className="flex h-full flex-col justify-between gap-1 px-3 py-1.5 text-sm">
       <output
         aria-label={`Voltage of ${meter.name}`}
-        className="text-right text-2xl font-medium tabular-nums"
+        className="truncate text-right text-2xl font-medium tabular-nums"
       >
         {volts === undefined || volts === null ? "—" : quantity(volts, "V")}
       </output>
-      <TerminalPair
-        name={meter.name}
-        positive={meter.positive}
-        negative={meter.negative}
-        terminals={terminals}
-        onChange={onChange && ((ends) => onChange({ ...meter, ...ends }))}
-      />
+      <div className="[@container(max-height:75px)]:hidden">
+        <TerminalPair
+          name={meter.name}
+          positive={meter.positive}
+          negative={meter.negative}
+          terminals={terminals}
+          onChange={onChange && ((ends) => onChange({ ...meter, ...ends }))}
+        />
+      </div>
     </div>
   )
 }

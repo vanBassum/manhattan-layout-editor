@@ -75,7 +75,10 @@ export function Panel({
           )}
         </div>
       </header>
-      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+      {/* A container, so that what is on it can leave out details when it is small. */}
+      <div className="[container-type:size] flex min-h-0 flex-1 flex-col overflow-hidden">
+        {children}
+      </div>
     </section>
   )
 }
