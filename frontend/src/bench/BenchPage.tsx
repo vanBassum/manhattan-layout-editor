@@ -24,6 +24,7 @@ import {
 } from "@/bench/instruments/meters"
 import type { Placement } from "@/bench/layout"
 import { RunButton } from "@/bench/RunButton"
+import { useStored } from "@/settings/useStored"
 import { useBenchLayout } from "@/bench/useBenchLayout"
 import { useBenchSetup, useOperatingPoint } from "@/bench/useMeasurement"
 import { HeaderAction } from "@/shell/HeaderAction"
@@ -55,6 +56,8 @@ export function BenchPage() {
   const { data: design, error } = useDesign(id, "schematic", version, changes)
   const { data: setup, error: setupError } = useBenchSetup(id, version, changes)
   const [isRunning, setIsRunning] = useState(false)
+  // Off at first: the wheel is for what is on the panels, such as the schematic.
+  const [wheelZooms, setWheelZooms] = useStored("bench.wheelZooms", false)
   const measured = useOperatingPoint(id, version, changes, isRunning)
 
   const supplies = setup?.supplies ?? noSupplies
@@ -200,6 +203,8 @@ export function BenchPage() {
           onToggleMaximized={bench.toggleMaximized}
           view={bench.view}
           onView={bench.changeView}
+          wheelZooms={wheelZooms}
+          onToggleWheel={() => setWheelZooms((now) => !now)}
           onDrop={(data, at) => {
             const instrument = data.getData(instrumentType)
             if (isInstrument(instrument)) add(instrument, at)

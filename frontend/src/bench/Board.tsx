@@ -43,6 +43,9 @@ interface Props {
   /** Where the bench is looked at, and how far zoomed. */
   view: Viewport
   onView: (update: (view: Viewport) => Viewport) => void
+  /** Whether the wheel zooms the bench, over the panels too; if not, it is for what is on the panels. */
+  wheelZooms: boolean
+  onToggleWheel: () => void
   /** Something dragged from outside is dropped on the bench, at this cell. Left out: nothing can be dropped. */
   onDrop?: (data: DataTransfer, at: { x: number; y: number }) => void
 }
@@ -100,6 +103,8 @@ export function Board({
   view,
   onView,
   onDrop,
+  wheelZooms,
+  onToggleWheel,
 }: Props) {
   const board = useRef<HTMLDivElement>(null)
   const size = useElementSize(board)
@@ -109,9 +114,11 @@ export function Board({
   // React listens to the wheel without the right to stop the page from scrolling along.
   const latestView = useRef(onView)
   const isFilled = useRef(false)
+  const isWheelOn = useRef(wheelZooms)
   useEffect(() => {
     latestView.current = onView
     isFilled.current = maximizedId !== null
+    isWheelOn.current = wheelZooms
   })
   useEffect(() => {
     const element = board.current!
@@ -119,7 +126,8 @@ export function Board({
     let turned = 0
     // Over a panel too, before what is on it gets the wheel: a schematic zooms by itself only when it fills the bench.
     function zoom(event: WheelEvent) {
-      if (isFilled.current) return
+      // Off, the wheel is for what is on the panels, and over the bench itself it does nothing.
+      if (isFilled.current || !isWheelOn.current) return
       event.preventDefault()
       event.stopPropagation()
       const { left, top } = element.getBoundingClientRect()
@@ -301,6 +309,8 @@ export function Board({
             onZoomOut={() => zoomTo((now) => levelFrom(now, -1))}
             onZoomIn={() => zoomTo((now) => levelFrom(now, 1))}
             onReset={() => zoomTo(() => 1)}
+            wheelZooms={wheelZooms}
+            onToggleWheel={onToggleWheel}
             onFit={() =>
               size &&
               onView(() =>

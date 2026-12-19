@@ -182,11 +182,18 @@ test("an instrument dragged to the bench stands where it is dropped", async () =
   expect(panel.parentElement!.style.top).toBe(`${16 + 3 * 64}px`)
 })
 
-test("the wheel zooms the bench over a panel too, until the panel fills the bench", async () => {
+test("switched on, the wheel zooms the bench over a panel too, until the panel fills the bench", async () => {
   await openBench()
   const schematic = screen.getByRole("region", { name: "Schematic" })
   const zoom = screen.getByRole("button", { name: "Zoom to 100%" })
 
+  // At first the wheel is for the schematic itself.
+  fireEvent.wheel(schematic, { deltaY: -100 })
+  expect(zoom).toHaveTextContent("100%")
+
+  await user.click(
+    screen.getByRole("button", { name: "Zoom the bench with the wheel" })
+  )
   // One notch up is one step.
   fireEvent.wheel(schematic, { deltaY: -100 })
   expect(zoom).toHaveTextContent("125%")

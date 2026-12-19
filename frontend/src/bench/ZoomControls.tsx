@@ -1,4 +1,4 @@
-import { Scan, ZoomIn, ZoomOut } from "lucide-react"
+import { Mouse, Scan, ZoomIn, ZoomOut } from "lucide-react"
 
 import { IconButton } from "@/components/IconButton"
 import { Button } from "@/components/ui/button"
@@ -13,6 +13,9 @@ interface Props {
   onReset: () => void
   /** Everything on the bench in view. */
   onFit: () => void
+  /** Whether the wheel zooms the bench, over the panels too; if not, it is for what is on the panels. */
+  wheelZooms: boolean
+  onToggleWheel: () => void
 }
 
 /** How far the bench is zoomed, with the buttons to change it: small, in a corner over the bench. */
@@ -22,6 +25,8 @@ export function ZoomControls({
   onZoomIn,
   onReset,
   onFit,
+  wheelZooms,
+  onToggleWheel,
 }: Props) {
   return (
     <div className="flex items-center gap-0.5 rounded-lg bg-card p-0.5 text-card-foreground shadow-sm ring-1 ring-foreground/10">
@@ -50,6 +55,19 @@ export function ZoomControls({
       </IconButton>
       <IconButton label="Fit" hint="Everything in view" onClick={onFit}>
         <Scan />
+      </IconButton>
+      <IconButton
+        label="Zoom the bench with the wheel"
+        hint={
+          wheelZooms
+            ? "The wheel zooms the bench"
+            : "The wheel is for the panels; click to zoom the bench with it"
+        }
+        aria-pressed={wheelZooms}
+        onClick={onToggleWheel}
+        className="aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+      >
+        <Mouse />
       </IconButton>
     </div>
   )

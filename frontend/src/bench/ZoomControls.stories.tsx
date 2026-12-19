@@ -14,6 +14,8 @@ const meta: Meta<typeof ZoomControls> = {
     onZoomIn: fn(),
     onReset: fn(),
     onFit: fn(),
+    wheelZooms: false,
+    onToggleWheel: fn(),
   },
 }
 export default meta
@@ -25,3 +27,5 @@ export const ZoomedIn: Story = { args: { scale: 1.5 } }
 export const AtTheLeast: Story = { args: { scale: zoomLevels[0] } }
 /** As far in as it goes: Zoom in is off. */
 export const AtTheMost: Story = { args: { scale: zoomLevels.at(-1)! } }
+/** The wheel zooms the bench, over the panels too. */
+export const WheelZooms: Story = { args: { wheelZooms: true } }

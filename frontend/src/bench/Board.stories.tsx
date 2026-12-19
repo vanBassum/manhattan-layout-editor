@@ -25,6 +25,7 @@ function Playground({
   const [layout, setLayout] = useState(initial)
   const [view, setView] = useState(initialView)
   const [maximizedId, setMaximizedId] = useState(initialMaximized)
+  const [wheelZooms, setWheelZooms] = useState(false)
   const items: BoardItem[] = layout.map((placement) => ({
     placement,
     title: `Panel ${placement.id.toUpperCase()}`,
@@ -46,6 +47,8 @@ function Playground({
         }
         view={view}
         onView={setView}
+        wheelZooms={wheelZooms}
+        onToggleWheel={() => setWheelZooms((now) => !now)}
       />
     </div>
   )
