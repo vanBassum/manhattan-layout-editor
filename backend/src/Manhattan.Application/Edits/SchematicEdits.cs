@@ -145,7 +145,9 @@ public sealed record LabelData
     public required int Y { get; init; }
 
     [Description("How it is drawn. name: only the text. flag: the text in a flag, for a net that continues elsewhere. "
-        + "ground and power: the usual symbols. terminal: a connection to the outside, such as an input. Left out: what the name suggests.")]
+        + "ground and power: the usual symbols. terminal: a point where instruments on the bench connect, such as a supply or "
+        + "a meter, instead of drawing them; its name is its reference and the name of its net, so each terminal has its "
+        + "own. Left out: what the name suggests.")]
     public LabelStyle? Style { get; init; }
 
     [Description("Clockwise: 0, 90, 180 or 270. At 0 ground points down and power up.")]

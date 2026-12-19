@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Manhattan.Domain.Geometry;
 using Manhattan.Domain.Schematics;
 
@@ -45,6 +46,28 @@ public sealed partial record Design
     public Design SetWires(IEnumerable<Wire> wires) =>
         this with { Wiring = Wiring with { Wires = [.. wires.Distinct()] } };
 
-    public Design SetLabels(IEnumerable<NetLabel> labels) =>
-        this with { Wiring = Wiring with { Labels = [.. labels.Distinct()] } };
+    /// <summary>
+    /// The labels of the schematic. A terminal is a point where the bench connects instruments, by its name: so no two
+    /// terminals have the same one. A design that has that already keeps it, until it is put right.
+    /// </summary>
+    public Design SetLabels(IEnumerable<NetLabel> labels)
+    {
+        ImmutableArray<NetLabel> all = [.. labels.Distinct()];
+        var known = TerminalsTwice(Wiring.Labels);
+        if (TerminalsTwice(all).FirstOrDefault(name => !known.Contains(name)) is { } twice)
+        {
+            throw new DomainException(
+                $"There is already a terminal {twice}. A terminal is connected to by its name, so each has its own.");
+        }
+
+        return this with { Wiring = Wiring with { Labels = all } };
+    }
+
+    private static HashSet<string> TerminalsTwice(IEnumerable<NetLabel> labels) =>
+    [
+        .. labels.Where(label => label.Style == LabelStyle.Terminal)
+            .GroupBy(label => label.Name)
+            .Where(same => same.Count() > 1)
+            .Select(same => same.Key),
+    ];
 }

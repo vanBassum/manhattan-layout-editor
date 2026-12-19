@@ -538,6 +538,12 @@ beoordeeld; er wordt niets vooruit ontworpen.
   niet in de backend en maakt het project niet "niet bewaard".
 - **Wat de instrumenten instellen, hoort wel bij het ontwerp**: het staat in de meetopstelling (`Bench`), zodat een
   versie een meting vastlegt, net als nu.
+- **Het schema beschrijft alleen de schakeling.** Voedingen, bronnen en meetinstrumenten horen bij de werkbank, niet
+  in het schema. Ze sluiten aan op een **aansluitpunt**: een label in de stijl `terminal`, een rondje met een schuine
+  streep. Zijn naam is zijn referentie en de naam van zijn net, dus een instrument sluit aan op die naam, zonder
+  draden in het schema; meer instrumenten mogen op hetzelfde punt. Een aansluitpunt heeft geen elektrische
+  eigenschappen. Twee aansluitpunten met dezelfde naam worden geweigerd (`SetLabels`); een ontwerp dat ze al had,
+  blijft te wijzigen.
 - **Eén tab per meetopstelling.** Een project heeft er nu één, de `Bench` van het ontwerp, dus er is één tab. Meer
   opstellingen vragen een ander opslagformaat; dat komt pas als het nodig is.
 - **Het thema is de neutrale preset van shadcn/ui**, als in FlexUI, met de eigen kleuren van Manhattan voor de
