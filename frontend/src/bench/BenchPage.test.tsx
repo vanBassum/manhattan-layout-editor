@@ -5,7 +5,7 @@ import { beforeEach, expect, test } from "vitest"
 
 import { App } from "@/App"
 import { AppProviders } from "@/AppProviders"
-import { instrumentKinds } from "@/bench/instruments/supplies"
+import { instruments } from "@/bench/instruments/supplies"
 import { FakeBackend } from "@/test/FakeBackend"
 
 let backend: FakeBackend
@@ -38,66 +38,70 @@ async function add(name: string) {
 test("every instrument of the menu comes on the bench, as often as it is chosen", async () => {
   await openBench()
 
-  for (const { name } of instrumentKinds) {
+  for (const name of instruments) {
+    await add(name)
     await add(name)
   }
-  await add("DC Voltage Source")
 
-  for (const title of [
-    "V1 · DC Voltage Source",
-    "I1 · DC Current Source",
-    "V2 · DC Voltage Source",
-  ]) {
+  for (const title of ["V1 · DC Source", "V2 · DC Source"]) {
     expect(await screen.findByRole("region", { name: title })).toBeVisible()
   }
   // Each panel has a place of its own.
-  const panels = ["V1", "V2", "I1"].map(
+  const places = ["V1", "V2"].map(
     (name) =>
-      screen.getByRole("region", { name: new RegExp(`^${name} `) })
-        .parentElement!.style.cssText
+      screen.getByRole("region", { name: `${name} · DC Source` }).parentElement!
+        .style.cssText
   )
-  expect(new Set(panels).size).toBe(3)
+  expect(new Set(places).size).toBe(2)
 })
 
-test("while it runs, every change is measured again", async () => {
+test("while it runs, every change is measured again, keeping a voltage or a current", async () => {
   await openBench()
-  await add("DC Voltage Source")
-  const panel = await screen.findByRole("region", {
-    name: "V1 · DC Voltage Source",
-  })
-  const current = within(panel).getByRole("status", { name: "Current of V1" })
-  expect(current).toHaveTextContent("—")
+  await add("DC Source")
+  const panel = await screen.findByRole("region", { name: "V1 · DC Source" })
+  const volts = within(panel).getByRole("status", { name: "Voltage of V1" })
+  const amps = within(panel).getByRole("status", { name: "Current of V1" })
+  expect([volts.textContent, amps.textContent]).toEqual(["—", "—"])
 
   await user.click(screen.getByRole("button", { name: "Run" }))
   // 5 V over 11 kΩ.
-  await waitFor(() => expect(current).toHaveTextContent("455 µA"))
+  await waitFor(() => expect(amps).toHaveTextContent("455 µA"))
+  expect(volts).toHaveTextContent("5 V")
 
   const voltage = within(panel).getByRole("textbox", { name: "Voltage of V1" })
   await user.clear(voltage)
   await user.type(voltage, "11{Enter}")
-  await waitFor(() => expect(current).toHaveTextContent("1 mA"))
+  await waitFor(() => expect(amps).toHaveTextContent("1 mA"))
   // Measured as it is, before it is saved.
   expect(backend.measurements.at(-1)?.changes.at(-1)?.edit).toMatchObject({
     type: "set_supply",
     value: 11,
   })
 
+  // Keeping 2 mA, it takes 22 V over the same 11 kΩ.
+  await user.click(within(panel).getByRole("button", { name: "Current" }))
+  const current = await within(panel).findByRole("textbox", {
+    name: "Current of V1",
+  })
+  await user.clear(current)
+  await user.type(current, "2m{Enter}")
+  await waitFor(() => expect(volts).toHaveTextContent("22 V"))
+  expect(amps).toHaveTextContent("2 mA")
+
   await user.click(screen.getByRole("button", { name: "Stop" }))
-  expect(current).toHaveTextContent("—")
+  expect([volts.textContent, amps.textContent]).toEqual(["—", "—"])
 })
 
-test("a current source can be connected to any two terminals", async () => {
+test("a source can be connected to any two terminals", async () => {
   await openBench()
-  await add("DC Current Source")
-  const panel = await screen.findByRole("region", {
-    name: "I1 · DC Current Source",
-  })
+  await add("DC Source")
+  const panel = await screen.findByRole("region", { name: "V1 · DC Source" })
   const end = (name: string) =>
-    within(panel).getByRole("combobox", { name: new RegExp(`^${name} of I1`) })
-  expect(end("From")).toHaveTextContent("GND")
-  expect(end("To")).toHaveTextContent("IN")
+    within(panel).getByRole("combobox", { name: new RegExp(`^${name} of V1`) })
+  expect(end("Positive")).toHaveTextContent("IN")
+  expect(end("Negative")).toHaveTextContent("GND")
 
-  await user.click(end("From"))
+  await user.click(end("Negative"))
   // The other end cannot be on the same terminal.
   expect(await screen.findByRole("option", { name: /^IN/ })).toHaveAttribute(
     "aria-disabled",
@@ -105,30 +109,19 @@ test("a current source can be connected to any two terminals", async () => {
   )
   await user.click(screen.getByRole("option", { name: "OUT" }))
 
-  await waitFor(() => expect(end("From")).toHaveTextContent("OUT"))
-  await user.click(screen.getByRole("button", { name: "Run" }))
-  // 1 mA through 11 kΩ.
-  await waitFor(() =>
-    expect(
-      within(panel).getByRole("status", { name: "Voltage of I1" })
-    ).toHaveTextContent("11 V")
-  )
+  await waitFor(() => expect(end("Negative")).toHaveTextContent("OUT"))
 })
 
 test("an instrument can be taken off the bench again", async () => {
   await openBench()
-  await add("DC Voltage Source")
-  await screen.findByRole("region", { name: "V1 · DC Voltage Source" })
+  await add("DC Source")
+  await screen.findByRole("region", { name: "V1 · DC Source" })
 
   await user.click(
-    screen.getByRole("button", {
-      name: "Remove V1 · DC Voltage Source from the bench",
-    })
+    screen.getByRole("button", { name: "Remove V1 · DC Source from the bench" })
   )
 
   await waitFor(() =>
-    expect(
-      screen.queryByRole("region", { name: "V1 · DC Voltage Source" })
-    ).toBeNull()
+    expect(screen.queryByRole("region", { name: "V1 · DC Source" })).toBeNull()
   )
 })

@@ -67,7 +67,7 @@ ontbreekt: voeg het toe.
 | `ZoomControls`  | Rechtsonder op de werkbank: uitzoomen, het percentage (terug naar 100%), inzoomen en Fit. Weg zolang een paneel de werkbank vult.                                                                                                                                                                                     | Er    |
 | `Panel`         | Een kaart op de werkbank: icoon, titel en de knop om de werkbank tijdelijk te vullen (ook met een dubbelklik op de titel). Een instrument heeft er een kruisje naast om het weg te halen. Wat erop staat, schaalt mee.                                                                                                | Er    |
 | `AddInstrument` | De kleine knop `+ Instrument` naast de zoom, met een menu van alle instrumenten. Elk mag er vaker staan; een nieuw instrument komt op de eerste vrije plek, onder de andere naast het schema.                                                                                                                         | Er    |
-| `SupplyPanel`   | Wat op een DC-bron staat: de waarde (`NumberField`), de twee aansluitpunten (`SelectMenu`, de andere kant is grijs) en wat hij levert. Een spanningsbron heeft Positive en Negative en toont de stroom (Current); een stroombron heeft From en To en toont de spanning erover (Voltage). 5 bij 3 vakken.              | Er    |
+| `SupplyPanel`   | Wat op een DC Source staat: Voltage of Current (`ToggleGroup`), de waarde daarvan (`NumberField`), de aansluitpunten + en − (`SelectMenu`, de andere kant is grijs), en onderaan groot en zonder namen de spanning (links) en de stroom (rechts). Hij levert uit + en neemt terug in −. 5 bij 3 vakken.               | Er    |
 | `RunButton`     | Run en Stop, naast Save. Zolang het loopt, wordt na elke wijziging opnieuw gemeten.                                                                                                                                                                                                                                   | Er    |
 
 De oude simulatie-UI, met `SimulationStatus`, `ChannelCard`, `XAxisCard`, `RunButton` en de soorten meldingen, staat
@@ -102,4 +102,4 @@ Elke stap wordt bekeken voordat de volgende begint. De stappen van de oude simul
 | Stap | Wat                                                                                           |
 | ---- | --------------------------------------------------------------------------------------------- |
 | 1    | De shell als FlexUI, de oude simulatie-UI eruit, een werkbank met het schema als enige paneel |
-| 2    | De eerste instrumenten: een DC-spanningsbron en een DC-stroombron                             |
+| 2    | Het eerste instrument: een DC Source, voor een spanning of een stroom                         |

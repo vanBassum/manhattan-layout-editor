@@ -13,7 +13,7 @@ const meta: Meta<typeof SupplyPanel> = {
     (Story, { args }) => (
       <div className="h-[192px] w-[320px] p-1.5">
         <Panel
-          title={`${args.supply.name} · DC ${args.supply.kind === "voltage" ? "Voltage" : "Current"} Source`}
+          title={`${args.supply.name} · DC Source`}
           icon={<BatteryMedium />}
           isMaximized={false}
           isActive={false}
@@ -43,9 +43,9 @@ const meta: Meta<typeof SupplyPanel> = {
 export default meta
 type Story = StoryObj<typeof SupplyPanel>
 
-/** Stopped: nothing is measured. */
+/** Keeping a voltage, stopped: nothing is measured. */
 export const Voltage: Story = {}
-/** Running: the current it delivers into the collector. */
+/** Running: 5 V on the collector, and the current that takes. */
 export const VoltageRunning: Story = {
   args: {
     reading: {
@@ -61,7 +61,7 @@ export const VoltageRunning: Story = {
 export const VoltageUnsaved: Story = {
   args: { supply: { ...meta.args!.supply!, value: 12 }, isUnsaved: true },
 }
-/** Into the base, with the voltage that takes. */
+/** Keeping a current: 10 µA into the base, and the voltage that takes. A source that was stored as I1 stays I1. */
 export const CurrentRunning: Story = {
   args: {
     supply: {

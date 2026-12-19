@@ -17,7 +17,7 @@ Dit document beschrijft de opzet en wat daarvan al werkt. De oude browser-editor
 | 7    | Simulatie: DC-werkpunt, sweep, AC, Transient en Spectrum, met component limits   | Klaar                     |
 | 8    | Nieuwe UI voor de simulatie, in zes stappen, en Storybook                        | Klaar, en weer weggehaald |
 | 9    | De werkbank: een shell als FlexUI, de oude simulatie-UI eruit, een lege werkbank | Klaar                     |
-| 10   | De eerste instrumenten: een DC-spanningsbron en een DC-stroombron                | Klaar                     |
+| 10   | Het eerste instrument: een DC Source, die een spanning of een stroom vasthoudt   | Klaar                     |
 
 Een AI-assistent kan een volledig ontwerp maken en bekijken. In de viewer kijk je live mee, licht je onderdelen en netten uit, pas je waarden aan en ga je terug in de geschiedenis. Via MCP meet de AI hoe de schakeling zich instelt, hoe ze op kleine signalen reageert, hoe ze zich in de tijd gedraagt en welke vervorming ze geeft.
 
@@ -545,8 +545,10 @@ beoordeeld; er wordt niets vooruit ontworpen.
   eigenschappen. Twee aansluitpunten met dezelfde naam worden geweigerd (`SetLabels`); een ontwerp dat ze al had,
   blijft te wijzigen.
 - **Bronnen op de werkbank** ([`Supply`](../backend/src/Manhattan.Domain/Simulation/Supply.cs), in `Bench.Supplies`,
-  sinds opslagformaat 12): een DC-spanningsbron of DC-stroombron tussen twee aansluitpunten, met een naam als V1 of I1
-  die geen onderdeel van het schema heeft. Beide leveren wat ze drijven uit hun positieve kant en nemen het terug aan
+  sinds opslagformaat 12): een DC Source tussen twee aansluitpunten, met een naam als V1 die geen onderdeel van het
+  schema heeft. Hij houdt een spanning of een stroom vast (`Kind`); het andere volgt uit de schakeling. Op de werkbank
+  is dat één instrument met een schakelaar; een nieuwe begint met 5 V, en wisselen begint de andere grootheid
+  opnieuw (1 mA), op dezelfde aansluitpunten. Beide soorten leveren wat ze drijven uit hun positieve kant en nemen het terug aan
   hun negatieve; een stroombron "van E naar B" heeft dus Negative E en Positive B. Geen van beide kanten hoeft GND te
   zijn. Zonder onderdeel aan GND meet [`Circuit`](../backend/src/Manhattan.Domain/Simulation/Circuit.cs) vanaf de
   negatieve kant van de eerste spanningsbron (`Reference`, knoop 0 voor ngspice), en anders vanaf die van de eerste

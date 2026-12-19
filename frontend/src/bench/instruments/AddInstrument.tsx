@@ -1,6 +1,6 @@
 import { Plus } from "lucide-react"
 
-import { instrumentKinds, type SupplyKind } from "@/bench/instruments/supplies"
+import { instruments, type Instrument } from "@/bench/instruments/supplies"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -12,10 +12,10 @@ import {
 interface Props {
   /** Why nothing can be put on the bench now; null when it can. */
   why: string | null
-  onAdd: (kind: SupplyKind) => void
+  onAdd: (instrument: Instrument) => void
 }
 
-/** The small button in the corner of the bench to put an instrument on it. Every kind can be there more than once. */
+/** The small button in the corner of the bench to put an instrument on it. Each can be there more than once. */
 export function AddInstrument({ why, onAdd }: Props) {
   return (
     <DropdownMenu>
@@ -34,9 +34,9 @@ export function AddInstrument({ why, onAdd }: Props) {
         }
       />
       <DropdownMenuContent align="end" side="top" className="w-48">
-        {instrumentKinds.map(({ kind, name }) => (
-          <DropdownMenuItem key={kind} onClick={() => onAdd(kind)}>
-            {name}
+        {instruments.map((instrument) => (
+          <DropdownMenuItem key={instrument} onClick={() => onAdd(instrument)}>
+            {instrument}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

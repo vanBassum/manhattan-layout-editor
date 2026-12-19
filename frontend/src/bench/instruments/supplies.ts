@@ -6,63 +6,52 @@ export type SupplyKind = Schemas["SupplyKind"]
 export type SupplyReading = Schemas["SupplyReading"]
 
 /** Every instrument that can be put on the bench, in the order of the menu. */
-export const instrumentKinds: {
+export const instruments = ["DC Source"] as const
+
+export type Instrument = (typeof instruments)[number]
+
+/** What a DC source can keep: the one it is set to, while the other follows from the circuit. */
+export const modes: {
   kind: SupplyKind
   name: string
-  /** What its name starts with, as V1. */
-  letter: string
-  /** What it is set to when it comes on the bench. */
-  value: number
   unit: string
+  /** What it is set to when it comes on the bench, or is switched to this. */
+  value: number
 }[] = [
-  {
-    kind: "voltage",
-    name: "DC Voltage Source",
-    letter: "V",
-    value: 5,
-    unit: "V",
-  },
-  {
-    kind: "current",
-    name: "DC Current Source",
-    letter: "I",
-    value: 1e-3,
-    unit: "A",
-  },
+  { kind: "voltage", name: "Voltage", unit: "V", value: 5 },
+  { kind: "current", name: "Current", unit: "A", value: 1e-3 },
 ]
 
-export const kindOf = (kind: SupplyKind) =>
-  instrumentKinds.find((k) => k.kind === kind)!
+export const modeOf = (kind: SupplyKind) => modes.find((m) => m.kind === kind)!
 
-/** The first free name for a new one: V1, V2 and so on. A part of the schematic keeps its own reference. */
-export function nextName(kind: SupplyKind, taken: string[]): string {
-  const { letter } = kindOf(kind)
+/** The first free name for a new source: V1, V2 and so on. A part of the schematic keeps its own reference. */
+export function nextName(taken: string[]): string {
   for (let n = 1; ; n++) {
-    if (!taken.includes(`${letter}${n}`)) return `${letter}${n}`
+    if (!taken.includes(`V${n}`)) return `V${n}`
   }
 }
 
 /**
- * A new supply on two terminals, so it can be measured at once: back to ground when there is a terminal for it, as on
- * a real bench, but any two will do. Null when there are not two terminals to connect it to.
+ * A new source, keeping a voltage, on two terminals so it can be measured at once: back to ground when there is a
+ * terminal for it, as on a real bench, but any two will do. Null when there are not two terminals to connect it to.
  */
-export function newSupply(
-  kind: SupplyKind,
-  taken: string[],
-  terminals: string[]
-): Supply | null {
+export function newSupply(taken: string[], terminals: string[]): Supply | null {
   if (terminals.length < 2) return null
   const negative =
     terminals.find((terminal) => terminal.toUpperCase() === "GND") ??
     terminals[1]
   return {
-    name: nextName(kind, taken),
-    kind,
-    value: kindOf(kind).value,
+    name: nextName(taken),
+    kind: "voltage",
+    value: modeOf("voltage").value,
     positive: terminals.find((terminal) => terminal !== negative)!,
     negative,
   }
 }
+
+/** The same source keeping the other thing: at what that starts at, as its old value means nothing there. */
+export const inMode = (supply: Supply, kind: SupplyKind): Supply =>
+  kind === supply.kind ? supply : { ...supply, kind, value: modeOf(kind).value }
 
 export const setSupply = (supply: Supply): CircuitEdit => ({
   type: "set_supply",

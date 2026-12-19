@@ -1,10 +1,9 @@
-import { BatteryMedium, CircleArrowRight } from "lucide-react"
+import { BatteryMedium } from "lucide-react"
 import { useMemo, useState } from "react"
 
 import { Board, type BoardItem } from "@/bench/Board"
 import { AddInstrument } from "@/bench/instruments/AddInstrument"
 import {
-  kindOf,
   newSupply,
   removeSupply,
   setSupply,
@@ -101,8 +100,8 @@ export function BenchPage() {
   }
   const instruments = supplies.map((supply, k): BoardItem => ({
     placement: bench.layout[k + 1],
-    title: `${supply.name} · ${kindOf(supply.kind).name}`,
-    icon: supply.kind === "voltage" ? <BatteryMedium /> : <CircleArrowRight />,
+    title: `${supply.name} · DC Source`,
+    icon: <BatteryMedium />,
     onRemove: draft
       ? () => draft.set(version!, removeSupply(supply.name))
       : undefined,
@@ -145,8 +144,8 @@ export function BenchPage() {
                   ? "Put two terminals in the schematic first."
                   : null
             }
-            onAdd={(kind) => {
-              const supply = newSupply(kind, taken, terminals)
+            onAdd={() => {
+              const supply = newSupply(taken, terminals)
               if (supply) draft?.set(version!, setSupply(supply))
             }}
           />
