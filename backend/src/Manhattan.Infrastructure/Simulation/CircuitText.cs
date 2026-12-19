@@ -26,6 +26,7 @@ internal sealed partial class CircuitText
         _circuit = circuit;
         _nodes = circuit.Nets.Index().ToDictionary(net => net.Item, net => $"n{net.Index + 1}");
         _nodes[Circuit.Ground] = "0";
+        _nodes[circuit.Reference] = "0";
     }
 
     public void Line(FormattableString line) => _text.Append(line.ToString(CultureInfo.InvariantCulture)).Append('\n');
@@ -86,6 +87,19 @@ internal sealed partial class CircuitText
         foreach (var (k, source) in _circuit.Sources.Index())
         {
             Line($"v{k} {_nodes[source.Net]} {(isSplit?.Invoke(source) == true ? $"w{k}" : "0")} {volts(source)}");
+        }
+
+        // A current source drives its current into the second node.
+        foreach (var (k, supply) in _circuit.Supplies.Index())
+        {
+            if (supply.Kind == SupplyKind.Voltage)
+            {
+                Line($"vs{k} {_nodes[supply.Positive]} {_nodes[supply.Negative]} DC {Text(supply.Value)}");
+            }
+            else
+            {
+                Line($"is{k} {_nodes[supply.Negative]} {_nodes[supply.Positive]} DC {Text(supply.Value)}");
+            }
         }
 
         Line($"v{Mark} {Mark} 0 DC 0 AC 0");
@@ -183,7 +197,8 @@ internal sealed partial class CircuitText
     /// <summary>Makes of one circuit the next.</summary>
     public void AddChanges(Circuit before, Circuit after)
     {
-        if (before.Elements.Count != after.Elements.Count || before.Sources.Length != after.Sources.Length)
+        if (before.Elements.Count != after.Elements.Count || before.Sources.Length != after.Sources.Length
+            || !before.Supplies.SequenceEqual(after.Supplies))
         {
             throw NotAlike();
         }
@@ -273,6 +288,11 @@ internal sealed partial class CircuitText
 
         // ngspice counts the current into a source.
         _circuit.Sources.Index().ToDictionary(source => source.Item.Net, source => -values.Real($"i(v{source.Index})", $"v{source.Index}#branch")),
+        _circuit.Supplies.Index().ToDictionary(
+            supply => supply.Item.Name,
+            supply => supply.Item.Kind == SupplyKind.Voltage
+                ? -values.Real($"i(vs{supply.Index})", $"vs{supply.Index}#branch")
+                : supply.Item.Value),
         ByName<Diode, double>(diodeAmps),
         ByName<Transistor, TransistorAmps>(transistorAmps),
         ByName<Inductor, double>(k => values.Real($"i(l{k})", $"l{k}#branch")));

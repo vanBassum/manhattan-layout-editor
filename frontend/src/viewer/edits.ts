@@ -1,4 +1,5 @@
 import type { Schemas } from "@/api/client"
+import { quantity } from "@/components/quantity"
 
 /** A change to what a circuit does, and not to how it is drawn. It shows before it is saved. */
 export type CircuitEdit = Schemas["CircuitEdit"]
@@ -11,6 +12,10 @@ export function targetOf(edit: CircuitEdit): string {
       return `${edit.type} ${edit.reference}`
     case "set_source":
       return `${edit.type} ${edit.net}`
+    // Taking a supply away takes the place of what was set on it, and the other way round.
+    case "set_supply":
+    case "remove_supply":
+      return `supply ${edit.name}`
     case "set_model":
       return `${edit.type} ${edit.value}`
     case "set_limits":
@@ -42,6 +47,10 @@ export function partsOf(edit: CircuitEdit): [setting: string, text: string] {
       ]
     case "set_source":
       return [edit.net, edit.volts === null ? "no source" : `${edit.volts} V`]
+    case "set_supply":
+      return [edit.name, supplyText(edit)]
+    case "remove_supply":
+      return [edit.name, "not on the bench"]
     case "set_model":
       return [
         `Model of ${edit.value}`,
@@ -88,6 +97,9 @@ export function partsOf(edit: CircuitEdit): [setting: string, text: string] {
   }
 }
 
+const supplyText = (supply: Schemas["Supply"]) =>
+  `${quantity(supply.value, supply.kind === "voltage" ? "V" : "A")} from ${supply.negative} to ${supply.positive}`
+
 /** What was done, as the history keeps it. */
 export function summaryOf(edits: CircuitEdit[]): string {
   const all = sentence(edits.map(phraseOf).join(", "))
@@ -118,6 +130,10 @@ function phraseOf(edit: CircuitEdit): string {
       return edit.volts === null
         ? `remove the source on ${edit.net}`
         : `put ${edit.volts} V on ${edit.net}`
+    case "set_supply":
+      return `set ${edit.name} to ${supplyText(edit)}`
+    case "remove_supply":
+      return `take ${edit.name} off the bench`
     case "set_model":
       return edit.text === null
         ? `remove the model of ${edit.value}`

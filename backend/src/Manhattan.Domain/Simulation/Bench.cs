@@ -21,6 +21,10 @@ public sealed record Bench
     public ImmutableSortedDictionary<string, double> Sources { get; private init; } =
         ImmutableSortedDictionary.Create<string, double>(NaturalOrder.Comparer);
 
+    /// <summary>The instruments that drive the circuit between two nets, by name.</summary>
+    public ImmutableSortedDictionary<string, Supply> Supplies { get; private init; } =
+        ImmutableSortedDictionary.Create<string, Supply>(NaturalOrder.Comparer);
+
     /// <summary>How far the wiper of a trimmer is from its first pin, in percent, by reference.</summary>
     public ImmutableSortedDictionary<string, double> Trimmers { get; private init; } =
         ImmutableSortedDictionary.Create<string, double>(NaturalOrder.Comparer);
@@ -67,6 +71,14 @@ public sealed record Bench
         { } value when double.IsFinite(value) => this with { Sources = Sources.SetItem(net, value) },
         _ => throw new DomainException($"The source on {net} needs a voltage."),
     };
+
+    public Bench WithSupply(Supply supply)
+    {
+        supply.Check();
+        return this with { Supplies = Supplies.SetItem(supply.Name, supply) };
+    }
+
+    public Bench WithoutSupply(string name) => this with { Supplies = Supplies.Remove(name) };
 
     /// <param name="percent">Null when it is not known.</param>
     public Bench WithTrimmer(string reference, double? percent) => percent switch

@@ -7,6 +7,8 @@ type Values = Record<string, string>
 /** What the two resistors are measured with. There is a trimmer too, that does nothing. */
 interface Bench {
   sources: Record<string, number>
+  /** By name. */
+  supplies: Record<string, Schemas["Supply"]>
   percent: number | null
   temperature: number
   sweep: Schemas["SweepData"] | null
@@ -92,6 +94,7 @@ export class FakeBackend {
       values: values("10k"),
       bench: {
         sources: { IN: 11 },
+        supplies: {},
         percent: 80,
         temperature: 25,
         sweep: null,
@@ -368,6 +371,8 @@ export class FakeBackend {
           board: boardOf(shown, this.partsWithoutFootprint),
           drawing,
         } satisfies Schemas["DrawnBoard"])
+      case "draft/bench":
+        return Response.json(measured(shown, null).bench)
       default:
         return refuse(404, `There is nothing at ${path}.`)
     }
@@ -553,6 +558,19 @@ function edited(circuit: Circuit, edit: Schemas["CircuitEdit"]): Circuit {
       }
       return { values, bench: { ...bench, sources } }
     }
+    case "set_supply": {
+      const { name, kind, value, positive, negative } = edit
+      const supply = { name, kind, value, positive, negative }
+      return {
+        values,
+        bench: { ...bench, supplies: { ...bench.supplies, [name]: supply } },
+      }
+    }
+    case "remove_supply": {
+      const supplies = { ...bench.supplies }
+      delete supplies[edit.name]
+      return { values, bench: { ...bench, supplies } }
+    }
     case "set_sweep":
       return { values, bench: { ...bench, sweep: edit.sweep } }
     case "set_channels":
@@ -604,6 +622,9 @@ function settingOf(
       return edit.net in bench.sources
         ? `${bench.sources[edit.net]} V`
         : "no source"
+    case "set_supply":
+    case "remove_supply":
+      return JSON.stringify(bench.supplies[edit.name] ?? null)
     case "set_sweep":
       return JSON.stringify(bench.sweep)
     case "set_channels":
@@ -687,6 +708,21 @@ function measured(
             capacitors: [],
             inductors: [],
             currentSources: [],
+            // As if each drove the divider alone.
+            supplies: Object.values(bench.supplies).map((supply) => {
+              const load = ohms("R1") + ohms("R2")
+              const [volts, current] =
+                supply.kind === "voltage"
+                  ? [supply.value, supply.value / load]
+                  : [supply.value * load, supply.value]
+              return {
+                name: supply.name,
+                kind: supply.kind,
+                volts,
+                amps: current,
+                watts: volts * current,
+              }
+            }),
           }
         : null,
       method: isValid
@@ -703,6 +739,9 @@ function measured(
         net,
         volts,
       })),
+      supplies: Object.values(bench.supplies),
+      // Here every net of the divider has a terminal.
+      terminals: ["GND", "IN", "OUT"],
       trimmers: [{ reference: "RV1", value: "10k", percent: bench.percent }],
       temperature: bench.temperature,
       models: [],

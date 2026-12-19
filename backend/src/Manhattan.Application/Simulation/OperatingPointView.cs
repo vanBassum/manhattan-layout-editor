@@ -58,7 +58,8 @@ public sealed record OperatingPointReadings(
     [property: Description("Each half of a trimmer is one, with its pins in the name.")] IReadOnlyList<ResistorReading> Resistors,
     IReadOnlyList<CapacitorReading> Capacitors,
     IReadOnlyList<InductorReading> Inductors,
-    IReadOnlyList<CurrentSourceReading> CurrentSources)
+    IReadOnlyList<CurrentSourceReading> CurrentSources,
+    [property: Description("The supplies on the bench.")] IReadOnlyList<SupplyReading> Supplies)
 {
     internal static OperatingPointReadings Of(Circuit circuit, Solution solution)
     {
@@ -104,6 +105,12 @@ public sealed record OperatingPointReadings(
                 .. from source in circuit.Elements.OfType<CurrentSource>()
                    let volts = Between(source.To, source.From)
                    select new CurrentSourceReading(source.Name, Short(volts), source.Amps, Short(volts * source.Amps)),
+            ],
+            [
+                .. from supply in circuit.Supplies
+                   let volts = solution.Volts[supply.Positive] - solution.Volts[supply.Negative]
+                   let amps = solution.SupplyAmps[supply.Name]
+                   select new SupplyReading(supply.Name, supply.Kind, Short(volts), Short(amps), Short(volts * amps)),
             ]);
     }
 
@@ -166,6 +173,13 @@ public sealed record InductorReading(
     string Reference,
     [property: Description("From its first pin to its second.")] double Volts,
     [property: Description("From its first pin to its second.")] double Amps);
+
+public sealed record SupplyReading(
+    string Name,
+    SupplyKind Kind,
+    [property: Description("From its negative end to its positive one.")] double Volts,
+    [property: Description("What it delivers out of its positive end; below 0 it takes current.")] double Amps,
+    [property: Description("What it delivers.")] double Watts);
 
 public sealed record CurrentSourceReading(
     string Reference,

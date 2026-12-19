@@ -36,3 +36,7 @@ export const Maximized: Story = { args: { isMaximized: true } }
 export const LongTitle: Story = {
   args: { title: "Schematic of the amplifier with its power supply" },
 }
+/** An instrument can be taken off the bench again; the schematic cannot. */
+export const Removable: Story = {
+  args: { title: "V1 · DC Voltage Source", onRemove: fn() },
+}

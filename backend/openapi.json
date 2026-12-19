@@ -1011,6 +1011,68 @@
         }
       }
     },
+    "/api/projects/{id}/draft/bench": {
+      "post": {
+        "tags": [
+          "Designs"
+        ],
+        "summary": "What the design is measured with, without measuring it.",
+        "operationId": "GetBench",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects/{id}/edits": {
       "post": {
         "tags": [
@@ -2712,6 +2774,8 @@
         "required": [
           "version",
           "sources",
+          "supplies",
+          "terminals",
           "trimmers",
           "temperature",
           "models",
@@ -2737,6 +2801,20 @@
             "items": {
               "$ref": "#/components/schemas/BenchSource"
             }
+          },
+          "supplies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Supply"
+            },
+            "description": "The instruments that drive the circuit between two terminals."
+          },
+          "terminals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What a supply can be connected to: every terminal, and ground."
           },
           "trimmers": {
             "type": "array",
@@ -3120,6 +3198,12 @@
             "$ref": "#/components/schemas/CircuitEditSetSource"
           },
           {
+            "$ref": "#/components/schemas/CircuitEditSetSupply"
+          },
+          {
+            "$ref": "#/components/schemas/CircuitEditRemoveSupply"
+          },
+          {
             "$ref": "#/components/schemas/CircuitEditSetTrimmer"
           },
           {
@@ -3164,6 +3248,8 @@
           "mapping": {
             "set_value": "#/components/schemas/CircuitEditSetValue",
             "set_source": "#/components/schemas/CircuitEditSetSource",
+            "set_supply": "#/components/schemas/CircuitEditSetSupply",
+            "remove_supply": "#/components/schemas/CircuitEditRemoveSupply",
             "set_trimmer": "#/components/schemas/CircuitEditSetTrimmer",
             "set_temperature": "#/components/schemas/CircuitEditSetTemperature",
             "set_model": "#/components/schemas/CircuitEditSetModel",
@@ -3179,6 +3265,25 @@
             "use_limits": "#/components/schemas/CircuitEditUseLimits"
           }
         }
+      },
+      "CircuitEditRemoveSupply": {
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "remove_supply"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Takes a supply off the bench."
       },
       "CircuitEditSetAc": {
         "required": [
@@ -3381,6 +3486,46 @@
         },
         "additionalProperties": false,
         "description": "Says which part of a measurement over the time its spectrum is of, for measure_spectrum and the viewer. It changes nothing about the circuit, and nothing about measure_transient. Without it everything is chosen by itself, which is nearly always right."
+      },
+      "CircuitEditSetSupply": {
+        "required": [
+          "name",
+          "kind",
+          "value",
+          "positive",
+          "negative",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_supply"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "How it is known on the bench, such as V1 or I1. Not the reference of a part."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SupplyKind"
+          },
+          "value": {
+            "type": "number",
+            "description": "In V for a voltage, in A for a current.",
+            "format": "double"
+          },
+          "positive": {
+            "type": "string",
+            "description": "The name of a terminal. A voltage is this much higher here; a current comes out of the supply here, into the circuit."
+          },
+          "negative": {
+            "type": "string",
+            "description": "The name of a terminal. A current goes out of the circuit here, into the supply."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Puts a supply on the bench, or changes the one with this name: a voltage or a current between two terminals, in place of drawing it. It is not part of the schematic. Neither end has to be ground; without ground, voltages are measured from the negative end of the first supply."
       },
       "CircuitEditSetSweep": {
         "required": [
@@ -3981,6 +4126,12 @@
             "$ref": "#/components/schemas/DesignEditSetSource"
           },
           {
+            "$ref": "#/components/schemas/DesignEditSetSupply"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditRemoveSupply"
+          },
+          {
             "$ref": "#/components/schemas/DesignEditSetTrimmer"
           },
           {
@@ -4048,6 +4199,8 @@
             "move_island": "#/components/schemas/DesignEditMoveIsland",
             "set_isolation": "#/components/schemas/DesignEditSetIsolation",
             "set_source": "#/components/schemas/DesignEditSetSource",
+            "set_supply": "#/components/schemas/DesignEditSetSupply",
+            "remove_supply": "#/components/schemas/DesignEditRemoveSupply",
             "set_trimmer": "#/components/schemas/DesignEditSetTrimmer",
             "set_temperature": "#/components/schemas/DesignEditSetTemperature",
             "set_model": "#/components/schemas/DesignEditSetModel",
@@ -4425,6 +4578,25 @@
         },
         "additionalProperties": false,
         "description": "Removes parts from the schematic and the board. Wires stay where they are."
+      },
+      "DesignEditRemoveSupply": {
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "remove_supply"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Takes a supply off the bench."
       },
       "DesignEditRemoveWires": {
         "required": [
@@ -4827,6 +4999,46 @@
         },
         "additionalProperties": false,
         "description": "Says which part of a measurement over the time its spectrum is of, for measure_spectrum and the viewer. It changes nothing about the circuit, and nothing about measure_transient. Without it everything is chosen by itself, which is nearly always right."
+      },
+      "DesignEditSetSupply": {
+        "required": [
+          "name",
+          "kind",
+          "value",
+          "positive",
+          "negative",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_supply"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "How it is known on the bench, such as V1 or I1. Not the reference of a part."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SupplyKind"
+          },
+          "value": {
+            "type": "number",
+            "description": "In V for a voltage, in A for a current.",
+            "format": "double"
+          },
+          "positive": {
+            "type": "string",
+            "description": "The name of a terminal. A voltage is this much higher here; a current comes out of the supply here, into the circuit."
+          },
+          "negative": {
+            "type": "string",
+            "description": "The name of a terminal. A current goes out of the circuit here, into the supply."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Puts a supply on the bench, or changes the one with this name: a voltage or a current between two terminals, in place of drawing it. It is not part of the schematic. Neither end has to be ground; without ground, voltages are measured from the negative end of the first supply."
       },
       "DesignEditSetSweep": {
         "required": [
@@ -6963,7 +7175,8 @@
           "resistors",
           "capacitors",
           "inductors",
-          "currentSources"
+          "currentSources",
+          "supplies"
         ],
         "type": "object",
         "properties": {
@@ -7015,6 +7228,13 @@
             "items": {
               "$ref": "#/components/schemas/CurrentSourceReading"
             }
+          },
+          "supplies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplyReading"
+            },
+            "description": "The supplies on the bench."
           }
         },
         "additionalProperties": false
@@ -7440,7 +7660,8 @@
           "resistors",
           "capacitors",
           "inductors",
-          "currentSources"
+          "currentSources",
+          "supplies"
         ]
       },
       "ResistorReading": {
@@ -8156,6 +8377,75 @@
           "rest",
           "firstLevel"
         ]
+      },
+      "Supply": {
+        "required": [
+          "name",
+          "kind",
+          "value",
+          "positive",
+          "negative"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SupplyKind"
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          },
+          "positive": {
+            "type": "string"
+          },
+          "negative": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SupplyKind": {
+        "enum": [
+          "voltage",
+          "current"
+        ]
+      },
+      "SupplyReading": {
+        "required": [
+          "name",
+          "kind",
+          "volts",
+          "amps",
+          "watts"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SupplyKind"
+          },
+          "volts": {
+            "type": "number",
+            "description": "From its negative end to its positive one.",
+            "format": "double"
+          },
+          "amps": {
+            "type": "number",
+            "description": "What it delivers out of its positive end; below 0 it takes current.",
+            "format": "double"
+          },
+          "watts": {
+            "type": "number",
+            "description": "What it delivers.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
       },
       "SweepAxisData": {
         "required": [

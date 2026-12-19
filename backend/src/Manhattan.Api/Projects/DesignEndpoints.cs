@@ -4,6 +4,7 @@ using Manhattan.Application.Drafts;
 using Manhattan.Application.Drawings;
 using Manhattan.Application.Edits;
 using Manhattan.Application.Projects;
+using Manhattan.Application.Simulation;
 using Manhattan.Domain;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -29,6 +30,7 @@ internal static class DesignEndpoints
         design.MapPost("/draft", ReviewDraftAsync).WithName("ReviewDraft").WithSummary("Says of each change whether it can be saved.");
         design.MapPost("/draft/schematic", DrawSchematicAsync).WithName("DrawSchematic");
         design.MapPost("/draft/board", DrawBoardAsync).WithName("DrawBoard");
+        design.MapPost("/draft/bench", GetBenchAsync).WithName("GetBench").WithSummary("What the design is measured with, without measuring it.");
 
         var changes = design.MapGroup("").ProducesProblem(StatusCodes.Status409Conflict);
         changes.MapPost("/edits", EditAsync).WithName("EditDesign").WithSummary("Makes all edits as one version, or none of them.");
@@ -52,6 +54,10 @@ internal static class DesignEndpoints
     private static async Task<Ok<DrawnSchematic>> DrawSchematicAsync(
         Guid id, DraftRequest request, DraftReader drafts, CancellationToken cancellationToken) =>
         TypedResults.Ok(await drafts.GetSchematicAsync(id, request.Version, request.Changes, cancellationToken));
+
+    private static async Task<Ok<BenchView>> GetBenchAsync(
+        Guid id, DraftRequest request, DraftReader drafts, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await drafts.GetBenchAsync(id, request.Version, request.Changes, cancellationToken));
 
     private static async Task<Ok<DrawnBoard>> DrawBoardAsync(
         Guid id, DraftRequest request, DraftReader drafts, CancellationToken cancellationToken) =>

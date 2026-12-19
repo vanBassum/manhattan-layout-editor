@@ -47,6 +47,7 @@ public sealed record Tolerances(double Relative, double Volts, double Amps)
 /// <param name="Simulator">What solved it, with its version.</param>
 /// <param name="Volts">By net, ground included.</param>
 /// <param name="SourceAmps">What each source delivers, by net.</param>
+/// <param name="SupplyAmps">What each supply on the bench delivers out of its positive end, by name.</param>
 /// <param name="DiodeAmps">From anode to cathode, by name.</param>
 /// <param name="InductorAmps">From its first pin to its second, by name.</param>
 /// <param name="CapacitorAmps">From its first pin to its second, by name. Null at rest: nothing flows through one then.</param>
@@ -54,6 +55,7 @@ public sealed record Solution(
     string Simulator,
     IReadOnlyDictionary<string, double> Volts,
     IReadOnlyDictionary<string, double> SourceAmps,
+    IReadOnlyDictionary<string, double> SupplyAmps,
     IReadOnlyDictionary<string, double> DiodeAmps,
     IReadOnlyDictionary<string, TransistorAmps> TransistorAmps,
     IReadOnlyDictionary<string, double> InductorAmps,

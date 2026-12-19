@@ -44,6 +44,7 @@ public sealed record TransientSolution(
             Simulator,
             Of(Volts),
             Of(SourceAmps),
+            new Dictionary<string, double>(), // a measurement over the time has no supplies yet
             Of(DiodeAmps),
             TransistorAmps.ToDictionary(amps => amps.Key, amps => new TransistorAmps(amps.Value.Collector[k], amps.Value.Base[k], amps.Value.Emitter[k])),
             Of(InductorAmps),

@@ -1,0 +1,95 @@
+using Manhattan.Domain.Designs;
+using Manhattan.Domain.Simulation;
+
+namespace Manhattan.Domain.Tests.Simulation;
+
+/// <summary>Supplies on the bench: instruments that drive the circuit between two terminals, without ground.</summary>
+public sealed class SupplyTests
+{
+    private static readonly SpiceModel Npn = SpiceModel.Parse(".model X NPN(IS=1f)", "Test");
+
+    /// <summary>A transistor with only its three pins on nets C, B and E, as on a curve tracer.</summary>
+    private static readonly Design Transistor = Design.Empty
+        .AddPart(new("Q1", "npn-cbe") { Value = "X", Nets = new Dictionary<string, string> { ["1"] = "C", ["2"] = "B", ["3"] = "E" } })
+        .SetModel("X", Npn);
+
+    private static readonly Supply Voltage = new("V1", SupplyKind.Voltage, 5, "C", "E");
+
+    private static readonly Supply Current = new("I1", SupplyKind.Current, 10e-6, "B", "E");
+
+    private static List<string> Gaps(Design design) => [.. new Circuit(design).Gaps.Select(gap => $"{gap.Kind} {gap.Subject}: {gap.Message}")];
+
+    [Fact]
+    public void Without_ground_the_first_voltage_supply_is_the_reference()
+    {
+        var design = Transistor.SetSupply(Current).SetSupply(Voltage);
+        var circuit = new Circuit(design);
+
+        Assert.Empty(circuit.Gaps);
+        Assert.Equal("E", circuit.Reference);
+        Assert.Equal([Current, Voltage], circuit.Supplies.OrderBy(supply => supply.Name));
+    }
+
+    [Fact]
+    public void A_current_supply_alone_is_a_reference_too()
+    {
+        var circuit = new Circuit(Transistor.SetSupply(Current with { Positive = "C" }).SetSupply(Current with { Name = "I2" }));
+
+        Assert.Equal("E", circuit.Reference);
+        Assert.Empty(circuit.Gaps);
+    }
+
+    [Fact]
+    public void Ground_stays_the_reference_when_a_part_is_on_it()
+    {
+        var design = Transistor.AddPart(new("R1", "resistor") { Value = "1k", Nets = new Dictionary<string, string> { ["1"] = "E", ["2"] = "GND" } })
+            .SetSupply(Voltage).SetSupply(Current);
+
+        Assert.Equal(Circuit.Ground, new Circuit(design).Reference);
+        Assert.Empty(Gaps(design));
+    }
+
+    [Fact]
+    public void Without_ground_or_a_supply_there_is_nothing_to_measure_from()
+    {
+        Assert.Contains("Nothing is connected to ground", Gaps(Transistor)[0], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_net_that_no_supply_reaches_is_missing()
+    {
+        // R2 is on nets of its own, and no supply is on them.
+        var design = Transistor.AddPart(new("R2", "resistor") { Value = "1k", Nets = new Dictionary<string, string> { ["1"] = "X", ["2"] = "Y" } })
+            .SetSupply(Voltage).SetSupply(Current);
+
+        Assert.Contains("No direct current can reach X", Assert.Single(Gaps(design)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_supply_needs_two_terminals_that_are_there()
+    {
+        Assert.Throws<DomainException>(() => Transistor.SetSupply(Voltage with { Negative = "C" }));
+        Assert.Throws<DomainException>(() => Transistor.SetSupply(Voltage with { Positive = "X" }));
+        Assert.Throws<DomainException>(() => Transistor.SetSupply(Voltage with { Name = "Q1" }));
+        Assert.Throws<DomainException>(() => Transistor.SetSupply(Voltage with { Value = double.NaN }));
+        Assert.Throws<DomainException>(() => Transistor.RemoveSupply("V1"));
+    }
+
+    [Fact]
+    public void A_supply_is_changed_and_taken_away_by_its_name()
+    {
+        var design = Transistor.SetSupply(Voltage).SetSupply(Voltage with { Value = 12 });
+
+        Assert.Equal(12, Assert.Single(design.Bench.Supplies).Value.Value);
+        Assert.Empty(design.RemoveSupply("V1").Bench.Supplies);
+    }
+
+    [Fact]
+    public void Several_supplies_of_one_kind_can_share_a_terminal()
+    {
+        var design = Transistor.SetSupply(Voltage).SetSupply(Voltage with { Name = "V2", Positive = "B", Value = 0.7 });
+
+        Assert.Equal(2, design.Bench.Supplies.Count);
+        Assert.Empty(Gaps(design));
+    }
+}

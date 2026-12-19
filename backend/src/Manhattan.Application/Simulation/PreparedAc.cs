@@ -40,6 +40,11 @@ public sealed record PreparedAc
             throw new DomainException($"Nothing was measured. {string.Join(' ', first.Gaps.Select(gap => gap.Message))}");
         }
 
+        if (!first.Supplies.IsEmpty)
+        {
+            throw new DomainException("The supplies on the bench are only measured at rest for now, not over small signals.");
+        }
+
         var readings = AcReadings.AvailableIn(first);
         var channels = AcSuggestion.ChannelsOf(design, setup, readings);
         return ProblemIn(channels, readings) is { } problem

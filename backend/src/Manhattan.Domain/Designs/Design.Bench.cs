@@ -27,6 +27,29 @@ public sealed partial record Design
             : throw new DomainException($"There is no net with the label \"{net}\". Put a label on the net first.");
     }
 
+    /// <summary>Puts a supply on the bench, or changes the one with its name. It connects to nets by their labels.</summary>
+    public Design SetSupply(Supply supply)
+    {
+        if (Parts.ContainsKey(supply.Name))
+        {
+            throw new DomainException($"{supply.Name} is a part of the schematic. Give the supply another name.");
+        }
+
+        foreach (var net in new[] { supply.Positive, supply.Negative })
+        {
+            if (!Wiring.Labels.Any(label => label.Name == net))
+            {
+                throw new DomainException($"There is no terminal \"{net}\" to connect {supply.Name} to. Put a terminal on the net first.");
+            }
+        }
+
+        return this with { Bench = Bench.WithSupply(supply) };
+    }
+
+    public Design RemoveSupply(string name) => Bench.Supplies.ContainsKey(name)
+        ? this with { Bench = Bench.WithoutSupply(name) }
+        : throw new DomainException($"There is no supply {name} on the bench.");
+
     /// <param name="percent">How far the wiper is from the first pin; null when it is not known.</param>
     public Design SetTrimmer(string reference, double? percent) => Part(reference).Definition.Behavior == Behavior.Trimmer
         ? this with { Bench = Bench.WithTrimmer(reference, percent) }

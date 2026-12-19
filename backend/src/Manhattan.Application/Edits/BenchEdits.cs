@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using Manhattan.Application.Simulation;
 using Manhattan.Domain.Designs;
 using Manhattan.Domain.Simulation;
@@ -22,6 +23,55 @@ public sealed record SetSource : CircuitEdit
         Of(design.Bench.Sources.TryGetValue(Net, out var volts) ? volts : null);
 
     private static Setting Of(double? volts) => new(volts is { } value ? $"{InText(value)} V" : "no source");
+}
+
+[Description("Puts a supply on the bench, or changes the one with this name: a voltage or a current between two terminals, "
+    + "in place of drawing it. It is not part of the schematic. Neither end has to be ground; without ground, voltages are "
+    + "measured from the negative end of the first supply.")]
+public sealed record SetSupply : CircuitEdit
+{
+    [Description("How it is known on the bench, such as V1 or I1. Not the reference of a part.")]
+    public required string Name { get; init; }
+
+    public required SupplyKind Kind { get; init; }
+
+    [Description("In V for a voltage, in A for a current.")]
+    public required double Value { get; init; }
+
+    [Description("The name of a terminal. A voltage is this much higher here; a current comes out of the supply here, into the circuit.")]
+    public required string Positive { get; init; }
+
+    [Description("The name of a terminal. A current goes out of the circuit here, into the supply.")]
+    public required string Negative { get; init; }
+
+    public override Design Apply(Design design) => design.SetSupply(new(Name, Kind, Value, Positive, Negative));
+
+    internal override Setting Setting => SupplySetting.Of(new(Name, Kind, Value, Positive, Negative));
+
+    internal override Setting SettingIn(Design design) => SupplySetting.Of(design.Bench.Supplies.GetValueOrDefault(Name));
+}
+
+[Description("Takes a supply off the bench.")]
+public sealed record RemoveSupply : CircuitEdit
+{
+    public required string Name { get; init; }
+
+    public override Design Apply(Design design) => design.RemoveSupply(Name);
+
+    internal override Setting Setting => SupplySetting.Of(null);
+
+    internal override Setting SettingIn(Design design) => SupplySetting.Of(design.Bench.Supplies.GetValueOrDefault(Name));
+}
+
+internal static class SupplySetting
+{
+    public static Setting Of(Supply? supply) => new(supply switch
+    {
+        null => "not on the bench",
+        { Kind: SupplyKind.Voltage } => string.Create(
+            CultureInfo.InvariantCulture, $"{supply.Value} V, + on {supply.Positive}, − on {supply.Negative}"),
+        _ => string.Create(CultureInfo.InvariantCulture, $"{supply.Value} A from {supply.Negative} to {supply.Positive}"),
+    });
 }
 
 [Description("Says how a trimmer is set for measurements.")]

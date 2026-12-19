@@ -54,6 +54,11 @@ public sealed record PreparedTransient
             throw new DomainException($"Nothing was measured. {string.Join(' ', first.Gaps.Select(gap => gap.Message))}");
         }
 
+        if (!first.Supplies.IsEmpty)
+        {
+            throw new DomainException("The supplies on the bench are only measured at rest for now, not over the time.");
+        }
+
         var readings = TransientReadings.AvailableIn(first);
         var channels = TransientSuggestion.ChannelsOf(design, setup, readings);
         if (ProblemIn(channels, readings) is { } problem)

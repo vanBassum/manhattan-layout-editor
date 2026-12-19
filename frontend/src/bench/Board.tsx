@@ -28,6 +28,8 @@ export interface BoardItem {
   title: string
   icon: ReactNode
   content: ReactNode
+  /** Takes it off the bench; left out when it cannot go. */
+  onRemove?: () => void
 }
 
 interface Props {
@@ -39,6 +41,8 @@ interface Props {
   /** Where the bench is looked at, and how far zoomed. */
   view: Viewport
   onView: (update: (view: Viewport) => Viewport) => void
+  /** Beside the zoom, in the corner: such as what to put on the bench. */
+  corner?: ReactNode
 }
 
 type Drag =
@@ -89,6 +93,7 @@ export function Board({
   onToggleMaximized,
   view,
   onView,
+  corner,
 }: Props) {
   const board = useRef<HTMLDivElement>(null)
   const size = useElementSize(board)
@@ -177,6 +182,7 @@ export function Board({
         isMaximized={isMaximized}
         isActive={id === activeId}
         onToggleMaximized={() => onToggleMaximized(id)}
+        onRemove={item.onRemove}
         moveHandle={handles(item, "move")}
       >
         {item.content}
@@ -261,7 +267,11 @@ export function Board({
           {panel(maximized, true)}
         </div>
       ) : (
-        <div className="absolute right-3 bottom-3 z-20">
+        <div
+          data-panel
+          className="absolute right-3 bottom-3 z-20 flex items-center gap-2"
+        >
+          {corner}
           <ZoomControls
             scale={view.scale}
             onZoomOut={() => zoomBy(1 / zoomStep)}

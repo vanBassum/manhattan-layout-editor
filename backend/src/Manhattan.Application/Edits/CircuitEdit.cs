@@ -11,6 +11,8 @@ namespace Manhattan.Application.Edits;
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(SetValue), "set_value")]
 [JsonDerivedType(typeof(SetSource), "set_source")]
+[JsonDerivedType(typeof(SetSupply), "set_supply")]
+[JsonDerivedType(typeof(RemoveSupply), "remove_supply")]
 [JsonDerivedType(typeof(SetTrimmer), "set_trimmer")]
 [JsonDerivedType(typeof(SetTemperature), "set_temperature")]
 [JsonDerivedType(typeof(SetModel), "set_model")]

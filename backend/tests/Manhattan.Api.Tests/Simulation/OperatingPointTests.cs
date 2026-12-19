@@ -65,6 +65,31 @@ public sealed class OperatingPointTests(NgspiceFixture ngspice)
     }
 
     [Fact]
+    public async Task A_supply_on_the_bench_needs_no_ground()
+    {
+        var solution = await SolveAsync(
+            Circuits.Of("R1 resistor 1k A B").SetSupply(new("V1", SupplyKind.Voltage, 10, "A", "B")));
+
+        Assert.Equal((10, 0), (solution.Volts["A"], solution.Volts["B"]));
+        Assert.Equal(0.01, solution.SupplyAmps["V1"], 1e-12);
+    }
+
+    [Fact]
+    public async Task A_transistor_between_a_voltage_and_a_current_supply()
+    {
+        // 10 µA from E to B, and 5 V on C over E: what a curve tracer does.
+        var solution = await SolveAsync(
+            Circuits.Of("Q1 npn-cbe X C B E").WithModel("X", ".model X NPN(IS=1e-14 BF=100 TNOM=25)")
+                .SetSupply(new("V1", SupplyKind.Voltage, 5, "C", "E"))
+                .SetSupply(new("I1", SupplyKind.Current, 10e-6, "B", "E")));
+
+        Assert.Equal(10e-6, solution.TransistorAmps["Q1"].Base, 1e-12);
+        Assert.Equal(1e-3, solution.TransistorAmps["Q1"].Collector, 1e-9);
+        Assert.Equal(1e-3, solution.SupplyAmps["V1"], 1e-9);
+        Assert.InRange(solution.Volts["B"] - solution.Volts["E"], 0.5, 0.8);
+    }
+
+    [Fact]
     public async Task A_transistor_with_a_resistor_at_its_emitter()
     {
         var solution = await SolveAsync(
@@ -167,7 +192,8 @@ public sealed class OperatingPointTests(NgspiceFixture ngspice)
     {
         var circuit = new Circuit(Circuits.Of("R1 resistor 3k IN A", "R2 resistor 1k A GND").SetSource("IN", 12));
         Solution Answer(double volts) => new("test", new Dictionary<string, double> { ["IN"] = 12, ["A"] = volts, ["GND"] = 0 },
-            new Dictionary<string, double> { ["IN"] = (12 - volts) / 3000 }, new Dictionary<string, double>(), new Dictionary<string, TransistorAmps>(),
+            new Dictionary<string, double> { ["IN"] = (12 - volts) / 3000 }, new Dictionary<string, double>(), new Dictionary<string, double>(),
+            new Dictionary<string, TransistorAmps>(),
             new Dictionary<string, double>());
 
         Assert.True(CurrentBalance.WorstOf(circuit, Answer(3)).IsRight);

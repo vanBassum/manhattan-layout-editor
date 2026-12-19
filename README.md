@@ -76,6 +76,7 @@ Keep the project open at http://localhost:5178 while the assistant works: change
 | Drop all changes                                           | The arrow beside Save > Discard changes                                                                                              |
 | Undo and redo what is not saved                            | Ctrl+Z and Ctrl+Y                                                                                                                    |
 | Put the circuit on the bench                               | Bench, at the left or in the top bar. Drag a panel by its title, resize it from any side; a double click fills the bench for a while |
+| Drive the circuit with a DC source                         | Bench > + Instrument at the bottom right. Choose its terminals and value on its panel; Run measures again after every change         |
 | See or restore an older version, also one of the assistant | History                                                                                                                              |
 
 ## Who may come in

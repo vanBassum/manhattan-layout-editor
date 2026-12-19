@@ -1,5 +1,5 @@
 import { cn } from "cn"
-import { Maximize2, Minimize2 } from "lucide-react"
+import { Maximize2, Minimize2, X } from "lucide-react"
 import type { HTMLAttributes, ReactNode } from "react"
 
 import { IconButton } from "@/components/IconButton"
@@ -11,6 +11,8 @@ interface Props {
   /** While it is dragged or resized. */
   isActive: boolean
   onToggleMaximized: () => void
+  /** Takes it off the bench; left out when it cannot go. */
+  onRemove?: () => void
   /** Pointer handlers of the title bar, which moves the panel. */
   moveHandle: HTMLAttributes<HTMLElement>
   /** What is on the panel. */
@@ -27,6 +29,7 @@ export function Panel({
   isMaximized,
   isActive,
   onToggleMaximized,
+  onRemove,
   moveHandle,
   children,
 }: Props) {
@@ -61,6 +64,15 @@ export function Panel({
           >
             {isMaximized ? <Minimize2 /> : <Maximize2 />}
           </IconButton>
+          {onRemove && (
+            <IconButton
+              label={`Remove ${title} from the bench`}
+              onClick={onRemove}
+              className="text-muted-foreground"
+            >
+              <X />
+            </IconButton>
+          )}
         </div>
       </header>
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>

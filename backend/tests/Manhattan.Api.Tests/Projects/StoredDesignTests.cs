@@ -17,11 +17,33 @@ public sealed class StoredDesignTests
     [Fact]
     public async Task A_stored_design_is_read_and_written_without_a_difference()
     {
-        var stored = await ReadFileAsync(11);
+        var stored = await ReadFileAsync(12);
 
         var written = StoredDesign.Write(StoredDesign.Read(stored));
 
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(stored), JsonNode.Parse(written)), written);
+    }
+
+    [Fact]
+    public async Task Before_the_twelfth_format_there_are_no_supplies_on_the_bench()
+    {
+        var eleventh = JsonNode.Parse(await ReadFileAsync(11))!.AsObject();
+
+        var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(eleventh.ToJsonString())))!.AsObject();
+
+        eleventh["format"] = 12;
+        WithoutSupplies(eleventh);
+        Assert.True(JsonNode.DeepEquals(eleventh, written), written.ToJsonString());
+    }
+
+    [Fact]
+    public async Task The_twelfth_format_has_supplies_between_two_terminals()
+    {
+        var bench = StoredDesign.Read(await ReadFileAsync(12)).Bench;
+
+        Assert.Equal(
+            [new Supply("I1", SupplyKind.Current, 10e-6, "OUT", "GND"), new Supply("V1", SupplyKind.Voltage, 5, "OUT", "GND")],
+            bench.Supplies.Values);
     }
 
     [Fact]
@@ -31,11 +53,11 @@ public sealed class StoredDesignTests
 
         var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(first.ToJsonString())))!.AsObject();
 
-        first["format"] = 11;
+        first["format"] = 12;
         WithoutLimits(first);
         WithKeptOffBoard(first);
         first["library"]![0]!["behavior"] = "unknown";
-        first["bench"] = JsonNode.Parse("""{ "sources": {}, "trimmers": {}, "temperature": 25, "models": {}, "sweep": null, "channels": null, "ac": null, "acChannels": null, "transient": null, "transientChannels": null, "spectrum": null }""");
+        first["bench"] = JsonNode.Parse("""{ "sources": {}, "trimmers": {}, "temperature": 25, "models": {}, "sweep": null, "channels": null, "ac": null, "acChannels": null, "transient": null, "transientChannels": null, "spectrum": null, "supplies": [] }""");
         Assert.True(JsonNode.DeepEquals(first, written), written.ToJsonString());
     }
 
@@ -62,7 +84,8 @@ public sealed class StoredDesignTests
 
         var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(second.ToJsonString())))!.AsObject();
 
-        second["format"] = 11;
+        second["format"] = 12;
+        WithoutSupplies(second);
         WithoutLimits(second);
         WithKeptOffBoard(second);
         second["bench"]!["sweep"] = null;
@@ -77,7 +100,8 @@ public sealed class StoredDesignTests
         var third = StoredDesign.Write(StoredDesign.Read(await ReadFileAsync(3)));
 
         var fourth = JsonNode.Parse(await ReadFileAsync(4))!.AsObject();
-        fourth["format"] = 11;
+        fourth["format"] = 12;
+        WithoutSupplies(fourth);
         WithoutSignals(fourth);
         WithPoints(fourth);
         WithoutLimits(fourth);
@@ -211,6 +235,8 @@ public sealed class StoredDesignTests
         where T : struct, Enum => string.Join(' ', Enum.GetNames<T>());
 
     /// <summary>As a design of before there were any is written now.</summary>
+    private static void WithoutSupplies(JsonObject design) => design["bench"]!["supplies"] = new JsonArray();
+
     private static void WithoutLimits(JsonObject design)
     {
         design["limits"] = new JsonArray();

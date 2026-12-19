@@ -10,6 +10,8 @@ namespace Manhattan.Application.Simulation;
 public sealed record BenchView(
     int Version,
     IReadOnlyList<BenchSource> Sources,
+    [property: Description("The instruments that drive the circuit between two terminals.")] IReadOnlyList<Supply> Supplies,
+    [property: Description("What a supply can be connected to: every terminal, and ground.")] IReadOnlyList<string> Terminals,
     [property: Description("All trimmers of the design.")] IReadOnlyList<BenchTrimmer> Trimmers,
     [property: Description("Of all parts, in °C.")] double Temperature,
     IReadOnlyList<BenchModel> Models,
@@ -30,6 +32,11 @@ public sealed record BenchView(
         return new(
             version,
             [.. bench.Sources.Select(source => new BenchSource(source.Key, source.Value))],
+            [.. bench.Supplies.Values],
+            [
+                .. design.Wiring.Labels.Where(label => label.Style is LabelStyle.Terminal or LabelStyle.Ground)
+                    .Select(label => label.Name).Distinct().Order(Domain.NaturalOrder.Comparer),
+            ],
             [
                 .. design.Parts.Values.Where(part => part.Definition.Behavior == Behavior.Trimmer).Select(part => new BenchTrimmer(
                     part.Reference,

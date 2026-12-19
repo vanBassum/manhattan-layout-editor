@@ -311,6 +311,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/draft/bench": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What the design is measured with, without measuring it. */
+        post: operations["GetBench"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/edits": {
         parameters: {
             query?: never;
@@ -738,6 +755,10 @@ export interface components {
             /** Format: int32 */
             version: number;
             sources: components["schemas"]["BenchSource"][];
+            /** @description The instruments that drive the circuit between two terminals. */
+            supplies: components["schemas"]["Supply"][];
+            /** @description What a supply can be connected to: every terminal, and ground. */
+            terminals: string[];
             /** @description All trimmers of the design. */
             trimmers: components["schemas"]["BenchTrimmer"][];
             /**
@@ -837,7 +858,13 @@ export interface components {
             /** @description Without its sign, to compare an NPN with a PNP. */
             isAbsolute?: boolean;
         };
-        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetSweep"] | components["schemas"]["CircuitEditSetChannels"] | components["schemas"]["CircuitEditSetXAxis"] | components["schemas"]["CircuitEditSetAc"] | components["schemas"]["CircuitEditSetAcChannels"] | components["schemas"]["CircuitEditSetTransient"] | components["schemas"]["CircuitEditSetTransientChannels"] | components["schemas"]["CircuitEditSetSpectrum"] | components["schemas"]["CircuitEditSetLimits"] | components["schemas"]["CircuitEditUseLimits"];
+        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetSupply"] | components["schemas"]["CircuitEditRemoveSupply"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetSweep"] | components["schemas"]["CircuitEditSetChannels"] | components["schemas"]["CircuitEditSetXAxis"] | components["schemas"]["CircuitEditSetAc"] | components["schemas"]["CircuitEditSetAcChannels"] | components["schemas"]["CircuitEditSetTransient"] | components["schemas"]["CircuitEditSetTransientChannels"] | components["schemas"]["CircuitEditSetSpectrum"] | components["schemas"]["CircuitEditSetLimits"] | components["schemas"]["CircuitEditUseLimits"];
+        /** @description Takes a supply off the bench. */
+        CircuitEditRemoveSupply: {
+            /** @enum {string} */
+            type: "remove_supply";
+            name: string;
+        };
         /** @description Says how the answer to small signals is measured, for measure_frequency_response and the viewer: the frequencies, where the signal comes in, and a parameter for traces. It changes nothing about the circuit. What to look at is set with set_ac_channels. */
         CircuitEditSetAc: {
             /** @enum {string} */
@@ -894,6 +921,23 @@ export interface components {
             /** @enum {string} */
             type: "set_spectrum";
             spectrum: null | components["schemas"]["SpectrumData"];
+        };
+        /** @description Puts a supply on the bench, or changes the one with this name: a voltage or a current between two terminals, in place of drawing it. It is not part of the schematic. Neither end has to be ground; without ground, voltages are measured from the negative end of the first supply. */
+        CircuitEditSetSupply: {
+            /** @enum {string} */
+            type: "set_supply";
+            /** @description How it is known on the bench, such as V1 or I1. Not the reference of a part. */
+            name: string;
+            kind: components["schemas"]["SupplyKind"];
+            /**
+             * Format: double
+             * @description In V for a voltage, in A for a current.
+             */
+            value: number;
+            /** @description The name of a terminal. A voltage is this much higher here; a current comes out of the supply here, into the circuit. */
+            positive: string;
+            /** @description The name of a terminal. A current goes out of the circuit here, into the supply. */
+            negative: string;
         };
         /** @description Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels, and what is along the horizontal axis with set_x_axis. */
         CircuitEditSetSweep: {
@@ -1050,7 +1094,7 @@ export interface components {
              */
             hertz?: null | number;
         };
-        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditKeepOffBoard"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"] | components["schemas"]["DesignEditSetXAxis"] | components["schemas"]["DesignEditSetAc"] | components["schemas"]["DesignEditSetAcChannels"] | components["schemas"]["DesignEditSetTransient"] | components["schemas"]["DesignEditSetTransientChannels"] | components["schemas"]["DesignEditSetSpectrum"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
+        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditKeepOffBoard"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetSupply"] | components["schemas"]["DesignEditRemoveSupply"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"] | components["schemas"]["DesignEditSetXAxis"] | components["schemas"]["DesignEditSetAc"] | components["schemas"]["DesignEditSetAcChannels"] | components["schemas"]["DesignEditSetTransient"] | components["schemas"]["DesignEditSetTransientChannels"] | components["schemas"]["DesignEditSetSpectrum"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
         /** @description Puts more net labels in the schematic. */
         DesignEditAddLabels: {
             /** @enum {string} */
@@ -1186,6 +1230,12 @@ export interface components {
             type: "remove_parts";
             references: string[];
         };
+        /** @description Takes a supply off the bench. */
+        DesignEditRemoveSupply: {
+            /** @enum {string} */
+            type: "remove_supply";
+            name: string;
+        };
         /** @description Removes wires. */
         DesignEditRemoveWires: {
             /** @enum {string} */
@@ -1306,6 +1356,23 @@ export interface components {
             /** @enum {string} */
             type: "set_spectrum";
             spectrum: null | components["schemas"]["SpectrumData"];
+        };
+        /** @description Puts a supply on the bench, or changes the one with this name: a voltage or a current between two terminals, in place of drawing it. It is not part of the schematic. Neither end has to be ground; without ground, voltages are measured from the negative end of the first supply. */
+        DesignEditSetSupply: {
+            /** @enum {string} */
+            type: "set_supply";
+            /** @description How it is known on the bench, such as V1 or I1. Not the reference of a part. */
+            name: string;
+            kind: components["schemas"]["SupplyKind"];
+            /**
+             * Format: double
+             * @description In V for a voltage, in A for a current.
+             */
+            value: number;
+            /** @description The name of a terminal. A voltage is this much higher here; a current comes out of the supply here, into the circuit. */
+            positive: string;
+            /** @description The name of a terminal. A current goes out of the circuit here, into the supply. */
+            negative: string;
         };
         /** @description Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels, and what is along the horizontal axis with set_x_axis. */
         DesignEditSetSweep: {
@@ -1914,6 +1981,8 @@ export interface components {
             capacitors: components["schemas"]["CapacitorReading"][];
             inductors: components["schemas"]["InductorReading"][];
             currentSources: components["schemas"]["CurrentSourceReading"][];
+            /** @description The supplies on the bench. */
+            supplies: components["schemas"]["SupplyReading"][];
         };
         OperatingPointRequest: {
             /** Format: int32 */
@@ -2032,7 +2101,7 @@ export interface components {
             dutyCycle?: null | number;
         };
         /** @enum {unknown} */
-        ReadingGroup: "sources" | "transistors" | "diodes" | "nets" | "resistors" | "capacitors" | "inductors" | "currentSources";
+        ReadingGroup: "sources" | "transistors" | "diodes" | "nets" | "resistors" | "capacitors" | "inductors" | "currentSources" | "supplies";
         ResistorReading: {
             name: string;
             /**
@@ -2228,6 +2297,35 @@ export interface components {
         };
         /** @enum {unknown} */
         StartPoint: "rest" | "firstLevel";
+        Supply: {
+            name: string;
+            kind: components["schemas"]["SupplyKind"];
+            /** Format: double */
+            value: number;
+            positive: string;
+            negative: string;
+        };
+        /** @enum {unknown} */
+        SupplyKind: "voltage" | "current";
+        SupplyReading: {
+            name: string;
+            kind: components["schemas"]["SupplyKind"];
+            /**
+             * Format: double
+             * @description From its negative end to its positive one.
+             */
+            volts: number;
+            /**
+             * Format: double
+             * @description What it delivers out of its positive end; below 0 it takes current.
+             */
+            amps: number;
+            /**
+             * Format: double
+             * @description What it delivers.
+             */
+            watts: number;
+        };
         SweepAxisData: {
             /** @description voltage: the source on a net. supply: the sources on two nets, the value on subject and minus the value on opposite. current: a current source, in A. resistance: a resistor, in Ω. trimmer: its position in %. temperature: of all parts, in °C. capacitance: in F, not at rest. Only over the time: inductance, in H, and of the signal on subject signalVoltage or signalCurrent: its amplitude, half of what it goes up and down, or the size of a step; signalFrequency, in Hz; signalEdge, signalWidth and signalDelay, in s. */
             kind: components["schemas"]["SweepKind"];
@@ -3586,6 +3684,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DrawnBoard"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetBench: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchView"];
                 };
             };
             /** @description Bad Request */

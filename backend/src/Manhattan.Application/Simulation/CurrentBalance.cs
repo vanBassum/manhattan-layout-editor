@@ -22,7 +22,12 @@ public sealed record CurrentBalance(string Net, double Rest, double Allowed)
     {
         var currents = PinCurrents.Of(circuit, solution).Select(current => (current.At.Net, current.Amps))
             .Concat(circuit.Sources.Select(source => (source.Net, Amps: -solution.SourceAmps[source.Net])))
-            .Where(current => current.Net != Circuit.Ground);
+            .Concat(circuit.Supplies.SelectMany(supply => new[]
+            {
+                (Net: supply.Positive, Amps: -solution.SupplyAmps[supply.Name]),
+                (Net: supply.Negative, Amps: solution.SupplyAmps[supply.Name]),
+            }))
+            .Where(current => current.Net != Circuit.Ground && current.Net != circuit.Reference);
         return currents.GroupBy(current => current.Net, current => current.Amps)
             .Select(net => new CurrentBalance(
                 net.Key, Math.Abs(net.Sum()), Math.Max(AllowedAmps, AllowedPart * net.Max(Math.Abs))))

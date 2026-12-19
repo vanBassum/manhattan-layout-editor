@@ -17,11 +17,11 @@ Dit document beschrijft de opzet en wat daarvan al werkt. De oude browser-editor
 | 7    | Simulatie: DC-werkpunt, sweep, AC, Transient en Spectrum, met component limits   | Klaar                     |
 | 8    | Nieuwe UI voor de simulatie, in zes stappen, en Storybook                        | Klaar, en weer weggehaald |
 | 9    | De werkbank: een shell als FlexUI, de oude simulatie-UI eruit, een lege werkbank | Klaar                     |
-| 10   | Het eerste instrument: een DC-voeding                                            | Volgt                     |
+| 10   | De eerste instrumenten: een DC-spanningsbron en een DC-stroombron                | Klaar                     |
 
 Een AI-assistent kan een volledig ontwerp maken en bekijken. In de viewer kijk je live mee, licht je onderdelen en netten uit, pas je waarden aan en ga je terug in de geschiedenis. Via MCP meet de AI hoe de schakeling zich instelt, hoe ze op kleine signalen reageert, hoe ze zich in de tijd gedraagt en welke vervorming ze geeft.
 
-Sinds 19 december 2026 wordt de viewer een virtuele werkbank: een schakeling waar je meetinstrumenten en bronnen aan koppelt, in plaats van een scherm per SPICE-analyse. De simulatie-UI was sneller complex geworden dan ze kon. Hij is weggehaald en komt instrument voor instrument terug, elk apart beoordeeld; zie [De werkbank](#de-werkbank). Backend, MCP en de opgeslagen projecten zijn ongewijzigd. Wat verder open staat, staat in de [backlog](#backlog).
+Sinds 19 december 2026 wordt de viewer een virtuele werkbank: een schakeling waar je meetinstrumenten en bronnen aan koppelt, in plaats van een scherm per SPICE-analyse. De simulatie-UI was sneller complex geworden dan ze kon. Hij is weggehaald en komt instrument voor instrument terug, elk apart beoordeeld; zie [De werkbank](#de-werkbank). Backend en MCP kregen alleen wat de instrumenten nodig hebben, zoals de bronnen op de werkbank. Wat verder open staat, staat in de [backlog](#backlog).
 
 Alleen één persoon heeft toegang. Zie [Wie erin mag](#wie-erin-mag).
 
@@ -178,7 +178,7 @@ flowchart LR
 | Oude versie terugzetten | Nieuwe versie met die inhoud, dus ook weer ongedaan te maken           |
 | Project verwijderen     | Het gaat in de prullenbak, met alle versies                            |
 
-In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 10 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Manhattan is nog volop in ontwikkeling en er zijn geen projecten die bewaard moeten blijven: een formaat mag gewoon veranderen, zonder migratie. De oude formaten die nu nog leesbaar zijn, blijven dat zolang het niets kost. Bij het lezen controleert het domein of het geheel klopt.
+In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 12 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Manhattan is nog volop in ontwikkeling en er zijn geen projecten die bewaard moeten blijven: een formaat mag gewoon veranderen, zonder migratie. De oude formaten die nu nog leesbaar zijn, blijven dat zolang het niets kost. Bij het lezen controleert het domein of het geheel klopt.
 
 ## De MCP-server
 
@@ -464,7 +464,7 @@ flowchart LR
 | [src/settings](../frontend/src/settings)           | De instellingenpagina, en wat deze browser onthoudt                                                                                                                       |
 | [src/drafts](../frontend/src/drafts)               | Wat niet bewaard is: de opslag in de browser, undo, Save en kiezen bij een conflict                                                                                       |
 | [src/viewer](../frontend/src/viewer)               | Eén project: ophalen, selecteren en wijzigen. `useProject` en `ProjectFrame` zijn wat alle weergaven delen; `ProjectPage` is het schema of de print.                      |
-| [src/bench](../frontend/src/bench)                 | De werkbank: het raster met panelen (`Board`, `Panel`, `layout.ts`) en waar ze staan (`useBenchLayout`).                                                                  |
+| [src/bench](../frontend/src/bench)                 | De werkbank: het raster met panelen (`Board`, `Panel`, `layout.ts`), waar ze staan (`useBenchLayout`), Run en de instrumenten (`instruments/`).                           |
 | [src/viewer/canvas](../frontend/src/viewer/canvas) | De tekening met raster en linialen, zoomen, schuiven en aanklikken                                                                                                        |
 | [src/viewer/panel](../frontend/src/viewer/panel)   | De panelen naast de tekening: onderdelen links, eigenschappen, controles en geschiedenis rechts                                                                           |
 | [src/chart](../frontend/src/chart)                 | De grafiek: assen, zoomen, aflezen en cursors. Ze weet niet waar de curves over gaan. Bewaard voor een instrument dat haar nodig heeft; nu gebruikt niets in de app haar. |
@@ -544,6 +544,18 @@ beoordeeld; er wordt niets vooruit ontworpen.
   draden in het schema; meer instrumenten mogen op hetzelfde punt. Een aansluitpunt heeft geen elektrische
   eigenschappen. Twee aansluitpunten met dezelfde naam worden geweigerd (`SetLabels`); een ontwerp dat ze al had,
   blijft te wijzigen.
+- **Bronnen op de werkbank** ([`Supply`](../backend/src/Manhattan.Domain/Simulation/Supply.cs), in `Bench.Supplies`,
+  sinds opslagformaat 12): een DC-spanningsbron of DC-stroombron tussen twee aansluitpunten, met een naam als V1 of I1
+  die geen onderdeel van het schema heeft. Beide leveren wat ze drijven uit hun positieve kant en nemen het terug aan
+  hun negatieve; een stroombron "van E naar B" heeft dus Negative E en Positive B. Geen van beide kanten hoeft GND te
+  zijn. Zonder onderdeel aan GND meet [`Circuit`](../backend/src/Manhattan.Domain/Simulation/Circuit.cs) vanaf de
+  negatieve kant van de eerste spanningsbron (`Reference`, knoop 0 voor ngspice), en anders vanaf die van de eerste
+  stroombron. Ze tellen mee in de stroombalans, en het werkpunt geeft per bron spanning, stroom en vermogen
+  (`SupplyReading`). Ze worden alleen in rust gemeten: AC en Transient weigeren ze nog. Wijzigen gaat met
+  `set_supply` en `remove_supply`, als concept tot Save, net als een waarde.
+- **Run meet na elke wijziging opnieuw** (het werkpunt, met wat nog niet bewaard is); Stop haalt de metingen weg. Het
+  schema toont dan de spanningen en stromen zoals de oude simulatie deed, en elke bron wat hij levert. Zonder Run wordt
+  niets gemeten: de werkbank leest de opstelling dan via `POST /draft/bench`.
 - **Eén tab per meetopstelling.** Een project heeft er nu één, de `Bench` van het ontwerp, dus er is één tab. Meer
   opstellingen vragen een ander opslagformaat; dat komt pas als het nodig is.
 - **Het thema is de neutrale preset van shadcn/ui**, als in FlexUI, met de eigen kleuren van Manhattan voor de

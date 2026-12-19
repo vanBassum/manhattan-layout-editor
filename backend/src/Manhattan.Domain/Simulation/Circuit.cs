@@ -31,6 +31,15 @@ public sealed class Circuit
 
     public ImmutableArray<VoltageSource> Sources { get; }
 
+    /// <summary>The supplies on the bench, with the nets of the circuit that their ends are on.</summary>
+    public ImmutableArray<Supply> Supplies { get; }
+
+    /// <summary>
+    /// The net that every voltage is measured from: ground, and without it the net that the first supply takes its
+    /// current back on. A circuit needs no ground to be measured.
+    /// </summary>
+    public string Reference { get; } = Ground;
+
     /// <summary>In °C.</summary>
     public double Temperature => _bench.Temperature;
 
@@ -53,13 +62,22 @@ public sealed class Circuit
             Add(part);
         }
 
+        Supplies = [.. SuppliesOf(design.Bench)];
+        var hasGround = parts.SelectMany(part => part.Pins).Any(pin => NetOf(pin) == Ground);
+        if (!hasGround && Supplies.OrderBy(supply => supply.Kind).FirstOrDefault() is { } first)
+        {
+            Reference = first.Negative;
+            _conducting.Join(Reference, Ground);
+        }
+
         if (parts.Count == 0)
         {
             _gaps.Add(new(GapKind.Schematic, null, "There are no parts to measure."));
         }
-        else if (!parts.SelectMany(part => part.Pins).Any(pin => NetOf(pin) == Ground))
+        else if (!hasGround && Supplies.IsEmpty)
         {
-            _gaps.Add(new(GapKind.Schematic, null, "Nothing is connected to ground. Put a label GND on the net to measure from."));
+            _gaps.Add(new(
+                GapKind.Schematic, null, "Nothing is connected to ground. Put a label GND on the net to measure from, or connect a supply."));
         }
         else if (Nets.IsEmpty)
         {
@@ -93,6 +111,7 @@ public sealed class Circuit
     private Circuit(Circuit other, IEnumerable<CircuitElement> elements, IEnumerable<VoltageSource> sources)
     {
         (_bench, _netlist, _gaps, _conducting, Nets) = (other._bench, other._netlist, other._gaps, other._conducting, other.Nets);
+        (Supplies, Reference) = (other.Supplies, other.Reference);
         _elements = [.. elements];
         Sources = [.. sources];
     }
@@ -110,6 +129,29 @@ public sealed class Circuit
         { } net when NetLabel.IsGround(net) => Ground,
         { } net => net,
     };
+
+    /// <summary>The supplies whose ends are both on a net with a part. Of the others it says what is missing.</summary>
+    private IEnumerable<Supply> SuppliesOf(Bench bench)
+    {
+        foreach (var supply in bench.Supplies.Values)
+        {
+            var (positive, negative) = (NetCalled(supply.Positive), NetCalled(supply.Negative));
+            if (new[] { positive, negative }.FirstOrDefault(net => net != Ground && !Nets.Contains(net)) is { } loose)
+            {
+                _gaps.Add(new(GapKind.Source, supply.Name, $"{supply.Name} is connected to {loose}, but no part is on that net."));
+                continue;
+            }
+
+            if (supply.Kind == SupplyKind.Voltage)
+            {
+                _conducting.Join(positive, negative);
+            }
+
+            yield return supply with { Positive = positive, Negative = negative };
+        }
+    }
+
+    private static string NetCalled(string label) => NetLabel.IsGround(label) ? Ground : label;
 
     private Terminal TerminalOf(PinId pin) => new(pin, NetOf(pin));
 
@@ -231,6 +273,11 @@ public sealed class Circuit
             shorted.Join(source.Net, Ground);
         }
 
+        foreach (var supply in Supplies.Where(supply => supply.Kind == SupplyKind.Voltage))
+        {
+            shorted.Join(supply.Positive, supply.Negative);
+        }
+
         _gaps.AddRange(_elements.OfType<Inductor>()
             .Where(inductor => !shorted.Join(inductor.From.Net, inductor.To.Net))
             .Select(inductor => new CircuitGap(
@@ -244,7 +291,7 @@ public sealed class Circuit
     /// </summary>
     private void AddFloatingNets(HashSet<string> labels)
     {
-        var groups = Nets.Where(net => _conducting.GroupOf(net) != _conducting.GroupOf(Ground)).GroupBy(_conducting.GroupOf);
+        var groups = Nets.Where(net => _conducting.GroupOf(net) != _conducting.GroupOf(Reference)).GroupBy(_conducting.GroupOf);
         foreach (var nets in groups.Select(group => group.ToList()))
         {
             _gaps.Add(nets.Find(labels.Contains) is { } labelled

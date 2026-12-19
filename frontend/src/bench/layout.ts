@@ -104,3 +104,20 @@ export function boundsOf(layout: Rect[]): Rect | null {
   const bottom = Math.max(...layout.map((p) => p.y + p.h))
   return { x: left, y: top, w: right - left, h: bottom - top }
 }
+
+/**
+ * The first free place of a size, column by column from the top left: where a new panel stands until it is moved.
+ * Columns are as high as the panels already there, so new ones stack beside them before they go further right.
+ */
+export function findRoom(
+  layout: Placement[],
+  size: { w: number; h: number }
+): Rect {
+  const height = Math.max(size.h, ...layout.map((p) => p.y + p.h))
+  for (let x = 0; ; x++) {
+    for (let y = 0; y + size.h <= height; y++) {
+      const rect = { x, y, ...size }
+      if (isFree(rect, layout)) return rect
+    }
+  }
+}

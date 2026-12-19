@@ -21,7 +21,8 @@ namespace Manhattan.Infrastructure.Projects;
 /// format 3 has the channels in the sweep.</param>
 /// <param name="Limits">Null before format 5.</param>
 /// <remarks>From format 7 the bench has an analysis of small signals. From format 8 it has one over the time, and a limit can have a pulse.
-/// Format 9 says which part of that its spectrum is of. From format 10 a sweep axis can go by a number of points.</remarks>
+/// Format 9 says which part of that its spectrum is of. From format 10 a sweep axis can go by a number of points.
+/// From format 12 the bench has supplies.</remarks>
 internal sealed record StoredDesign(
     int Format,
     ImmutableArray<ComponentDefinition> Library,
@@ -33,7 +34,7 @@ internal sealed record StoredDesign(
     StoredBench? Bench = null,
     ImmutableArray<StoredLimitSet>? Limits = null)
 {
-    private const int CurrentFormat = 11;
+    private const int CurrentFormat = 12;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -56,7 +57,7 @@ internal sealed record StoredDesign(
         try
         {
             var stored = JsonSerializer.Deserialize<StoredDesign>(json, Json)!;
-            return stored.Format is 1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or CurrentFormat
+            return stored.Format is 1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or CurrentFormat
                 ? stored.ToDesign()
                 : throw new NotSupportedException($"This design was stored in format {stored.Format}, which this version cannot read.");
         }
@@ -231,6 +232,7 @@ internal sealed record StoredIsland(string Net, ImmutableArray<Rect> Rects, bool
 /// <param name="Sources">In volts, by net.</param>
 /// <param name="Trimmers">In percent, by reference.</param>
 /// <param name="Models">By the value of the parts they are for.</param>
+/// <param name="Supplies">Null before format 12.</param>
 internal sealed record StoredBench(
     IReadOnlyDictionary<string, double> Sources,
     IReadOnlyDictionary<string, double> Trimmers,
@@ -243,7 +245,8 @@ internal sealed record StoredBench(
     StoredTransient? Transient = null,
     ImmutableArray<Channel>? TransientChannels = null,
     SpectrumSetup? Spectrum = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Channel? X = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Channel? X = null,
+    ImmutableArray<Supply>? Supplies = null)
 {
     public static StoredBench From(Bench bench) => new(
         bench.Sources,
@@ -257,12 +260,14 @@ internal sealed record StoredBench(
         bench.Transient is { } transient ? StoredTransient.Of(transient) : null,
         bench.TransientChannels,
         bench.Spectrum,
-        bench.X);
+        bench.X,
+        [.. bench.Supplies.Values]);
 
     public Bench ToBench()
     {
         var bench = Bench.Empty.WithTemperature(Temperature);
         bench = Sources.Aggregate(bench, (bench, source) => bench.WithSource(source.Key, source.Value));
+        bench = (Supplies ?? []).Aggregate(bench, (bench, supply) => bench.WithSupply(supply));
         bench = Trimmers.Aggregate(bench, (bench, trimmer) => bench.WithTrimmer(trimmer.Key, trimmer.Value))
             .WithSweep(Sweep?.ToSweep()).WithChannels(Channels ?? Sweep?.Channels).WithX(X)
             .WithAc(Ac?.ToAc()).WithAcChannels(AcChannels)

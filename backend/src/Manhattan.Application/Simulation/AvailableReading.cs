@@ -21,6 +21,7 @@ public sealed record AvailableReading(ReadingGroup Group, string Name, string La
         "",
         circuit.Nets.Append(Circuit.Ground).ToDictionary(net => net, _ => 0.0),
         circuit.Sources.ToDictionary(source => source.Net, _ => 0.0),
+        circuit.Supplies.ToDictionary(supply => supply.Name, _ => 0.0),
         circuit.Elements.OfType<Diode>().ToDictionary(diode => diode.Name, _ => 0.0),
         circuit.Elements.OfType<Transistor>().ToDictionary(transistor => transistor.Name, _ => new TransistorAmps(0, 0, 0)),
         circuit.Elements.OfType<Inductor>().ToDictionary(inductor => inductor.Name, _ => 0.0));
