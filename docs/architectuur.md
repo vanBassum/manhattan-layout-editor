@@ -532,7 +532,8 @@ beoordeeld; er wordt niets vooruit ontworpen.
 - **Zoomen verandert alleen plek en maat van de panelen**, niet wat erin staat: tekst, iconen, knoppen, velden en
   titelbalken houden hun schermgrootte. Een paneel is een container ([`Panel`](../frontend/src/bench/Panel.tsx)), en
   een instrument laat bij weinig hoogte eerst de details weg (`@container(max-height: …)`) in plaats van onleesbaar
-  klein te worden. Het schema past zich als tekening aan zijn paneel aan.
+  klein te worden. Het schema zoomt wel mee (`zoomsAlong`): het ligt in zijn paneel als op 100% en wordt als geheel
+  groter of kleiner getekend, zodat zijn eigen zoom blijft staan. Vult het de werkbank, dan is het op 100%.
 - **Instrumenten staan in een balk boven de werkbank** ([`InstrumentBar`](../frontend/src/bench/instruments/InstrumentBar.tsx)):
   klikken zet er een op de eerste vrije plek, slepen zet hem in het vak waar hij losgelaten wordt, als dat vrij is.
 - **Maximaliseren is tijdelijk.** Het paneel vult wat in beeld is tot je het terugzet; de indeling verandert er niet van,

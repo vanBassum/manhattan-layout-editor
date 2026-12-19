@@ -40,3 +40,5 @@ export const LongTitle: Story = {
 export const Removable: Story = {
   args: { title: "V1 · DC Voltage Source", onRemove: fn() },
 }
+/** A drawing on a bench zoomed out to 50%: laid out as at 100%, drawn at half the size. */
+export const ContentZoomedOut: Story = { args: { contentScale: 0.5 } }

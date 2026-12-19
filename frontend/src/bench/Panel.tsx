@@ -15,6 +15,8 @@ interface Props {
   onRemove?: () => void
   /** Pointer handlers of the title bar, which moves the panel. */
   moveHandle: HTMLAttributes<HTMLElement>
+  /** How much larger its content is drawn than it is laid out: the zoom of the bench, for a drawing. 1 by default. */
+  contentScale?: number
   /** What is on the panel. */
   children: ReactNode
 }
@@ -31,6 +33,7 @@ export function Panel({
   onToggleMaximized,
   onRemove,
   moveHandle,
+  contentScale = 1,
   children,
 }: Props) {
   const canMove = !isMaximized
@@ -76,8 +79,23 @@ export function Panel({
         </div>
       </header>
       {/* A container, so that what is on it can leave out details when it is small. */}
-      <div className="[container-type:size] flex min-h-0 flex-1 flex-col overflow-hidden">
-        {children}
+      <div className="[container-type:size] relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        {contentScale === 1 ? (
+          children
+        ) : (
+          // Laid out as at 100%, and drawn larger or smaller: so its own zoom stays as it is.
+          <div
+            className="absolute top-0 left-0 flex flex-col"
+            style={{
+              width: `${100 / contentScale}%`,
+              height: `${100 / contentScale}%`,
+              transform: `scale(${contentScale})`,
+              transformOrigin: "0 0",
+            }}
+          >
+            {children}
+          </div>
+        )}
       </div>
     </section>
   )

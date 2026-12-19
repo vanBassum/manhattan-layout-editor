@@ -10,7 +10,7 @@ import { NumberField } from "@/components/NumberField"
 
 /**
  * The face every instrument has: what it reads at the top, the settings below it with their names on the left. Here
- * a made-up instrument with a choice of three, a number and its terminals.
+ * a made-up instrument with a choice of three and a number, and its terminals at the bottom.
  */
 const meta: Meta<typeof InstrumentFace> = {
   title: "Bench/InstrumentFace",
@@ -39,6 +39,17 @@ const meta: Meta<typeof InstrumentFace> = {
       { label: "Voltage of X1", text: "5 V" },
       { label: "Current of X1", text: "1.45 mA" },
     ],
+    terminals: (
+      <Field name="Terminals">
+        <TerminalPair
+          name="X1"
+          positive="C"
+          negative="E"
+          terminals={["B", "C", "E"]}
+          onChange={fn()}
+        />
+      </Field>
+    ),
     children: (
       <>
         <Field name="Shape">
@@ -62,15 +73,6 @@ const meta: Meta<typeof InstrumentFace> = {
             onSet={fn()}
           />
         </Field>
-        <Field name="Terminals">
-          <TerminalPair
-            name="X1"
-            positive="C"
-            negative="E"
-            terminals={["B", "C", "E"]}
-            onChange={fn()}
-          />
-        </Field>
       </>
     ),
   },
@@ -88,5 +90,5 @@ export const Stopped: Story = {
     ],
   },
 }
-/** Too low for its settings: they go, what it reads stays. */
+/** Too low for its settings: they go, what it reads and where it is connected stay. */
 export const Small: Story = { parameters: { height: 128 } }

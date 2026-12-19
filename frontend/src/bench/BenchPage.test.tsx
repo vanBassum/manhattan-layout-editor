@@ -190,6 +190,10 @@ test("the wheel zooms the bench over a panel too, until the panel fills the benc
   // One notch up is one step.
   fireEvent.wheel(schematic, { deltaY: -100 })
   expect(zoom).toHaveTextContent("125%")
+  // The schematic grows along, keeping its own zoom.
+  expect(
+    schematic.querySelector<HTMLElement>("[style*='scale(1.25)']")
+  ).not.toBeNull()
 
   await user.click(
     within(schematic).getByRole("button", { name: "Fill the bench" })

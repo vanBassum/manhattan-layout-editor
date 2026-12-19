@@ -49,6 +49,17 @@ export function SupplyPanel({
           text: reading && quantity(reading.amps, "A"),
         },
       ]}
+      terminals={
+        <Field name="Terminals">
+          <TerminalPair
+            name={supply.name}
+            positive={supply.positive}
+            negative={supply.negative}
+            terminals={terminals}
+            onChange={change}
+          />
+        </Field>
+      }
     >
       <Field name="Mode">
         <Choice<SupplyKind>
@@ -65,15 +76,6 @@ export function SupplyPanel({
           unit={mode.unit}
           isUnsaved={isUnsaved}
           onSet={change && ((value) => change({ value }))}
-        />
-      </Field>
-      <Field name="Terminals">
-        <TerminalPair
-          name={supply.name}
-          positive={supply.positive}
-          negative={supply.negative}
-          terminals={terminals}
-          onChange={change}
         />
       </Field>
     </InstrumentFace>

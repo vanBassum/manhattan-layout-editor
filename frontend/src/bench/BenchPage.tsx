@@ -98,6 +98,7 @@ export function BenchPage() {
   const schematic: BoardItem = {
     placement: bench.layout[0],
     title: "Schematic",
+    zoomsAlong: true,
     icon: <SchematicIcon />,
     content: (
       <DrawingArea

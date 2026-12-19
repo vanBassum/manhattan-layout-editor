@@ -26,16 +26,17 @@ export function MeterPanel({ meter, terminals, reading, onChange }: Props) {
             volts === undefined || volts === null ? null : quantity(volts, "V"),
         },
       ]}
-    >
-      <Field name="Terminals">
-        <TerminalPair
-          name={meter.name}
-          positive={meter.positive}
-          negative={meter.negative}
-          terminals={terminals}
-          onChange={onChange && ((ends) => onChange({ ...meter, ...ends }))}
-        />
-      </Field>
-    </InstrumentFace>
+      terminals={
+        <Field name="Terminals">
+          <TerminalPair
+            name={meter.name}
+            positive={meter.positive}
+            negative={meter.negative}
+            terminals={terminals}
+            onChange={onChange && ((ends) => onChange({ ...meter, ...ends }))}
+          />
+        </Field>
+      }
+    />
   )
 }

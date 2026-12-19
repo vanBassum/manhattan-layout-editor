@@ -10,20 +10,24 @@ interface Reading {
 }
 
 /**
- * The face of every instrument: what it reads at the top, large and side by side, and below it the settings, each
- * with its name on the left (a `Field`). When the panel is small, the settings go first; what it reads stays.
+ * The face of every instrument: what it reads at the top, large and side by side; below it the settings, each with
+ * its name on the left (a `Field`); and at the bottom, apart, where it is connected. When the panel is small, the
+ * settings go first; what it reads and where it is connected stay.
  */
 export function InstrumentFace({
   readings,
+  terminals,
   children,
 }: {
   readings: Reading[]
+  /** Where it is connected: a `Field` with a `TerminalPair`. */
+  terminals: ReactNode
   /** The settings: one `Field` each. */
-  children: ReactNode
+  children?: ReactNode
 }) {
   return (
     <div className="flex h-full flex-col text-sm">
-      <div className="flex shrink-0 items-center border-b py-2.5">
+      <div className="flex shrink-0 items-center border-b py-2">
         {readings.map(({ label, text }, k) => (
           <Fragment key={label}>
             {k > 0 && <div className="h-7 w-px shrink-0 bg-border" />}
@@ -36,8 +40,12 @@ export function InstrumentFace({
           </Fragment>
         ))}
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden px-3 py-2">
+      <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden px-3 py-2 empty:p-0">
         {children}
+      </div>
+      {/* In a narrow panel the names go, so that the terminals keep their room. */}
+      <div className="mt-auto shrink-0 border-t px-3 py-1 @max-[17rem]:[&_.w-label]:hidden">
+        {terminals}
       </div>
     </div>
   )

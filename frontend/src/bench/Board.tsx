@@ -28,6 +28,8 @@ export interface BoardItem {
   title: string
   icon: ReactNode
   content: ReactNode
+  /** Its content grows and shrinks with the bench, as a drawing does; else only the panel does. */
+  zoomsAlong?: boolean
   /** Takes it off the bench; left out when it cannot go. */
   onRemove?: () => void
 }
@@ -199,6 +201,7 @@ export function Board({
         onToggleMaximized={() => onToggleMaximized(id)}
         onRemove={item.onRemove}
         moveHandle={handles(item, "move")}
+        contentScale={item.zoomsAlong && !isMaximized ? view.scale : 1}
       >
         {item.content}
       </Panel>
