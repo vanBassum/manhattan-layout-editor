@@ -940,7 +940,7 @@ export interface components {
             /** @description Where the model comes from, such as "LTspice standard.bjt". Needed with a text. */
             origin?: null | string;
         };
-        /** @description Puts a plotter on the bench, or changes the one with this name: it plots what the supplies and meters read against each other. It says what is along the axes; the points are collected in the viewer while the bench runs. */
+        /** @description Puts a plotter on the bench, or changes the one with this name: it plots what the supplies and meters read against each other. It says what is along the axes; the points are collected in the viewer, one for every run that gives another X or Y. */
         CircuitEditSetPlotter: {
             /** @enum {string} */
             type: "set_plotter";
@@ -1421,7 +1421,7 @@ export interface components {
             /** @description All pin numbers that are meant to be open; none for an empty list. */
             pins: string[];
         };
-        /** @description Puts a plotter on the bench, or changes the one with this name: it plots what the supplies and meters read against each other. It says what is along the axes; the points are collected in the viewer while the bench runs. */
+        /** @description Puts a plotter on the bench, or changes the one with this name: it plots what the supplies and meters read against each other. It says what is along the axes; the points are collected in the viewer, one for every run that gives another X or Y. */
         DesignEditSetPlotter: {
             /** @enum {string} */
             type: "set_plotter";

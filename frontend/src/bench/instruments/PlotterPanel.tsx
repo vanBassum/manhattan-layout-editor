@@ -25,8 +25,6 @@ interface Props {
   readings: PlotReading[]
   /** What was measured. */
   samples: Sample[]
-  /** Whether the bench is measured now: only then points are added. */
-  isRunning: boolean
   onClear: () => void
   /** Null when it cannot be changed, such as on an older version. */
   onChange: ((plotter: Plotter) => void) | null
@@ -35,14 +33,13 @@ interface Props {
 const everything: ChartView = {}
 
 /**
- * What is on the panel of a plotter: the points that were measured while the bench ran, below it what is along the axes,
+ * What is on the panel of a plotter: the points that were measured, below it what is along the axes,
  * and at the bottom how many there are. When the panel is small, the axes go first.
  */
 export function PlotterPanel({
   plotter,
   readings,
   samples,
-  isRunning,
   onClear,
   onChange,
 }: Props) {
@@ -94,9 +91,7 @@ export function PlotterPanel({
               ? problems.join(" ")
               : x === "" || y === ""
                 ? "Choose what is along X and Y."
-                : isRunning
-                  ? "A point comes after every change."
-                  : "Press Run to measure."}
+                : "Press Run or change a value to add a point."}
           </p>
         )}
       </div>

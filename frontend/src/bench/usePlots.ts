@@ -15,26 +15,26 @@ const noPlots: Samples = {}
 const noSamples: Sample[] = []
 
 /**
- * What the plotters of a project measured. While the bench runs, each gets a sample every time that its X or Y has
- * another value. A sample has all readings, so other axes show what was measured before as well. This browser
+ * What the plotters of a project measured. After a run, each gets a sample when its X or Y has another value than
+ * before. A sample has all readings, so other axes show what was measured before as well. This browser
  * remembers them: they are not part of the design.
+ * @param run Which run it is: another one measures a cleared plot again.
  * @param now What the instruments read. Null while that is not known.
  */
 export function usePlots(
   projectId: string,
-  isRunning: boolean,
+  run: number,
   now: Sample | null,
   plotters: Plotter[],
   readings: PlotReading[]
 ) {
   const [samples, change] = useStored(`bench.plots.${projectId}`, noPlots)
 
-  // What was looked at last, so that a cleared plot stays empty until something changes.
+  // What was looked at last, so that a cleared plot stays empty until something changes or runs again.
   const seen = useRef<string | null>(null)
   useEffect(() => {
-    if (!isRunning) seen.current = null
-    if (!isRunning || !now) return
-    const what = JSON.stringify([now, plotters.map(({ x, y }) => [x, y])])
+    if (!now) return
+    const what = JSON.stringify([run, now, plotters.map(({ x, y }) => [x, y])])
     if (what === seen.current) return
     seen.current = what
     change((all) =>
@@ -45,7 +45,7 @@ export function usePlots(
           : all
       }, all)
     )
-  }, [isRunning, now, plotters, readings, change])
+  }, [run, now, plotters, readings, change])
 
   return {
     samplesOf: (plotter: string) => samples[plotter] ?? noSamples,

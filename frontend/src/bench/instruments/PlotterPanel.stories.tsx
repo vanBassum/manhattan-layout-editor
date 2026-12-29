@@ -58,7 +58,6 @@ const meta: Meta<typeof PlotterPanel> = {
       { name: "IB.Current", unit: "A" },
     ],
     samples,
-    isRunning: true,
     onClear: fn(),
     onChange: fn(),
   },
@@ -67,7 +66,7 @@ export default meta
 type Story = StoryObj<typeof PlotterPanel>
 
 export const Measured: Story = {}
-/** Cleared while the bench runs: the next change gives the first point. */
+/** Cleared: the next run or change gives the first point. */
 export const Cleared: Story = { args: { samples: [] } }
 export const BothLogarithmic: Story = {
   args: { plotter: { ...meta.args!.plotter!, isLogY: true } },

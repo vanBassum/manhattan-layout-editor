@@ -96,7 +96,7 @@ public sealed record RemoveMeter : CircuitEdit
 }
 
 [Description("Puts a plotter on the bench, or changes the one with this name: it plots what the supplies and meters read "
-    + "against each other. It says what is along the axes; the points are collected in the viewer while the bench runs.")]
+    + "against each other. It says what is along the axes; the points are collected in the viewer, one for every run that gives another X or Y.")]
 public sealed record SetPlotter : CircuitEdit
 {
     [Description("How it is known on the bench, such as P1. Not the reference of a part or the name of another instrument.")]

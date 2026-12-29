@@ -61,18 +61,20 @@ const noMeters: Meter[] = []
 const noPlotters: Plotter[] = []
 
 /**
- * The project on its bench: the circuit, with the instruments that drive it beside it. While it runs, every change is
- * measured again, and what was measured is in the schematic and on the instruments.
+ * The project on its bench: the circuit, with the instruments that drive it beside it. Run measures it once, and so
+ * does every change after that; what was measured is in the schematic and on the instruments.
  */
 export function BenchPage() {
   const project = useProject()
   const { id, version, changes, select, draft } = project
   const { data: design, error } = useDesign(id, "schematic", version, changes)
   const { data: setup, error: setupError } = useBenchSetup(id, version, changes)
-  const [isRunning, setIsRunning] = useState(false)
+  // How many times it ran by hand. Zero as long as nothing was measured.
+  const [run, setRun] = useState(0)
+  const hasRun = run > 0
   // Off at first: the wheel is for what is on the panels, such as the schematic.
   const [wheelZooms, setWheelZooms] = useStored("bench.wheelZooms", false)
-  const measured = useOperatingPoint(id, version, changes, isRunning)
+  const measured = useOperatingPoint(id, version, changes, hasRun)
 
   const supplies = setup?.supplies ?? noSupplies
   const meters = setup?.meters ?? noMeters
@@ -95,23 +97,23 @@ export function BenchPage() {
   )
   const bench = useBenchLayout(id, start, newcomers)
 
-  const measurement = isRunning ? measured.data?.measurement : undefined
+  const measurement = hasRun ? measured.data?.measurement : undefined
   // Not while the last measurement is still shown for a setup that has changed since.
   const readingsNow = measured.isPlaceholderData ? null : measurement?.readings
   const sample = useMemo(
     () => (readingsNow ? sampleOf(readingsNow) : null),
     [readingsNow]
   )
-  const plots = usePlots(id, isRunning, sample, plotters, plotReadings)
+  const plots = usePlots(id, run, sample, plotters, plotReadings)
   const problem =
     measurement && measurement.status !== "valid"
       ? measurement.missing.map(({ message }) => message).join(" ") ||
         measurement.problem
       : null
-  const failure = error ?? setupError ?? (isRunning ? measured.error : null)
+  const failure = error ?? setupError ?? (hasRun ? measured.error : null)
   // With its own bounds, so that the drawing does not move when the readings come.
   const shown =
-    design && isRunning && measured.data
+    design && hasRun && measured.data
       ? {
           ...design,
           drawing: {
@@ -121,7 +123,12 @@ export function BenchPage() {
         }
       : design
   const change =
-    draft && ((supply: Supply) => draft.set(version!, setSupply(supply)))
+    draft &&
+    ((supply: Supply) => {
+      draft.set(version!, setSupply(supply))
+      // Whoever adjusts a source wants to see what it does, also before the first run.
+      if (!hasRun) setRun(1)
+    })
   const taken = [
     ...supplies.map(({ name }) => name),
     ...meters.map(({ name }) => name),
@@ -236,12 +243,17 @@ export function BenchPage() {
         plotter={plotter}
         readings={plotReadings}
         samples={plots.samplesOf(plotter.name)}
-        isRunning={isRunning}
         onClear={() => plots.clear(plotter.name)}
         onChange={draft && ((next) => draft.set(version!, setPlotter(next)))}
       />
     ),
   }))
+
+  function runOnce() {
+    setRun(run + 1)
+    // The first run measures by itself.
+    if (hasRun) void measured.refetch()
+  }
 
   /**
    * Gives an instrument another name; its panel stays where it is, and plotters go on reading it. In a draft every
@@ -301,10 +313,7 @@ export function BenchPage() {
   return (
     <div className="flex h-full flex-col">
       <HeaderAction>
-        <RunButton
-          isRunning={isRunning}
-          onToggle={() => setIsRunning((now) => !now)}
-        />
+        <RunButton onRun={runOnce} />
       </HeaderAction>
       <div className="border-b bg-muted p-2">
         <InstrumentBar why={why} onAdd={(instrument) => add(instrument)} />

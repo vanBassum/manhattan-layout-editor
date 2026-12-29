@@ -66,7 +66,7 @@ test("every instrument of the menu comes on the bench, as often as it is chosen"
   expect(new Set(places).size).toBe(titles.length)
 })
 
-test("while it runs, every change is measured again, keeping a voltage or a current", async () => {
+test("after a run, every change is measured again, keeping a voltage or a current", async () => {
   await openBench()
   await add("DC Source")
   const panel = await screen.findByRole("region", { name: "V1 · DC Source" })
@@ -98,9 +98,36 @@ test("while it runs, every change is measured again, keeping a voltage or a curr
   await user.type(current, "2m{Enter}")
   await waitFor(() => expect(volts).toHaveTextContent("22 V"))
   expect(amps).toHaveTextContent("2 mA")
+})
 
-  await user.click(screen.getByRole("button", { name: "Stop" }))
-  expect([volts.textContent, amps.textContent]).toEqual(["—", "—"])
+test("adjusting a source measures, also before the first run", async () => {
+  await openBench()
+  await add("DC Source")
+  const panel = await screen.findByRole("region", { name: "V1 · DC Source" })
+  expect(backend.measurements).toHaveLength(0)
+
+  const voltage = within(panel).getByRole("textbox", { name: "Voltage of V1" })
+  await user.clear(voltage)
+  await user.type(voltage, "11{Enter}")
+
+  await waitFor(() =>
+    expect(
+      within(panel).getByRole("status", { name: "Current of V1" })
+    ).toHaveTextContent("1 mA")
+  )
+})
+
+test("every press on Run measures once", async () => {
+  await openBench()
+  await add("DC Source")
+  await screen.findByRole("region", { name: "V1 · DC Source" })
+  const run = screen.getByRole("button", { name: "Run" })
+
+  await user.click(run)
+  await waitFor(() => expect(backend.measurements).toHaveLength(1))
+  await screen.findByText("455 µA")
+  await user.click(run)
+  await waitFor(() => expect(backend.measurements).toHaveLength(2))
 })
 
 test("a source can be connected to any two terminals, and its ends swapped", async () => {
@@ -150,7 +177,7 @@ test("an instrument can be taken off the bench again", async () => {
   )
 })
 
-test("a multimeter shows the voltage between its terminals while it runs", async () => {
+test("a multimeter shows the voltage between its terminals after a run", async () => {
   await openBench()
   await add("Multimeter")
   const meter = await screen.findByRole("region", { name: "M1 · Multimeter" })
@@ -248,7 +275,7 @@ test("an instrument is renamed in its title bar, and stays where it is", async (
   expect(renamed.parentElement!.style.cssText).toBe(place)
 })
 
-test("while the bench runs, a plotter adds a point when X or Y changes", async () => {
+test("after a run, a plotter adds a point when X or Y changes", async () => {
   await openBench()
   await add("DC Source")
   await add("Plotter")
@@ -318,13 +345,7 @@ test("while the bench runs, a plotter adds a point when X or Y changes", async (
   await setVoltage("22")
   await waitFor(() => expect(pointsNow()).toHaveTextContent("3 points"))
 
-  // Stopped, the plot stays, and nothing is added.
-  await user.click(screen.getByRole("button", { name: "Stop" }))
-  await setVoltage("33")
-  expect(pointsNow()).toHaveTextContent("3 points")
-  expect(again.getByRole("group", { name: "Plot of P1" })).toBeVisible()
-
-  // Cleared, the next run begins with what is set now, and not with what was measured last.
+  // Cleared, the next run begins with what is set now.
   await user.click(again.getByRole("button", { name: "Clear" }))
   expect(pointsNow()).toHaveTextContent("0 points")
   await user.click(screen.getByRole("button", { name: "Run" }))
@@ -332,9 +353,9 @@ test("while the bench runs, a plotter adds a point when X or Y changes", async (
   const stored = JSON.parse(
     localStorage.getItem("manhattan.bench.plots.p1")!
   ) as Record<string, Record<string, number>[]>
-  expect(stored.P1.map((sample) => sample["V1.Voltage"])).toEqual([33])
+  expect(stored.P1.map((sample) => sample["V1.Voltage"])).toEqual([22])
 
-  // Cleared while it runs, it stays empty until something changes.
+  // Without another run, it stays empty until something changes.
   await user.click(again.getByRole("button", { name: "Clear" }))
   await user.click(
     within(again.getByRole("group", { name: "Spacing of Y of P1" })).getByRole(

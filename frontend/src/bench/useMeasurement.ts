@@ -28,14 +28,14 @@ export function useBenchSetup(
 }
 
 /**
- * The circuit at rest, measured again after every change as long as it runs. The last measurement stays in sight
- * until the next one is there, so the readings do not flicker while somebody types.
+ * The circuit at rest, from the first run on: once for every change. The last measurement stays in sight until the
+ * next one is there, so the readings do not flicker while somebody types.
  */
 export function useOperatingPoint(
   projectId: string,
   version: number | undefined,
   changes: Change[],
-  isRunning: boolean
+  hasRun: boolean
 ) {
   const api = useApi()
   return useQuery({
@@ -48,7 +48,7 @@ export function useOperatingPoint(
           signal,
         })
       ),
-    enabled: isRunning && version !== undefined,
+    enabled: hasRun && version !== undefined,
     staleTime: Infinity,
     placeholderData: keepPreviousData,
   })

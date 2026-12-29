@@ -76,9 +76,9 @@ Keep the project open at http://localhost:5178 while the assistant works: change
 | Drop all changes                                           | The arrow beside Save > Discard changes                                                                                                          |
 | Undo and redo what is not saved                            | Ctrl+Z and Ctrl+Y                                                                                                                                |
 | Put the circuit on the bench                               | Bench, at the left or in the top bar. Drag a panel by its title, resize it from any side; a double click fills the bench for a while             |
-| Drive the circuit with a DC source                         | Bench > click or drag DC Source from the bar above the bench. Choose its terminals and value on its panel; Run measures again after every change |
+| Drive the circuit with a DC source                         | Bench > click or drag DC Source from the bar above the bench. Choose its terminals and value on its panel; Run or a change measures it once      |
 | Measure a voltage with a multimeter                        | Bench > click or drag Multimeter from the bar above the bench. Choose its + and −; Run shows the voltage between them                            |
-| Plot what the instruments read against each other          | Bench > Plotter. Choose a reading for X and Y or type a formula, such as `VCE.Current / IB.Current`; while it runs, every change adds a point    |
+| Plot what the instruments read against each other          | Bench > Plotter. Choose a reading for X and Y or type a formula, such as `VCE.Current / IB.Current`; every run or change adds a point            |
 | See or restore an older version, also one of the assistant | History                                                                                                                                          |
 
 ## Who may come in

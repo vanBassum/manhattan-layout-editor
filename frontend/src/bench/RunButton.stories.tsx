@@ -7,10 +7,9 @@ import { RunButton } from "@/bench/RunButton"
 const meta: Meta<typeof RunButton> = {
   title: "Bench/RunButton",
   component: RunButton,
-  args: { isRunning: false, onToggle: fn() },
+  args: { onRun: fn() },
 }
 export default meta
 type Story = StoryObj<typeof RunButton>
 
-export const Stopped: Story = {}
-export const Running: Story = { args: { isRunning: true } }
+export const Default: Story = {}

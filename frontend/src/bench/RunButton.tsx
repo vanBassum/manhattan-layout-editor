@@ -1,18 +1,17 @@
-import { Play, Square } from "lucide-react"
+import { Play } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 
 interface Props {
-  isRunning: boolean
-  onToggle: () => void
+  onRun: () => void
 }
 
-/** Beside Save: while it runs, the bench is measured again after every change. */
-export function RunButton({ isRunning, onToggle }: Props) {
+/** Beside Save: measures the bench once, as it is set now. */
+export function RunButton({ onRun }: Props) {
   return (
-    <Button variant="outline" aria-pressed={isRunning} onClick={onToggle}>
-      {isRunning ? <Square className="fill-current" /> : <Play />}
-      {isRunning ? "Stop" : "Run"}
+    <Button variant="outline" onClick={onRun}>
+      <Play />
+      Run
     </Button>
   )
 }

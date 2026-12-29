@@ -571,16 +571,17 @@ beoordeeld; er wordt niets vooruit ontworpen.
   Een bron heeft `Voltage`, `Current` en `Power`, een multimeter `Voltage`. Alleen de viewer rekent formules uit
   ([`formula.ts`](../frontend/src/bench/instruments/formula.ts)); de backend bewaart de tekst en past haar aan als een
   instrument anders gaat heten. **De meetpunten horen niet bij het ontwerp**: de browser onthoudt ze
-  (`bench.plots.<project>`, [`usePlots.ts`](../frontend/src/bench/usePlots.ts)). Zolang de werkbank draait, komt er een
-  punt bij zodra X of Y een andere waarde heeft; Stop laat de grafiek staan en Clear wist haar. Een plotter heeft dus
+  (`bench.plots.<project>`, [`usePlots.ts`](../frontend/src/bench/usePlots.ts)). Na een run komt er een
+  punt bij als X of Y een andere waarde heeft; Clear wist de grafiek. Een plotter heeft dus
   geen eigen knop om op te nemen, net als een multimeter. Een punt bewaart alle meetwaarden, dus andere assen tonen ook wat er al was. Er staan
   alleen punten en geen lijn, want met de hand meet je niet op volgorde. Wat niet op de assen past, wordt geteld.
 - **Een instrument hernoemen** gaat met `rename_instrument` (via MCP in één bewerking). Op de werkbank klik je op
   de naam in de titelbalk; daar is het een `remove_…` en een `set_…` onder de nieuwe naam, want in een concept staat
   elke wijziging op zichzelf, en een hernoeming van iets wat nog niet bewaard is, zou dan niets doen. Het paneel houdt
   zijn plek. Hij wordt alleen bewaard als er een is, dus het opslagformaat bleef 12.
-- **Run meet na elke wijziging opnieuw** (het werkpunt, met wat nog niet bewaard is); Stop haalt de metingen weg. Het
-  schema toont dan de spanningen en stromen zoals de oude simulatie deed, en elke bron wat hij levert. Zonder Run wordt
+- **Run is één run, zonder Stop**: nu één berekening van het werkpunt, met wat nog niet bewaard is. Een bron bijstellen
+  rekent het ook één keer door, en na de eerste run doet elke wijziging dat. Het
+  schema toont dan de spanningen en stromen zoals de oude simulatie deed, en elke bron wat hij levert. Vóór de eerste run wordt
   niets gemeten: de werkbank leest de opstelling dan via `POST /draft/bench`.
 - **Eén tab per meetopstelling.** Een project heeft er nu één, de `Bench` van het ontwerp, dus er is één tab. Meer
   opstellingen vragen een ander opslagformaat; dat komt pas als het nodig is.
@@ -606,7 +607,7 @@ instrumenten om te bouwen.
   `DesignEdit`. Zo kan een latere **Controller** instellingen veranderen, los van de **Plotter** die meetwaarden
   verzamelt en zonder dat een instrument ze kent. Beide zijn optioneel.
 - **Een echt apparaat blijft met de hand te bedienen.** De werkbank stuurt het alleen tijdens Run, en leest wat het
-  werkelijk doet; aan de knoppen draaien mag. Stop betekent bij echte apparatuur: uitgangen uit.
+  werkelijk doet; aan de knoppen draaien mag. Wanneer de uitgangen dan weer uitgaan, is nog te beslissen.
 - **Waar een instrument echt op aansluit, hoort bij het lab, niet bij het ontwerp.** Het ontwerp zegt "V1 tussen C en
   E"; dat V1 kanaal 1 van een bepaalde voeding is, staat ergens anders, zoals de indeling van de panelen nu.
 - **De server staat online, de hardware op het bureau.** Echte apparaten komen daarom via een lokaal programma dat
