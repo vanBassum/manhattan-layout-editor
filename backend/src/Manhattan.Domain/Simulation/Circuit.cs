@@ -139,7 +139,7 @@ public sealed class Circuit
     private void AddFormulas()
     {
         var formulas = _bench.Supplies.Values.Select(supply => (Instrument: supply.Name, supply.Formula))
-            .Append((Instrument: "The temperature chamber", Formula: _bench.ChamberFormula))
+            .Append((Instrument: "The environment", Formula: _bench.EnvironmentFormula))
             .Where(setting => setting.Formula.Length > 0);
         foreach (var (instrument, formula) in formulas)
         {

@@ -24,12 +24,10 @@ export const Default: Story = {}
 export const NoTerminals: Story = {
   args: { whyNot: () => "Put two terminals in the schematic first." },
 }
-/** There is a temperature chamber already, and one is all there can be. */
-export const HasChamber: Story = {
+/** There is an environment already, and one is all there can be. */
+export const HasEnvironment: Story = {
   args: {
     whyNot: (instrument) =>
-      instrument === "Temperature Chamber"
-        ? "There is a temperature chamber already."
-        : null,
+      instrument === "Environment" ? "There is an environment already." : null,
   },
 }

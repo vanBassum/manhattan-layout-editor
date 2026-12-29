@@ -1,9 +1,12 @@
-import { Field } from "@/components/Field"
 import { NumberField } from "@/components/NumberField"
 import { Overridden } from "@/components/Overridden"
 import { quantity } from "@/components/quantity"
 import { TerminalPair } from "@/bench/instruments/TerminalPair"
-import { Choice, InstrumentFace } from "@/bench/instruments/InstrumentFace"
+import {
+  Choice,
+  InstrumentFace,
+  Setting,
+} from "@/bench/instruments/InstrumentFace"
 import {
   inMode,
   modeOf,
@@ -59,27 +62,16 @@ export function SupplyPanel({
           text: reading && quantity(reading.amps, "A"),
         },
       ]}
-      terminals={
-        <Field name="Terminals">
-          <TerminalPair
-            name={supply.name}
-            positive={supply.positive}
-            negative={supply.negative}
-            terminals={terminals}
-            onChange={change}
-          />
-        </Field>
-      }
     >
-      <Field name="Mode">
+      <Setting name="Mode">
         <Choice<SupplyKind>
           label={`Mode of ${supply.name}`}
           value={supply.kind}
           options={modes.map(({ kind, name }) => ({ value: kind, name }))}
           onChange={onChange && ((kind) => onChange(inMode(supply, kind)))}
         />
-      </Field>
-      <Field name={mode.name}>
+      </Setting>
+      <Setting name={mode.name}>
         <Overridden by={sweptBy && `Set by ${sweptBy}`}>
           <NumberField
             label={`${mode.name} of ${supply.name}`}
@@ -94,7 +86,14 @@ export function SupplyPanel({
             onSet={change && ((value) => change({ value, formula: "" }))}
           />
         </Overridden>
-      </Field>
+      </Setting>
+      <TerminalPair
+        name={supply.name}
+        positive={supply.positive}
+        negative={supply.negative}
+        terminals={terminals}
+        onChange={change}
+      />
     </InstrumentFace>
   )
 }

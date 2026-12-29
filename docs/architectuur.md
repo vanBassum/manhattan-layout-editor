@@ -537,7 +537,8 @@ beoordeeld; er wordt niets vooruit ontworpen.
   klikken zet er een op de eerste vrije plek, slepen zet hem in het vak waar hij losgelaten wordt, als dat vrij is.
 - **Maximaliseren is tijdelijk.** Het paneel vult wat in beeld is tot je het terugzet; de indeling verandert er niet van,
   en na herladen is het weer gewoon.
-- **Een paneel heeft alleen een titelbalk** met de knop om de werkbank te vullen. Het schema erop is alleen de
+- **Een paneel heeft alleen een titelbalk**, koelgrijs en donkerder dan de werkbank (`title-bar`), op een wit paneel, met de knop om de werkbank te vullen. Een
+  voet met knoppen is er niet: wat de hele werkbank aangaat, zoals Run en Clear, staat naast Save. Het schema erop is alleen de
   tekening (`hasToolbar={false}` van `DrawingArea`): zoomen en schuiven gaan met de muis, F past alles in beeld. De
   werkbalk staat in de schema-editor; instellingen van de weergave komen later in het menu van het paneel.
 - **Waar de panelen staan en hoe je kijkt, onthoudt de browser** (`bench.<project>`, `bench.view.<project>`). Het zegt niets over het ontwerp, dus het staat
@@ -572,26 +573,26 @@ beoordeeld; er wordt niets vooruit ontworpen.
   ([`formula.ts`](../frontend/src/bench/instruments/formula.ts)); de backend bewaart de tekst en past haar aan als een
   instrument anders gaat heten. **De meetpunten horen niet bij het ontwerp**: de browser onthoudt ze
   (`bench.plots.<project>`, [`usePlots.ts`](../frontend/src/bench/usePlots.ts)). Na een run komt er een
-  punt bij als X of Y een andere waarde heeft; Clear wist de grafiek. Een plotter heeft dus
+  punt bij als X of Y een andere waarde heeft; Clear, naast Run, wist alle grafieken. Een plotter heeft dus
   geen eigen knop om op te nemen, net als een multimeter. Een punt bewaart alle meetwaarden, dus andere assen tonen ook wat er al was. Er staan
   alleen punten en geen lijn, want met de hand meet je niet op volgorde. Wat niet op de assen past, wordt geteld.
   Met `Series`, ook een meetwaarde of formule, krijgt elke waarde daarvan een eigen kleur en legenda. Wat in vijf
   cijfers gelijk is, is dezelfde reeks, want een gemeten waarde is nooit twee keer precies gelijk.
 - **Een Sweeper** ([`Sweeper`](../backend/src/Manhattan.Domain/Simulation/Sweeper.cs), in `Bench.Sweepers`) neemt een
-  instelling van een ander instrument (`IB.Current`, `Chamber.Temperature`) van Start naar End, lineair of logaritmisch in een aantal punten, of langs een
+  instelling van een ander instrument (`IB.Current`, `Environment.Temperature`) van Start naar End, lineair of logaritmisch in een aantal punten, of langs een
   vaste reeks (1–2–5, E6, E12, E24), die zelf bepaalt hoeveel punten er tussen liggen. Die reeksen staan in
   [`series.ts`](../frontend/src/components/series.ts), ook voor het scrollen; de keuzes staan los van elkaar. Wijzigen gaat met `set_sweeper` en
   `remove_sweeper`. De viewer voert hem uit ([`useSweep.ts`](../frontend/src/bench/useSweep.ts)): per stap één gewone
   meting van het werkpunt, waarna alle instrumenten die stap tonen en de plotters een punt krijgen. **De waarde staat
   alleen in wat er gemeten wordt**, niet in het concept: de bron houdt haar eigen waarde en er is niets ongedaan te
   maken. Er loopt er één tegelijk. Hij staat los van `Sweep` en `measure_sweep`, die in de backend een hele tabel meten.
-- **Een Temperature Chamber** (`Bench.Chamber`) bepaalt hoe warm de hele schakeling is, van −55 tot 175 °C. Zonder
-  kamer is dat 25 °C (`Bench.Temperature`). `set_temperature` zet hem neer of verandert hem, en haalt hem met `null` weg:
-  er is geen temperatuur los van de kamer. Er is er hooguit één, dus hij heeft geen eigen naam; de Sweeper en de
-  Plotter kennen hem als `Chamber.Temperature`. Zelfopwarming en temperaturen per onderdeel zijn er niet.
-- **Een instelling is een getal of een formule** (`Supply.Formula`, `Bench.ChamberFormula`), zoals `IC.Current / 10` voor
+- **Een Environment** (`Bench.Environment`) bepaalt hoe warm de hele schakeling is, van −55 tot 175 °C. Zonder
+  Environment is dat 25 °C (`Bench.Temperature`). `set_temperature` zet hem neer of verandert hem, en haalt hem met `null` weg:
+  er is geen temperatuur los daarvan. Er is er hooguit één, dus hij heeft geen eigen naam; de Sweeper en de
+  Plotter kennen hem als `Environment.Temperature`. Zelfopwarming en temperaturen per onderdeel zijn er niet.
+- **Een instelling is een getal of een formule** (`Supply.Formula`, `Bench.EnvironmentFormula`), zoals `IC.Current / 10` voor
   IB. Een formule noemt instelwaarden van andere instrumenten, geen meetwaarden: van een bron alleen wat hij vasthoudt, en
-  `Chamber.Temperature`. Ze rekent in V, A en °C. De backend bewaart de tekst en past haar aan bij hernoemen;
+  `Environment.Temperature`. Ze rekent in V, A en °C. De backend bewaart de tekst en past haar aan bij hernoemen;
   [`settings.ts`](../frontend/src/bench/instruments/settings.ts) is de enige plek die ze uitrekent, met de parser van de
   Plotter: ketens in de goede volgorde, en een kring of een onbekende naam als fout bij het veld. **Voor elke meting
   wordt elke formule een getal** (`changesToMeasure`), in een run en bij elke stap van een sweep; de Sweeper weet er niets
@@ -601,7 +602,10 @@ beoordeeld; er wordt niets vooruit ontworpen.
   de naam in de titelbalk; daar is het een `remove_…` en een `set_…` onder de nieuwe naam, want in een concept staat
   elke wijziging op zichzelf, en een hernoeming van iets wat nog niet bewaard is, zou dan niets doen. Het paneel houdt
   zijn plek. Hij wordt alleen bewaard als er een is, dus het opslagformaat bleef 12.
-- **Run in de balk is één run, zonder Stop**: nu één berekening van het werkpunt, met wat nog niet bewaard is. Een bron bijstellen
+- **Run in de balk meet de werkbank**: staat er een Sweeper die kan lopen, dan neemt Run die door zijn bereik, meer na
+  elkaar, en is de knop zolang Stop. Daarna tonen de instrumenten weer wat ze zelf ingesteld zijn, zonder punt in de
+  plotters. Zonder Sweeper is het één berekening van het werkpunt, met wat nog niet bewaard is. Clear ernaast wist de
+  punten van alle plotters. Een bron bijstellen
   rekent het ook één keer door, en na de eerste run doet elke wijziging dat. Het
   schema toont dan de spanningen en stromen zoals de oude simulatie deed, en elke bron wat hij levert. Vóór de eerste run wordt
   niets gemeten: de werkbank leest de opstelling dan via `POST /draft/bench`.

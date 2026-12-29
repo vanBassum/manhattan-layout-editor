@@ -14,12 +14,12 @@ import {
   setSupply,
   type Supply,
 } from "@/bench/instruments/supplies"
-import { ChamberPanel } from "@/bench/instruments/ChamberPanel"
+import { EnvironmentPanel } from "@/bench/instruments/EnvironmentPanel"
 import {
-  chamberTemperature,
+  environmentTemperature,
   roomTemperature,
-  setChamber,
-} from "@/bench/instruments/chamber"
+  setEnvironment,
+} from "@/bench/instruments/environment"
 import { SupplyPanel } from "@/bench/instruments/SupplyPanel"
 import { MeterPanel } from "@/bench/instruments/MeterPanel"
 import {
@@ -40,6 +40,7 @@ import {
 import { PlotterPanel } from "@/bench/instruments/PlotterPanel"
 import {
   newSweeper,
+  problemOf,
   removeSweeper,
   setSweeper,
   targetOfSupply,
@@ -57,7 +58,7 @@ import {
   withSwept,
 } from "@/bench/instruments/settings"
 import type { Placement } from "@/bench/layout"
-import { RunButton } from "@/bench/RunButton"
+import { RunControls } from "@/bench/RunControls"
 import { useStored } from "@/settings/useStored"
 import type { CircuitEdit } from "@/viewer/edits"
 import { useBenchLayout } from "@/bench/useBenchLayout"
@@ -81,7 +82,7 @@ const instrumentSize = { w: 5, h: 4 }
 const meterSize = { w: 4, h: 3 }
 const plotterSize = { w: 8, h: 7 }
 const sweeperSize = { w: 5, h: 5 }
-const chamberSize = { w: 5, h: 3 }
+const environmentSize = { w: 5, h: 3 }
 
 const noSupplies: Supply[] = []
 const noMeters: Meter[] = []
@@ -103,7 +104,9 @@ export function BenchPage() {
   } = useBenchSetup(id, version, changes)
   // How many times it ran by hand. Zero as long as nothing was measured.
   const [run, setRun] = useState(0)
-  const hasRun = run > 0
+  // After a sweep the instruments read what they are set to. That is no run, so the plotters get no point for it.
+  const [hasSwept, setHasSwept] = useState(false)
+  const hasRun = run > 0 || hasSwept
   // Off at first: the wheel is for what is on the panels, such as the schematic.
   const [wheelZooms, setWheelZooms] = useStored("bench.wheelZooms", false)
 
@@ -111,14 +114,14 @@ export function BenchPage() {
   const meters = setup?.meters ?? noMeters
   const plotters = setup?.plotters ?? noPlotters
   const sweepers = setup?.sweepers ?? noSweepers
-  const chamber = useMemo(
+  const environment = useMemo(
     () =>
-      setup?.hasChamber
-        ? { celsius: setup.temperature, formula: setup.chamberFormula }
+      setup?.hasEnvironment
+        ? { celsius: setup.temperature, formula: setup.environmentFormula }
         : null,
     [setup]
   )
-  const hasChamber = chamber !== null
+  const hasEnvironment = environment !== null
   const terminals = setup?.terminals ?? []
   const newcomers = useMemo(
     () => [
@@ -132,17 +135,17 @@ export function BenchPage() {
         id: sweeperPanelOf(name),
         ...sweeperSize,
       })),
-      ...(hasChamber ? [{ id: chamberPanel, ...chamberSize }] : []),
+      ...(hasEnvironment ? [{ id: environmentPanel, ...environmentSize }] : []),
     ],
-    [supplies, meters, plotters, sweepers, hasChamber]
+    [supplies, meters, plotters, sweepers, hasEnvironment]
   )
   const plotReadings = useMemo(
-    () => plotReadingsOf(supplies, meters, hasChamber),
-    [supplies, meters, hasChamber]
+    () => plotReadingsOf(supplies, meters, hasEnvironment),
+    [supplies, meters, hasEnvironment]
   )
   const settings = useMemo(
-    () => settingsOf(supplies, chamber),
-    [supplies, chamber]
+    () => settingsOf(supplies, environment),
+    [supplies, environment]
   )
   const bench = useBenchLayout(id, start, newcomers)
 
@@ -169,7 +172,13 @@ export function BenchPage() {
     () => (now?.readings ? sampleOf(now.readings, now.temperature) : null),
     [now]
   )
-  const plots = usePlots(id, run, sample, plotters, plotReadings)
+  const plots = usePlots(
+    id,
+    run,
+    run > 0 ? sample : null,
+    plotters,
+    plotReadings
+  )
   const sweep = useSweep(id, {
     version,
     changes,
@@ -210,7 +219,7 @@ export function BenchPage() {
     draft &&
     ((edit: CircuitEdit) => {
       draft.set(version!, edit)
-      if (!hasRun) setRun(1)
+      if (run === 0) setRun(1)
     })
   const sweeperOf = (target: string) =>
     sweep.running?.target === target ? sweep.running.sweeper : null
@@ -337,7 +346,7 @@ export function BenchPage() {
         plotter={plotter}
         readings={plotReadings}
         samples={plots.samplesOf(plotter.name)}
-        onClear={() => plots.clear(plotter.name)}
+
         onChange={draft && ((next) => draft.set(version!, setPlotter(next)))}
       />
     ),
@@ -373,44 +382,51 @@ export function BenchPage() {
             : null
         }
         failure={sweep.failureOf(sweeper.name)}
-        isBusy={sweep.running !== null}
-        onRun={() => sweep.run(sweeper)}
-        onStop={sweep.stop}
+
         onChange={draft && ((next) => draft.set(version!, setSweeper(next)))}
       />
     ),
   }))
 
-  const chamberItems = !chamber
+  const environmentItems = !environment
     ? []
     : [
         {
-          placement: placementOf(chamberPanel),
-          title: "Temperature Chamber",
-          icon: <ChamberIcon />,
+          placement: placementOf(environmentPanel),
+          title: "Environment",
+          icon: <EnvironmentIcon />,
           onRemove: draft
-            ? () => draft.set(version!, setChamber(null))
+            ? () => draft.set(version!, setEnvironment(null))
             : undefined,
           content: (
-            <ChamberPanel
-              chamber={chamber}
-              worked={worked[chamberTemperature.name] ?? null}
+            <EnvironmentPanel
+              environment={environment}
+              worked={worked[environmentTemperature.name] ?? null}
               problemOf={(formula) =>
-                problemOfFormula(settings, chamberTemperature.name, formula)
+                problemOfFormula(settings, environmentTemperature.name, formula)
               }
               reading={measurement?.readings ? measurement.temperature : null}
-              isUnsaved={draft?.pendingOf(setChamber(null)) !== undefined}
-              sweptBy={sweeperOf(chamberTemperature.name)}
+              isUnsaved={draft?.pendingOf(setEnvironment(null)) !== undefined}
+              sweptBy={sweeperOf(environmentTemperature.name)}
               onChange={
                 adjust &&
-                (({ celsius, formula }) => adjust(setChamber(celsius, formula)))
+                (({ celsius, formula }) =>
+                  adjust(setEnvironment(celsius, formula)))
               }
             />
           ),
         } satisfies BoardItem,
       ]
 
-  function runOnce() {
+  /** Along the sweepers that can run; without one, once as it is set. */
+  function runBench() {
+    const ready = sweepers.filter(
+      (sweeper) => problemOf(sweeper, settings) === null
+    )
+    if (ready.length > 0) {
+      void sweep.run(ready).then(() => setHasSwept(true))
+      return
+    }
     setRun(run + 1)
     // The first run measures by itself.
     if (hasRun && canMeasure) void measured.refetch()
@@ -447,14 +463,14 @@ export function BenchPage() {
         formula: withInstrumentRenamedIn(supply.formula, from, to),
       }))
       .filter(({ supply, formula }) => formula !== supply.formula)
-    const chamberFormula =
-      chamber && withInstrumentRenamedIn(chamber.formula, from, to)
+    const environmentFormula =
+      environment && withInstrumentRenamedIn(environment.formula, from, to)
     draft?.set(
       version!,
       ...edits,
       ...others.map(({ supply, formula }) => setSupply({ ...supply, formula })),
-      ...(chamber && chamberFormula !== chamber.formula
-        ? [setChamber(chamber.celsius, chamberFormula!)]
+      ...(environment && environmentFormula !== environment.formula
+        ? [setEnvironment(environment.celsius, environmentFormula!)]
         : []),
       ...readers.map(({ renamed }) => setPlotter(renamed)),
       ...sweepers
@@ -471,8 +487,8 @@ export function BenchPage() {
       ? "An older version cannot be changed."
       : terminals.length < 2
         ? "Put two terminals in the schematic first."
-        : instrument === "Temperature Chamber" && hasChamber
-          ? "There is a temperature chamber already."
+        : instrument === "Environment" && hasEnvironment
+          ? "There is an environment already."
           : null
   /** Puts an instrument on the bench: at a cell when it was dropped there, else at the first free place. */
   function add(instrument: Instrument, at?: { x: number; y: number }) {
@@ -493,9 +509,9 @@ export function BenchPage() {
       plots.clear(plotter.name)
       draft?.set(version!, setPlotter(plotter))
     }
-    if (instrument === "Temperature Chamber") {
-      if (at) bench.put(chamberPanel, { ...at, ...chamberSize })
-      draft?.set(version!, setChamber(roomTemperature))
+    if (instrument === "Environment") {
+      if (at) bench.put(environmentPanel, { ...at, ...environmentSize })
+      draft?.set(version!, setEnvironment(roomTemperature))
     }
     if (instrument === "Sweeper") {
       const sweeper = newSweeper(taken)
@@ -509,7 +525,15 @@ export function BenchPage() {
   return (
     <div className="flex h-full flex-col">
       <HeaderAction>
-        <RunButton isDisabled={sweep.running !== null} onRun={runOnce} />
+        <RunControls
+          isSweeping={sweep.running !== null}
+          hasPoints={plotters.some(
+            ({ name }) => plots.samplesOf(name).length > 0
+          )}
+          onRun={runBench}
+          onStop={sweep.stop}
+          onClear={plots.clearAll}
+        />
       </HeaderAction>
       <div className="border-b bg-muted p-2">
         <InstrumentBar
@@ -525,7 +549,7 @@ export function BenchPage() {
             ...multimeters,
             ...plotterItems,
             ...sweeperItems,
-            ...chamberItems,
+            ...environmentItems,
           ]}
           maximizedId={bench.maximizedId}
           onPlace={bench.move}
@@ -548,7 +572,7 @@ const DcSourceIcon = iconOf["DC Source"]
 const MultimeterIcon = iconOf.Multimeter
 const PlotterIcon = iconOf.Plotter
 const SweeperIcon = iconOf.Sweeper
-const ChamberIcon = iconOf["Temperature Chamber"]
+const EnvironmentIcon = iconOf["Environment"]
 
 const isInstrument = (name: string): name is Instrument =>
   (instruments as readonly string[]).includes(name)
@@ -556,5 +580,6 @@ const isInstrument = (name: string): name is Instrument =>
 const panelOf = (supply: string) => `supply.${supply}`
 const meterPanelOf = (meter: string) => `meter.${meter}`
 const plotterPanelOf = (plotter: string) => `plotter.${plotter}`
-const chamberPanel = "chamber"
+/** What it was called when browsers began to remember its place. */
+const environmentPanel = "chamber"
 const sweeperPanelOf = (sweeper: string) => `sweeper.${sweeper}`

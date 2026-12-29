@@ -72,11 +72,11 @@ test("a series says why it cannot run", () => {
   )
 })
 
-test("of a source, what it keeps can be swept, and the temperature when there is a chamber", () => {
+test("of a source, what it keeps can be swept, and the temperature when there is an environment", () => {
   expect(targets.map(({ name, unit }) => [name, unit])).toEqual([
     ["VCE.Voltage", "V"],
     ["IB.Current", "A"],
-    ["Chamber.Temperature", "°C"],
+    ["Environment.Temperature", "°C"],
   ])
   expect(targetsOf(supplies, false)).toHaveLength(2)
 })

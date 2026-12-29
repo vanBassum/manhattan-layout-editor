@@ -142,10 +142,10 @@ public sealed partial record Design
         ? this with { Bench = Bench.WithTrimmer(reference, percent) }
         : throw new DomainException($"{reference} is no trimmer.");
 
-    /// <summary>Puts the circuit in a temperature chamber, or changes how warm that is.</summary>
-    /// <param name="celsius">Null takes the chamber away.</param>
+    /// <summary>Puts the circuit in an environment, or changes how warm that is.</summary>
+    /// <param name="celsius">Null takes the environment away.</param>
     /// <param name="formula">What the temperature follows from. Empty: it is the given one.</param>
-    public Design SetTemperature(double? celsius, string formula = "") => this with { Bench = Bench.WithChamber(celsius, formula) };
+    public Design SetTemperature(double? celsius, string formula = "") => this with { Bench = Bench.WithEnvironment(celsius, formula) };
 
     /// <summary>Says how all parts with a value behave.</summary>
     /// <param name="model">Null takes the model away.</param>

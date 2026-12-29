@@ -2,15 +2,19 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { Gauge } from "lucide-react"
 import { fn } from "storybook/test"
 
-import { Choice, InstrumentFace } from "@/bench/instruments/InstrumentFace"
+import {
+  Choice,
+  InstrumentFace,
+  Setting,
+} from "@/bench/instruments/InstrumentFace"
 import { TerminalPair } from "@/bench/instruments/TerminalPair"
 import { Panel } from "@/bench/Panel"
-import { Field } from "@/components/Field"
+
 import { NumberField } from "@/components/NumberField"
 
 /**
  * The face every instrument has: what it reads at the top, the settings below it with their names on the left. Here
- * a made-up instrument with a choice of three and a number, and its terminals at the bottom.
+ * a made-up instrument with a choice of three, a number and its terminals.
  */
 const meta: Meta<typeof InstrumentFace> = {
   title: "Bench/InstrumentFace",
@@ -39,20 +43,10 @@ const meta: Meta<typeof InstrumentFace> = {
       { label: "Voltage of X1", text: "5 V" },
       { label: "Current of X1", text: "1.45 mA" },
     ],
-    terminals: (
-      <Field name="Terminals">
-        <TerminalPair
-          name="X1"
-          positive="C"
-          negative="E"
-          terminals={["B", "C", "E"]}
-          onChange={fn()}
-        />
-      </Field>
-    ),
+
     children: (
       <>
-        <Field name="Shape">
+        <Setting name="Shape">
           <Choice
             label="Shape of X1"
             value="sine"
@@ -63,8 +57,8 @@ const meta: Meta<typeof InstrumentFace> = {
             ]}
             onChange={fn()}
           />
-        </Field>
-        <Field name="Voltage">
+        </Setting>
+        <Setting name="Voltage">
           <NumberField
             label="Voltage of X1"
             value={5}
@@ -72,7 +66,14 @@ const meta: Meta<typeof InstrumentFace> = {
             isUnsaved={false}
             onSet={fn()}
           />
-        </Field>
+        </Setting>
+        <TerminalPair
+          name="X1"
+          positive="C"
+          negative="E"
+          terminals={["B", "C", "E"]}
+          onChange={fn()}
+        />
       </>
     ),
   },
@@ -90,5 +91,5 @@ export const Stopped: Story = {
     ],
   },
 }
-/** Too low for its settings: they go, what it reads and where it is connected stay. */
+/** Too low for all its settings: the last go, and what it reads stays. */
 export const Small: Story = { parameters: { height: 128 } }

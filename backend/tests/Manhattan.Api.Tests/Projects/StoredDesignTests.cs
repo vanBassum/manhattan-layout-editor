@@ -50,15 +50,15 @@ public sealed class StoredDesignTests
     [InlineData(null)]
     [InlineData(25.0)]
     [InlineData(-40.0)]
-    public void A_temperature_chamber_is_stored(double? celsius)
+    public void An_environment_is_stored(double? celsius)
     {
         var read = StoredDesign.Read(StoredDesign.Write(Design.Empty.SetTemperature(celsius)));
 
-        Assert.Equal(celsius, read.Bench.Chamber);
+        Assert.Equal(celsius, read.Bench.Environment);
     }
 
     [Fact]
-    public void The_formulas_of_a_supply_and_a_temperature_chamber_are_stored()
+    public void The_formulas_of_a_supply_and_an_environment_are_stored()
     {
         var resistor = new NewPart("R1", "resistor") { Value = "1k", Nets = new Dictionary<string, string> { ["1"] = "A", ["2"] = "B" } };
         var supply = new Supply("V2", SupplyKind.Voltage, 1, "A", "B", Formula: "V1.Voltage / 10");
@@ -67,7 +67,7 @@ public sealed class StoredDesignTests
         var read = StoredDesign.Read(StoredDesign.Write(design)).Bench;
 
         Assert.Equal(supply, read.Supplies["V2"]);
-        Assert.Equal("V1.Voltage * 5", read.ChamberFormula);
+        Assert.Equal("V1.Voltage * 5", read.EnvironmentFormula);
     }
 
     [Fact]

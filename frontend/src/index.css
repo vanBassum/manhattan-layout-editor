@@ -34,6 +34,8 @@
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
+  --color-title-bar: var(--title-bar);
+  --color-field: var(--field);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
@@ -85,7 +87,10 @@
   --input: light-dark(oklch(0.922 0 0), oklch(1 0 0 / 15%));
   --ring: light-dark(oklch(0.708 0 0), oklch(0.556 0 0));
   --sidebar: light-dark(oklch(0.985 0 0), oklch(0.205 0 0));
-  /* Manhattan's own: how a measurement is, the drawing, and what is selected in it. */
+  /* Manhattan's own: the cards on the bench, from the bench (muted) to a field in a card. */
+  --title-bar: light-dark(#e2e5e9, #30343a);
+  --field: light-dark(#f7f8fa, #1e2024);
+  /* How a measurement is, the drawing, and what is selected in it. */
   --good: light-dark(#23713a, #51cf66);
   --good-soft: light-dark(#e6f4ea, #1d3324);
   --destructive-soft: light-dark(#fde8e8, #3d1f1f);

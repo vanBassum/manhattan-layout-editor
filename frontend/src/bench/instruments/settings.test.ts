@@ -35,7 +35,7 @@ test("a chain is worked out in the order that it needs, whatever the order on th
     "A.Current": 8,
     "B.Current": 4,
     "C.Current": 3,
-    "Chamber.Temperature": 40,
+    "Environment.Temperature": 40,
   })
 })
 
@@ -70,10 +70,10 @@ test.each([
   expect(problemOfFormula(settings, "A.Current", formula)).toBe(problem)
 })
 
-test("a chamber refuses a formula that gives a temperature it cannot have", () => {
+test("an environment refuses a formula that gives a temperature it cannot have", () => {
   const settings = settingsOf([], { celsius: 25, formula: "" })
-  expect(problemOfFormula(settings, "Chamber.Temperature", "100 * 4")).toBe(
-    "This gives 400 °C, which Chamber.Temperature cannot be set to."
+  expect(problemOfFormula(settings, "Environment.Temperature", "100 * 4")).toBe(
+    "This gives 400 °C, which Environment.Temperature cannot be set to."
   )
 })
 

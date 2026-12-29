@@ -1,8 +1,13 @@
-import { List, Scan, Trash2 } from "lucide-react"
+import { cn } from "cn"
+import { List, Scan } from "lucide-react"
 import { useMemo, useState, type ReactNode } from "react"
 
 import type { Sample } from "@/bench/instruments/formula"
-import { Choice } from "@/bench/instruments/InstrumentFace"
+import {
+  Choice,
+  Setting,
+  settingsArea,
+} from "@/bench/instruments/InstrumentFace"
 import {
   plotOf,
   type Plotter,
@@ -25,7 +30,6 @@ interface Props {
   readings: PlotReading[]
   /** What was measured. */
   samples: Sample[]
-  onClear: () => void
   /** Null when it cannot be changed, such as on an older version. */
   onChange: ((plotter: Plotter) => void) | null
 }
@@ -33,16 +37,10 @@ interface Props {
 const everything: ChartView = {}
 
 /**
- * What is on the panel of a plotter: the points that were measured, below it what is along the axes,
- * and at the bottom how many there are. When the panel is small, the axes go first.
+ * What is on the panel of a plotter: the points that were measured, how many there are, and below it what is along the
+ * axes. When the panel is small, the axes go first.
  */
-export function PlotterPanel({
-  plotter,
-  readings,
-  samples,
-  onClear,
-  onChange,
-}: Props) {
+export function PlotterPanel({ plotter, readings, samples, onChange }: Props) {
   const isDark = useIsDark()
   const { x, y, isLogX, isLogY } = plotter
   const { data, problems, leftOut, series } = useMemo(
@@ -95,23 +93,51 @@ export function PlotterPanel({
           </p>
         )}
       </div>
-      {series.length > 0 && (
-        <ul
-          aria-label={`Series of ${plotter.name}`}
-          className="flex max-h-14 shrink-0 flex-wrap justify-center gap-x-3 overflow-y-auto px-3 pb-1.5 text-xs tabular-nums"
+      <div className="flex shrink-0 items-start gap-2 px-3 text-xs leading-7 tabular-nums">
+        <div className="min-w-0 flex-1">
+          {series.length > 0 && (
+            <ul
+              aria-label={`Series of ${plotter.name}`}
+              className="flex max-h-14 flex-wrap gap-x-3 overflow-y-auto"
+            >
+              {series.map(({ name, color }) => (
+                <li key={name} className="flex items-center gap-1.5">
+                  <span
+                    className="size-2 rounded-full"
+                    style={{ background: color }}
+                  />
+                  {name}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <output
+          aria-label={`Points of ${plotter.name}`}
+          className="shrink-0 text-muted-foreground"
+          title={
+            leftOut > 0
+              ? "Without a value, or 0 and below on a logarithmic axis"
+              : undefined
+          }
         >
-          {series.map(({ name, color }) => (
-            <li key={name} className="flex items-center gap-1.5">
-              <span
-                className="size-2 rounded-full"
-                style={{ background: color }}
-              />
-              {name}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="shrink-0 space-y-1 border-t px-3 py-2 [@container(max-height:240px)]:hidden">
+          {samples.length} {samples.length === 1 ? "point" : "points"}
+          {leftOut > 0 && `, ${leftOut} not shown`}
+        </output>
+        <IconButton
+          label="Show all points"
+          disabled={view === everything}
+          onClick={() => setLooked({ axes, view: everything })}
+        >
+          <Scan />
+        </IconButton>
+      </div>
+      <div
+        className={cn(
+          settingsArea,
+          "shrink-0 pt-1 [@container(max-height:240px)]:hidden"
+        )}
+      >
         <AxisField
           name="X"
           of={plotter.name}
@@ -140,35 +166,6 @@ export function PlotterPanel({
           readings={readings}
           onChange={onChange && ((series) => onChange({ ...plotter, series }))}
         />
-      </div>
-      <div className="flex shrink-0 items-center gap-2 border-t px-3 py-1.5">
-        <Button
-          variant="outline"
-          disabled={samples.length === 0}
-          onClick={onClear}
-        >
-          <Trash2 />
-          Clear
-        </Button>
-        <output
-          aria-label={`Points of ${plotter.name}`}
-          className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground tabular-nums"
-          title={
-            leftOut > 0
-              ? "Without a value, or 0 and below on a logarithmic axis"
-              : undefined
-          }
-        >
-          {samples.length} {samples.length === 1 ? "point" : "points"}
-          {leftOut > 0 && `, ${leftOut} not shown`}
-        </output>
-        <IconButton
-          label="Show all points"
-          disabled={view === everything}
-          onClick={() => setLooked({ axes, view: everything })}
-        >
-          <Scan />
-        </IconButton>
       </div>
     </div>
   )
@@ -235,35 +232,38 @@ function FormulaRow({
   children?: ReactNode
 }) {
   return (
-    <div className="flex min-h-8 items-center gap-1">
-      <span className="w-10 shrink-0 text-muted-foreground">{name}</span>
-      <div className="min-w-0 flex-1">
-        <ValueField
-          label={`${name} of ${of}`}
-          value={formula}
-          placeholder={placeholder}
-          isUnsaved={false}
-          onSet={onChange}
-        />
-      </div>
-      <SelectMenu
-        label={`Reading for ${name} of ${of}`}
-        value={null}
-        options={readings.map(({ name }) => ({ value: name, name }))}
-        onChange={onChange}
-        align="end"
-        trigger={
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Choose a reading"
-            disabled={!onChange}
-          >
-            <List />
-          </Button>
-        }
+    <Setting
+      name={name}
+      after={
+        <>
+          <SelectMenu
+            label={`Reading for ${name} of ${of}`}
+            value={null}
+            options={readings.map(({ name }) => ({ value: name, name }))}
+            onChange={onChange}
+            align="end"
+            trigger={
+              <Button
+                variant="ghost"
+                size="icon"
+                title="Choose a reading"
+                disabled={!onChange}
+              >
+                <List />
+              </Button>
+            }
+          />
+          <div className="w-28 shrink-0">{children}</div>
+        </>
+      }
+    >
+      <ValueField
+        label={`${name} of ${of}`}
+        value={formula}
+        placeholder={placeholder}
+        isUnsaved={false}
+        onSet={onChange}
       />
-      <div className="w-28 shrink-0">{children}</div>
-    </div>
+    </Setting>
   )
 }

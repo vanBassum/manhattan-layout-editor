@@ -81,8 +81,8 @@ Keep the project open at http://localhost:5178 while the assistant works: change
 | Plot what the instruments read against each other          | Bench > Plotter. Choose a reading for X and Y or type a formula, such as `VCE.Current / IB.Current`; every run or change adds a point          |
 | Compare curves in a plot                                   | The Plotter > Series, such as `VCE.Voltage`: every value of it gets a colour of its own                                                        |
 | Let a source follow another one                            | Type a formula as its value, such as `IC.Current / 10`. It is worked out before every measurement, also in a sweep                             |
-| Take a source through a range                              | Bench > Sweeper. Choose its target, such as `IB.Current`, the range and the points; Run adds every step to the plotters                        |
-| Measure at another temperature                             | Bench > Temperature Chamber. It sets how warm the whole circuit is; without one that is 25 °C. A sweeper can change it, and a plotter reads it |
+| Take a source through a range                              | Bench > Sweeper. Choose its target, such as `IB.Current`, the range and the points; Run beside Save adds every step to the plotters                        |
+| Measure at another temperature                             | Bench > Environment. It sets how warm the whole circuit is; without one that is 25 °C. A sweeper can change it, and a plotter reads it |
 | See or restore an older version, also one of the assistant | History                                                                                                                                        |
 
 ## Who may come in

@@ -50,9 +50,7 @@ const meta: Meta<typeof SweeperPanel> = {
     ),
     progress: null,
     failure: null,
-    isBusy: false,
-    onRun: fn(),
-    onStop: fn(),
+
     onChange: fn(),
   },
 }
@@ -79,6 +77,6 @@ export const UnknownTarget: Story = {
 export const Failed: Story = {
   args: { failure: "The simulator found no operating point." },
 }
-export const OtherIsRunning: Story = { args: { isBusy: true } }
+
 /** On an older version: it can run, but not be changed. */
 export const ReadOnly: Story = { args: { onChange: null } }

@@ -1,3 +1,4 @@
+import { cn } from "cn"
 import { ChevronsDown } from "lucide-react"
 import {
   Fragment,
@@ -17,20 +18,42 @@ interface Reading {
   text: string | null
 }
 
-/**
- * The face of every instrument: what it reads at the top, large and side by side; below it the settings, each with
- * its name on the left (a `Field`); and at the bottom, apart, where it is connected. When the panel is small, the
- * settings go first; what it reads and where it is connected stay.
- */
-export function InstrumentFace({
-  readings,
-  terminals,
+/** Around the settings of every instrument, so that they begin and end at the same place on each panel. */
+export const settingsArea =
+  "flex flex-col gap-1 px-3 py-2 [&_[data-slot=input]]:bg-field [&_[data-slot=select]:not(:hover)]:bg-field"
+
+/** A setting of an instrument: its name on the left, as wide on every panel, and the field in the rest. */
+export function Setting({
+  name,
+  after,
   children,
 }: {
-  readings: Reading[]
-  /** Where it is connected: a `Field` with a `TerminalPair`. Left out for what is not connected. */
-  terminals?: ReactNode
-  /** The settings: one `Field` each. */
+  name: string
+  /** What belongs to it beside the field, such as a button. */
+  after?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div className="flex min-h-7 items-start gap-2 text-xs">
+      <span className="setting-name w-18 shrink-0 leading-7 text-muted-foreground">
+        {name}
+      </span>
+      <div className="min-w-0 flex-1">{children}</div>
+      {after}
+    </div>
+  )
+}
+
+/**
+ * The face of every instrument: what it reads at the top, large and side by side; below it the settings, one
+ * {@link Setting} each. When the panel is small, the last settings go first; what it reads stays.
+ */
+export function InstrumentFace({
+  readings = [],
+  children,
+}: {
+  /** Left out for what measures nothing. */
+  readings?: Reading[]
   children?: ReactNode
 }) {
   const face = useRef<HTMLDivElement>(null)
@@ -39,9 +62,9 @@ export function InstrumentFace({
     // In a narrow panel the names go, so that what they name keeps its room.
     <div
       ref={face}
-      className="relative flex h-full flex-col text-sm @max-[17rem]:[&_.w-label]:hidden"
+      className="relative flex h-full flex-col @max-[11rem]:[&_.setting-name]:hidden"
     >
-      <div className="flex shrink-0 items-center border-b py-2">
+      <div className="flex shrink-0 items-center border-b py-2 empty:hidden">
         {readings.map(({ label, text }, k) => (
           <Fragment key={label}>
             {k > 0 && <div className="h-7 w-px shrink-0 bg-border" />}
@@ -56,22 +79,17 @@ export function InstrumentFace({
       </div>
       {/*
         A setting that does not fit whole wraps to a next column, out of sight: none is ever cut in half. Without room
-        for one setting they all go, and without room for the terminals those go too; what it reads always stays.
+        for one setting they all go; what it reads always stays.
       */}
       <div
         data-settings
-        className="flex min-h-0 flex-1 flex-col flex-wrap content-start gap-x-6 gap-y-1 overflow-hidden px-3 py-2 empty:p-0 [&>*]:w-full [@container(max-height:141px)]:hidden"
+        className={cn(
+          settingsArea,
+          "min-h-0 flex-1 flex-wrap content-start gap-x-6 overflow-hidden [&>*]:w-full [@container(max-height:92px)]:hidden"
+        )}
       >
         {children}
       </div>
-      {terminals && (
-        <div
-          data-terminals
-          className="mt-auto shrink-0 border-t px-3 py-1 [@container(max-height:94px)]:hidden"
-        >
-          {terminals}
-        </div>
-      )}
       {isCut && (
         <span
           role="img"
@@ -104,7 +122,7 @@ export function Choice<T extends string>({
     <ToggleGroup
       aria-label={label}
       variant="outline"
-      size="sm"
+      spacing={1}
       className="w-full"
       disabled={!onChange}
       value={[value]}
@@ -116,7 +134,7 @@ export function Choice<T extends string>({
         <ToggleGroupItem
           key={option.value}
           value={option.value}
-          className="min-w-0 flex-1 overflow-hidden"
+          className="min-w-0 flex-1 overflow-hidden px-1"
         >
           {option.name}
         </ToggleGroupItem>
@@ -125,23 +143,20 @@ export function Choice<T extends string>({
   )
 }
 
-/** Whether settings or terminals are left out, because the panel is too small for them. */
+/** Whether settings are left out, because the panel is too small for them. */
 function useIsCut(face: RefObject<HTMLDivElement | null>) {
   const [isCut, setIsCut] = useState(false)
   useLayoutEffect(() => {
     const element = face.current!
     const check = () => {
       const settings = element.querySelector<HTMLElement>("[data-settings]")!
-      const terminals = element.querySelector<HTMLElement>("[data-terminals]")
-      const isGone = (part: HTMLElement) =>
-        part.childElementCount > 0 && part.offsetParent === null
+      const isGone =
+        settings.childElementCount > 0 && settings.offsetParent === null
       // A setting that did not fit wrapped to a column out of sight.
       const isWrapped = [...settings.children].some(
         (setting) => (setting as HTMLElement).offsetLeft >= settings.clientWidth
       )
-      setIsCut(
-        isGone(settings) || (terminals && isGone(terminals)) || isWrapped
-      )
+      setIsCut(isGone || isWrapped)
     }
     check()
     const observer = new ResizeObserver(check)

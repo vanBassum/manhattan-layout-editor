@@ -43,7 +43,9 @@ export const Colors: Story = {
         <Swatch name="background" note="Behind the panels" />
         <Swatch name="card" note="Panels, toolbars, cards" />
         <Swatch name="popover" note="Menus and help cards" />
-        <Swatch name="muted" note="Quiet areas, figures" />
+        <Swatch name="muted" note="Quiet areas, figures, the bench" />
+        <Swatch name="title-bar" note="Title bar of a card on the bench" />
+        <Swatch name="field" note="Field in a card on the bench" />
         <Swatch name="canvas" note="The drawing and the graph" />
       </Group>
       <Group title="Text and lines">

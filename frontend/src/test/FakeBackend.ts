@@ -16,9 +16,9 @@ interface Bench {
   /** By name. */
   sweepers: Record<string, Schemas["Sweeper"]>
   percent: number | null
-  /** How warm the temperature chamber is; null without one. */
-  chamber: number | null
-  chamberFormula: string
+  /** How warm the environment is; null without one. */
+  environment: number | null
+  environmentFormula: string
   sweep: Schemas["SweepData"] | null
   channels: Schemas["ChannelData"][] | null
   x: Schemas["ChannelData"] | null
@@ -107,8 +107,8 @@ export class FakeBackend {
         plotters: {},
         sweepers: {},
         percent: 80,
-        chamber: null,
-        chamberFormula: "",
+        environment: null,
+        environmentFormula: "",
         sweep: null,
         channels: null,
         x: null,
@@ -565,8 +565,8 @@ function edited(circuit: Circuit, edit: Schemas["CircuitEdit"]): Circuit {
         values,
         bench: {
           ...bench,
-          chamber: edit.celsius,
-          chamberFormula: edit.formula ?? "",
+          environment: edit.celsius,
+          environmentFormula: edit.formula ?? "",
         },
       }
     case "set_source": {
@@ -681,7 +681,7 @@ function settingOf(
     case "set_trimmer":
       return bench.percent === null ? "not set" : `${bench.percent} %`
     case "set_temperature":
-      return `${bench.chamber} °C ${bench.chamberFormula}`
+      return `${bench.environment} °C ${bench.environmentFormula}`
     case "set_source":
       return edit.net in bench.sources
         ? `${bench.sources[edit.net]} V`
@@ -769,7 +769,7 @@ function measured(
       temporary: [],
       missing,
       problem,
-      temperature: bench.chamber ?? 25,
+      temperature: bench.environment ?? 25,
       trimmers: [],
       readings: isValid
         ? {
@@ -841,9 +841,9 @@ function measured(
       // Here every net of the divider has a terminal.
       terminals: ["GND", "IN", "OUT"],
       trimmers: [{ reference: "RV1", value: "10k", percent: bench.percent }],
-      temperature: bench.chamber ?? 25,
-      hasChamber: bench.chamber !== null,
-      chamberFormula: bench.chamberFormula,
+      temperature: bench.environment ?? 25,
+      hasEnvironment: bench.environment !== null,
+      environmentFormula: bench.environmentFormula,
       models: [],
       missing,
       freeNets: ["IN", "OUT"].filter((net) => !(net in bench.sources)),

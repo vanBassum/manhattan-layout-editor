@@ -45,7 +45,7 @@ public sealed record SetSupply : CircuitEdit
     public required string Negative { get; init; }
 
     [Description("What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, in V, A "
-        + "and °C, such as \"IC.Current / 10\". A supply has only what it keeps, and the temperature chamber is \"Chamber.Temperature\". "
+        + "and °C, such as \"IC.Current / 10\". A supply has only what it keeps, and the environment is \"Environment.Temperature\". "
         + "Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself.")]
     public string Formula { get; init; } = "";
 
@@ -111,7 +111,7 @@ public sealed record SetPlotter : CircuitEdit
 
     [Description("What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as "
         + "\"VCE.Current / IB.Current\". A supply has Voltage, Current and Power, a meter has Voltage, "
-        + "and the temperature chamber is \"Chamber.Temperature\". Empty: not chosen yet.")]
+        + "and the environment is \"Environment.Temperature\". Empty: not chosen yet.")]
     public string X { get; init; } = "";
 
     [Description("The same for the vertical axis.")]
@@ -155,8 +155,8 @@ public sealed record SetSweeper : CircuitEdit
     [Description("How it is known on the bench, such as S1. Not the reference of a part or the name of another instrument.")]
     public required string Name { get; init; }
 
-    [Description("What it changes: a supply with what that keeps, such as \"IB.Current\" or \"VCE.Voltage\", or \"Chamber.Temperature\" "
-        + "for the temperature chamber. Empty: not chosen yet.")]
+    [Description("What it changes: a supply with what that keeps, such as \"IB.Current\" or \"VCE.Voltage\", or \"Environment.Temperature\" "
+        + "for the environment. Empty: not chosen yet.")]
     public string Target { get; init; } = "";
 
     [Description("The first value, in V, A or °C.")]
@@ -274,11 +274,11 @@ public sealed record SetTrimmer : CircuitEdit
     private static Setting Of(double? percent) => new(percent is { } value ? $"{InText(value)} %" : "not set");
 }
 
-[Description("Puts a temperature chamber on the bench, or changes how warm it is: that is the temperature of all parts for "
-    + "measurements. There is at most one. Without a chamber it is 25 °C.")]
+[Description("Puts an environment on the bench, or changes how warm it is: that is the temperature of all parts for "
+    + "measurements. There is at most one. Without an environment it is 25 °C.")]
 public sealed record SetTemperature : CircuitEdit
 {
-    [Description("From -55 to 175. Null takes the chamber off the bench.")]
+    [Description("From -55 to 175. Null takes the environment off the bench.")]
     public required double? Celsius { get; init; }
 
     [Description("What the temperature follows from, as for a supply, such as \"V1.Voltage * 10\"; the given temperature then does "
@@ -289,11 +289,11 @@ public sealed record SetTemperature : CircuitEdit
 
     internal override Setting Setting => Of(Celsius, Formula);
 
-    internal override Setting SettingIn(Design design) => Of(design.Bench.Chamber, design.Bench.ChamberFormula);
+    internal override Setting SettingIn(Design design) => Of(design.Bench.Environment, design.Bench.EnvironmentFormula);
 
     private static Setting Of(double? celsius, string formula) => new(celsius switch
     {
-        null => "no temperature chamber",
+        null => "no environment",
         _ when formula.Length > 0 => $"{formula} (in °C)",
         { } value => $"{InText(value)} °C",
     });

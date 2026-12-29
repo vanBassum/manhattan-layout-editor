@@ -1,4 +1,4 @@
-import { isChamberTemperature } from "@/bench/instruments/chamber"
+import { isEnvironmentTemperature } from "@/bench/instruments/environment"
 import { parse, type Sample } from "@/bench/instruments/formula"
 import type { Supply } from "@/bench/instruments/supplies"
 import { targetsOf, type Target } from "@/bench/instruments/sweepers"
@@ -14,7 +14,7 @@ export interface Setting extends Target {
   accepts: (value: number) => boolean
 }
 
-export interface Chamber {
+export interface Environment {
   celsius: number
   formula: string
 }
@@ -22,7 +22,7 @@ export interface Chamber {
 /** Everything on the bench that a formula can name, and that can have one. */
 export const settingsOf = (
   supplies: Supply[],
-  chamber: Chamber | null
+  environment: Environment | null
 ): Setting[] => [
   ...supplies.flatMap((supply) =>
     targetsOf([supply], false).map((target) => ({
@@ -32,12 +32,12 @@ export const settingsOf = (
       accepts: Number.isFinite,
     }))
   ),
-  ...(chamber
+  ...(environment
     ? targetsOf([], true).map((target) => ({
         ...target,
-        value: chamber.celsius,
-        formula: chamber.formula,
-        accepts: isChamberTemperature,
+        value: environment.celsius,
+        formula: environment.formula,
+        accepts: isEnvironmentTemperature,
       }))
     : []),
 ]

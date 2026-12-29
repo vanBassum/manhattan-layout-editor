@@ -59,7 +59,7 @@ const meta: Meta<typeof PlotterPanel> = {
       { name: "IB.Current", unit: "A" },
     ],
     samples,
-    onClear: fn(),
+
     onChange: fn(),
   },
 }

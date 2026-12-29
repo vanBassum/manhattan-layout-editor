@@ -67,6 +67,7 @@ export function SelectMenu<T extends string>({
         render={
           trigger ?? (
             <Button
+              data-slot="select"
               variant="outline"
               className="w-full min-w-0 justify-between"
             >

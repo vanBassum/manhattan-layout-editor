@@ -1,5 +1,8 @@
 import type { Schemas } from "@/api/client"
-import { chamberTemperature, setChamber } from "@/bench/instruments/chamber"
+import {
+  environmentTemperature,
+  setEnvironment,
+} from "@/bench/instruments/environment"
 import {
   modeOf,
   nextName,
@@ -55,15 +58,20 @@ export const targetOfSupply = (supply: Supply): string =>
 /** Everything on the bench that can be swept. */
 export const targetsOf = (
   supplies: Supply[],
-  hasChamber: boolean
+  hasEnvironment: boolean
 ): Target[] => [
   ...supplies.map((supply) => ({
     name: targetOfSupply(supply),
     unit: modeOf(supply.kind).unit,
     set: (value: number) => setSupply({ ...supply, value, formula: "" }),
   })),
-  ...(hasChamber
-    ? [{ ...chamberTemperature, set: (value: number) => setChamber(value) }]
+  ...(hasEnvironment
+    ? [
+        {
+          ...environmentTemperature,
+          set: (value: number) => setEnvironment(value),
+        },
+      ]
     : []),
 ]
 

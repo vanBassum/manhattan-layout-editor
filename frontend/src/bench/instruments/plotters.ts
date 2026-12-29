@@ -1,5 +1,5 @@
 import type { Schemas } from "@/api/client"
-import { chamberTemperature } from "@/bench/instruments/chamber"
+import { environmentTemperature } from "@/bench/instruments/environment"
 import {
   parseFormula,
   withInstrumentRenamedIn,
@@ -44,7 +44,7 @@ export interface PlotReading {
 export const plotReadingsOf = (
   supplies: Supply[],
   meters: Meter[],
-  hasChamber: boolean
+  hasEnvironment: boolean
 ): PlotReading[] => [
   ...supplies.flatMap(({ name }) => [
     { name: `${name}.Voltage`, unit: "V" },
@@ -52,7 +52,7 @@ export const plotReadingsOf = (
     { name: `${name}.Power`, unit: "W" },
   ]),
   ...meters.map(({ name }) => ({ name: `${name}.Voltage`, unit: "V" })),
-  ...(hasChamber ? [chamberTemperature] : []),
+  ...(hasEnvironment ? [environmentTemperature] : []),
 ]
 
 /** What the instruments read in a measurement, by the names of {@link plotReadingsOf}. */
@@ -63,7 +63,7 @@ export function sampleOf(
   }: Pick<Schemas["OperatingPointReadings"], "supplies" | "meters">,
   celsius: number
 ): Sample {
-  const sample: Sample = { [chamberTemperature.name]: celsius }
+  const sample: Sample = { [environmentTemperature.name]: celsius }
   for (const { name, volts, amps, watts } of supplies) {
     sample[`${name}.Voltage`] = volts
     sample[`${name}.Current`] = amps

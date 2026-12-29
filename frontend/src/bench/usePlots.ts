@@ -63,6 +63,7 @@ export function usePlots(
     samplesOf: (plotter: string) => samples[plotter] ?? noSamples,
     clear: (plotter: string) =>
       change((all) => ({ ...all, [plotter]: noSamples })),
+    clearAll: () => change(() => noPlots),
     /** An instrument is called otherwise: the plotter itself, or one that was read. */
     rename: (from: string, to: string) =>
       change((all) =>

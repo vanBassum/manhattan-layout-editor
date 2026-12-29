@@ -1,16 +1,16 @@
 import {
-  chamberTemperature,
-  isChamberTemperature,
-} from "@/bench/instruments/chamber"
-import { InstrumentFace } from "@/bench/instruments/InstrumentFace"
-import type { Chamber } from "@/bench/instruments/settings"
-import { Field } from "@/components/Field"
+  environmentTemperature,
+  isEnvironmentTemperature,
+} from "@/bench/instruments/environment"
+import { InstrumentFace, Setting } from "@/bench/instruments/InstrumentFace"
+import type { Environment } from "@/bench/instruments/settings"
+
 import { NumberField } from "@/components/NumberField"
 import { Overridden } from "@/components/Overridden"
 import { quantity } from "@/components/quantity"
 
 interface Props {
-  chamber: Chamber
+  environment: Environment
   /** What its formula gives; null when it has none, or when that has no value. */
   worked: number | null
   /** Why it cannot have this formula. Null when it can. */
@@ -21,12 +21,12 @@ interface Props {
   /** The sweeper that sets it now, such as S1. */
   sweptBy: string | null
   /** Null when it cannot be changed, such as on an older version. */
-  onChange: ((chamber: Chamber) => void) | null
+  onChange: ((environment: Environment) => void) | null
 }
 
-/** What is on the panel of the temperature chamber: how warm the whole circuit is. */
-export function ChamberPanel({
-  chamber,
+/** What is on the panel of the environment: how warm the whole circuit is. */
+export function EnvironmentPanel({
+  environment,
   worked,
   problemOf,
   reading,
@@ -34,36 +34,37 @@ export function ChamberPanel({
   sweptBy,
   onChange,
 }: Props) {
-  const { unit } = chamberTemperature
+  const { unit } = environmentTemperature
   return (
     <InstrumentFace
       readings={[
         {
-          label: "Temperature in the chamber",
+          label: "Temperature in the environment",
           text: reading === null ? null : quantity(reading, unit),
         },
       ]}
     >
-      <Field name="Set to">
+      <Setting name="Temperature">
         <Overridden by={sweptBy && `Set by ${sweptBy}`}>
           <NumberField
-            label="Temperature of the chamber"
-            value={chamber.formula === "" ? chamber.celsius : worked}
+            label="Temperature of the environment"
+            value={environment.formula === "" ? environment.celsius : worked}
             formula={{
-              text: chamber.formula,
+              text: environment.formula,
               problemOf,
               onSet:
-                onChange && ((formula) => onChange({ ...chamber, formula })),
+                onChange &&
+                ((formula) => onChange({ ...environment, formula })),
             }}
             unit={unit}
             isUnsaved={isUnsaved}
-            accepts={isChamberTemperature}
+            accepts={isEnvironmentTemperature}
             onSet={
               onChange && ((celsius) => onChange({ celsius, formula: "" }))
             }
           />
         </Overridden>
-      </Field>
+      </Setting>
     </InstrumentFace>
   )
 }

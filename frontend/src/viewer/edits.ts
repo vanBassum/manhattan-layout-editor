@@ -79,7 +79,7 @@ export function partsOf(edit: CircuitEdit): [setting: string, text: string] {
         edit.text === null ? "no model" : (edit.text.split(/\s+/)[1] ?? ""),
       ]
     case "set_temperature":
-      return ["Temperature Chamber", chamberText(edit)]
+      return ["Environment", environmentText(edit)]
     case "set_sweep":
       return ["The sweep", edit.sweep ? "this one" : "no sweep"]
     case "set_channels":
@@ -125,7 +125,7 @@ const supplyText = (supply: Schemas["CircuitEditSetSupply"]) =>
 const plotterText = ({ x, y, series }: Schemas["CircuitEditSetPlotter"]) =>
   `${y || "nothing"} against ${x || "nothing"}${series ? ` by ${series}` : ""}`
 
-const chamberText = ({
+const environmentText = ({
   celsius,
   formula,
 }: Schemas["CircuitEditSetTemperature"]) =>
@@ -194,8 +194,8 @@ function phraseOf(edit: CircuitEdit): string {
         : `set the model of ${edit.value}`
     case "set_temperature":
       return edit.celsius === null
-        ? "take the temperature chamber off the bench"
-        : `set the temperature chamber to ${chamberText(edit)}`
+        ? "take the environment off the bench"
+        : `set the environment to ${environmentText(edit)}`
     case "set_sweep":
       return !edit.sweep
         ? "remove the sweep"

@@ -2,18 +2,18 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { Thermometer } from "lucide-react"
 import { fn } from "storybook/test"
 
-import { ChamberPanel } from "@/bench/instruments/ChamberPanel"
+import { EnvironmentPanel } from "@/bench/instruments/EnvironmentPanel"
 import { Panel } from "@/bench/Panel"
 
-/** The temperature chamber on the bench, at the size it comes there: 5 by 3 cells. */
-const meta: Meta<typeof ChamberPanel> = {
-  title: "Bench/ChamberPanel",
-  component: ChamberPanel,
+/** The environment on the bench, at the size it comes there: 5 by 3 cells. */
+const meta: Meta<typeof EnvironmentPanel> = {
+  title: "Bench/EnvironmentPanel",
+  component: EnvironmentPanel,
   decorators: [
     (Story) => (
       <div className="h-[192px] w-[320px] p-1.5">
         <Panel
-          title="Temperature Chamber"
+          title="Environment"
           icon={<Thermometer />}
           isMaximized={false}
           isActive={false}
@@ -27,7 +27,7 @@ const meta: Meta<typeof ChamberPanel> = {
     ),
   ],
   args: {
-    chamber: { celsius: 25, formula: "" },
+    environment: { celsius: 25, formula: "" },
     worked: null,
     problemOf: () => null,
     reading: null,
@@ -37,23 +37,26 @@ const meta: Meta<typeof ChamberPanel> = {
   },
 }
 export default meta
-type Story = StoryObj<typeof ChamberPanel>
+type Story = StoryObj<typeof EnvironmentPanel>
 
 /** Nothing is measured yet. */
 export const New: Story = {}
 export const Measured: Story = {
-  args: { chamber: { celsius: 85, formula: "" }, reading: 85 },
+  args: { environment: { celsius: 85, formula: "" }, reading: 85 },
 }
 /** The temperature follows from what a source is set to. */
 export const WithFormula: Story = {
-  args: { chamber: { celsius: 25, formula: "V1.Voltage * 10" }, worked: 50 },
+  args: {
+    environment: { celsius: 25, formula: "V1.Voltage * 10" },
+    worked: 50,
+  },
 }
-/** The formula gives a temperature that the chamber does not reach. */
+/** The formula gives a temperature that the environment does not reach. */
 export const FormulaOutOfRange: Story = {
   args: {
-    chamber: { celsius: 25, formula: "V1.Voltage * 100" },
+    environment: { celsius: 25, formula: "V1.Voltage * 100" },
     problemOf: () =>
-      "This gives 500 °C, which Chamber.Temperature cannot be set to.",
+      "This gives 500 °C, which Environment.Temperature cannot be set to.",
   },
 }
 /** A sweeper sets it; its own temperature counts again afterwards. */

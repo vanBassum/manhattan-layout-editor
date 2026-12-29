@@ -132,7 +132,7 @@ public sealed class SupplyTests
         var renamed = design.RenameInstrument("V1", "VCE").Bench;
 
         Assert.Equal("VCE.Voltage / 10", renamed.Supplies["V2"].Formula);
-        Assert.Equal("VCE.Voltage * 5", renamed.ChamberFormula);
+        Assert.Equal("VCE.Voltage * 5", renamed.EnvironmentFormula);
         Assert.Collection(
             Gaps(design),
             gap => Assert.Contains("V1.Voltage / 10", gap, StringComparison.Ordinal),

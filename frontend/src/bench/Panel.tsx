@@ -25,7 +25,7 @@ interface Props {
 }
 
 /**
- * A panel on the bench: a card with a title bar to drag it by. The board puts the resize grips around it. A double
+ * A panel on the bench: a white card with a title bar in a cool grey, darker than the bench, to drag it by. The board puts the resize grips around it. A double
  * click on the title, or the button, makes it fill the bench for a while.
  */
 export function Panel({
@@ -53,7 +53,7 @@ export function Panel({
         {...(canMove ? moveHandle : {})}
         onDoubleClick={onToggleMaximized}
         className={cn(
-          "flex h-9 shrink-0 touch-none items-center gap-2 border-b pr-1.5 pl-3 select-none",
+          "flex h-9 shrink-0 touch-none items-center gap-2 border-b bg-title-bar pr-1.5 pl-3 select-none",
           canMove && "cursor-grab active:cursor-grabbing"
         )}
       >

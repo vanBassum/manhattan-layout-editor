@@ -34,7 +34,7 @@ interface Running {
 }
 
 /**
- * Runs a sweeper: one measurement for each value, one after the other. The value is only in what is measured: the
+ * Runs sweepers, one after the other: one measurement for each value. The value is only in what is measured: the
  * instrument keeps its own, so nothing has to be put back and there is nothing to undo. What else changes on the bench
  * meanwhile counts from the next step on.
  */
@@ -81,10 +81,21 @@ export function useSweep(projectId: string, bench: Bench) {
     return { measured, sample: sampleOf(readings, temperature) }
   }
 
-  async function run(sweeper: Sweeper) {
+  async function run(sweepers: Sweeper[]) {
     controller.current?.abort()
     const { signal } = (controller.current = new AbortController())
     setFailure(null)
+    for (const sweeper of sweepers) {
+      if (!(await runOne(sweeper, signal))) return
+    }
+    setRunning(null)
+  }
+
+  /** @returns Whether it came to its end. */
+  async function runOne(
+    sweeper: Sweeper,
+    signal: AbortSignal
+  ): Promise<boolean> {
     const values = valuesOf(sweeper)
     try {
       for (const [k, value] of values.entries()) {
@@ -95,15 +106,16 @@ export function useSweep(projectId: string, bench: Bench) {
           measured: before?.measured ?? null,
         }))
         const { measured, sample } = await measure(sweeper, value, signal)
-        if (signal.aborted) return
+        if (signal.aborted) return false
         latest.current.onSample(sample)
         setRunning({ ...step, measured })
       }
-      setRunning(null)
+      return true
     } catch (error) {
-      if (signal.aborted) return
+      if (signal.aborted) return false
       setRunning(null)
       setFailure({ sweeper: sweeper.name, message: (error as Error).message })
+      return false
     }
   }
 
@@ -111,7 +123,8 @@ export function useSweep(projectId: string, bench: Bench) {
     running,
     failureOf: (sweeper: string) =>
       failure?.sweeper === sweeper ? failure.message : null,
-    run: (sweeper: Sweeper) => void run(sweeper),
+    /** Until the last one ended, or was stopped. */
+    run,
     stop,
   }
 }

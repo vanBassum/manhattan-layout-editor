@@ -18,7 +18,7 @@ export const iconOf: Record<Instrument, LucideIcon> = {
   Multimeter: Gauge,
   Plotter: ChartScatter,
   Sweeper: TrendingUp,
-  "Temperature Chamber": Thermometer,
+  Environment: Thermometer,
 }
 
 interface Props {

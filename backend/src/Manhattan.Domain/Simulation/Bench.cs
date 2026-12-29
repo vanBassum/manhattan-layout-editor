@@ -41,14 +41,14 @@ public sealed record Bench
     public ImmutableSortedDictionary<string, double> Trimmers { get; private init; } =
         ImmutableSortedDictionary.Create<string, double>(NaturalOrder.Comparer);
 
-    /// <summary>What the temperature chamber around the circuit is set to, in °C. Null without a chamber. Does not count with a formula.</summary>
-    public double? Chamber { get; private init; }
+    /// <summary>What the environment around the circuit is set to, in °C. Null without an environment. Does not count with a formula.</summary>
+    public double? Environment { get; private init; }
 
-    /// <summary>What the temperature of the chamber follows from. Empty: it is <see cref="Chamber"/> itself.</summary>
-    public string ChamberFormula { get; private init; } = "";
+    /// <summary>What the temperature of the environment follows from. Empty: it is <see cref="Environment"/> itself.</summary>
+    public string EnvironmentFormula { get; private init; } = "";
 
     /// <summary>Of all parts, in °C.</summary>
-    public double Temperature => Chamber ?? DefaultTemperature;
+    public double Temperature => Environment ?? DefaultTemperature;
 
     /// <summary>By the value of the parts that behave like it, such as "BC546", whatever its case.</summary>
     public ImmutableSortedDictionary<string, SpiceModel> Models { get; private init; } =
@@ -127,7 +127,7 @@ public sealed record Bench
     {
         Supplies = Supplies.ToImmutableSortedDictionary(
             supply => supply.Key, supply => supply.Value.WithInstrumentRenamed(name, newName), NaturalOrder.Comparer),
-        ChamberFormula = InstrumentFormula.WithInstrumentRenamed(ChamberFormula, name, newName),
+        EnvironmentFormula = InstrumentFormula.WithInstrumentRenamed(EnvironmentFormula, name, newName),
         Plotters = Plotters.ToImmutableSortedDictionary(
             plotter => plotter.Key, plotter => plotter.Value.WithInstrumentRenamed(name, newName), NaturalOrder.Comparer),
         Sweepers = Sweepers.ToImmutableSortedDictionary(
@@ -142,15 +142,15 @@ public sealed record Bench
         _ => throw new DomainException($"The position of {reference} is from 0 to 100%, not {Text(percent.Value)}%."),
     };
 
-    /// <param name="celsius">Null takes the temperature chamber away.</param>
+    /// <param name="celsius">Null takes the environment away.</param>
     /// <param name="formula">What the temperature follows from. Empty: it is the given one.</param>
-    public Bench WithChamber(double? celsius, string formula = "")
+    public Bench WithEnvironment(double? celsius, string formula = "")
     {
-        InstrumentFormula.Check(formula, "The formula of the temperature chamber");
+        InstrumentFormula.Check(formula, "The formula of the environment");
         return celsius switch
         {
-            null => this with { Chamber = null, ChamberFormula = "" },
-            >= MinTemperature and <= MaxTemperature => this with { Chamber = celsius, ChamberFormula = formula },
+            null => this with { Environment = null, EnvironmentFormula = "" },
+            >= MinTemperature and <= MaxTemperature => this with { Environment = celsius, EnvironmentFormula = formula },
             _ => throw new DomainException(
                 $"The temperature is from {Text(MinTemperature)} to {Text(MaxTemperature)} °C, not {Text(celsius.Value)} °C."),
         };

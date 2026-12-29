@@ -41,9 +41,9 @@ public sealed class BenchTests
     }
 
     [Fact]
-    public void The_temperature_is_that_of_the_chamber_and_25_degrees_without_one()
+    public void The_temperature_is_that_of_the_environment_and_25_degrees_without_one()
     {
-        Assert.Null(WithTrimmer.Bench.Chamber);
+        Assert.Null(WithTrimmer.Bench.Environment);
         Assert.Equal(25, WithTrimmer.Bench.Temperature);
 
         var warm = WithTrimmer.SetTemperature(60);
