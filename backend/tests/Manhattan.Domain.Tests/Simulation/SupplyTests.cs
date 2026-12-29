@@ -143,7 +143,7 @@ public sealed class SupplyTests
     [Fact]
     public void A_sweeper_has_a_name_of_its_own_and_a_range()
     {
-        var sweeper = new Sweeper("S1", "V1.Voltage", 0, 5, Points: 11, IsLog: false);
+        var sweeper = new Sweeper("S1", 0, 5, Points: 11, IsLog: false);
         var design = Transistor.SetSupply(Voltage).SetMeter(new("M1", "B", "E"))
             .SetPlotter(new("P1", "", "", IsLogX: false, IsLogY: false)).SetSweeper(sweeper);
 
@@ -164,16 +164,26 @@ public sealed class SupplyTests
     }
 
     [Fact]
-    public void A_sweeper_goes_on_changing_a_supply_that_is_renamed()
+    public void A_formula_goes_on_naming_a_sweeper_that_is_renamed()
     {
-        var design = Transistor.SetSupply(Voltage)
-            .SetSweeper(new("S1", "V1.Voltage", 0, 5, Points: 11, IsLog: false))
-            .SetSweeper(new("S2", "V11.Voltage", 0, 5, Points: 11, IsLog: false));
+        var design = Transistor.SetSupply(Voltage with { Formula = "S1.Value / 10" })
+            .SetSweeper(new("S1", 0, 5, Points: 11, IsLog: false));
 
-        var renamed = design.RenameInstrument("V1", "VCE").RenameInstrument("S1", "Base");
+        var renamed = design.RenameInstrument("S1", "IC");
 
-        Assert.Equal("VCE.Voltage", renamed.Bench.Sweepers["Base"].Target);
-        Assert.Equal("V11.Voltage", renamed.Bench.Sweepers["S2"].Target);
+        Assert.Equal("IC", Assert.Single(renamed.Bench.Sweepers).Key);
+        Assert.Equal("IC.Value / 10", renamed.Bench.Supplies["V1"].Formula);
+    }
+
+    [Fact]
+    public void There_is_one_sweeper_at_most()
+    {
+        var sweeper = new Sweeper("S1", 0, 5, Points: 11, IsLog: false);
+        var design = Transistor.SetSweeper(sweeper);
+
+        Assert.Throws<DomainException>(() => design.SetSweeper(sweeper with { Name = "S2" }));
+        Assert.Equal(3, design.SetSweeper(sweeper with { End = 3 }).Bench.Sweepers["S1"].End);
+        Assert.Equal("S2", Assert.Single(design.RemoveSweeper("S1").SetSweeper(sweeper with { Name = "S2" }).Bench.Sweepers).Key);
     }
 
     [Fact]

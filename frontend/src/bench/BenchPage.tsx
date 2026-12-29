@@ -43,8 +43,7 @@ import {
   problemOf,
   removeSweeper,
   setSweeper,
-  targetOfSupply,
-  withTargetRenamed,
+  valueNameOf,
   type Sweeper,
 } from "@/bench/instruments/sweepers"
 import { SweeperPanel } from "@/bench/instruments/SweeperPanel"
@@ -54,6 +53,7 @@ import {
   evaluate,
   problemOfFormula,
   problemText,
+  settingOfSupply,
   settingsOf,
   withSwept,
 } from "@/bench/instruments/settings"
@@ -140,16 +140,16 @@ export function BenchPage() {
     [supplies, meters, plotters, sweepers, hasEnvironment]
   )
   const plotReadings = useMemo(
-    () => plotReadingsOf(supplies, meters, hasEnvironment),
-    [supplies, meters, hasEnvironment]
+    () => plotReadingsOf(supplies, meters, hasEnvironment, sweepers),
+    [supplies, meters, hasEnvironment, sweepers]
   )
   const settings = useMemo(
-    () => settingsOf(supplies, environment),
-    [supplies, environment]
+    () => settingsOf(supplies, environment, sweepers),
+    [supplies, environment, sweepers]
   )
   const bench = useBenchLayout(id, start, newcomers)
 
-  const { problems } = useMemo(() => evaluate(settings), [settings])
+  const { problems, used } = useMemo(() => evaluate(settings), [settings])
   const hasProblem = Object.keys(problems).length > 0
   // The settings of before say nothing about these changes: a formula would give its old value.
   const isSettled = setup !== undefined && !isOldSetup
@@ -169,8 +169,20 @@ export function BenchPage() {
   // Not while the last measurement is still shown for a setup that has changed since.
   const now = measured.isPlaceholderData ? undefined : atRest?.measurement
   const sample = useMemo(
-    () => (now?.readings ? sampleOf(now.readings, now.temperature) : null),
-    [now]
+    () =>
+      now?.readings
+        ? sampleOf(
+            now.readings,
+            now.temperature,
+            Object.fromEntries(
+              sweepers.map((sweeper) => [
+                valueNameOf(sweeper.name),
+                sweeper.start,
+              ])
+            )
+          )
+        : null,
+    [now, sweepers]
   )
   const plots = usePlots(
     id,
@@ -189,7 +201,7 @@ export function BenchPage() {
   const { values: worked } = evaluate(
     sweep.running
       ? withSwept(settings, {
-          name: sweep.running.target,
+          name: valueNameOf(sweep.running.sweeper),
           value: sweep.running.progress.value,
         })
       : settings
@@ -221,8 +233,7 @@ export function BenchPage() {
       draft.set(version!, edit)
       if (run === 0) setRun(1)
     })
-  const sweeperOf = (target: string) =>
-    sweep.running?.target === target ? sweep.running.sweeper : null
+
   const taken = [
     ...supplies.map(({ name }) => name),
     ...meters.map(({ name }) => name),
@@ -285,11 +296,10 @@ export function BenchPage() {
           ) ?? null
         }
         isUnsaved={draft?.pendingOf(setSupply(supply)) !== undefined}
-        worked={worked[targetOfSupply(supply)] ?? null}
+        worked={worked[settingOfSupply(supply)] ?? null}
         problemOf={(formula) =>
-          problemOfFormula(settings, targetOfSupply(supply), formula)
+          problemOfFormula(settings, settingOfSupply(supply), formula)
         }
-        sweptBy={sweeperOf(targetOfSupply(supply))}
         onChange={adjust && ((next) => adjust(setSupply(next)))}
       />
     ),
@@ -375,14 +385,13 @@ export function BenchPage() {
     content: (
       <SweeperPanel
         sweeper={sweeper}
-        targets={settings}
+        isUsed={used.has(valueNameOf(sweeper.name))}
         progress={
           sweep.running?.sweeper === sweeper.name
             ? sweep.running.progress
             : null
         }
         failure={sweep.failureOf(sweeper.name)}
-
         onChange={draft && ((next) => draft.set(version!, setSweeper(next)))}
       />
     ),
@@ -407,7 +416,7 @@ export function BenchPage() {
               }
               reading={measurement?.readings ? measurement.temperature : null}
               isUnsaved={draft?.pendingOf(setEnvironment(null)) !== undefined}
-              sweptBy={sweeperOf(environmentTemperature.name)}
+
               onChange={
                 adjust &&
                 (({ celsius, formula }) =>
@@ -418,12 +427,13 @@ export function BenchPage() {
         } satisfies BoardItem,
       ]
 
-  /** Along the sweepers that can run; without one, once as it is set. */
+  /** Along the sweeper when a formula uses it; without one, once as it is set. */
   function runBench() {
-    const ready = sweepers.filter(
-      (sweeper) => problemOf(sweeper, settings) === null
+    const ready = sweepers.find(
+      (sweeper) =>
+        used.has(valueNameOf(sweeper.name)) && problemOf(sweeper) === null
     )
-    if (ready.length > 0) {
+    if (ready) {
       void sweep.run(ready).then(() => setHasSwept(true))
       return
     }
@@ -433,8 +443,9 @@ export function BenchPage() {
   }
 
   /**
-   * Gives an instrument another name; its panel stays where it is, plotters go on reading it, sweepers go on
-   * changing it and formulas go on naming it. A sweep that runs stops, as it knows the old name. In a draft every change stands on its own, so it is the old one taken away and the same one under the new name.
+   * Gives an instrument another name; its panel stays where it is, plotters go on reading it and formulas go on naming
+   * it. A sweep that runs stops, as it knows the old name. In a draft every change stands on its own, so it is the old
+   * one taken away and the same one under the new name.
    */
   function rename(
     from: string,
@@ -472,14 +483,7 @@ export function BenchPage() {
       ...(environment && environmentFormula !== environment.formula
         ? [setEnvironment(environment.celsius, environmentFormula!)]
         : []),
-      ...readers.map(({ renamed }) => setPlotter(renamed)),
-      ...sweepers
-        .map((sweeper) => ({
-          sweeper,
-          renamed: withTargetRenamed(sweeper, from, to),
-        }))
-        .filter(({ sweeper, renamed }) => renamed !== sweeper)
-        .map(({ renamed }) => setSweeper(renamed))
+      ...readers.map(({ renamed }) => setPlotter(renamed))
     )
   }
   const whyNot = (instrument: Instrument) =>
@@ -489,7 +493,9 @@ export function BenchPage() {
         ? "Put two terminals in the schematic first."
         : instrument === "Environment" && hasEnvironment
           ? "There is an environment already."
-          : null
+          : instrument === "Sweeper" && sweepers.length > 0
+            ? "There is a sweeper already."
+            : null
   /** Puts an instrument on the bench: at a cell when it was dropped there, else at the first free place. */
   function add(instrument: Instrument, at?: { x: number; y: number }) {
     if (whyNot(instrument)) return

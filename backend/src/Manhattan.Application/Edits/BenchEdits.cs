@@ -45,7 +45,7 @@ public sealed record SetSupply : CircuitEdit
     public required string Negative { get; init; }
 
     [Description("What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, in V, A "
-        + "and °C, such as \"IC.Current / 10\". A supply has only what it keeps, and the environment is \"Environment.Temperature\". "
+        + "and °C, such as \"IC.Current / 10\". A supply has only what it keeps, the environment is \"Environment.Temperature\" and a sweeper is \"S1.Value\". "
         + "Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself.")]
     public string Formula { get; init; } = "";
 
@@ -111,7 +111,7 @@ public sealed record SetPlotter : CircuitEdit
 
     [Description("What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as "
         + "\"VCE.Current / IB.Current\". A supply has Voltage, Current and Power, a meter has Voltage, "
-        + "and the environment is \"Environment.Temperature\". Empty: not chosen yet.")]
+        + "the environment is \"Environment.Temperature\" and a sweeper is \"S1.Value\". Empty: not chosen yet.")]
     public string X { get; init; } = "";
 
     [Description("The same for the vertical axis.")]
@@ -147,19 +147,18 @@ public sealed record RemovePlotter : CircuitEdit
     internal override Setting SettingIn(Design design) => PlotterSetting.Of(design.Bench.Plotters.GetValueOrDefault(Name));
 }
 
-[Description("Puts a sweeper on the bench, or changes the one with this name: when somebody runs it in the viewer, it takes a "
-    + "setting of a supply from start to end, and the bench is measured at every step, for the plotters. The supply keeps its "
-    + "own value. To measure a range yourself, use measure_sweep.")]
+[Description("Puts a sweeper on the bench, or changes the one with this name; there is one at most. When somebody runs the bench in "
+    + "the viewer, its value goes from start to end, measured at every step for the plotters. Supplies and the environment follow "
+    + "it by a formula, such as \"S1.Value / 10\". To measure a range yourself, use measure_sweep.")]
 public sealed record SetSweeper : CircuitEdit
 {
     [Description("How it is known on the bench, such as S1. Not the reference of a part or the name of another instrument.")]
     public required string Name { get; init; }
 
-    [Description("What it changes: a supply with what that keeps, such as \"IB.Current\" or \"VCE.Voltage\", or \"Environment.Temperature\" "
-        + "for the environment. Empty: not chosen yet.")]
-    public string Target { get; init; } = "";
+    [Description("What its value is, which gives the unit that it is shown in: V, A, °C or none.")]
+    public SweepQuantity Quantity { get; init; } = SweepQuantity.Number;
 
-    [Description("The first value, in V, A or °C.")]
+    [Description("The first value, in V, A, °C or as a number. It is also its value while it does not run.")]
     public required double Start { get; init; }
 
     [Description("The last value, in V, A or °C.")]
@@ -175,7 +174,7 @@ public sealed record SetSweeper : CircuitEdit
         + "1, 2, 5, 10 and so on. Null: evenly, in the given points.")]
     public SweepSeries? Series { get; init; }
 
-    private Sweeper Sweeper => new(Name, Target, Start, End, Points, IsLog, Series);
+    private Sweeper Sweeper => new(Name, Start, End, Points, IsLog, Series, Quantity);
 
     public override Design Apply(Design design) => design.SetSweeper(Sweeper);
 
@@ -196,7 +195,7 @@ public sealed record RemoveSweeper : CircuitEdit
     internal override Setting SettingIn(Design design) => SweeperSetting.Of(design.Bench.Sweepers.GetValueOrDefault(Name));
 }
 
-[Description("Gives an instrument on the bench another name. Plotters that read it, sweepers that change it and formulas that name it go along.")]
+[Description("Gives an instrument on the bench another name. Plotters that read it and formulas that name it go along.")]
 public sealed record RenameInstrument : CircuitEdit
 {
     [Description("Its name now, such as V1.")]
@@ -222,7 +221,7 @@ internal static class SweeperSetting
         ? "not on the bench"
         : string.Create(
             CultureInfo.InvariantCulture,
-            $"{(sweeper.Target.Length > 0 ? sweeper.Target : "nothing")} from {sweeper.Start} to {sweeper.End} {(sweeper.Series is { } series ? $"along {series}" : $"in {sweeper.Points} points{(sweeper.IsLog ? ", logarithmic" : "")}")}"));
+            $"{sweeper.Quantity} from {sweeper.Start} to {sweeper.End} {(sweeper.Series is { } series ? $"along {series}" : $"in {sweeper.Points} points{(sweeper.IsLog ? ", logarithmic" : "")}")}"));
 }
 
 internal static class PlotterSetting

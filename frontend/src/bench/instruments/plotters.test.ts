@@ -7,6 +7,7 @@ import {
   withInstrumentRenamed,
   type Plotter,
 } from "@/bench/instruments/plotters"
+import { newSweeper } from "@/bench/instruments/sweepers"
 
 const plotter: Plotter = {
   name: "P1",
@@ -36,7 +37,8 @@ const readings = plotReadingsOf(
     },
   ],
   [{ name: "M1", positive: "B", negative: "E" }],
-  true
+  true,
+  [newSweeper([])]
 )
 
 const colorOf = (series: number) => `color ${series}`
@@ -50,11 +52,12 @@ test("every reading that can be chosen is measured", () => {
       ],
       meters: [{ name: "M1", volts: 7 }],
     },
-    8
+    8,
+    { "S1.Value": 9 }
   )
 
   expect(readings.map(({ name }) => sample[name])).toEqual([
-    1, 2, 3, 4, 5, 6, 7, 8,
+    1, 2, 3, 4, 5, 6, 7, 8, 9,
   ])
 })
 

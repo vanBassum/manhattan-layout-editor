@@ -1,5 +1,5 @@
 import { NumberField } from "@/components/NumberField"
-import { Overridden } from "@/components/Overridden"
+
 import { quantity } from "@/components/quantity"
 import { TerminalPair } from "@/bench/instruments/TerminalPair"
 import {
@@ -27,8 +27,7 @@ interface Props {
   worked: number | null
   /** Why it cannot have this formula. Null when it can. */
   problemOf: (formula: string) => string | null
-  /** The sweeper that sets its value now, such as S1. */
-  sweptBy: string | null
+
   /** Null when it cannot be changed, such as on an older version. */
   onChange: ((supply: Supply) => void) | null
 }
@@ -44,7 +43,7 @@ export function SupplyPanel({
   isUnsaved,
   worked,
   problemOf,
-  sweptBy,
+
   onChange,
 }: Props) {
   const mode = modeOf(supply.kind)
@@ -72,20 +71,18 @@ export function SupplyPanel({
         />
       </Setting>
       <Setting name={mode.name}>
-        <Overridden by={sweptBy && `Set by ${sweptBy}`}>
-          <NumberField
-            label={`${mode.name} of ${supply.name}`}
-            value={supply.formula === "" ? supply.value : worked}
-            formula={{
-              text: supply.formula,
-              problemOf,
-              onSet: change && ((formula) => change({ formula })),
-            }}
-            unit={mode.unit}
-            isUnsaved={isUnsaved}
-            onSet={change && ((value) => change({ value, formula: "" }))}
-          />
-        </Overridden>
+        <NumberField
+          label={`${mode.name} of ${supply.name}`}
+          value={supply.formula === "" ? supply.value : worked}
+          formula={{
+            text: supply.formula,
+            problemOf,
+            onSet: change && ((formula) => change({ formula })),
+          }}
+          unit={mode.unit}
+          isUnsaved={isUnsaved}
+          onSet={change && ((value) => change({ value, formula: "" }))}
+        />
       </Setting>
       <TerminalPair
         name={supply.name}

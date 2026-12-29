@@ -1,18 +1,25 @@
 namespace Manhattan.Domain.Simulation;
 
 /// <summary>
-/// An instrument on the bench that takes a setting of another instrument through a range, while the bench is measured at
-/// every step. It is not connected to the circuit. Whoever looks at the bench runs it: the setting itself stays as it is.
+/// An instrument on the bench whose value goes through a range, while the bench is measured at every step. Formulas of
+/// other instruments name that value, such as "S1.Value / 10"; the sweeper does not know which. Whoever looks at the
+/// bench runs it.
 /// </summary>
 /// <param name="Name">How it is known on the bench, such as S1.</param>
-/// <param name="Target">What it changes, such as "IB.Current" for a supply that keeps a current. Empty when nobody chose.</param>
-/// <param name="Start">In the unit of the target, as is <paramref name="End"/>. Both are measured.</param>
+/// <param name="Start">In the unit of the quantity, as is <paramref name="End"/>. Its value while it does not run.</param>
 /// <param name="Points">Not for a series: that has as many as there are between the start and the end.</param>
 /// <param name="IsLog">Each value is the same factor from the one before, instead of the same amount. Not for a series.</param>
 /// <param name="Series">The round numbers that it goes along, from the start to the end. Null: evenly, in so many points.</param>
-public sealed record Sweeper(string Name, string Target, double Start, double End, int Points, bool IsLog, SweepSeries? Series = null)
+/// <param name="Quantity">What its value is. It only says how the value is written: a formula reckons with the number.</param>
+public sealed record Sweeper(
+    string Name,
+    double Start,
+    double End,
+    int Points,
+    bool IsLog,
+    SweepSeries? Series = null,
+    SweepQuantity Quantity = SweepQuantity.Number)
 {
-    private const int MaxTarget = 200;
     private const int MinPoints = 2;
     private const int MaxPoints = 1000;
 
@@ -23,10 +30,6 @@ public sealed record Sweeper(string Name, string Target, double Start, double En
             throw new DomainException("A sweeper needs a name, such as S1, without spaces around it.");
         }
 
-        if (Target.Length > MaxTarget)
-        {
-            throw new DomainException($"The target of {Name} has at most {MaxTarget} characters.");
-        }
 
         if (!double.IsFinite(Start) || !double.IsFinite(End))
         {
@@ -38,12 +41,21 @@ public sealed record Sweeper(string Name, string Target, double Start, double En
             throw new DomainException($"{Name} takes {MinPoints} to {MaxPoints} points, not {Points}.");
         }
     }
+}
 
-    /// <summary>The same sweeper, when the instrument that it changes is called otherwise.</summary>
-    internal Sweeper WithInstrumentRenamed(string name, string newName) =>
-        Enum.GetNames<SupplyKind>().FirstOrDefault(setting => Target == $"{name}.{setting}") is { } setting
-            ? this with { Target = $"{newName}.{setting}" }
-            : this;
+public enum SweepQuantity
+{
+    /// <summary>Without a unit, such as a factor.</summary>
+    Number,
+
+    /// <summary>In V.</summary>
+    Voltage,
+
+    /// <summary>In A.</summary>
+    Current,
+
+    /// <summary>In °C.</summary>
+    Temperature,
 }
 
 /// <summary>Round numbers that are the same in every decade.</summary>

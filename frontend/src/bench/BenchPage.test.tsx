@@ -40,15 +40,18 @@ async function add(name: string) {
   await user.click(button)
 }
 
-test("every instrument of the menu comes on the bench, as often as it is chosen, and the environment once", async () => {
+test("every instrument of the menu comes on the bench, as often as it is chosen, and the environment and the sweeper once", async () => {
   await openBench()
 
+  const once = ["Sweeper", "Environment"]
   for (const name of instruments) {
     await add(name)
-    if (name !== "Environment") await add(name)
+    if (!once.includes(name)) await add(name)
   }
-  const environment = screen.getByRole("button", { name: "Environment" })
-  await waitFor(() => expect(environment).toBeDisabled())
+  for (const name of once) {
+    const button = screen.getByRole("button", { name })
+    await waitFor(() => expect(button).toBeDisabled())
+  }
 
   const titles = [
     "V1 · DC Source",
@@ -58,7 +61,7 @@ test("every instrument of the menu comes on the bench, as often as it is chosen,
     "P1 · Plotter",
     "P2 · Plotter",
     "S1 · Sweeper",
-    "S2 · Sweeper",
+
     "Environment",
   ]
   for (const title of titles) {
@@ -373,7 +376,7 @@ test("after a run, a plotter adds a point when X or Y changes", async () => {
   await waitFor(() => expect(pointsNow()).toHaveTextContent(/^1 point$/))
 })
 
-/** A source, a plotter of its voltage and current, and a sweeper that is set to the voltage. */
+/** A source whose voltage is that of a sweeper, and a plotter of its voltage and current. */
 async function openSweep() {
   await openBench()
   await add("DC Source")
@@ -393,13 +396,17 @@ async function openSweep() {
   const sweeper = within(
     await screen.findByRole("region", { name: "S1 · Sweeper" })
   )
-  expect(sweeper.getByText("Choose a target.")).toBeVisible()
-  await user.click(sweeper.getByRole("combobox", { name: /^Target of S1/ }))
-  await user.click(await screen.findByRole("option", { name: "V1.Voltage" }))
-  const points = sweeper.getByRole("textbox", { name: "Points of S1" })
-  await user.clear(points)
-  await user.type(points, "6{Enter}")
-  await waitFor(() => expect(points).toHaveValue("6"))
+  expect(
+    sweeper.getByText("Use S1.Value in a field of another instrument.")
+  ).toBeVisible()
+  await fill("Points of S1", "6")
+  await fill("Voltage of V1", "S1.Value")
+  // At rest it is at the start.
+  await screen.findByText("= 0 V")
+  await waitFor(() => expect(backend.measurements).toHaveLength(1))
+  await waitFor(() => expect(sweptVolts()).toEqual([0]))
+  await user.click(screen.getByRole("button", { name: "Clear" }))
+  backend.measurements.length = 0
   return { plotter, sweeper }
 }
 
@@ -419,7 +426,6 @@ test("the environment sets how warm the circuit is, for the sweeper and a series
   const field = () =>
     environment.getByRole("textbox", { name: "Temperature of the environment" })
   expect(field()).toHaveValue("25")
-  expect(backend.measurements).toHaveLength(0)
 
   // Adjusting it measures, as with a source.
   await user.clear(field())
@@ -439,20 +445,23 @@ test("the environment sets how warm the circuit is, for the sweeper and a series
   expect(field()).toHaveValue("85")
   await user.click(screen.getByRole("button", { name: "Clear" }))
 
+  await user.click(sweeper.getByRole("combobox", { name: /^Quantity of S1/ }))
+  await user.click(await screen.findByRole("option", { name: "Temperature" }))
+  await waitFor(() =>
+    expect(sweeper.getByRole("textbox", { name: "End of S1" })).toHaveValue(
+      "100"
+    )
+  )
+  await fill("Temperature of the environment", "S1.Value")
+  await fill("Voltage of V1", "5")
+  await screen.findByText("= 0 °C")
+  await user.click(screen.getByRole("button", { name: "Clear" }))
+
   await user.click(
     plotter.getByRole("combobox", { name: "Reading for Series of P1" })
   )
   await user.click(
     await screen.findByRole("option", { name: "Environment.Temperature" })
-  )
-  await user.click(sweeper.getByRole("combobox", { name: /^Target of S1/ }))
-  await user.click(
-    await screen.findByRole("option", { name: "Environment.Temperature" })
-  )
-  await waitFor(() =>
-    expect(sweeper.getByRole("textbox", { name: "End of S1" })).toHaveValue(
-      "100"
-    )
   )
   await user.click(screen.getByRole("button", { name: "Run" }))
 
@@ -463,7 +472,7 @@ test("the environment sets how warm the circuit is, for the sweeper and a series
         .map(({ textContent }) => textContent)
     ).toEqual(expect.arrayContaining(["0 °C", "20 °C", "100 °C"]))
   )
-  expect(field()).toHaveValue("85")
+  expect(field()).toHaveValue("S1.Value")
 
   // Without the environment it is 25 °C again.
   await user.click(
@@ -471,7 +480,7 @@ test("the environment sets how warm the circuit is, for the sweeper and a series
       name: "Remove Environment from the bench",
     })
   )
-  await sweeper.findByText("There is no Environment.Temperature to set.")
+  await sweeper.findByText("Use S1.Value in a field of another instrument.")
   await waitFor(() =>
     expect(
       backend.measurements
@@ -496,7 +505,7 @@ test("the scroll resolution is chosen on the bench, for every number, and rememb
   expect(localStorage.getItem("manhattan.scrollResolution")).toBe('"fine"')
 })
 
-test("a sweeper takes a source through its range, and the plotters get every step", async () => {
+test("a source follows a sweeper through its range, and the plotters get every step", async () => {
   const { plotter } = await openSweep()
 
   await user.click(screen.getByRole("button", { name: "Run" }))
@@ -507,18 +516,44 @@ test("a sweeper takes a source through its range, and the plotters get every ste
   expect(
     plotter.getByRole("status", { name: "Points of P1" })
   ).toHaveTextContent("6 points")
-  // The source kept its own value: the last change is of the sweeper.
   expect(screen.getByRole("textbox", { name: "Voltage of V1" })).toHaveValue(
-    "5"
+    "S1.Value"
   )
-  // It shows what that gives again, which is no point of the plot.
+  // It shows what the start gives again, which is no point of the plot.
   await waitFor(() =>
     expect(
       screen.getByRole("status", { name: "Current of V1" })
-    ).toHaveTextContent("455 µA")
+    ).toHaveTextContent("0 A")
   )
-  expect(backend.measurements).toHaveLength(7)
   expect(sweptVolts()).toHaveLength(6)
+})
+
+test("two sources follow the same sweeper, each by its own formula, and so does an axis", async () => {
+  const { plotter } = await openSweep()
+  await add("DC Source")
+  await fill("Voltage of V2", "S1.Value / 10")
+  await fill("X of P1", "S1.Value")
+  await waitFor(() =>
+    expect(plotter.getByRole("textbox", { name: "X of P1" })).toHaveValue(
+      "S1.Value"
+    )
+  )
+  await waitFor(() => expect(measuredValues().at(-1)).toEqual({ V1: 0, V2: 0 }))
+  await user.click(screen.getByRole("button", { name: "Clear" }))
+  const before = backend.measurements.length
+
+  await user.click(screen.getByRole("button", { name: "Run" }))
+
+  await waitFor(() =>
+    expect(measuredValues().slice(before, before + 6)).toEqual(
+      [0, 1, 2, 3, 4, 5].map((volts) => ({ V1: volts, V2: volts / 10 }))
+    )
+  )
+  await waitFor(() =>
+    expect(
+      plotter.getByRole("status", { name: "Points of P1" })
+    ).toHaveTextContent("6 points")
+  )
 })
 
 /** Types over what is in a field of the bench. */
@@ -538,8 +573,9 @@ const measuredValues = () =>
     )
   )
 
-test("a source with a formula follows another one, in a run, a sweep and under another name", async () => {
-  await openSweep()
+test("a source with a formula follows another one, in a run and under another name", async () => {
+  await openBench()
+  await add("DC Source")
   await add("DC Source")
   const field = () => screen.findByRole("textbox", { name: "Voltage of V2" })
 
@@ -557,15 +593,6 @@ test("a source with a formula follows another one, in a run, a sweep and under a
     expect(measuredValues().slice(before)).toEqual([{ V1: 3, V2: 0.3 }])
   )
 
-  const beforeSweep = backend.measurements.length
-  await user.click(screen.getByRole("button", { name: "Run" }))
-  await waitFor(() =>
-    expect(measuredValues().slice(beforeSweep)).toEqual(
-      [0, 1, 2, 3, 4, 5].map((volts) => ({ V1: volts, V2: volts / 10 }))
-    )
-  )
-  expect(await screen.findByRole("button", { name: "Run" })).toBeEnabled()
-
   const source = await screen.findByRole("region", { name: "V1 · DC Source" })
   await user.click(
     within(source).getByRole("button", { name: "Rename V1 · DC Source" })
@@ -578,6 +605,20 @@ test("a source with a formula follows another one, in a run, a sweep and under a
   // A number takes the place of the formula.
   await fill("Voltage of V2", "2 V")
   await waitFor(() => expect(measuredValues().at(-1)?.V2).toBe(2))
+})
+
+test("a formula goes on naming a sweeper that is renamed", async () => {
+  await openSweep()
+  await user.click(screen.getByRole("button", { name: "Rename S1 · Sweeper" }))
+  await fill("Name of S1 · Sweeper", "VC")
+
+  await waitFor(() =>
+    expect(screen.getByRole("textbox", { name: "Voltage of V1" })).toHaveValue(
+      "VC.Value"
+    )
+  )
+  await user.click(screen.getByRole("button", { name: "Run" }))
+  await waitFor(() => expect(sweptVolts()).toEqual([0, 1, 2, 3, 4, 5]))
 })
 
 test("what is wrong with a formula is at its field, while typing and when its source goes", async () => {
@@ -649,6 +690,8 @@ test("along a series, the dropdown for it is in the place of the points", async 
   // It does not touch what the wheel does.
   expect(localStorage.getItem("manhattan.scrollResolution")).toBeNull()
   await sweeper.findByText("3 points")
+  await screen.findByText("= 2 V")
+  await user.click(screen.getByRole("button", { name: "Clear" }))
   await user.click(screen.getByRole("button", { name: "Run" }))
 
   await waitFor(() => expect(sweptVolts()).toEqual([2.2, 3.3, 4.7]))
@@ -660,7 +703,7 @@ test("along a series, the dropdown for it is in the place of the points", async 
   ).toHaveValue("6")
 })
 
-test("while a sweep runs its source says so, and Stop ends it", async () => {
+test("while a sweep runs its source shows each value, and Stop ends it", async () => {
   const { sweeper } = await openSweep()
   backend.holdMeasurements()
 
@@ -668,7 +711,7 @@ test("while a sweep runs its source says so, and Stop ends it", async () => {
   await waitFor(() => expect(backend.measurements).toHaveLength(1))
   backend.takeHeld()()
 
-  expect(await screen.findByText("Set by S1")).toBeVisible()
+  expect(await screen.findByText("= 1 V")).toBeVisible()
   expect(
     sweeper.getByRole("status", { name: "Progress of S1" })
   ).toHaveTextContent("1 V · 2/6")
@@ -677,35 +720,9 @@ test("while a sweep runs its source says so, and Stop ends it", async () => {
   await user.click(screen.getByRole("button", { name: "Stop" }))
   backend.takeHeld()()
 
-  expect(screen.queryByText("Set by S1")).toBeNull()
+  expect(await screen.findByText("= 0 V")).toBeVisible()
   expect(screen.getByRole("button", { name: "Run" })).toBeEnabled()
   expect(sweptVolts()).toEqual([0])
-  // Two steps, and the source as it is set.
-  await waitFor(() => expect(backend.measurements).toHaveLength(3))
-})
-
-test("Run takes every sweeper that has a target through its range, one after the other", async () => {
-  await openSweep()
-  for (const name of ["S2", "S3"]) {
-    await add("Sweeper")
-    await screen.findByRole("region", { name: `${name} · Sweeper` })
-  }
-  const second = within(screen.getByRole("region", { name: "S2 · Sweeper" }))
-  await user.click(second.getByRole("combobox", { name: /^Target of S2/ }))
-  await user.click(await screen.findByRole("option", { name: "V1.Voltage" }))
-  await fill("Start of S2", "10")
-  await fill("End of S2", "20")
-  await fill("Points of S2", "2")
-  await waitFor(() =>
-    expect(second.getByRole("textbox", { name: "Points of S2" })).toHaveValue(
-      "2"
-    )
-  )
-
-  await user.click(screen.getByRole("button", { name: "Run" }))
-
-  await waitFor(() => expect(sweptVolts()).toEqual([0, 1, 2, 3, 4, 5, 10, 20]))
-  expect(await screen.findByRole("button", { name: "Run" })).toBeEnabled()
 })
 
 test("a sweep ends with the reason when its source is taken away", async () => {
@@ -723,7 +740,7 @@ test("a sweep ends with the reason when its source is taken away", async () => {
   backend.takeHeld()()
 
   expect(
-    await sweeper.findByText("There is no V1.Voltage to set.")
+    await sweeper.findByText("Nothing uses S1.Value any more.")
   ).toBeVisible()
   expect(sweptVolts()).toEqual([])
 })

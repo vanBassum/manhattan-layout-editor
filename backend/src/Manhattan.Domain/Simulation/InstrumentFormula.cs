@@ -21,5 +21,5 @@ internal static class InstrumentFormula
 
     /// <summary>The same formula, when an instrument that it names is called otherwise.</summary>
     public static string WithInstrumentRenamed(string formula, string name, string newName) =>
-        Regex.Replace(formula, $@"(?<![\w.]){Regex.Escape(name)}(?=\.(Voltage|Current|Power)\b)", _ => newName);
+        Regex.Replace(formula, $@"(?<![\w.]){Regex.Escape(name)}(?=\.(Voltage|Current|Power|Value)\b)", _ => newName);
 }

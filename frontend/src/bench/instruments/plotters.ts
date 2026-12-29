@@ -7,6 +7,11 @@ import {
 } from "@/bench/instruments/formula"
 import type { Meter } from "@/bench/instruments/meters"
 import { nextName, type Supply } from "@/bench/instruments/supplies"
+import {
+  unitOfSweeper,
+  valueNameOf,
+  type Sweeper,
+} from "@/bench/instruments/sweepers"
 import type { ChartData } from "@/chart/types"
 import { quantity } from "@/components/quantity"
 import type { CircuitEdit } from "@/viewer/edits"
@@ -44,7 +49,8 @@ export interface PlotReading {
 export const plotReadingsOf = (
   supplies: Supply[],
   meters: Meter[],
-  hasEnvironment: boolean
+  hasEnvironment: boolean,
+  sweepers: Sweeper[]
 ): PlotReading[] => [
   ...supplies.flatMap(({ name }) => [
     { name: `${name}.Voltage`, unit: "V" },
@@ -53,17 +59,28 @@ export const plotReadingsOf = (
   ]),
   ...meters.map(({ name }) => ({ name: `${name}.Voltage`, unit: "V" })),
   ...(hasEnvironment ? [environmentTemperature] : []),
+  ...sweepers.map((sweeper) => ({
+    name: valueNameOf(sweeper.name),
+    unit: unitOfSweeper(sweeper),
+  })),
 ]
 
-/** What the instruments read in a measurement, by the names of {@link plotReadingsOf}. */
+/**
+ * What the instruments read in a measurement, by the names of {@link plotReadingsOf}.
+ * @param swept Where the sweepers were, by those names: the measurement does not know them.
+ */
 export function sampleOf(
   {
     supplies,
     meters,
   }: Pick<Schemas["OperatingPointReadings"], "supplies" | "meters">,
-  celsius: number
+  celsius: number,
+  swept: Sample
 ): Sample {
-  const sample: Sample = { [environmentTemperature.name]: celsius }
+  const sample: Sample = {
+    ...swept,
+    [environmentTemperature.name]: celsius,
+  }
   for (const { name, volts, amps, watts } of supplies) {
     sample[`${name}.Voltage`] = volts
     sample[`${name}.Current`] = amps

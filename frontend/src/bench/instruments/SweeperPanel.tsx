@@ -5,11 +5,14 @@ import {
 } from "@/bench/instruments/InstrumentFace"
 import {
   isPointCount,
-  onTarget,
+  ofQuantity,
   problemOf,
+  sweepQuantities,
+  unitOfSweeper,
+  valueNameOf,
   valuesOf,
   type Sweeper,
-  type Target,
+  type SweepQuantity,
 } from "@/bench/instruments/sweepers"
 
 import { NumberField } from "@/components/NumberField"
@@ -26,47 +29,45 @@ export interface SweepProgress {
 
 interface Props {
   sweeper: Sweeper
-  /** What it can change. */
-  targets: Target[]
+  /** Whether a formula of another instrument names its value. */
+  isUsed: boolean
   /** Null when it does not run. */
   progress: SweepProgress | null
   /** Why its last sweep ended too early. */
   failure: string | null
-
   /** Null when it cannot be changed, such as on an older version. */
   onChange: ((sweeper: Sweeper) => void) | null
 }
 
 /**
- * What is on the panel of a sweeper: what it changes, from where to where and in how many points; below that how far
- * it is, or why it cannot run. While it runs its settings stay as they are.
+ * What is on the panel of a sweeper: what its value is, from where to where and in how many points; below that how far
+ * it is, or why it does not run. While it runs its settings stay as they are.
  */
 export function SweeperPanel({
   sweeper,
-  targets,
+  isUsed,
   progress,
   failure,
-
   onChange,
 }: Props) {
-  const { name, target, start, end, points, isLog, series } = sweeper
-  const unit = targets.find((other) => other.name === target)?.unit ?? ""
-  const problem = problemOf(sweeper, targets)
+  const { name, start, end, points, isLog, series } = sweeper
+  const unit = unitOfSweeper(sweeper)
+  const problem = problemOf(sweeper)
+  const hint = isUsed
+    ? null
+    : `Use ${valueNameOf(sweeper.name)} in a field of another instrument.`
   const change =
     onChange && !progress
       ? (to: Partial<Sweeper>) => onChange({ ...sweeper, ...to })
       : null
   return (
     <InstrumentFace>
-      <Setting name="Target">
-        <SelectMenu
-          label={`Target of ${name}`}
-          value={target === "" ? null : target}
-          fallback={target || "Choose"}
-          options={targets.map(({ name }) => ({ value: name, name }))}
-          onChange={
-            change && ((next) => change(onTarget(sweeper, next, targets)))
-          }
+      <Setting name="Quantity">
+        <SelectMenu<SweepQuantity>
+          label={`Quantity of ${name}`}
+          value={sweeper.quantity ?? "number"}
+          options={sweepQuantities.map(({ id, name }) => ({ value: id, name }))}
+          onChange={change && ((next) => change(ofQuantity(sweeper, next)))}
         />
       </Setting>
       <Setting name="Start">
@@ -141,6 +142,7 @@ export function SweeperPanel({
           text={
             problem ??
             failure ??
+            hint ??
             (series ? countText(valuesOf(sweeper).length) : null)
           }
         />

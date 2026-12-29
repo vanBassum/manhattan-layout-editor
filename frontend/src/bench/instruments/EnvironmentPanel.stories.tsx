@@ -32,7 +32,7 @@ const meta: Meta<typeof EnvironmentPanel> = {
     problemOf: () => null,
     reading: null,
     isUnsaved: false,
-    sweptBy: null,
+
     onChange: fn(),
   },
 }
@@ -59,7 +59,6 @@ export const FormulaOutOfRange: Story = {
       "This gives 500 °C, which Environment.Temperature cannot be set to.",
   },
 }
-/** A sweeper sets it; its own temperature counts again afterwards. */
-export const Swept: Story = { args: { reading: 62.5, sweptBy: "S1" } }
+
 /** On an older version: it cannot be changed. */
 export const ReadOnly: Story = { args: { reading: 25, onChange: null } }

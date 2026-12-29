@@ -482,7 +482,7 @@ flowchart LR
 - **Een weergave die iets over een onderdeel of draad te zeggen heeft**, geeft `probes` mee. De tekening regelt dan zelf het aanwijzen, oplichten en de plaats van het kaartje. Klikken selecteert dan niet, maar laat het kaartje open staan, als een meetprobe. De browser onthoudt ze. Een kaartje bij een draad onthoudt een punt op die draad, want de volgorde van de stukken is bij elke meting anders.
 - **Elk gemeten getal gaat door [`quantity.ts`](../frontend/src/components/quantity.ts)**: drie cijfers die tellen, met het voorvoegsel dat past. Wie iets aanwijst of een cursor zet, leest er vijf (`preciseQuantity`). Wat je instelt houdt al zijn cijfers (`exactQuantity`), en een CSV ook. `Quantity.Text` doet in de backend hetzelfde voor het schema en voor meldingen.
 - **Elke keuzelijst is een [`SelectMenu`](../frontend/src/components/SelectMenu.tsx)**, zodat je er altijd in kunt zoeken door te typen. Alleen een menu met acties, zoals Export, is een `DropdownMenu`.
-- **Zet iets anders een instelling**, zoals de sweep, dan komt er een [`Overridden`](../frontend/src/components/Overridden.tsx) omheen. Die legt over het veld waardoor het komt. De eigen waarde blijft staan.
+
 - **Uitleg bij een instelling** is een `SectionHelp` van [`ContextHelp`](../frontend/src/components/ContextHelp.tsx): één of twee zinnen, met eventueel een figuur. `Field` en `PanelSection` zetten er een `i` achter.
 - **Een nieuwe weergave** is een regel in [`views.ts`](../frontend/src/shell/views.ts) en een route in `App.tsx`. Tabs en balk werken dan vanzelf.
 - **Licht en donker** staan samen in elke kleur (`light-dark()` in `index.css` en `inks.ts`). Alleen `data-theme` op de pagina kiest.
@@ -578,33 +578,36 @@ beoordeeld; er wordt niets vooruit ontworpen.
   alleen punten en geen lijn, want met de hand meet je niet op volgorde. Wat niet op de assen past, wordt geteld.
   Met `Series`, ook een meetwaarde of formule, krijgt elke waarde daarvan een eigen kleur en legenda. Wat in vijf
   cijfers gelijk is, is dezelfde reeks, want een gemeten waarde is nooit twee keer precies gelijk.
-- **Een Sweeper** ([`Sweeper`](../backend/src/Manhattan.Domain/Simulation/Sweeper.cs), in `Bench.Sweepers`) neemt een
-  instelling van een ander instrument (`IB.Current`, `Environment.Temperature`) van Start naar End, lineair of logaritmisch in een aantal punten, of langs een
+- **Een Sweeper** ([`Sweeper`](../backend/src/Manhattan.Domain/Simulation/Sweeper.cs), in `Bench.Sweepers`) is een bron van
+  waarden: `S1.Value` loopt van Start naar End, lineair of logaritmisch in een aantal punten, of langs een
   vaste reeks (1–2–5, E6, E12, E24), die zelf bepaalt hoeveel punten er tussen liggen. Die reeksen staan in
   [`series.ts`](../frontend/src/components/series.ts), ook voor het scrollen; de keuzes staan los van elkaar. Wijzigen gaat met `set_sweeper` en
   `remove_sweeper`. De viewer voert hem uit ([`useSweep.ts`](../frontend/src/bench/useSweep.ts)): per stap één gewone
-  meting van het werkpunt, waarna alle instrumenten die stap tonen en de plotters een punt krijgen. **De waarde staat
-  alleen in wat er gemeten wordt**, niet in het concept: de bron houdt haar eigen waarde en er is niets ongedaan te
-  maken. Er loopt er één tegelijk. Hij staat los van `Sweep` en `measure_sweep`, die in de backend een hele tabel meten.
+  meting van het werkpunt, waarna alle instrumenten die stap tonen en de plotters een punt krijgen. **Hij weet niet wie
+  hem gebruikt**: andere instrumenten noemen `S1.Value` in hun formule, zoveel als er willen (`S1.Value` voor IC,
+  `S1.Value / 10` voor IB). Loopt hij niet, dan is zijn waarde Start. `Quantity` zegt alleen met welke eenheid hij
+  getoond wordt. **De waarde staat alleen in wat er gemeten wordt**, niet in het concept, dus er is niets ongedaan te
+  maken. Er is er hooguit één (`Design.SetSweeper`): of twee samen of genest lopen, is nog niet beslist. Hij staat los van
+  `Sweep` en `measure_sweep`, die in de backend een hele tabel meten.
 - **Een Environment** (`Bench.Environment`) bepaalt hoe warm de hele schakeling is, van −55 tot 175 °C. Zonder
   Environment is dat 25 °C (`Bench.Temperature`). `set_temperature` zet hem neer of verandert hem, en haalt hem met `null` weg:
-  er is geen temperatuur los daarvan. Er is er hooguit één, dus hij heeft geen eigen naam; de Sweeper en de
+  er is geen temperatuur los daarvan. Er is er hooguit één, dus hij heeft geen eigen naam; formules en de
   Plotter kennen hem als `Environment.Temperature`. Zelfopwarming en temperaturen per onderdeel zijn er niet.
 - **Een instelling is een getal of een formule** (`Supply.Formula`, `Bench.EnvironmentFormula`), zoals `IC.Current / 10` voor
-  IB. Een formule noemt instelwaarden van andere instrumenten, geen meetwaarden: van een bron alleen wat hij vasthoudt, en
-  `Environment.Temperature`. Ze rekent in V, A en °C. De backend bewaart de tekst en past haar aan bij hernoemen;
+  IB. Een formule noemt instelwaarden van andere instrumenten, geen meetwaarden: van een bron alleen wat hij vasthoudt,
+  `Environment.Temperature`, en van een Sweeper `S1.Value`. Ze rekent in V, A en °C. De backend bewaart de tekst en past haar aan bij hernoemen;
   [`settings.ts`](../frontend/src/bench/instruments/settings.ts) is de enige plek die ze uitrekent, met de parser van de
   Plotter: ketens in de goede volgorde, en een kring of een onbekende naam als fout bij het veld. **Voor elke meting
-  wordt elke formule een getal** (`changesToMeasure`), in een run en bij elke stap van een sweep; de Sweeper weet er niets
-  van. Heeft er een geen waarde, dan wordt er niets gemeten. Ook de meettools van MCP rekenen geen formules uit: `Circuit`
+  wordt elke formule een getal** (`changesToMeasure`), in een run en bij elke stap van een sweep.
+  Heeft er een geen waarde, dan wordt er niets gemeten. Ook de meettools van MCP rekenen geen formules uit: `Circuit`
   noemt een formule dan als wat er ontbreekt, in plaats van met een oud getal te meten. De Sweeper zelf heeft geen formules.
 - **Een instrument hernoemen** gaat met `rename_instrument` (via MCP in één bewerking). Op de werkbank klik je op
   de naam in de titelbalk; daar is het een `remove_…` en een `set_…` onder de nieuwe naam, want in een concept staat
   elke wijziging op zichzelf, en een hernoeming van iets wat nog niet bewaard is, zou dan niets doen. Het paneel houdt
   zijn plek. Hij wordt alleen bewaard als er een is, dus het opslagformaat bleef 12.
-- **Run in de balk meet de werkbank**: staat er een Sweeper die kan lopen, dan neemt Run die door zijn bereik, meer na
-  elkaar, en is de knop zolang Stop. Daarna tonen de instrumenten weer wat ze zelf ingesteld zijn, zonder punt in de
-  plotters. Zonder Sweeper is het één berekening van het werkpunt, met wat nog niet bewaard is. Clear ernaast wist de
+- **Run in de balk meet de werkbank**: noemt een formule een Sweeper die kan lopen, dan neemt Run die door zijn bereik,
+  en is de knop zolang Stop. Daarna tonen de instrumenten weer wat Start geeft, zonder punt in de
+  plotters. Anders is het één berekening van het werkpunt, met wat nog niet bewaard is. Clear ernaast wist de
   punten van alle plotters. Een bron bijstellen
   rekent het ook één keer door, en na de eerste run doet elke wijziging dat. Het
   schema toont dan de spanningen en stromen zoals de oude simulatie deed, en elke bron wat hij levert. Vóór de eerste run wordt
@@ -630,8 +633,8 @@ instrumenten om te bouwen.
   stromen overal in het schema zijn iets extra's van de simulatie.
 - **Alles heeft een adres.** Een meetwaarde heeft een vaste naam (`V(M1)`, `I(V1)`, `Ic(Q2)`, [`MeasuredThing`](../backend/src/Manhattan.Application/Simulation/MeasuredThing.cs)),
   een instelling is een veld van een instrument met een naam (`V1.value`, `M1.positive`) en verandert met een
-  `DesignEdit`. Zo verandert de **Sweeper** instellingen, los van de **Plotter** die meetwaarden
-  verzamelt en zonder dat een instrument ze kent. Beide zijn optioneel.
+  `DesignEdit`. De **Sweeper** geeft waarden (`S1.Value`) en de **Plotter** verzamelt meetwaarden, zonder dat een van
+  beide weet welke instrumenten er zijn. Beide zijn optioneel.
 - **Een echt apparaat blijft met de hand te bedienen.** De werkbank stuurt het alleen tijdens Run, en leest wat het
   werkelijk doet; aan de knoppen draaien mag. Wanneer de uitgangen dan weer uitgaan, is nog te beslissen.
 - **Waar een instrument echt op aansluit, hoort bij het lab, niet bij het ontwerp.** Het ontwerp zegt "V1 tussen C en

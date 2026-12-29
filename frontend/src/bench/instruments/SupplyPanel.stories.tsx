@@ -40,7 +40,7 @@ const meta: Meta<typeof SupplyPanel> = {
     isUnsaved: false,
     worked: null,
     problemOf: () => null,
-    sweptBy: null,
+
     onChange: fn(),
   },
 }
@@ -102,8 +102,7 @@ export const FormulaWithoutValue: Story = {
     problemOf: () => 'There is no setting "IC.Current".',
   },
 }
-/** A sweeper sets the value; its own counts again afterwards. */
-export const Swept: Story = { args: { sweptBy: "S1" } }
+
 /** On an older version nothing can be changed. */
 export const ReadOnly: Story = { args: { onChange: null } }
 /** An end on a terminal that is no longer in the schematic: its name stays. */

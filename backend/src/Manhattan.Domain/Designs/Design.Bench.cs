@@ -96,12 +96,25 @@ public sealed partial record Design
         ? this with { Bench = Bench.WithoutPlotter(name) }
         : throw new DomainException($"There is no plotter {name} on the bench.");
 
-    /// <summary>Puts a sweeper on the bench, or changes the one with its name.</summary>
-    public Design SetSweeper(Sweeper sweeper) =>
-        Parts.ContainsKey(sweeper.Name) || Bench.Supplies.ContainsKey(sweeper.Name) || Bench.Meters.ContainsKey(sweeper.Name)
-            || Bench.Plotters.ContainsKey(sweeper.Name)
-            ? throw new DomainException($"{sweeper.Name} is already on the schematic or the bench. Give the sweeper another name.")
-            : this with { Bench = Bench.WithSweeper(sweeper) };
+    /// <summary>
+    /// Puts a sweeper on the bench, or changes the one with its name. There is one at most: how two would go through
+    /// their ranges, together or one within the other, is not decided.
+    /// </summary>
+    public Design SetSweeper(Sweeper sweeper)
+    {
+        if (Parts.ContainsKey(sweeper.Name) || Bench.Supplies.ContainsKey(sweeper.Name) || Bench.Meters.ContainsKey(sweeper.Name)
+            || Bench.Plotters.ContainsKey(sweeper.Name))
+        {
+            throw new DomainException($"{sweeper.Name} is already on the schematic or the bench. Give the sweeper another name.");
+        }
+
+        if (!Bench.Sweepers.IsEmpty && !Bench.Sweepers.ContainsKey(sweeper.Name))
+        {
+            throw new DomainException($"There is a sweeper on the bench already: {Bench.Sweepers.Keys.First()}. Only one is possible.");
+        }
+
+        return this with { Bench = Bench.WithSweeper(sweeper) };
+    }
 
     public Design RemoveSweeper(string name) => Bench.Sweepers.ContainsKey(name)
         ? this with { Bench = Bench.WithoutSweeper(name) }

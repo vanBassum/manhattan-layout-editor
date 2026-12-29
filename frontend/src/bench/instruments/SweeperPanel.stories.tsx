@@ -2,11 +2,11 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { fn } from "storybook/test"
 
 import { SweeperPanel } from "@/bench/instruments/SweeperPanel"
-import { targetsOf, type Sweeper } from "@/bench/instruments/sweepers"
+import { newSweeper, type Sweeper } from "@/bench/instruments/sweepers"
 
 const sweeper: Sweeper = {
   name: "S1",
-  target: "IB.Current",
+  quantity: "current",
   start: 1e-6,
   end: 1e-3,
   points: 31,
@@ -27,30 +27,9 @@ const meta: Meta<typeof SweeperPanel> = {
   ],
   args: {
     sweeper,
-    targets: targetsOf(
-      [
-        {
-          name: "VCE",
-          kind: "voltage",
-          value: 1,
-          formula: "",
-          positive: "C",
-          negative: "E",
-        },
-        {
-          name: "IB",
-          kind: "current",
-          value: 1e-6,
-          formula: "",
-          positive: "B",
-          negative: "E",
-        },
-      ],
-      true
-    ),
+    isUsed: true,
     progress: null,
     failure: null,
-
     onChange: fn(),
   },
 }
@@ -65,15 +44,12 @@ export const Running: Story = {
 export const Series: Story = {
   args: { sweeper: { ...sweeper, isLog: false, series: "e12" } },
 }
-/** Just put on the bench: nothing is chosen yet. */
+/** Just put on the bench: no formula names it yet. */
 export const New: Story = {
-  args: { sweeper: { ...sweeper, target: "", start: 0, end: 1, isLog: false } },
+  args: { sweeper: newSweeper([]), isUsed: false },
 }
 export const ZeroOnLog: Story = { args: { sweeper: { ...sweeper, start: 0 } } }
-/** The source it changed is no longer on the bench. */
-export const UnknownTarget: Story = {
-  args: { sweeper: { ...sweeper, target: "I1.Current" } },
-}
+
 export const Failed: Story = {
   args: { failure: "The simulator found no operating point." },
 }

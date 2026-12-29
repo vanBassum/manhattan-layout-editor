@@ -1,29 +1,66 @@
 import type { Schemas } from "@/api/client"
-import {
-  environmentTemperature,
-  setEnvironment,
-} from "@/bench/instruments/environment"
-import {
-  modeOf,
-  nextName,
-  setSupply,
-  type Supply,
-} from "@/bench/instruments/supplies"
+import { nextName } from "@/bench/instruments/supplies"
 import { oneStep } from "@/components/quantity"
 import { seriesOf, type SeriesId } from "@/components/series"
 import type { CircuitEdit } from "@/viewer/edits"
 
 export type Sweeper = Schemas["Sweeper"]
+export type SweepQuantity = Schemas["SweepQuantity"]
 
-/** The first is S1. What it changes is still to be chosen. */
+/** What the value of a sweeper can be, with the range to start with, as volts, amperes and degrees are nothing alike. */
+export const sweepQuantities: {
+  id: SweepQuantity
+  name: string
+  unit: string
+  range: { start: number; end: number }
+}[] = [
+  {
+    id: "voltage",
+    name: "Voltage",
+    unit: "V",
+    range: { start: 0, end: 5 },
+  },
+  {
+    id: "current",
+    name: "Current",
+    unit: "A",
+    range: { start: 1e-6, end: 1e-3 },
+  },
+  {
+    id: "temperature",
+    name: "Temperature",
+    unit: "°C",
+    range: { start: 0, end: 100 },
+  },
+  { id: "number", name: "Number", unit: "", range: { start: 0, end: 1 } },
+]
+
+export const unitOfSweeper = ({
+  quantity = "number",
+}: Pick<Sweeper, "quantity">) =>
+  sweepQuantities.find(({ id }) => id === quantity)!.unit
+
+/** What a formula calls the value of a sweeper, such as "S1.Value". */
+export const valueNameOf = (sweeper: string) => `${sweeper}.Value`
+
+/** The first is S1. */
 export const newSweeper = (taken: string[]): Sweeper => ({
   name: nextName(taken, "S"),
-  target: "",
-  start: 0,
-  end: 1,
+  quantity: "voltage",
+  ...sweepQuantities[0].range,
   points: 21,
   isLog: false,
   series: null,
+})
+
+/** The sweeper with a value in another unit, and so with another range. */
+export const ofQuantity = (
+  sweeper: Sweeper,
+  quantity: SweepQuantity
+): Sweeper => ({
+  ...sweeper,
+  quantity,
+  ...sweepQuantities.find(({ id }) => id === quantity)!.range,
 })
 
 export const setSweeper = (sweeper: Sweeper): CircuitEdit => ({
@@ -42,69 +79,9 @@ const maxPoints = 1000
 export const isPointCount = (count: number) =>
   Number.isInteger(count) && count >= 2 && count <= maxPoints
 
-/** A setting that a sweeper can change. */
-export interface Target {
-  /** Such as "IB.Current". */
-  name: string
-  unit: string
-  /** The edit that gives it a value. */
-  set: (value: number) => CircuitEdit
-}
-
-/** The setting of a source that can be swept: what it keeps. */
-export const targetOfSupply = (supply: Supply): string =>
-  `${supply.name}.${modeOf(supply.kind).name}`
-
-/** Everything on the bench that can be swept. */
-export const targetsOf = (
-  supplies: Supply[],
-  hasEnvironment: boolean
-): Target[] => [
-  ...supplies.map((supply) => ({
-    name: targetOfSupply(supply),
-    unit: modeOf(supply.kind).unit,
-    set: (value: number) => setSupply({ ...supply, value, formula: "" }),
-  })),
-  ...(hasEnvironment
-    ? [
-        {
-          ...environmentTemperature,
-          set: (value: number) => setEnvironment(value),
-        },
-      ]
-    : []),
-]
-
-/** The range to start with, as volts, amperes and degrees are nothing alike. */
-const rangeOf: Record<string, { start: number; end: number }> = {
-  V: { start: 0, end: 5 },
-  A: { start: 1e-6, end: 1e-3 },
-  "°C": { start: 0, end: 100 },
-}
-
-/** The sweeper on another target. Its range stays when that is in the same unit. */
-export function onTarget(
-  sweeper: Sweeper,
-  name: string,
-  targets: Target[]
-): Sweeper {
-  const unitOf = (name: string) =>
-    targets.find((target) => target.name === name)?.unit
-  const unit = unitOf(name)
-  return {
-    ...sweeper,
-    target: name,
-    ...(unit && unit !== unitOf(sweeper.target) ? rangeOf[unit] : {}),
-  }
-}
-
-/** Why it cannot run. Null when it can. */
-export function problemOf(sweeper: Sweeper, targets: Target[]): string | null {
-  const { target, start, end, isLog, series } = sweeper
-  if (target === "") return "Choose a target."
-  if (!targets.some(({ name }) => name === target)) {
-    return `There is no ${target} to set.`
-  }
+/** Why its settings give no values. Null when they do. */
+export function problemOf(sweeper: Sweeper): string | null {
+  const { start, end, isLog, series } = sweeper
   if ((isLog || series) && (start <= 0 || end <= 0)) {
     return `${series ? seriesOf(series).name : "Log"} needs a start and an end above 0.`
   }
@@ -133,7 +110,7 @@ function alongSeries(id: SeriesId, start: number, end: number): number[] {
   return values
 }
 
-/** Every value it sets, from the start to the end. */
+/** Every value it has, from the start to the end. */
 export function valuesOf(sweeper: Sweeper): number[] {
   const { start, end, points, isLog, series } = sweeper
   if (series) return alongSeries(series, start, end)
@@ -144,16 +121,4 @@ export function valuesOf(sweeper: Sweeper): number[] {
       : start + (end - start) * part
     return Number(value.toPrecision(12))
   })
-}
-
-/** The same sweeper, when the instrument that it changes is called otherwise. */
-export function withTargetRenamed(
-  sweeper: Sweeper,
-  from: string,
-  to: string
-): Sweeper {
-  const setting = ["Voltage", "Current"].find(
-    (setting) => sweeper.target === `${from}.${setting}`
-  )
-  return setting ? { ...sweeper, target: `${to}.${setting}` } : sweeper
 }

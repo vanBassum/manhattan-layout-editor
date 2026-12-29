@@ -95,7 +95,10 @@ export function withInstrumentRenamedIn(
 ): string {
   const name = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
   return formula.replace(
-    new RegExp(`(?<![\\w.])${name}(?=\\.(Voltage|Current|Power)\\b)`, "g"),
+    new RegExp(
+      `(?<![\\w.])${name}(?=\\.(Voltage|Current|Power|Value)\\b)`,
+      "g"
+    ),
     () => to
   )
 }

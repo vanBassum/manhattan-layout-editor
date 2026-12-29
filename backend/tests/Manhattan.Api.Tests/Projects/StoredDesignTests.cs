@@ -73,7 +73,7 @@ public sealed class StoredDesignTests
     [Fact]
     public void A_sweeper_is_stored()
     {
-        var sweeper = new Sweeper("S1", "IB.Current", 1e-6, 1e-3, Points: 31, IsLog: true, SweepSeries.E12);
+        var sweeper = new Sweeper("S1", 1e-6, 1e-3, Points: 31, IsLog: true, SweepSeries.E12, SweepQuantity.Current);
 
         var read = StoredDesign.Read(StoredDesign.Write(Design.Empty.SetSweeper(sweeper)));
 

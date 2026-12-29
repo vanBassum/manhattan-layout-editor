@@ -33,7 +33,7 @@ public sealed record Bench
     public ImmutableSortedDictionary<string, Plotter> Plotters { get; private init; } =
         ImmutableSortedDictionary.Create<string, Plotter>(NaturalOrder.Comparer);
 
-    /// <summary>The instruments that take a setting of another one through a range, by name.</summary>
+    /// <summary>The instruments whose value goes through a range, by name.</summary>
     public ImmutableSortedDictionary<string, Sweeper> Sweepers { get; private init; } =
         ImmutableSortedDictionary.Create<string, Sweeper>(NaturalOrder.Comparer);
 
@@ -122,7 +122,7 @@ public sealed record Bench
 
     public Bench WithoutSweeper(string name) => this with { Sweepers = Sweepers.Remove(name) };
 
-    /// <summary>Keeps what the plotters read, the sweepers change and the formulas name, when an instrument is called otherwise.</summary>
+    /// <summary>Keeps what the plotters read and the formulas name, when an instrument is called otherwise.</summary>
     internal Bench WithInstrumentRenamedInOthers(string name, string newName) => this with
     {
         Supplies = Supplies.ToImmutableSortedDictionary(
@@ -130,8 +130,6 @@ public sealed record Bench
         EnvironmentFormula = InstrumentFormula.WithInstrumentRenamed(EnvironmentFormula, name, newName),
         Plotters = Plotters.ToImmutableSortedDictionary(
             plotter => plotter.Key, plotter => plotter.Value.WithInstrumentRenamed(name, newName), NaturalOrder.Comparer),
-        Sweepers = Sweepers.ToImmutableSortedDictionary(
-            sweeper => sweeper.Key, sweeper => sweeper.Value.WithInstrumentRenamed(name, newName), NaturalOrder.Comparer),
     };
 
     /// <param name="percent">Null when it is not known.</param>

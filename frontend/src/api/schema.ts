@@ -761,7 +761,7 @@ export interface components {
             meters: components["schemas"]["Meter"][];
             /** @description The instruments that plot what the others read. */
             plotters: components["schemas"]["Plotter"][];
-            /** @description The instruments that take a setting of a supply through a range. */
+            /** @description The instruments whose value goes through a range, for the formulas of others, such as "S1.Value / 10". */
             sweepers: components["schemas"]["Sweeper"][];
             /** @description What an instrument can be connected to: every terminal, and ground. */
             terminals: string[];
@@ -893,7 +893,7 @@ export interface components {
             type: "remove_sweeper";
             name: string;
         };
-        /** @description Gives an instrument on the bench another name. Plotters that read it, sweepers that change it and formulas that name it go along. */
+        /** @description Gives an instrument on the bench another name. Plotters that read it and formulas that name it go along. */
         CircuitEditRenameInstrument: {
             /** @enum {string} */
             type: "rename_instrument";
@@ -958,7 +958,7 @@ export interface components {
             type: "set_plotter";
             /** @description How it is known on the bench, such as P1. Not the reference of a part or the name of another instrument. */
             name: string;
-            /** @description What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as "VCE.Current / IB.Current". A supply has Voltage, Current and Power, a meter has Voltage, and the environment is "Environment.Temperature". Empty: not chosen yet. */
+            /** @description What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as "VCE.Current / IB.Current". A supply has Voltage, Current and Power, a meter has Voltage, the environment is "Environment.Temperature" and a sweeper is "S1.Value". Empty: not chosen yet. */
             x?: string;
             /** @description The same for the vertical axis. */
             y?: string;
@@ -1002,7 +1002,7 @@ export interface components {
             positive: string;
             /** @description The name of a terminal. A current goes out of the circuit here, into the supply. */
             negative: string;
-            /** @description What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, in V, A and °C, such as "IC.Current / 10". A supply has only what it keeps, and the environment is "Environment.Temperature". Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself. */
+            /** @description What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, in V, A and °C, such as "IC.Current / 10". A supply has only what it keeps, the environment is "Environment.Temperature" and a sweeper is "S1.Value". Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself. */
             formula?: string;
         };
         /** @description Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels, and what is along the horizontal axis with set_x_axis. */
@@ -1011,17 +1011,17 @@ export interface components {
             type: "set_sweep";
             sweep: null | components["schemas"]["SweepData"];
         };
-        /** @description Puts a sweeper on the bench, or changes the one with this name: when somebody runs it in the viewer, it takes a setting of a supply from start to end, and the bench is measured at every step, for the plotters. The supply keeps its own value. To measure a range yourself, use measure_sweep. */
+        /** @description Puts a sweeper on the bench, or changes the one with this name; there is one at most. When somebody runs the bench in the viewer, its value goes from start to end, measured at every step for the plotters. Supplies and the environment follow it by a formula, such as "S1.Value / 10". To measure a range yourself, use measure_sweep. */
         CircuitEditSetSweeper: {
             /** @enum {string} */
             type: "set_sweeper";
             /** @description How it is known on the bench, such as S1. Not the reference of a part or the name of another instrument. */
             name: string;
-            /** @description What it changes: a supply with what that keeps, such as "IB.Current" or "VCE.Voltage", or "Environment.Temperature" for the environment. Empty: not chosen yet. */
-            target?: string;
+            /** @description What its value is, which gives the unit that it is shown in: V, A, °C or none. */
+            quantity?: components["schemas"]["SweepQuantity"];
             /**
              * Format: double
-             * @description The first value, in V, A or °C.
+             * @description The first value, in V, A, °C or as a number. It is also its value while it does not run.
              */
             start: number;
             /**
@@ -1359,7 +1359,7 @@ export interface components {
             /** @description The wires to remove, from end to end, exactly as get_schematic gives them. */
             wires: unknown[];
         };
-        /** @description Gives an instrument on the bench another name. Plotters that read it, sweepers that change it and formulas that name it go along. */
+        /** @description Gives an instrument on the bench another name. Plotters that read it and formulas that name it go along. */
         DesignEditRenameInstrument: {
             /** @enum {string} */
             type: "rename_instrument";
@@ -1481,7 +1481,7 @@ export interface components {
             type: "set_plotter";
             /** @description How it is known on the bench, such as P1. Not the reference of a part or the name of another instrument. */
             name: string;
-            /** @description What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as "VCE.Current / IB.Current". A supply has Voltage, Current and Power, a meter has Voltage, and the environment is "Environment.Temperature". Empty: not chosen yet. */
+            /** @description What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as "VCE.Current / IB.Current". A supply has Voltage, Current and Power, a meter has Voltage, the environment is "Environment.Temperature" and a sweeper is "S1.Value". Empty: not chosen yet. */
             x?: string;
             /** @description The same for the vertical axis. */
             y?: string;
@@ -1525,7 +1525,7 @@ export interface components {
             positive: string;
             /** @description The name of a terminal. A current goes out of the circuit here, into the supply. */
             negative: string;
-            /** @description What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, in V, A and °C, such as "IC.Current / 10". A supply has only what it keeps, and the environment is "Environment.Temperature". Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself. */
+            /** @description What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, in V, A and °C, such as "IC.Current / 10". A supply has only what it keeps, the environment is "Environment.Temperature" and a sweeper is "S1.Value". Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself. */
             formula?: string;
         };
         /** @description Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels, and what is along the horizontal axis with set_x_axis. */
@@ -1534,17 +1534,17 @@ export interface components {
             type: "set_sweep";
             sweep: null | components["schemas"]["SweepData"];
         };
-        /** @description Puts a sweeper on the bench, or changes the one with this name: when somebody runs it in the viewer, it takes a setting of a supply from start to end, and the bench is measured at every step, for the plotters. The supply keeps its own value. To measure a range yourself, use measure_sweep. */
+        /** @description Puts a sweeper on the bench, or changes the one with this name; there is one at most. When somebody runs the bench in the viewer, its value goes from start to end, measured at every step for the plotters. Supplies and the environment follow it by a formula, such as "S1.Value / 10". To measure a range yourself, use measure_sweep. */
         DesignEditSetSweeper: {
             /** @enum {string} */
             type: "set_sweeper";
             /** @description How it is known on the bench, such as S1. Not the reference of a part or the name of another instrument. */
             name: string;
-            /** @description What it changes: a supply with what that keeps, such as "IB.Current" or "VCE.Voltage", or "Environment.Temperature" for the environment. Empty: not chosen yet. */
-            target?: string;
+            /** @description What its value is, which gives the unit that it is shown in: V, A, °C or none. */
+            quantity?: components["schemas"]["SweepQuantity"];
             /**
              * Format: double
-             * @description The first value, in V, A or °C.
+             * @description The first value, in V, A, °C or as a number. It is also its value while it does not run.
              */
             start: number;
             /**
@@ -2584,7 +2584,6 @@ export interface components {
         };
         Sweeper: {
             name: string;
-            target: string;
             /** Format: double */
             start: number;
             /** Format: double */
@@ -2593,6 +2592,7 @@ export interface components {
             points: number;
             isLog: boolean;
             series?: null | components["schemas"]["SweepSeries"];
+            quantity?: components["schemas"]["SweepQuantity"];
         };
         SweepExceedance: {
             part: string;
@@ -2639,6 +2639,8 @@ export interface components {
             total: number;
             result: null | components["schemas"]["SweepResult"];
         };
+        /** @enum {unknown} */
+        SweepQuantity: "number" | "voltage" | "current" | "temperature";
         SweepResult: {
             /** Format: int32 */
             version: number;

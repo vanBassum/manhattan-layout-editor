@@ -1,4 +1,5 @@
 import type { Schemas } from "@/api/client"
+import { unitOfSweeper } from "@/bench/instruments/sweepers"
 import { quantity } from "@/components/quantity"
 
 /** A change to what a circuit does, and not to how it is drawn. It shows before it is saved. */
@@ -132,15 +133,8 @@ const environmentText = ({
   celsius === null ? "not on the bench" : formula || `${celsius} °C`
 
 const sweeperText = (sweeper: Schemas["CircuitEditSetSweeper"]) => {
-  const { target, start, end } = sweeper
-  const unit = target?.endsWith(".Current")
-    ? "A"
-    : target?.endsWith(".Temperature")
-      ? "°C"
-      : "V"
-  return target
-    ? `${target} from ${quantity(start, unit)} to ${quantity(end, unit)}`
-    : "nothing"
+  const unit = unitOfSweeper(sweeper)
+  return `from ${quantity(sweeper.start, unit)} to ${quantity(sweeper.end, unit)}`
 }
 
 /** What was done, as the history keeps it. */
@@ -185,7 +179,7 @@ function phraseOf(edit: CircuitEdit): string {
     case "set_plotter":
       return `plot ${plotterText(edit)} on ${edit.name}`
     case "set_sweeper":
-      return `sweep ${sweeperText(edit)} with ${edit.name}`
+      return `sweep ${edit.name} ${sweeperText(edit)}`
     case "rename_instrument":
       return `rename ${edit.name} to ${edit.newName}`
     case "set_model":

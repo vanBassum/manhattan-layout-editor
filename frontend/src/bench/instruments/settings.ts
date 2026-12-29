@@ -1,17 +1,31 @@
-import { isEnvironmentTemperature } from "@/bench/instruments/environment"
+import {
+  environmentTemperature,
+  isEnvironmentTemperature,
+  setEnvironment,
+} from "@/bench/instruments/environment"
 import { parse, type Sample } from "@/bench/instruments/formula"
-import type { Supply } from "@/bench/instruments/supplies"
-import { targetsOf, type Target } from "@/bench/instruments/sweepers"
+import { modeOf, setSupply, type Supply } from "@/bench/instruments/supplies"
+import {
+  unitOfSweeper,
+  valueNameOf,
+  type Sweeper,
+} from "@/bench/instruments/sweepers"
 import { quantity } from "@/components/quantity"
 import { noDraft, withChange, type Change } from "@/drafts/draft"
+import type { CircuitEdit } from "@/viewer/edits"
 
 /** A number that an instrument is set to, or the formula that it follows from. */
-export interface Setting extends Target {
+export interface Setting {
+  /** What a formula calls it, such as "IB.Current". */
+  name: string
+  unit: string
   /** Does not count with a formula. */
   value: number
   /** Such as "IC.Current / 10". Empty: it is the value itself. */
   formula: string
   accepts: (value: number) => boolean
+  /** The edit that gives it a value. Null when formulas can only name it. */
+  set: ((value: number) => CircuitEdit) | null
 }
 
 export interface Environment {
@@ -19,31 +33,48 @@ export interface Environment {
   formula: string
 }
 
-/** Everything on the bench that a formula can name, and that can have one. */
+/** The setting of a source: what it keeps. */
+export const settingOfSupply = (supply: Supply): string =>
+  `${supply.name}.${modeOf(supply.kind).name}`
+
+/** Everything on the bench that a formula can name. A sweeper is at its start while it does not run. */
 export const settingsOf = (
   supplies: Supply[],
-  environment: Environment | null
+  environment: Environment | null,
+  sweepers: Sweeper[]
 ): Setting[] => [
-  ...supplies.flatMap((supply) =>
-    targetsOf([supply], false).map((target) => ({
-      ...target,
-      value: supply.value,
-      formula: supply.formula,
-      accepts: Number.isFinite,
-    }))
-  ),
+  ...supplies.map((supply) => ({
+    name: settingOfSupply(supply),
+    unit: modeOf(supply.kind).unit,
+    value: supply.value,
+    formula: supply.formula,
+    accepts: Number.isFinite,
+    set: (value: number) => setSupply({ ...supply, value, formula: "" }),
+  })),
   ...(environment
-    ? targetsOf([], true).map((target) => ({
-        ...target,
-        value: environment.celsius,
-        formula: environment.formula,
-        accepts: isEnvironmentTemperature,
-      }))
+    ? [
+        {
+          ...environmentTemperature,
+          value: environment.celsius,
+          formula: environment.formula,
+          accepts: isEnvironmentTemperature,
+          set: (value: number) => setEnvironment(value),
+        },
+      ]
     : []),
+  ...sweepers.map((sweeper) => ({
+    name: valueNameOf(sweeper.name),
+    unit: unitOfSweeper(sweeper),
+    value: sweeper.start,
+    formula: "",
+    accepts: Number.isFinite,
+    set: null,
+  })),
 ]
 
-/** What a sweeper sets a setting to, in place of its own value or formula. */
+/** Where a sweeper is while it runs. */
 export interface Swept {
+  /** Such as "S1.Value". */
   name: string
   value: number
 }
@@ -53,7 +84,7 @@ export const withSwept = (
   { name, value }: Swept
 ): Setting[] =>
   settings.map((setting) =>
-    setting.name === name ? { ...setting, value, formula: "" } : setting
+    setting.name === name ? { ...setting, value } : setting
   )
 
 export interface Evaluation {
@@ -61,6 +92,8 @@ export interface Evaluation {
   values: Sample
   /** Why a setting has no value, by its name. */
   problems: Record<string, string>
+  /** The names of the settings that a formula names. */
+  used: Set<string>
 }
 
 /** The number of every setting. What a formula names is worked out before it, however long the chain is. */
@@ -69,6 +102,7 @@ export function evaluate(settings: Setting[]): Evaluation {
   const byName = new Map(settings.map((setting) => [setting.name, setting]))
   const values: Sample = {}
   const problems: Record<string, string> = {}
+  const allUsed = new Set<string>()
 
   /** @param path The settings that wait for this one, from the first on. */
   function workOut(setting: Setting, path: string[]) {
@@ -82,6 +116,7 @@ export function evaluate(settings: Setting[]): Evaluation {
       const { valueOf, uses } = parse(formula, names, "setting")
       const here = [...path, name]
       for (const used of uses) {
+        allUsed.add(used)
         if (here.includes(used)) {
           const circle = here.slice(here.indexOf(used))
           for (const each of circle) {
@@ -111,7 +146,7 @@ export function evaluate(settings: Setting[]): Evaluation {
   }
 
   for (const setting of settings) workOut(setting, [])
-  return { values, problems }
+  return { values, problems, used: allUsed }
 }
 
 /** Why a setting cannot have this formula. Null when it can. */
@@ -147,10 +182,11 @@ export function changesToMeasure(
   )
   if (Object.keys(problems).length > 0) throw new Error(problemText(problems))
   return settings
-    .filter(({ name, formula }) => formula !== "" || name === swept?.name)
-    .reduce(
-      (draft, { name, set }) =>
-        withChange(draft, { edit: set(values[name]), madeOn: version }),
-      { ...noDraft, changes }
-    ).changes
+    .flatMap(({ name, formula, set }) =>
+      formula !== "" && set ? [set(values[name])] : []
+    )
+    .reduce((draft, edit) => withChange(draft, { edit, madeOn: version }), {
+      ...noDraft,
+      changes,
+    }).changes
 }
