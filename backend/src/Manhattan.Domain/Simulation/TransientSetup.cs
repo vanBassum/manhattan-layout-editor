@@ -25,7 +25,7 @@ public enum IntegrationMethod
 }
 
 /// <summary>What a source does from t = 0, in absolute values. Before that it has its direct voltage or current.</summary>
-/// <param name="Subject">The net or the part.</param>
+/// <param name="Subject">The supply or the part.</param>
 /// <param name="Waveform">Null when it keeps its direct value.</param>
 public sealed record Signal(ExcitationKind Kind, string Subject, Waveform? Waveform)
 {
@@ -38,8 +38,7 @@ public sealed record Signal(ExcitationKind Kind, string Subject, Waveform? Wavef
         _ => Waveform.At(seconds) + ((rest - Waveform.First) * Math.Max(0, 1 - (seconds / Waveform.StartEdge))),
     };
 
-    internal Signal RenamePart(string reference, string newReference) =>
-        Kind == ExcitationKind.Current && Subject == reference ? this with { Subject = newReference } : this;
+    internal Signal Rename(string subject, string newSubject) => Subject == subject ? this with { Subject = newSubject } : this;
 }
 
 /// <summary>The time that a measurement is done with, with nothing left to choose. All in s.</summary>
@@ -170,10 +169,10 @@ public sealed record TransientSetup(
             if (!choices.Contains((signal.Kind, signal.Subject)))
             {
                 throw new DomainException(
-                    $"There is no {(signal.Kind == ExcitationKind.Voltage ? "source on a net" : "current source")} \"{signal.Subject}\" for a signal. "
+                    $"There is no {(signal.Kind == ExcitationKind.Voltage ? "voltage" : "current")} supply \"{signal.Subject}\" for a signal. "
                     + (choices.Count > 0
                         ? $"There are {string.Join(", ", choices.Select(choice => choice.Subject))}."
-                        : "Put a source on the input first, such as 0 V."));
+                        : "Connect a supply to the input first, such as 0 V."));
             }
 
             signal.Waveform?.Check(signal.Subject);
@@ -204,19 +203,10 @@ public sealed record TransientSetup(
 
     internal static double StartEdgeOf(double cycle) => cycle / StepsPerCycle;
 
-    internal TransientSetup RenamePart(string reference, string newReference) => this with
+    internal TransientSetup Rename(string subject, string newSubject) => this with
     {
-        Signals = [.. Signals.Select(signal => signal.RenamePart(reference, newReference))],
-        Traces = Traces switch
-        {
-            // The parameter does not say whether it is of a net or of a part. The signal that it changes does.
-            { Parameter: { IsOfSignal: true } parameter } =>
-                parameter.Subject == reference && Signals.Any(signal => signal.RenamePart(reference, newReference) != signal)
-                    ? Traces with { Parameter = parameter with { Subject = newReference } }
-                    : Traces,
-            { } traces => traces with { Parameter = traces.Parameter.RenamePart(reference, newReference) },
-            null => null,
-        },
+        Signals = [.. Signals.Select(signal => signal.Rename(subject, newSubject))],
+        Traces = Traces is null ? null : Traces with { Parameter = Traces.Parameter.Rename(subject, newSubject) },
     };
 
     /// <summary>Of all traces, as long as they differ in that.</summary>

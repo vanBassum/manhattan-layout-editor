@@ -61,6 +61,25 @@ internal static class ToolSchema
         return JsonSerializer.SerializeToElement(root);
     }
 
+    /// <summary>A sweep is as long as all edits by their names. One tool describes it, and the others point there.</summary>
+    public static JsonElement WithShortSweeps(JsonElement schema)
+    {
+        var root = JsonNode.Parse(schema.GetRawText())!;
+        foreach (var properties in new[] { root["properties"], root["properties"]?["at"]?["properties"] })
+        {
+            if (properties?["sweep"] is JsonObject sweep)
+            {
+                properties["sweep"] = new JsonObject
+                {
+                    ["type"] = new JsonArray("object", "null"),
+                    ["description"] = $"{sweep["description"]} It has the fields that {SimulationTools.MeasureSweepTool} describes for sweep.",
+                };
+            }
+        }
+
+        return JsonSerializer.SerializeToElement(root);
+    }
+
     /// <param name="reference">A path from the root, such as "#/properties/edits/items".</param>
     private static JsonNode? Follow(string reference, JsonNode root) =>
         reference.Split('/').Skip(1).Aggregate<string, JsonNode?>(

@@ -218,7 +218,7 @@ public sealed class TransientReferenceTests(NgspiceFixture ngspice)
         }
 
         var energies = TransientReadings.AvailableIn(driven.Circuit).Where(reading => reading.Unit == "W").ToLookup(
-            reading => reading.Group is ReadingGroup.Sources or ReadingGroup.CurrentSources, EnergyOf);
+            reading => reading.Group is ReadingGroup.Supplies or ReadingGroup.CurrentSources, EnergyOf);
         Assert.Equal(energies[true].Sum(), energies[false].Sum(), energies[true].Sum() * 1e-3);
     }
 
@@ -229,7 +229,7 @@ public sealed class TransientReferenceTests(NgspiceFixture ngspice)
             Circuits.CandidateP.RemoveParts(["RL1"])
                 .AddPart(new("R90", "resistor") { Value = "100", Nets = new Dictionary<string, string> { ["1"] = "VGEN", ["2"] = "VIN" } })
                 .AddPart(new("C90", "capacitor") { Value = "2.2nF", Nets = new Dictionary<string, string> { ["1"] = "VOUT", ["2"] = "GND" } })
-                .SetSource("VIN", null).SetSource("VGEN", 0),
+                .RemoveSupply("VIN").SetSource("VGEN", 0),
             new StepWave(0, 10e-3, Edge, Delay: 1e-6),
             stop: 20e-6,
             step: 5e-9,
@@ -425,7 +425,7 @@ public sealed class TransientReferenceTests(NgspiceFixture ngspice)
         {
             "amplitude" => right with { Volts = Changed(right.Volts, "IN", (volts, _) => volts * 1.001) },
             "edge" => right with { Volts = Changed(right.Volts, "IN", (_, k) => driven.Signals[0].ValueAt(right.Seconds[k] + 1e-9, 1, StartPoint.Rest)) },
-            "current" => right with { SourceAmps = Changed(right.SourceAmps, "IN", (amps, k) => k == halfway ? amps + 1e-5 : amps) },
+            "current" => right with { SupplyAmps = Changed(right.SupplyAmps, "IN", (amps, k) => k == halfway ? amps + 1e-5 : amps) },
             "capacitor" => right with { CapacitorAmps = Changed(right.CapacitorAmps, "C1", (amps, k) => k == halfway ? amps + 1e-5 : amps) },
             "inductor" => right with { Volts = Changed(right.Volts, "A", (volts, k) => k == halfway ? volts + 0.01 : volts) },
             "number" => right with { Volts = Changed(right.Volts, "A", (volts, k) => k == halfway ? double.NaN : volts) },

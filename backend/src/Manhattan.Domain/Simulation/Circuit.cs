@@ -16,6 +16,7 @@ public sealed class Circuit
     /// <summary>A wiper keeps some resistance at the ends, and a simulator cannot solve a resistor of 0 Ω.</summary>
     private const double WiperOhms = 1e-3;
 
+    /// <summary>With numbers in place of its formulas.</summary>
     private readonly Bench _bench;
     private readonly Netlist _netlist;
     private readonly List<CircuitElement> _elements = [];
@@ -28,8 +29,6 @@ public sealed class Circuit
     public ImmutableSortedSet<string> Nets { get; }
 
     public IReadOnlyList<CircuitElement> Elements => _elements;
-
-    public ImmutableArray<VoltageSource> Sources { get; }
 
     /// <summary>The supplies on the bench, with the nets of the circuit that their ends are on.</summary>
     public ImmutableArray<Supply> Supplies { get; }
@@ -45,13 +44,22 @@ public sealed class Circuit
     public string Reference { get; } = Ground;
 
     /// <summary>In °C.</summary>
-    public double Temperature => _bench.Temperature;
+    public double Temperature => _bench.Environment?.Celsius ?? Bench.DefaultTemperature;
+
+    /// <summary>What the instruments are set to that measure nothing: how warm it is, and where the sweeper is. By what a formula calls it.</summary>
+    public IReadOnlyList<(string Name, string Unit, double Value)> Settings { get; }
 
     public IReadOnlyList<CircuitGap> Gaps => _gaps;
 
     public Circuit(Design design)
     {
-        _bench = design.Bench;
+        var values = new BenchValues(design.Bench);
+        _bench = values.Numbers;
+        Settings =
+        [
+            .. _bench.Environment is { } environment ? new[] { (BenchEnvironment.Setting, "°C", environment.Celsius) } : [],
+            .. _bench.Sweepers.Values.Select(sweeper => (sweeper.Setting, sweeper.Unit, sweeper.Position ?? sweeper.Start)),
+        ];
         var connectivity = design.Connect();
         _netlist = connectivity.Netlist;
         _gaps.AddRange(design.CheckSchematic()
@@ -66,7 +74,7 @@ public sealed class Circuit
             Add(part);
         }
 
-        Supplies = [.. SuppliesOf(design.Bench)];
+        Supplies = [.. SuppliesOf(_bench)];
         var hasGround = parts.SelectMany(part => part.Pins).Any(pin => NetOf(pin) == Ground);
         if (!hasGround && Supplies.OrderBy(supply => supply.Kind).FirstOrDefault() is { } first)
         {
@@ -88,22 +96,7 @@ public sealed class Circuit
             _gaps.Add(new(GapKind.Schematic, null, "Everything is connected to ground, so there is nothing to measure."));
         }
 
-        var sources = ImmutableArray.CreateBuilder<VoltageSource>();
-        foreach (var (net, volts) in _bench.Sources)
-        {
-            if (Nets.Contains(net))
-            {
-                sources.Add(new(net, volts));
-                _conducting.Join(net, Ground);
-            }
-            else if (connectivity.Shorts.All(names => !names.Contains(net)))
-            {
-                _gaps.Add(new(GapKind.Source, net, $"There is a source on {net}, but no part is on a net with that label."));
-            }
-        }
-
-        Sources = sources.ToImmutable();
-        AddFormulas();
+        _gaps.AddRange(values.Problems.Select(problem => new CircuitGap(GapKind.Bench, problem.Instrument, problem.Message)));
         AddShortedInductors();
 
         // What a forgotten wire or an unknown part does to the rest is no news.
@@ -113,19 +106,21 @@ public sealed class Circuit
         }
     }
 
-    private Circuit(Circuit other, IEnumerable<CircuitElement> elements, IEnumerable<VoltageSource> sources)
+    private Circuit(Circuit other, IEnumerable<CircuitElement> elements, IEnumerable<Supply> supplies)
     {
         (_bench, _netlist, _gaps, _conducting, Nets) = (other._bench, other._netlist, other._gaps, other._conducting, other.Nets);
-        (Supplies, Reference) = (other.Supplies, other.Reference);
+        (Settings, Reference) = (other.Settings, other.Reference);
         _elements = [.. elements];
-        Sources = [.. sources];
+        Supplies = [.. supplies];
     }
 
-    /// <summary>The same circuit with other values for its sources.</summary>
-    internal Circuit WithSources(Func<VoltageSource, double> volts, Func<CurrentSource, double> amps) => new(
+    public bool HasNet(string net) => net == Ground || Nets.Contains(net);
+
+    /// <summary>The same circuit with other values for its supplies and current sources.</summary>
+    internal Circuit WithSources(Func<Supply, double> supplies, Func<CurrentSource, double> amps) => new(
         this,
         _elements.Select(element => element is CurrentSource source ? source with { Amps = amps(source) } : element),
-        Sources.Select(source => source with { Volts = volts(source) }));
+        Supplies.Select(supply => supply with { Value = supplies(supply) }));
 
     /// <summary>The net of a pin; that of a pin on no net is called after the pin.</summary>
     private string NetOf(PinId pin) => _netlist.NetOf(pin) switch
@@ -135,21 +130,6 @@ public sealed class Circuit
         { } net => net,
     };
 
-    /// <summary>A setting with a formula has no number until the bench worked it out, and its old one says nothing.</summary>
-    private void AddFormulas()
-    {
-        var formulas = _bench.Supplies.Values.Select(supply => (Instrument: supply.Name, supply.Formula))
-            .Append((Instrument: "The environment", Formula: _bench.EnvironmentFormula))
-            .Where(setting => setting.Formula.Length > 0);
-        foreach (var (instrument, formula) in formulas)
-        {
-            _gaps.Add(new(
-                GapKind.Value,
-                instrument,
-                $"{instrument} is set to the formula \"{formula}\", which only the bench in the viewer works out. Measure there, or give it a number."));
-        }
-    }
-
     /// <summary>The supplies whose ends are both on a net with a part. Of the others it says what is missing.</summary>
     private IEnumerable<Supply> SuppliesOf(Bench bench)
     {
@@ -158,7 +138,7 @@ public sealed class Circuit
             var (positive, negative) = (NetCalled(supply.Positive), NetCalled(supply.Negative));
             if (new[] { positive, negative }.FirstOrDefault(net => net != Ground && !Nets.Contains(net)) is { } loose)
             {
-                _gaps.Add(new(GapKind.Source, supply.Name, $"{supply.Name} is connected to {loose}, but no part is on that net."));
+                _gaps.Add(new(GapKind.Bench, supply.Name, $"{supply.Name} is connected to {loose}, but no part is on that net."));
                 continue;
             }
 
@@ -282,17 +262,12 @@ public sealed class Circuit
     }
 
     /// <summary>
-    /// An inductor is a short circuit for a direct current. In a loop with only sources and other inductors nothing says how
+    /// An inductor is a short circuit for a direct current. In a loop with only supplies and other inductors nothing says how
     /// large that current is. A simulator gives one all the same.
     /// </summary>
     private void AddShortedInductors()
     {
         var shorted = new UnionFind<string>();
-        foreach (var source in Sources)
-        {
-            shorted.Join(source.Net, Ground);
-        }
-
         foreach (var supply in Supplies.Where(supply => supply.Kind == SupplyKind.Voltage))
         {
             shorted.Join(supply.Positive, supply.Negative);
@@ -303,7 +278,7 @@ public sealed class Circuit
             .Select(inductor => new CircuitGap(
                 GapKind.Schematic,
                 inductor.Name,
-                $"Nothing limits the direct current through {inductor.Name}: it is in a loop of only inductors and sources. Put its resistance in series.")));
+                $"Nothing limits the direct current through {inductor.Name}: it is in a loop of only inductors and supplies. Put its resistance in series.")));
     }
 
     /// <summary>
@@ -315,7 +290,7 @@ public sealed class Circuit
         foreach (var nets in groups.Select(group => group.ToList()))
         {
             _gaps.Add(nets.Find(labels.Contains) is { } labelled
-                ? new(GapKind.Source, labelled, $"No direct current can reach {labelled}. Put a source on it, such as 0 V.")
+                ? new(GapKind.Bench, labelled, $"No direct current can reach {labelled}. Connect a supply to it, such as 0 V.")
                 : new(GapKind.Schematic, null, $"No direct current can reach {nets[0]}, so its voltage is not known."));
         }
     }

@@ -14,10 +14,8 @@ internal static class SimulationEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
         simulation.MapPost("/measurements/operating-point", MeasureOperatingPointAsync).WithName("MeasureOperatingPoint")
             .WithSummary("Measures without changing anything.");
-        simulation.MapPost("/measurements/operating-point/sweep/setup", GetSweepSetupAsync).WithName("GetSweepSetup")
-            .WithSummary("How the sweep is set, what else it can be set to, and what it would measure.");
-        simulation.MapPost("/measurements/operating-point/sweep", MeasureSweepAsync).WithName("MeasureSweep")
-            .WithSummary("Measures the sweep of the design. Says how far it is, and gives the result with the last event. Leaving stops it.");
+        simulation.MapPost("/measurements/operating-point/sweep", RunSweeperAsync).WithName("RunSweeper")
+            .WithSummary("Measures the bench while its sweeper goes through its range. Says what the instruments read at every step. Leaving stops it.");
         simulation.MapPost("/measurements/ac/setup", GetAcSetupAsync).WithName("GetAcSetup")
             .WithSummary("Everything to set the measurement of small signals with, and what would be measured.");
         simulation.MapPost("/measurements/ac", MeasureAcAsync).WithName("MeasureAc")
@@ -33,20 +31,12 @@ internal static class SimulationEndpoints
     }
 
     private static async Task<Ok<DrawnOperatingPoint>> MeasureOperatingPointAsync(
-        Guid id, OperatingPointRequest request, OperatingPoint operatingPoint, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await operatingPoint.MeasureAndDrawAsync(id, request.Version, request.Changes, request.At, cancellationToken));
+        Guid id, DraftRequest request, OperatingPoint operatingPoint, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await operatingPoint.MeasureAndDrawAsync(id, request.Version, request.Changes, cancellationToken));
 
-    private static async Task<Ok<SweepSetup>> GetSweepSetupAsync(
-        Guid id, DraftRequest request, SweepRunner sweep, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await sweep.GetSetupAsync(id, request.Version, request.Changes, cancellationToken));
-
-    private static async Task<ServerSentEventsResult<SweepProgress>> MeasureSweepAsync(
-        Guid id, DraftRequest request, SweepRunner sweep, CancellationToken cancellationToken)
-    {
-        // What cannot be measured is refused here, before the stream starts.
-        var prepared = await sweep.PrepareAsync(id, request.Version, request.Changes, cancellationToken);
-        return TypedResults.ServerSentEvents(sweep.MeasureAsync(prepared, cancellationToken));
-    }
+    private static async Task<ServerSentEventsResult<RunProgress>> RunSweeperAsync(
+        Guid id, DraftRequest request, BenchRun run, CancellationToken cancellationToken) =>
+        TypedResults.ServerSentEvents(await run.StartAsync(id, request.Version, request.Changes, cancellationToken));
 
     private static async Task<Ok<AcSetupView>> GetAcSetupAsync(
         Guid id, DraftRequest request, AcAnalysis ac, CancellationToken cancellationToken) =>
@@ -94,5 +84,3 @@ internal sealed record AcPointRequest(int? Version, IReadOnlyList<DraftChange> C
 /// <param name="Cutoff">What to look for −3 dB points with. Null to look for none.</param>
 internal sealed record AcRequest(int? Version, IReadOnlyList<DraftChange> Changes, CutoffReference? Cutoff = null);
 
-/// <param name="At">A point of a sweep that was measured, to look at in place of what is on the bench.</param>
-internal sealed record OperatingPointRequest(int? Version, IReadOnlyList<DraftChange> Changes, SweepPoint? At = null);

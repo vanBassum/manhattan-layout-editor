@@ -24,10 +24,9 @@ export const Default: Story = {}
 export const NoTerminals: Story = {
   args: { whyNot: () => "Put two terminals in the schematic first." },
 }
-/** There is an environment already, and one is all there can be. */
-export const HasEnvironment: Story = {
+/** Of some instruments one is all there can be, and those are there already. */
+export const OnlyOne: Story = {
   args: {
-    whyNot: (instrument) =>
-      instrument === "Environment" ? "There is an environment already." : null,
+    whyNot: ({ onlyOne }) => onlyOne ?? null,
   },
 }

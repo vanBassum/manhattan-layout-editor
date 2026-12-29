@@ -14,9 +14,12 @@ namespace Manhattan.Api.Mcp;
 /// <summary>What a design is measured with, and a tool for every instrument.</summary>
 [McpServerToolType]
 internal sealed class SimulationTools(
-    ProjectCatalog catalog, DesignReader designs, OperatingPoint operatingPoint, SweepRunner sweep, AcAnalysis ac, TransientAnalysis transient,
+    ProjectCatalog catalog, DesignReader designs, OperatingPoint operatingPoint, SweepRunner sweeps, AcAnalysis ac, TransientAnalysis transient,
     Plots plots)
 {
+    /// <summary>The only one that describes a sweep in full.</summary>
+    internal const string MeasureSweepTool = "measure_sweep";
+
     private const string Project = ProjectTools.ProjectParameter;
     private const string OldVersion = "The version to look at. Left out: the current one.";
 
@@ -28,8 +31,8 @@ internal sealed class SimulationTools(
 
     [McpServerTool(Name = "get_bench", ReadOnly = true, OpenWorld = false)]
     [Description("What a design is measured with: the instruments on its bench (supplies, meters, plotters, a sweeper and the environment), the "
-        + "sources, trimmers and SPICE models, and what is still missing before anything can be measured. It belongs to the design: change it "
-        + "with edit_design, by the edits set_supply, set_meter, set_plotter, set_sweeper, rename_instrument, set_trimmer, set_temperature, "
+        + "trimmers and SPICE models, and what is still missing before anything can be measured. It belongs to the design: change it "
+        + "with edit_design, by the edits set_supply, set_meter, set_plotter, set_sweeper, rename_instrument, set_trimmer, set_environment, "
         + "set_model, set_ac, set_ac_channels, set_transient, set_transient_channels and set_spectrum. What the parts can take is in get_limits.")]
     public async Task<BenchView> GetBench(
         [Description(Project)] string project,
@@ -62,11 +65,10 @@ internal sealed class SimulationTools(
         IReadOnlyList<CircuitEdit>? temporary = null) =>
         await operatingPoint.MeasureAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], cancellationToken);
 
-    [McpServerTool(Name = "measure_sweep", ReadOnly = true, OpenWorld = false)]
-    [Description("Measures the operating point again and again while one or two parameters change: a source, a symmetrical supply, a trimmer, "
-        + "a resistor, a current source or the temperature. It uses the sweep of the design, as get_bench gives it; to try another one, "
-        + "give set_sweep as a temporary edit. The columns have a value for every point: first all x values of the first trace, then "
-        + "all of the next. The reading along the horizontal axis, set with set_x_axis, is always among them, and xAxis names it. "
+    [McpServerTool(Name = MeasureSweepTool, ReadOnly = true, OpenWorld = false)]
+    [Description("Measures the operating point again and again while one or two parameters change. By itself it goes along the sweeper on the "
+        + "bench, as a run in the viewer does; give sweep for something else: a supply, a current source, a resistor, a trimmer or the "
+        + "temperature. The columns have a value for every point: first all x values of the first trace, then all of the next. "
         + "A point without an answer that can be trusted is null, and failed says why. Limits says where "
         + "parts get more than they can take. All parts have the same "
         + "temperature and nothing warms itself up, so it does not tell whether a circuit runs away.")]
@@ -76,14 +78,16 @@ internal sealed class SimulationTools(
         [Description(OldVersion)] int? version = null,
         [Description(TemporaryEdits)]
         IReadOnlyList<CircuitEdit>? temporary = null,
-        [Description("The readings to give, such as \"Ic(Q2)\" or \"VOUT\". Left out: the channels of the design. Every one adds a number for each point.")]
+        [Description("What changes. Left out: the sweeper on the bench.")] SweepData? sweep = null,
+        [Description("The readings to give, such as \"Ic(Q2)\", \"VOUT\" or \"V1.Current\", or formulas with them, such as \"VCE.Current / IB.Current\". "
+            + "Left out: what the plotters on the bench show. Every one adds a number for each point.")]
         IReadOnlyList<string>? readings = null) =>
-        await sweep.MeasureAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], readings, cancellationToken);
+        await sweeps.MeasureAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], sweep, readings, cancellationToken);
 
     [McpServerTool(Name = "measure_frequency_response", ReadOnly = true, OpenWorld = false)]
     [Description("Measures how the circuit answers small signals around its operating point, over a range of frequencies: gain, magnitude, phase, "
         + "unwrapped phase and group delay. It uses the setup and the channels of the design, as get_bench gives them in ac and acChannels. Somebody "
-        + "has to choose the source where the signal comes in (the excitation of set_ac): ask the user when it is not clear. To try something "
+        + "has to choose the supply where the signal comes in (the excitation of set_ac): ask the user when it is not clear. To try something "
         + "else, give set_ac and set_ac_channels as temporary edits. Of the frequencies there are about 200 at most, with the highest and the lowest "
         + "of every stretch: measured says how many there were, and with from and to you get a part in detail. A trace without an answer that can be trusted has no curves, and "
         + "failed says why. Warnings and notes say what to look out for. The measurement is linear: it does not see clipping, distortion or "
@@ -101,7 +105,7 @@ internal sealed class SimulationTools(
         await ac.MeasureAsync(await FindAsync(project, cancellationToken), version, temporary ?? [], cutoff, from, to, cancellationToken);
 
     [McpServerTool(Name = "measure_transient", ReadOnly = true, OpenWorld = false)]
-    [Description("Measures what the circuit does over the time, with a sine, pulse, square, triangle or step on one or more of its sources: voltages, "
+    [Description("Measures what the circuit does over the time, with a sine, pulse, square, triangle or step on one or more of its supplies: voltages, "
         + "currents and power. It uses the setup and the channels of the design, as get_bench gives them in transient and transientChannels. Somebody has "
         + "to choose the signals with set_transient: ask the user when it is not clear. To try something else, give set_transient and "
         + "set_transient_channels as temporary edits. The measurement starts at rest, so the first part can be the circuit settling. Every curve has what an oscilloscope "
@@ -151,9 +155,11 @@ internal sealed class SimulationTools(
         CancellationToken cancellationToken,
         [Description(OldVersion)] int? version = null,
         [Description(TemporaryEdits)] IReadOnlyList<CircuitEdit>? temporary = null,
-        [Description("The readings to show, such as \"VOUT\" or \"Ic(Q1)\"; of a frequency response also a ratio such as \"VOUT/VIN\". "
-            + "Left out: the channels of the design.")]
+        [Description("The readings to show, such as \"VOUT\" or \"Ic(Q1)\"; of a frequency response also a ratio such as \"VOUT/VIN\", "
+            + "and of a sweep also a formula. Left out: the channels of the design, and of a sweep what its first plotter shows.")]
         IReadOnlyList<string>? channels = null,
+        [Description("Of a sweep: what changes, as for measure_sweep.")] SweepData? sweep = null,
+        [Description("Of a sweep with channels: the reading or the formula along the horizontal axis. Left out: what changes.")] string? along = null,
         [Description("Of a frequency response with channels: what to show of each. Left out: gain and phase. A reading without a ratio has a magnitude instead of a gain.")]
         IReadOnlyList<AcQuantity>? quantities = null,
         [Description("[from, to] along the horizontal axis, in its unit. Of a frequency response and over the time, that part is measured in detail.")]
@@ -176,6 +182,8 @@ internal sealed class SimulationTools(
                 Temporary = temporary ?? [],
                 Channels = channels,
                 Quantities = quantities,
+                Sweep = sweep,
+                Along = along,
                 X = x,
                 Y = y,
                 Y2 = y2,

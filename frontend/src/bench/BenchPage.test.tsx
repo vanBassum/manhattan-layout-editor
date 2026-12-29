@@ -11,7 +11,7 @@ import { beforeEach, expect, test, vi } from "vitest"
 
 import { App } from "@/App"
 import { AppProviders } from "@/AppProviders"
-import { instruments } from "@/bench/instruments/supplies"
+import { instrumentKinds } from "@/bench/instruments/kinds"
 import { FakeBackend } from "@/test/FakeBackend"
 
 let backend: FakeBackend
@@ -43,12 +43,11 @@ async function add(name: string) {
 test("every instrument of the menu comes on the bench, as often as it is chosen, and the environment and the sweeper once", async () => {
   await openBench()
 
-  const once = ["Sweeper", "Environment"]
-  for (const name of instruments) {
+  for (const { name, onlyOne } of instrumentKinds) {
     await add(name)
-    if (!once.includes(name)) await add(name)
+    if (!onlyOne) await add(name)
   }
-  for (const name of once) {
+  for (const { name } of instrumentKinds.filter(({ onlyOne }) => onlyOne)) {
     const button = screen.getByRole("button", { name })
     await waitFor(() => expect(button).toBeDisabled())
   }
@@ -61,7 +60,6 @@ test("every instrument of the menu comes on the bench, as often as it is chosen,
     "P1 · Plotter",
     "P2 · Plotter",
     "S1 · Sweeper",
-
     "Environment",
   ]
   for (const title of titles) {
@@ -417,12 +415,13 @@ async function openSweep() {
   return { plotter, sweeper }
 }
 
-const sweptVolts = () =>
+/** What a reading was at every point of the plotter. */
+const sweptVolts = (reading = "V1.Voltage") =>
   (
     JSON.parse(localStorage.getItem("manhattan.bench.plots.p1") ?? "{}") as {
       P1?: Record<string, number>[]
     }
-  ).P1?.map((sample) => sample["V1.Voltage"]) ?? []
+  ).P1?.map((sample) => sample[reading]) ?? []
 
 test("the environment sets how warm the circuit is, for the sweeper and a series too", async () => {
   const { plotter, sweeper } = await openSweep()
@@ -489,7 +488,7 @@ test("the environment sets how warm the circuit is, for the sweeper and a series
       backend.measurements
         .at(-1)
         ?.changes.map(({ edit }) => edit)
-        .filter((edit) => edit.type === "set_temperature" && edit.celsius)
+        .filter((edit) => edit.type === "set_environment" && edit.celsius)
     ).toEqual([])
   )
 })
@@ -543,17 +542,13 @@ test("two sources follow the same sweeper, each by its own formula, and so does 
       "S1.Value"
     )
   )
-  await waitFor(() => expect(measuredValues().at(-1)).toEqual({ V1: 0, V2: 0 }))
+  await reads("Voltage of V2", "0 V")
   await user.click(screen.getByRole("button", { name: "Clear" }))
-  const before = backend.measurements.length
 
   await user.click(screen.getByRole("button", { name: "Run" }))
 
-  await waitFor(() =>
-    expect(measuredValues().slice(before, before + 6)).toEqual(
-      [0, 1, 2, 3, 4, 5].map((volts) => ({ V1: volts, V2: volts / 10 }))
-    )
-  )
+  await waitFor(() => expect(sweptVolts()).toEqual([0, 1, 2, 3, 4, 5]))
+  expect(sweptVolts("V2.Voltage")).toEqual([0, 0.1, 0.2, 0.3, 0.4, 0.5])
   await waitFor(() =>
     expect(
       plotter.getByRole("status", { name: "Points of P1" })
@@ -594,14 +589,10 @@ const told = (name: string, text: string) =>
     )
   )
 
-/** What the sources were set to in every measurement, by name. */
-const measuredValues = () =>
-  backend.measurements.map(({ changes }) =>
-    Object.fromEntries(
-      changes.flatMap(({ edit }) =>
-        edit.type === "set_supply" ? [[edit.name, edit.value]] : []
-      )
-    )
+/** Waits until an instrument reads this. */
+const reads = (name: string, text: string) =>
+  waitFor(() =>
+    expect(screen.getByRole("status", { name })).toHaveTextContent(text)
   )
 
 test("a source with a formula follows another one, in a run and under another name", async () => {
@@ -611,18 +602,12 @@ test("a source with a formula follows another one, in a run and under another na
   const field = () => screen.findByRole("combobox", { name: "Voltage of V2" })
 
   await fill("Voltage of V2", "V1.Voltage / 10")
-  await waitFor(() =>
-    expect(measuredValues().at(-1)).toEqual({ V1: 5, V2: 0.5 })
-  )
+  await reads("Voltage of V2", "500 mV")
   expect(await field()).toHaveValue("V1.Voltage / 10")
   await told("Voltage of V2", "= 500 mV")
 
-  // Never with the old value of what it follows from.
-  const before = backend.measurements.length
   await fill("Voltage of V1", "3")
-  await waitFor(() =>
-    expect(measuredValues().slice(before)).toEqual([{ V1: 3, V2: 0.3 }])
-  )
+  await reads("Voltage of V2", "300 mV")
 
   const source = await screen.findByRole("region", { name: "V1 · DC Source" })
   await user.click(
@@ -635,7 +620,7 @@ test("a source with a formula follows another one, in a run and under another na
 
   // A number takes the place of the formula.
   await fill("Voltage of V2", "2 V")
-  await waitFor(() => expect(measuredValues().at(-1)?.V2).toBe(2))
+  await reads("Voltage of V2", "2 V")
 })
 
 test("the range of a sweeper follows from a source, also when that is renamed", async () => {
@@ -705,9 +690,7 @@ test("a formula is typed with the names on the bench, which Tab completes", asyn
   expect(field).toHaveFocus()
   await user.tab()
 
-  await waitFor(() =>
-    expect(measuredValues().at(-1)).toEqual({ V1: 5, V2: 10 })
-  )
+  await reads("Voltage of V2", "10 V")
   await told("Voltage of V2", "= 10 V")
 })
 
@@ -724,9 +707,7 @@ test("after a number in a formula, the unit that fits the field comes first", as
   expect(field).toHaveValue("V1.Voltage / 10 kΩ")
   await user.keyboard("{Enter}")
 
-  await waitFor(() =>
-    expect(measuredValues().at(-1)).toEqual({ V1: 5, V2: 5e-4 })
-  )
+  await reads("Current of V2", "500 µA")
 })
 
 test("what is wrong with a formula is at its field, while typing and when its source goes", async () => {
@@ -810,46 +791,37 @@ test("along a series, the dropdown for it is in the place of the points", async 
   ).toHaveValue("6")
 })
 
-test("while a sweep runs its source shows each value, and Stop ends it", async () => {
+test("a sweep is one measurement, says how far it is, and Stop keeps what there is", async () => {
   const { sweeper } = await openSweep()
   backend.holdMeasurements()
 
   await user.click(screen.getByRole("button", { name: "Run" }))
-  await waitFor(() => expect(backend.measurements).toHaveLength(1))
-  backend.takeHeld()()
-
-  await told("Voltage of V1", "= 1 V")
+  await waitFor(() => expect(sweptVolts()).toEqual([0, 1, 2]))
+  expect(backend.measurements).toHaveLength(1)
   expect(
     sweeper.getByRole("status", { name: "Progress of S1" })
-  ).toHaveTextContent("1 V · 2/6")
+  ).toHaveTextContent("3/6")
   expect(screen.queryByRole("button", { name: "Run" })).toBeNull()
 
   await user.click(screen.getByRole("button", { name: "Stop" }))
   backend.takeHeld()()
 
-  await told("Voltage of V1", "= 0 V")
-  expect(screen.getByRole("button", { name: "Run" })).toBeEnabled()
-  expect(sweptVolts()).toEqual([0])
+  expect(await screen.findByRole("button", { name: "Run" })).toBeEnabled()
+  expect(sweptVolts()).toEqual([0, 1, 2])
 })
 
-test("a sweep ends with the reason when its source is taken away", async () => {
+test("the reason why a sweep cannot be measured is on the sweeper", async () => {
   const { sweeper } = await openSweep()
-  backend.holdMeasurements()
+  await add("DC Source")
+  await screen.findByRole("region", { name: "V2 · DC Source" })
+  await fill("Voltage of V2", "1 V / (S1.Value - 1 V) * 1 V")
+  await reads("Voltage of V2", "-1 V")
+  await user.click(screen.getByRole("button", { name: "Clear" }))
   await user.click(screen.getByRole("button", { name: "Run" }))
-  await waitFor(() => expect(backend.measurements).toHaveLength(1))
-
-  await user.click(
-    screen.getByRole("button", { name: "Remove V1 · DC Source from the bench" })
+  expect(await sweeper.findByRole("alert")).toHaveTextContent(
+    /^Steps that could not be measured: 1\. .*divided by 0/
   )
-  await waitFor(() =>
-    expect(screen.queryByRole("region", { name: "V1 · DC Source" })).toBeNull()
-  )
-  backend.takeHeld()()
-
-  expect(
-    await sweeper.findByText("Nothing uses S1.Value any more.")
-  ).toBeVisible()
-  expect(sweptVolts()).toEqual([])
+  expect(sweptVolts()).toEqual([0, 2, 3, 4, 5])
 })
 
 test("a plotter keeps its points and goes on reading a source that is renamed", async () => {

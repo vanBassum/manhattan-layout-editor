@@ -4,7 +4,7 @@ using System.Globalization;
 namespace Manhattan.Domain.Simulation;
 
 /// <summary>
-/// What the circuit is measured with: the voltages on it, how its trimmers are set, how warm it is, and how its
+/// What the circuit is measured with: the instruments around it, how its trimmers are set, how warm it is, and how its
 /// semiconductors behave. It belongs to the design, so a version says everything about a measurement.
 /// </summary>
 public sealed record Bench
@@ -12,14 +12,8 @@ public sealed record Bench
     public const double DefaultTemperature = 25;
 
     private const int MaxChannels = 8;
-    private const double MinTemperature = -55;
-    private const double MaxTemperature = 175;
 
     public static Bench Empty { get; } = new();
-
-    /// <summary>The direct voltage between a net and ground, by the name of the net.</summary>
-    public ImmutableSortedDictionary<string, double> Sources { get; private init; } =
-        ImmutableSortedDictionary.Create<string, double>(NaturalOrder.Comparer);
 
     /// <summary>The instruments that drive the circuit between two nets, by name.</summary>
     public ImmutableSortedDictionary<string, Supply> Supplies { get; private init; } =
@@ -41,27 +35,12 @@ public sealed record Bench
     public ImmutableSortedDictionary<string, double> Trimmers { get; private init; } =
         ImmutableSortedDictionary.Create<string, double>(NaturalOrder.Comparer);
 
-    /// <summary>What the environment around the circuit is set to, in °C. Null without an environment. Does not count with a formula.</summary>
-    public double? Environment { get; private init; }
-
-    /// <summary>What the temperature of the environment follows from. Empty: it is <see cref="Environment"/> itself.</summary>
-    public string EnvironmentFormula { get; private init; } = "";
-
-    /// <summary>Of all parts, in °C.</summary>
-    public double Temperature => Environment ?? DefaultTemperature;
+    /// <summary>What says how warm the circuit is. Null: it is as warm as a room.</summary>
+    public BenchEnvironment? Environment { get; private init; }
 
     /// <summary>By the value of the parts that behave like it, such as "BC546", whatever its case.</summary>
     public ImmutableSortedDictionary<string, SpiceModel> Models { get; private init; } =
         ImmutableSortedDictionary.Create<string, SpiceModel>(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>How the parameter sweep is set. Null when nobody set it.</summary>
-    public Sweep? Sweep { get; private init; }
-
-    /// <summary>What to look at in a graph. Null when nobody chose; without any there is nothing to see.</summary>
-    public ImmutableArray<Channel>? Channels { get; private init; }
-
-    /// <summary>What the horizontal axis of a sweep shows. Null: the parameter of the sweep.</summary>
-    public Channel? X { get; private init; }
 
     /// <summary>How the answer to small signals is measured. Null when nobody set it.</summary>
     public AcSetup? Ac { get; private init; }
@@ -81,17 +60,48 @@ public sealed record Bench
     /// <summary>Of every instrument with a name of its own.</summary>
     public IEnumerable<string> InstrumentNames => [.. Supplies.Keys, .. Meters.Keys, .. Plotters.Keys, .. Sweepers.Keys];
 
+    /// <summary>The unit of everything that the instruments read, by what a formula calls it, such as "V1.Current".</summary>
+    public IReadOnlyDictionary<string, string> Readings
+    {
+        get
+        {
+            IEnumerable<(string Name, string Unit)> readings =
+            [
+                .. Supplies.Keys.SelectMany(name => new[] { ($"{name}.Voltage", "V"), ($"{name}.Current", "A"), ($"{name}.Power", "W") }),
+                .. Meters.Keys.Select(name => ($"{name}.Voltage", "V")),
+                .. Environment is null ? [] : new[] { (BenchEnvironment.Setting, "°C") },
+                .. Sweepers.Values.Select(sweeper => (sweeper.Setting, sweeper.Unit)),
+            ];
+            return readings.ToDictionary(reading => reading.Name, reading => reading.Unit);
+        }
+    }
+
+    /// <summary>What makes no sense in the settings of the instruments that only show or sweep: without them the circuit can be measured all the same.</summary>
+    public IEnumerable<string> Problems
+    {
+        get
+        {
+            var values = new BenchValues(this);
+            var hasValues = values.Problems.Select(problem => problem.Instrument).ToHashSet();
+            return
+            [
+                .. from sweeper in values.Numbers.Sweepers.Values
+                   where !hasValues.Contains(sweeper.Name) && sweeper.Problem is not null
+                   select $"{sweeper.Name}: {sweeper.Problem}",
+                .. Plotters.Values.SelectMany(plotter => plotter.ProblemsWith(Readings)),
+            ];
+        }
+    }
+
     private Bench()
     {
     }
 
-    /// <param name="volts">Null takes the source away.</param>
-    public Bench WithSource(string net, double? volts) => volts switch
-    {
-        null => this with { Sources = Sources.Remove(net) },
-        { } value when double.IsFinite(value) => this with { Sources = Sources.SetItem(net, value) },
-        _ => throw new DomainException($"The source on {net} needs a voltage."),
-    };
+    /// <summary>The same bench with a number in place of every formula that has a value.</summary>
+    public Bench InNumbers => new BenchValues(this).Numbers;
+
+    /// <summary>Whether a supply holds the net, or drives its current through it.</summary>
+    public bool IsDriven(string net) => Supplies.Values.Any(supply => supply.Positive == net || supply.Negative == net);
 
     public Bench WithSupply(Supply supply)
     {
@@ -125,17 +135,37 @@ public sealed record Bench
 
     public Bench WithoutSweeper(string name) => this with { Sweepers = Sweepers.Remove(name) };
 
-    /// <summary>Keeps what the plotters read and the formulas name, when an instrument is called otherwise.</summary>
-    internal Bench WithInstrumentRenamedInOthers(string name, string newName) => this with
+    /// <summary>Keeps everything that names an instrument, when it is called otherwise.</summary>
+    internal Bench WithInstrumentRenamedElsewhere(string name, string newName) => this with
     {
         Supplies = Supplies.ToImmutableSortedDictionary(
             supply => supply.Key, supply => supply.Value.WithInstrumentRenamed(name, newName), NaturalOrder.Comparer),
-        EnvironmentFormula = InstrumentFormula.WithInstrumentRenamed(EnvironmentFormula, name, newName),
+        Environment = Environment is { } environment
+            ? environment with { Formula = InstrumentFormula.WithInstrumentRenamed(environment.Formula, name, newName) }
+            : null,
         Plotters = Plotters.ToImmutableSortedDictionary(
             plotter => plotter.Key, plotter => plotter.Value.WithInstrumentRenamed(name, newName), NaturalOrder.Comparer),
         Sweepers = Sweepers.ToImmutableSortedDictionary(
             sweeper => sweeper.Key, sweeper => sweeper.Value.WithInstrumentRenamed(name, newName), NaturalOrder.Comparer),
+        Ac = Ac?.Rename(name, newName),
+        AcChannels = AcChannels is { } acChannels ? [.. acChannels.Select(channel => channel.Rename(name, newName))] : null,
+        Transient = Transient?.Rename(name, newName),
+        TransientChannels = TransientChannels is { } channels ? [.. channels.Select(channel => channel.Rename(name, newName))] : null,
     };
+
+    /// <summary>The same bench with other settings of its instruments, as when their formulas are worked out.</summary>
+    internal Bench WithNumbers(
+        Func<Supply, Supply> supplies, Func<BenchEnvironment, BenchEnvironment> environment, Func<Sweeper, Sweeper> sweepers) => this with
+        {
+            Supplies = Supplies.ToImmutableSortedDictionary(supply => supply.Key, supply => supplies(supply.Value), NaturalOrder.Comparer),
+            Environment = Environment is null ? null : environment(Environment),
+            Sweepers = Sweepers.ToImmutableSortedDictionary(sweeper => sweeper.Key, sweeper => sweepers(sweeper.Value), NaturalOrder.Comparer),
+        };
+
+    /// <summary>The same bench while its sweeper is somewhere in its range.</summary>
+    internal Bench WithSweeperAt(string name, double value) => Sweepers.TryGetValue(name, out var sweeper)
+        ? this with { Sweepers = Sweepers.SetItem(name, sweeper with { Position = value }) }
+        : throw new DomainException($"There is no sweeper {name} on the bench.");
 
     /// <param name="percent">Null when it is not known.</param>
     public Bench WithTrimmer(string reference, double? percent) => percent switch
@@ -145,18 +175,11 @@ public sealed record Bench
         _ => throw new DomainException($"The position of {reference} is from 0 to 100%, not {Text(percent.Value)}%."),
     };
 
-    /// <param name="celsius">Null takes the environment away.</param>
-    /// <param name="formula">What the temperature follows from. Empty: it is the given one.</param>
-    public Bench WithEnvironment(double? celsius, string formula = "")
+    /// <param name="environment">Null takes it away.</param>
+    public Bench WithEnvironment(BenchEnvironment? environment)
     {
-        InstrumentFormula.Check(formula, "The formula of the environment");
-        return celsius switch
-        {
-            null => this with { Environment = null, EnvironmentFormula = "" },
-            >= MinTemperature and <= MaxTemperature => this with { Environment = celsius, EnvironmentFormula = formula },
-            _ => throw new DomainException(
-                $"The temperature is from {Text(MinTemperature)} to {Text(MaxTemperature)} °C, not {Text(celsius.Value)} °C."),
-        };
+        environment?.Check();
+        return this with { Environment = environment };
     }
 
     /// <param name="value">The value of the parts it is for.</param>
@@ -174,8 +197,6 @@ public sealed record Bench
         return this with { Models = model is null ? others : others.Add(value, model) };
     }
 
-    public Bench WithSweep(Sweep? sweep) => this with { Sweep = sweep };
-
     public Bench WithAc(AcSetup? ac) => this with { Ac = ac };
 
     public Bench WithTransient(TransientSetup? transient) => this with { Transient = transient };
@@ -187,20 +208,6 @@ public sealed record Bench
     }
 
     /// <param name="channels">Null when nobody chose.</param>
-    public Bench WithChannels(IReadOnlyCollection<Channel>? channels)
-    {
-        RequireReadings(channels?.Select(channel => channel.Reading).ToList() ?? []);
-        return this with { Channels = channels is null ? null : [.. channels] };
-    }
-
-    /// <param name="x">Null: the parameter of the sweep.</param>
-    public Bench WithX(Channel? x)
-    {
-        RequireReadings(x is null ? [] : [x.Reading]);
-        return this with { X = x };
-    }
-
-    /// <inheritdoc cref="WithChannels"/>
     public Bench WithTransientChannels(IReadOnlyCollection<Channel>? channels)
     {
         RequireReadings(channels?.Select(channel => channel.Reading).ToList() ?? []);
@@ -237,14 +244,11 @@ public sealed record Bench
         Trimmers = Trimmers.TryGetValue(reference, out var percent)
             ? Trimmers.Remove(reference).Add(newReference, percent)
             : Trimmers,
-        Sweep = Sweep?.RenamePart(reference, newReference),
-        Channels = Channels is { } channels ? [.. channels.Select(channel => channel.RenamePart(reference, newReference))] : null,
-        X = X?.RenamePart(reference, newReference),
-        Ac = Ac?.RenamePart(reference, newReference),
-        AcChannels = AcChannels is { } acChannels ? [.. acChannels.Select(channel => channel.RenamePart(reference, newReference))] : null,
-        Transient = Transient?.RenamePart(reference, newReference),
+        Ac = Ac?.Rename(reference, newReference),
+        AcChannels = AcChannels is { } acChannels ? [.. acChannels.Select(channel => channel.Rename(reference, newReference))] : null,
+        Transient = Transient?.Rename(reference, newReference),
         TransientChannels = TransientChannels is { } transientChannels
-            ? [.. transientChannels.Select(channel => channel.RenamePart(reference, newReference))]
+            ? [.. transientChannels.Select(channel => channel.Rename(reference, newReference))]
             : null,
     };
 

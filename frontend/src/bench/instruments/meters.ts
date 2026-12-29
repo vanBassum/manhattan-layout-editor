@@ -1,6 +1,6 @@
 import type { Schemas } from "@/api/client"
-import { endsOf, nextName } from "@/bench/instruments/supplies"
-import type { CircuitEdit } from "@/viewer/edits"
+import { endsOf, nextName } from "@/bench/instruments/instruments"
+import type { CircuitEdit } from "@/drafts/edits"
 
 export type Meter = Schemas["Meter"]
 export type MeterReading = Schemas["MeterReading"]

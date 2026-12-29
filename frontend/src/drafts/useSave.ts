@@ -6,7 +6,7 @@ import { historyKey } from "@/api/queryClient"
 import { afterSave } from "@/drafts/draft"
 import { useDraftStore } from "@/drafts/DraftContext"
 import { isBlocked, reviewChanges, type Pending } from "@/drafts/useDraft"
-import { summaryOf } from "@/viewer/edits"
+import { summaryOf } from "@/drafts/edits"
 import { historyQuery } from "@/viewer/useDesign"
 
 /**

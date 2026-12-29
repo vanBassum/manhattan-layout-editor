@@ -102,7 +102,7 @@ public sealed class DesignReader(
     private async Task<Drawing> DrawAsync(int version, Design design, SimulationMoment at, CancellationToken cancellationToken) => at switch
     {
         { X: { } x, Hertz: null, Seconds: null } => await operatingPoint.DrawAsync(
-            PreparedSweep.Of(version, design) is var sweep ? sweep.At(new SweepPoint(x, at.Trace, sweep.Inputs)) : design, cancellationToken),
+            PreparedSweep.Of(version, design, at.Sweep).Sweep.At(design, x, at.Trace), cancellationToken),
         { X: null, Hertz: { } hertz, Seconds: null } => await ac.DrawAsync(version, design, hertz, at.Trace, cancellationToken),
         { X: null, Hertz: null, Seconds: { } seconds } => await transient.DrawAsync(version, design, seconds, at.Trace, cancellationToken),
         _ => throw new DomainException("Give one of x, hertz and seconds: a point of the sweep, of the frequency response, or of the time."),
@@ -119,8 +119,11 @@ public sealed class DesignReader(
 /// <summary>Which point of a measurement to show in the schematic, in place of the operating point.</summary>
 public sealed record SimulationMoment
 {
-    [Description("A point of the sweep of measure_sweep: the value of its x parameter.")]
+    [Description("A point of measure_sweep: the value of its x parameter.")]
     public decimal? X { get; init; }
+
+    [Description("With x: the sweep that was given to measure_sweep. Null: the sweeper on the bench.")]
+    public SweepData? Sweep { get; init; }
 
     [Description("A frequency of measure_frequency_response, in Hz. The nearest one that it measures is shown: amplitudes, without arrows.")]
     public double? Hertz { get; init; }

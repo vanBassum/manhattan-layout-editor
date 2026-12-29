@@ -17,12 +17,12 @@ namespace Manhattan.Infrastructure.Projects;
 /// A design as it is in the database, as JSON. Versions are never rewritten, so every format that was ever stored has to
 /// stay readable: raise <see cref="CurrentFormat"/> on a change and read the older ones as well.
 /// </summary>
-/// <param name="Bench">Null in format 1, which also does not say what a component does. Format 2 has no sweep in it, and
-/// format 3 has the channels in the sweep.</param>
+/// <param name="Bench">Null in format 1, which also does not say what a component does. The sweep that formats 3 to 12
+/// can have in it is not read: a sweep is of one measurement.</param>
 /// <param name="Limits">Null before format 5.</param>
 /// <remarks>From format 7 the bench has an analysis of small signals. From format 8 it has one over the time, and a limit can have a pulse.
 /// Format 9 says which part of that its spectrum is of. From format 10 a sweep axis can go by a number of points.
-/// From format 12 the bench has supplies.</remarks>
+/// From format 12 the bench has supplies, and from format 13 those are all that drives it: see <see cref="StoredSources"/>.</remarks>
 internal sealed record StoredDesign(
     int Format,
     ImmutableArray<ComponentDefinition> Library,
@@ -34,7 +34,7 @@ internal sealed record StoredDesign(
     StoredBench? Bench = null,
     ImmutableArray<StoredLimitSet>? Limits = null)
 {
-    private const int CurrentFormat = 12;
+    private const int CurrentFormat = 13;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -57,7 +57,7 @@ internal sealed record StoredDesign(
         try
         {
             var stored = JsonSerializer.Deserialize<StoredDesign>(json, Json)!;
-            return stored.Format is 1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or CurrentFormat
+            return stored.Format is >= 1 and <= CurrentFormat
                 ? stored.ToDesign()
                 : throw new NotSupportedException($"This design was stored in format {stored.Format}, which this version cannot read.");
         }
@@ -95,7 +95,7 @@ internal sealed record StoredDesign(
                 [.. Labels.Select(label => new NetLabel(label.Position, label.Name, label.Style, (Turn)label.Rotation))]),
             Board.Restore(
                 Isolation, new(connections), Islands.Select(island => new Island(island.Net, island.Rects, island.Plane))),
-            Bench?.ToBench() ?? Domain.Simulation.Bench.Empty,
+            Bench?.ToBench(Parts.Select(part => part.Reference).ToHashSet()) ?? Domain.Simulation.Bench.Empty,
             Limits?.Select(set => set.ToSet()) ?? []);
     }
 
@@ -229,103 +229,89 @@ internal sealed record StoredLabel(GridPoint Position, string Name, LabelStyle S
 /// <param name="Pins">The pins that the board connects to it, such as "R1.2".</param>
 internal sealed record StoredIsland(string Net, ImmutableArray<Rect> Rects, bool Plane, ImmutableArray<string> Pins);
 
-/// <param name="Sources">In volts, by net.</param>
+/// <param name="Sources">In volts, by net. Only before format 13.</param>
 /// <param name="Trimmers">In percent, by reference.</param>
 /// <param name="Models">By the value of the parts they are for.</param>
 /// <param name="Supplies">Null before format 12.</param>
 /// <param name="Meters">Null without meters.</param>
 /// <param name="Plotters">Null without plotters.</param>
 /// <param name="Sweepers">Null without sweepers.</param>
-/// <param name="HasChamber">Only for an environment that is as warm as it is without one: any other temperature is of an environment.</param>
-/// <param name="EnvironmentFormula">Null without a formula.</param>
+/// <param name="Environment">Null without an environment, and before format 13.</param>
+/// <param name="Temperature">Only before format 13: another one than 25 °C is of an environment.</param>
+/// <param name="HasChamber">Only before format 13, for an environment of 25 °C.</param>
+/// <param name="EnvironmentFormula">Only before format 13.</param>
 internal sealed record StoredBench(
-    IReadOnlyDictionary<string, double> Sources,
     IReadOnlyDictionary<string, double> Trimmers,
-    double Temperature,
     IReadOnlyDictionary<string, StoredModel> Models,
-    StoredSweep? Sweep = null,
-    ImmutableArray<Channel>? Channels = null,
     StoredAc? Ac = null,
     ImmutableArray<AcChannel>? AcChannels = null,
     StoredTransient? Transient = null,
     ImmutableArray<Channel>? TransientChannels = null,
     SpectrumSetup? Spectrum = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Channel? X = null,
     ImmutableArray<StoredSupply>? Supplies = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<Meter>? Meters = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<Plotter>? Plotters = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<Sweeper>? Sweepers = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BenchEnvironment? Environment = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, double>? Sources = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Temperature = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? HasChamber = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EnvironmentFormula = null)
 {
     public static StoredBench From(Bench bench) => new(
-        bench.Sources,
         bench.Trimmers,
-        bench.Temperature,
         bench.Models.ToDictionary(model => model.Key, model => StoredModel.From(model.Value)),
-        bench.Sweep is { } sweep ? StoredSweep.From(sweep) : null,
-        bench.Channels,
         bench.Ac is { } ac ? StoredAc.From(ac) : null,
         bench.AcChannels,
         bench.Transient is { } transient ? StoredTransient.Of(transient) : null,
         bench.TransientChannels,
         bench.Spectrum,
-        bench.X,
         [.. bench.Supplies.Values.Select(StoredSupply.From)],
         bench.Meters.IsEmpty ? null : [.. bench.Meters.Values],
         bench.Plotters.IsEmpty ? null : [.. bench.Plotters.Values],
         bench.Sweepers.IsEmpty ? null : [.. bench.Sweepers.Values],
-        bench.Environment == Bench.DefaultTemperature ? true : null,
-        bench.EnvironmentFormula.Length > 0 ? bench.EnvironmentFormula : null);
+        bench.Environment);
 
-    public Bench ToBench()
+    /// <param name="parts">The references of all parts: no supply can have one as its name.</param>
+    public Bench ToBench(IReadOnlySet<string> parts)
     {
-        var isInEnvironment = HasChamber is true || Temperature != Bench.DefaultTemperature;
-        var bench = Bench.Empty.WithEnvironment(isInEnvironment ? Temperature : null, EnvironmentFormula ?? "");
-        bench = Sources.Aggregate(bench, (bench, source) => bench.WithSource(source.Key, source.Value));
+        var bench = Bench.Empty.WithEnvironment(Environment ?? OldEnvironment);
         bench = (Supplies ?? []).Aggregate(bench, (bench, supply) => bench.WithSupply(supply.ToSupply()));
         bench = (Meters ?? []).Aggregate(bench, (bench, meter) => bench.WithMeter(meter));
         bench = (Plotters ?? []).Aggregate(bench, (bench, plotter) => bench.WithPlotter(plotter));
         bench = (Sweepers ?? []).Aggregate(bench, (bench, sweeper) => bench.WithSweeper(sweeper));
-        bench = Trimmers.Aggregate(bench, (bench, trimmer) => bench.WithTrimmer(trimmer.Key, trimmer.Value))
-            .WithSweep(Sweep?.ToSweep()).WithChannels(Channels ?? Sweep?.Channels).WithX(X)
-            .WithAc(Ac?.ToAc()).WithAcChannels(AcChannels)
-            .WithTransient(Transient?.ToTransient()).WithTransientChannels(TransientChannels).WithSpectrum(Spectrum);
+        bench = Trimmers.Aggregate(bench, (bench, trimmer) => bench.WithTrimmer(trimmer.Key, trimmer.Value)).WithSpectrum(Spectrum);
+        bench = Sources is { } sources
+            ? new StoredSources(sources, bench, parts).AddTo(bench, Ac, AcChannels, Transient, TransientChannels)
+            : bench.WithAc(Ac?.ToAc()).WithAcChannels(AcChannels).WithTransient(Transient?.ToTransient()).WithTransientChannels(TransientChannels);
         return Models.Aggregate(bench, (bench, model) => bench.WithModel(model.Key, model.Value.ToModel()));
     }
+
+    private BenchEnvironment? OldEnvironment => Temperature is { } celsius && (HasChamber is true || celsius != Bench.DefaultTemperature)
+        ? new(celsius, EnvironmentFormula ?? "")
+        : null;
 }
 
-/// <param name="Channels">Only in format 3.</param>
-internal sealed record StoredSweep(
-    StoredAxis X,
-    StoredAxis? Traces,
-    bool IsEnabled = true,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<Channel>? Channels = null)
-{
-    public static StoredSweep From(Sweep sweep) =>
-        new(StoredAxis.Of(sweep.X), sweep.Traces is null ? null : StoredAxis.Of(sweep.Traces), sweep.IsEnabled);
-
-    public Sweep ToSweep() => new(X.ToAxis(), Traces?.ToAxis(), IsEnabled);
-}
-
+/// <param name="Kind">Before format 13 it can be "supply" too: a voltage on a net, and as much below 0 on the opposite one.</param>
 /// <param name="Points">Not in versions before there was a choice of points: those go by Step.</param>
 /// <param name="IsLogarithmic">Not before format 11.</param>
 /// <param name="Listed">Not before format 11.</param>
 internal sealed record StoredAxis(
-    SweepKind Kind,
+    string Kind,
     string? Subject,
-    string? Opposite,
     decimal From,
     decimal To,
     decimal Step,
     int? Points = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsLogarithmic = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<decimal>? Listed = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<decimal>? Listed = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Opposite = null)
 {
+    public const string OldPair = "supply";
+
     public static StoredAxis Of(SweepAxis axis) => new(
-        axis.Parameter.Kind,
+        JsonNamingPolicy.CamelCase.ConvertName($"{axis.Parameter.Kind}"),
         axis.Parameter.Subject,
-        axis.Parameter.Opposite,
         axis.From,
         axis.To,
         axis.Step,
@@ -333,7 +319,7 @@ internal sealed record StoredAxis(
         axis.IsLogarithmic,
         axis.Listed is { } listed ? [.. listed] : null);
 
-    public SweepAxis ToAxis() => new(new(Kind, Subject, Opposite), From, To, Step, Points, IsLogarithmic, Listed);
+    public SweepAxis ToAxis() => new(new(Enum.Parse<SweepKind>(Kind, ignoreCase: true), Subject), From, To, Step, Points, IsLogarithmic, Listed);
 }
 
 internal sealed record StoredAc(StoredFrequencies Frequencies, Excitation? Excitation, StoredAxis? Traces, bool HasTraces)

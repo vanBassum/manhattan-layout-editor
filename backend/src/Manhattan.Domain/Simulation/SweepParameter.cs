@@ -7,14 +7,14 @@ namespace Manhattan.Domain.Simulation;
 /// <summary>What a sweep changes.</summary>
 public enum SweepKind
 {
-    /// <summary>A source on a net.</summary>
+    /// <summary>What a voltage supply is set to.</summary>
     Voltage,
 
-    /// <summary>The sources on two nets: the value on one, and as much below 0 on the other.</summary>
-    Supply,
-
-    /// <summary>The value of a current source.</summary>
+    /// <summary>What a current supply is set to, or the value of a current source in the schematic.</summary>
     Current,
+
+    /// <summary>Where a sweeper on the bench is in its range, and with it everything whose formula names it.</summary>
+    Sweeper,
 
     /// <summary>The value of a resistor.</summary>
     Resistance,
@@ -29,10 +29,10 @@ public enum SweepKind
     /// <summary>The value of an inductor. Like a capacitor, it does nothing at rest.</summary>
     Inductance,
 
-    /// <summary>The amplitude of the signal on a net: half of what is between its levels, around the same middle. Of a step it is how far it goes.</summary>
+    /// <summary>The amplitude of the signal of a voltage supply: half of what is between its levels, around the same middle. Of a step it is how far it goes.</summary>
     SignalVoltage,
 
-    /// <summary>The same for the signal of a current source.</summary>
+    /// <summary>The same for a current.</summary>
     SignalCurrent,
     SignalFrequency,
 
@@ -42,14 +42,13 @@ public enum SweepKind
     SignalDelay,
 }
 
-/// <param name="Subject">The net or the part. Null for the temperature.</param>
-/// <param name="Opposite">The other net of a supply.</param>
-public sealed record SweepParameter(SweepKind Kind, string? Subject = null, string? Opposite = null)
+/// <param name="Subject">The instrument or the part. Null for the temperature.</param>
+public sealed record SweepParameter(SweepKind Kind, string? Subject = null)
 {
     public string Name => Kind switch
     {
         SweepKind.Temperature => "Temperature",
-        SweepKind.Supply => $"{Subject} and {Opposite}",
+        SweepKind.Sweeper => $"{Subject}.Value",
         SweepKind.SignalVoltage or SweepKind.SignalCurrent => $"{Subject} amplitude",
         SweepKind.SignalFrequency => $"{Subject} frequency",
         SweepKind.SignalEdge => $"{Subject} edge time",
@@ -60,8 +59,9 @@ public sealed record SweepParameter(SweepKind Kind, string? Subject = null, stri
 
     public string Unit => Kind switch
     {
-        SweepKind.Voltage or SweepKind.Supply or SweepKind.SignalVoltage => "V",
+        SweepKind.Voltage or SweepKind.SignalVoltage => "V",
         SweepKind.Current or SweepKind.SignalCurrent => "A",
+        SweepKind.Sweeper => "", // it is on the bench
         SweepKind.Resistance => "Ω",
         SweepKind.Trimmer => "%",
         SweepKind.Capacitance => "F",
@@ -70,6 +70,10 @@ public sealed record SweepParameter(SweepKind Kind, string? Subject = null, stri
         SweepKind.SignalEdge or SweepKind.SignalWidth or SweepKind.SignalDelay => "s",
         _ => "°C",
     };
+
+    /// <summary>With that of a sweeper, which can be anything.</summary>
+    public string UnitIn(Bench bench) =>
+        Kind == SweepKind.Sweeper && bench.Sweepers.TryGetValue(Subject ?? "", out var sweeper) ? sweeper.Unit : Unit;
 
     /// <summary>Whether it changes a signal of a measurement over the time, and nothing of the circuit itself.</summary>
     public bool IsOfSignal => Kind is SweepKind.SignalVoltage or SweepKind.SignalCurrent or SweepKind.SignalFrequency
@@ -85,17 +89,18 @@ public sealed record SweepParameter(SweepKind Kind, string? Subject = null, stri
         switch (Kind)
         {
             case SweepKind.Temperature:
-                return design.SetTemperature(number);
+                return design.SetEnvironment(new(number));
             case SweepKind.Trimmer:
                 return design.SetTrimmer(Required(Subject), number);
             case SweepKind.Voltage:
-                return design.SetSource(Required(Subject), number);
-            case SweepKind.Supply:
-                return design.SetSource(Required(Subject), number).SetSource(Required(Opposite), -number);
+                return SetSupply(design, number, SupplyKind.Voltage)
+                    ?? throw new DomainException($"There is no voltage supply {Required(Subject)} on the bench.");
+            case SweepKind.Sweeper:
+                return design.WithSweeperAt(Required(Subject), number);
             case SweepKind.Resistance:
                 return SetValue(design, value, Behavior.Resistor, "resistor");
             case SweepKind.Current:
-                return SetValue(design, value, Behavior.CurrentSource, "current source");
+                return SetSupply(design, number, SupplyKind.Current) ?? SetValue(design, value, Behavior.CurrentSource, "current source");
             case SweepKind.Capacitance:
                 return SetValue(design, value, Behavior.Capacitor, "capacitor");
             case SweepKind.Inductance:
@@ -107,18 +112,16 @@ public sealed record SweepParameter(SweepKind Kind, string? Subject = null, stri
         }
     }
 
-    /// <summary>Whether both change the same thing, so that they cannot have a value each.</summary>
-    internal bool Overlaps(SweepParameter other) =>
-        Kind == SweepKind.Temperature ? other.Kind == SweepKind.Temperature : Subjects.Intersect(other.Subjects).Any();
+    /// <summary>Whether both change the same thing, so that they cannot have a value each. An instrument and a part never have the same name.</summary>
+    internal bool Overlaps(SweepParameter other) => Subject == other.Subject;
 
-    internal SweepParameter RenamePart(string reference, string newReference) =>
-        Kind is SweepKind.Trimmer or SweepKind.Resistance or SweepKind.Current or SweepKind.Capacitance or SweepKind.Inductance && Subject == reference
-            ? this with { Subject = newReference }
-            : this;
+    internal SweepParameter Rename(string subject, string newSubject) => Subject == subject ? this with { Subject = newSubject } : this;
 
-    /// <summary>A net and a part with the same name are not the same thing.</summary>
-    private IEnumerable<(bool IsNet, string Name)> Subjects =>
-        new[] { Subject, Opposite }.OfType<string>().Select(name => (Kind is SweepKind.Voltage or SweepKind.Supply, name));
+    /// <returns>Null without a supply of this kind and name.</returns>
+    private Design? SetSupply(Design design, double value, SupplyKind kind) =>
+        design.Bench.Supplies.TryGetValue(Required(Subject), out var supply) && supply.Kind == kind
+            ? design.SetSupply(supply with { Value = value, Formula = "" })
+            : null;
 
     private Design SetValue(Design design, decimal value, Behavior behavior, string name)
     {
@@ -140,6 +143,6 @@ public sealed record SweepParameter(SweepKind Kind, string? Subject = null, stri
     }
 
     private string Required(string? name) => string.IsNullOrEmpty(name)
-        ? throw new DomainException(Kind == SweepKind.Supply ? "A supply needs two nets." : "Say which net or part the sweep changes.")
+        ? throw new DomainException("Say which instrument or part the sweep changes.")
         : name;
 }

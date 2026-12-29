@@ -27,7 +27,7 @@ internal static class Circuits
         "Q2 pnp-ecb BD140 V+ O1 Q2B", "R5 resistor 27 Q1E O1", "R12 resistor 0.5Ω O1 VOUT",
         "R13 resistor 0.5Ω VOUT O2", "R8 resistor 27 O2 Q4E", "R7 resistor 22 B2 Q4B", "Q4 pnp-cbe BC556 Q4C Q4B Q4E",
         "R9 resistor 10 Q4C Q5B", "R10 resistor 47 Q5B V-", "Q5 npn-ecb BD139 V- O2 Q5B", "RL1 resistor 8Ω VOUT GND")
-        .SetSource("V+", 12).SetSource("V-", -12).SetSource("VIN", 0).SetTrimmer("RV1", 42.05).SetTemperature(27)
+        .SetSource("V+", 12).SetSource("V-", -12).SetSource("VIN", 0).SetTrimmer("RV1", 42.05).SetEnvironment(new(27))
         .WithTransistors();
 
     /// <summary>
@@ -42,7 +42,7 @@ internal static class Circuits
         "R13 resistor 0.5Ω O2 VOUT", "R8 resistor 4.7 O2 Q4E", "R7 resistor 22 B2 Q4B", "Q4 pnp-cbe BC556 Q4C Q4B Q4E",
         "R9 resistor 10 Q4C Q5B", "R10 resistor 47 V- Q5B", "Q5 npn-ecb BD139 V- O2 Q5B", "RL1 resistor 8Ω GND VOUT",
         "C2 capacitor 100nF GND V+", "C3 electrolytic 220uF V+ GND", "C4 capacitor 100nF V- GND", "C5 electrolytic 220uF GND V-")
-        .SetSource("V+", 12).SetSource("V-", -12).SetSource("VIN", 0).SetTrimmer("RV1", 35.05).SetTemperature(25)
+        .SetSource("V+", 12).SetSource("V-", -12).SetSource("VIN", 0).SetTrimmer("RV1", 35.05).SetEnvironment(new(25))
         .WithTransistors();
 
     private static Design WithTransistors(this Design design) => design

@@ -21,7 +21,8 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
         nets = nets.Select((net, k) => new { pin = $"{k + 1}", net }),
     };
 
-    private static object Source(string net, double? volts) => new { type = "set_source", net, volts };
+    private static object Source(string net, double volts) =>
+        new { type = "set_supply", name = net, kind = "voltage", value = volts, positive = net, negative = "GND" };
 
     private async Task<(ApiFactory Api, ProjectClient Project)> StartAsync(params object[] edits)
     {
@@ -154,7 +155,7 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
         Assert.Equal(2, measurement.GetProperty("version").GetInt32());
         Assert.Equal("IN=12 OUT=3", Nets(measurement));
         Assert.Equal(
-            """[{"net":"IN","volts":12,"amps":0.003,"watts":0.036}]""", measurement.GetProperty("readings").GetProperty("sources").GetRawText());
+            """[{"name":"IN","kind":"voltage","volts":12,"amps":0.003,"watts":0.036}]""", measurement.GetProperty("readings").GetProperty("supplies").GetRawText());
         Assert.Contains(answer.GetProperty("drawing").GetProperty("items").EnumerateArray(), item =>
             item.GetProperty("layer").GetString() == "voltages" && item.GetProperty("net").GetString() == "OUT"
             && item.GetProperty("text").GetString() == "3 V");
@@ -241,7 +242,7 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
         Assert.Equal(JsonValueKind.Null, readings["β(Q2)"].GetProperty("value").ValueKind);
         Assert.Subset(
             readings.Keys.ToHashSet(),
-            new HashSet<string> { "I(IN)", "P(IN)", "Ic(Q1)", "Ib(Q1)", "Vce(Q1)", "Vbe(Q1)", "P(Q1)", "I(R3)", "V(C1)", "I(RV1.1-2)" });
+            new HashSet<string> { "IN.Voltage", "IN.Current", "IN.Power", "Ic(Q1)", "Ib(Q1)", "Vce(Q1)", "Vbe(Q1)", "P(Q1)", "I(R3)", "V(C1)", "I(RV1.1-2)" });
         Assert.Equal("RV1", things.Single(thing => thing.GetProperty("name").GetString() == "RV1.1-2").GetProperty("part").GetString());
     }
 
@@ -255,8 +256,8 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
         var tried = answer.GetProperty("measurement");
 
         Assert.Equal("IN=6 OUT=3", Nets(tried));
-        Assert.Equal("""[{"net":"IN","volts":6}]""", answer.GetProperty("bench").GetProperty("sources").GetRawText());
-        Assert.Equal("""{"type":"set_source","net":"IN","volts":6}""", tried.GetProperty("temporary")[0].GetRawText());
+        Assert.Equal(6, Assert.Single(answer.GetProperty("bench").GetProperty("supplies").EnumerateArray()).GetProperty("value").GetDouble());
+        Assert.Equal("set_supply", tried.GetProperty("temporary")[0].GetProperty("type").GetString());
         Assert.Equal("IN=12 OUT=3", Nets((await MeasureAsync(project)).GetProperty("measurement")));
         Assert.Equal(2, (await project.GetAsync("/versions")).GetProperty("version").GetInt32());
         Assert.Equal("R1=3k R2=1k", await project.PartsAsync());
@@ -273,7 +274,7 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
         Assert.Equal("notMeasured", measurement.GetProperty("status").GetString());
         Assert.Equal(JsonValueKind.Null, measurement.GetProperty("readings").ValueKind);
         Assert.Equal(
-            ["model BC546", "source VIN"],
+            ["model BC546", "bench VIN"],
             measurement.GetProperty("missing").EnumerateArray().Select(gap => $"{gap.GetProperty("kind")} {gap.GetProperty("subject")}"));
 
         var fixedUp = (await MeasureAsync(
@@ -288,18 +289,17 @@ public sealed class SimulationEndpointsTests(PostgresFixture postgres, NgspiceFi
         var (api, project) = await StartAsync([.. Divider, Part("RV1", "trimmer", "10k", "IN", "OUT", "GND")]);
         await using var _ = api;
         await project.EditAsync(
-            2, new { type = "set_trimmer", reference = "RV1", percent = 80 }, new { type = "set_temperature", celsius = 40 }, Source("IN", null));
+            2, new { type = "set_trimmer", reference = "RV1", percent = 80 }, new { type = "set_environment", celsius = 40 }, new { type = "remove_supply", name = "IN" });
 
         var bench = (await MeasureAsync(project)).GetProperty("bench");
         Assert.Equal("""[{"reference":"RV1","value":"10k","percent":80}]""", bench.GetProperty("trimmers").GetRawText());
-        Assert.Equal(40, bench.GetProperty("temperature").GetDouble());
-        Assert.Empty(bench.GetProperty("sources").EnumerateArray());
-        Assert.Equal("""["IN","OUT"]""", bench.GetProperty("freeNets").GetRawText());
+        Assert.Equal(40, bench.GetProperty("environment").GetProperty("celsius").GetDouble());
+        Assert.Empty(bench.GetProperty("supplies").EnumerateArray());
 
         await project.ChangeAsync("/undo", 3);
         bench = (await MeasureAsync(project)).GetProperty("bench");
-        Assert.Equal("""[{"net":"IN","volts":12}]""", bench.GetProperty("sources").GetRawText());
+        Assert.Equal("IN", Assert.Single(bench.GetProperty("supplies").EnumerateArray()).GetProperty("name").GetString());
         Assert.Equal("""[{"reference":"RV1","value":"10k","percent":null}]""", bench.GetProperty("trimmers").GetRawText());
-        Assert.Equal(25, bench.GetProperty("temperature").GetDouble());
+        Assert.Equal(JsonValueKind.Null, bench.GetProperty("environment").ValueKind);
     }
 }

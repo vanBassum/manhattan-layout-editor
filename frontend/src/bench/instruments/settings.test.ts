@@ -1,16 +1,22 @@
 import { expect, test } from "vitest"
 
 import {
-  changesToMeasure,
   evaluate,
   formulasFor,
   isUsed,
   outcomeOf,
-  settingsOf,
+  settingsOf as settingsOfBench,
   sweeperNow,
 } from "@/bench/instruments/settings"
+import type { Environment } from "@/bench/instruments/environment"
 import type { Supply } from "@/bench/instruments/supplies"
-import { newSweeper } from "@/bench/instruments/sweepers"
+import { newSweeper, type Sweeper } from "@/bench/instruments/sweepers"
+
+const settingsOf = (
+  supplies: Supply[],
+  environment: Environment | null,
+  sweepers: Sweeper[]
+) => settingsOfBench({ supplies, environment, sweepers })
 
 const current = (name: string, value: number, formula = ""): Supply => ({
   name,
@@ -87,28 +93,15 @@ test("an environment refuses a formula that gives a temperature it cannot have",
   ).toBe("This gives 400 °C, which Environment.Temperature cannot be set to.")
 })
 
-test("what is measured has numbers only, and everything that names a sweeper follows it", () => {
-  const settings = settingsOf(
-    [
-      current("IC", 1, "S1.Value"),
-      current("IB", 1, "S1.Value / 10"),
-      current("I0", 7),
-    ],
-    null,
-    [{ ...newSweeper([]), quantity: "current", start: 2 }]
+test("everything that names a sweeper is at its start while it does not run", () => {
+  const { values } = evaluate(
+    settingsOf(
+      [current("IC", 1, "S1.Value"), current("IB", 1, "S1.Value / 10")],
+      null,
+      [{ ...newSweeper([]), quantity: "current", start: 2 }]
+    )
   )
-  const measured = (swept?: { name: string; value: number }) =>
-    changesToMeasure([], 1, settings, swept).map(({ edit }) => edit)
-
-  // At its start while it does not run.
-  expect(measured()).toMatchObject([
-    { name: "IC", value: 2, formula: "" },
-    { name: "IB", value: 0.2, formula: "" },
-  ])
-  expect(measured({ name: "S1.Value", value: 0.05 })).toMatchObject([
-    { name: "IC", value: 0.05, formula: "" },
-    { name: "IB", value: 0.005, formula: "" },
-  ])
+  expect(values).toMatchObject({ "IC.Current": 2, "IB.Current": 0.2 })
 })
 
 const voltage = (name: string, formula: string): Supply => ({
@@ -193,13 +186,6 @@ test("what formulas name is known, also when one of them has no value", () => {
   )
   expect(isUsed(evaluation, "B.Current")).toBe(true)
   expect(isUsed(evaluation, "C.Current")).toBe(false)
-})
-
-test("nothing is measured while a formula has no value", () => {
-  const settings = settingsOf([current("IB", 1, "IC.Current / 10")], null, [])
-  expect(() => changesToMeasure([], 1, settings)).toThrow(
-    'IB.Current: There is no setting "IC.Current".'
-  )
 })
 
 test("a formula is offered what is on the bench, except what follows from it", () => {

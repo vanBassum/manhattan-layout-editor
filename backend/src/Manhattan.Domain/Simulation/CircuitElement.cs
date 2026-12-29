@@ -27,6 +27,3 @@ public sealed record Transistor(string Name, Terminal Collector, Terminal Base, 
 
 /// <param name="From">Where it takes its current, to drive it into <paramref name="To"/>.</param>
 public sealed record CurrentSource(string Name, Terminal From, Terminal To, double Amps) : CircuitElement(Name);
-
-/// <summary>A direct voltage between a net and ground.</summary>
-public sealed record VoltageSource(string Net, double Volts);

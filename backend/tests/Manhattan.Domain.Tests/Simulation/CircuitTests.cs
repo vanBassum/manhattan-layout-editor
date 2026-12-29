@@ -35,7 +35,7 @@ public sealed class CircuitTests
         Assert.Empty(circuit.Gaps);
         Assert.Equal(["IN", "OUT"], circuit.Nets);
         Assert.Equal([Resistor("R1", "R1.1 IN", "R1.2 OUT", 3000), Resistor("R2", "R2.1 OUT", "R2.2 GND", 1000)], circuit.Elements);
-        Assert.Equal([new VoltageSource("IN", 12)], circuit.Sources);
+        Assert.Equal([new("IN", SupplyKind.Voltage, 12, "IN", "GND")], circuit.Supplies);
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class CircuitTests
     {
         var acrossTheSource = Add(Divider, "L1", "inductor", "10mH", "IN", "GND");
         Assert.Equal(
-            ["Schematic L1: Nothing limits the direct current through L1: it is in a loop of only inductors and sources. Put its resistance in series."],
+            ["Schematic L1: Nothing limits the direct current through L1: it is in a loop of only inductors and supplies. Put its resistance in series."],
             Gaps(acrossTheSource));
 
         var inSeries = Add(Add(Divider, "L1", "inductor", "10mH", "OUT", "X"), "R3", "resistor", "1", "X", "GND");
@@ -80,11 +80,11 @@ public sealed class CircuitTests
     }
 
     [Fact]
-    public void A_net_behind_a_capacitor_floats_until_it_gets_a_source()
+    public void A_net_behind_a_capacitor_floats_until_it_gets_a_supply()
     {
         var design = Add(Divider, "C1", "capacitor", "2.2uF", "VIN", "OUT");
 
-        Assert.Equal(["Source VIN: No direct current can reach VIN. Put a source on it, such as 0 V."], Gaps(design));
+        Assert.Equal(["Bench VIN: No direct current can reach VIN. Connect a supply to it, such as 0 V."], Gaps(design));
         Assert.Empty(Gaps(design.SetSource("VIN", 0)));
 
         // A current source does not say what the voltage is either.
@@ -105,7 +105,7 @@ public sealed class CircuitTests
             ["Schematic : Everything is connected to ground, so there is nothing to measure."],
             Gaps(Add(Design.Empty, "R1", "resistor", "1k", "GND", "GND")));
         Assert.Equal(
-            ["Source IN: There is a source on IN, but no part is on a net with that label."],
+            ["Bench IN: IN is connected to IN, but no part is on that net."],
             Gaps(Divider.RemoveParts(["R1"])));
     }
 

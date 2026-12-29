@@ -1,4 +1,4 @@
-import { noDraft, withoutSweepTargets, type Draft } from "@/drafts/draft"
+import { noDraft, withCurrentEdits, type Draft } from "@/drafts/draft"
 
 type Update = (draft: Draft) => Draft
 
@@ -67,9 +67,7 @@ export class DraftStore {
         resultOf(drafts.getAllKeys()),
         resultOf<Draft[]>(drafts.getAll()),
       ])
-      ids.forEach((id, k) =>
-        all.set(id as string, withoutSweepTargets(found[k]))
-      )
+      ids.forEach((id, k) => all.set(id as string, withCurrentEdits(found[k])))
     }
     this.stored = all
     this.show()
@@ -94,7 +92,7 @@ export class DraftStore {
     const transaction = database.transaction(table, "readwrite")
     const drafts = transaction.objectStore(table)
     const before = await resultOf<Draft | undefined>(drafts.get(projectId))
-    const after = update(before ? withoutSweepTargets(before) : noDraft)
+    const after = update(before ? withCurrentEdits(before) : noDraft)
     if (Object.values(after).every((part: unknown[]) => part.length === 0)) {
       drafts.delete(projectId)
     } else {
@@ -109,7 +107,7 @@ export class DraftStore {
 
   private keep(projectId: string, draft: Draft | undefined) {
     // A tab of before can still store a draft as it was then.
-    this.stored?.set(projectId, draft ? withoutSweepTargets(draft) : noDraft)
+    this.stored?.set(projectId, draft ? withCurrentEdits(draft) : noDraft)
     this.show()
   }
 

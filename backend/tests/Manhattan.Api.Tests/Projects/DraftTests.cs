@@ -6,14 +6,16 @@ public sealed class DraftTests(PostgresFixture postgres)
 {
     private static readonly object[] Drawn =
     [
-        new { type = "add_part", reference = "R1", component = "resistor", value = "10k", footprint = "1206", nets = new[] { new { pin = "1", net = "IN" } } },
+        new { type = "add_part", reference = "R1", component = "resistor", value = "10k", footprint = "1206", nets = new[] { new { pin = "1", net = "IN" }, new { pin = "2", net = "GND" } } },
         new { type = "add_part", reference = "RV1", component = "trimmer", value = "10k" },
-        new { type = "set_source", net = "IN", volts = 12 },
+        new { type = "set_supply", name = "IN", kind = "voltage", value = 12, positive = "IN", negative = "GND" },
     ];
 
     private static object Value(string reference, string value) => new { type = "set_value", reference, value };
 
-    private static object Source(double? volts) => new { type = "set_source", net = "IN", volts };
+    private static object Source(double? volts) => volts is null
+        ? new { type = "remove_supply", name = "IN" }
+        : new { type = "set_supply", name = "IN", kind = "voltage", value = volts, positive = "IN", negative = "GND" };
 
     private static object Trimmer(double? percent) => new { type = "set_trimmer", reference = "RV1", percent };
 
@@ -77,7 +79,7 @@ public sealed class DraftTests(PostgresFixture postgres)
         await project.EditAsync(2, Value("R1", "47k"), Source(null), Trimmer(30), Model("IS=1e-14"));
 
         Assert.Equal(
-            ["conflict 47k", "conflict no source", "conflict 30 %", "conflict Q, Test"],
+            ["conflict 47k", "conflict not on the bench", "conflict 30 %", "conflict Q, Test"],
             await ReviewAsync(project, (Value("R1", "22k"), 2), (Source(5), 2), (Trimmer(60), 2), (Model("IS=2e-14"), 2)));
 
         // Until then what is saved counts, so nothing of it stays unseen.
@@ -149,7 +151,7 @@ public sealed class DraftTests(PostgresFixture postgres)
 
         Assert.Equal(
             "At $.changes[0].edit: There is no type \"add_part\" here. "
-            + "The types of edits are set_value, set_source, set_supply, remove_supply, set_meter, remove_meter, set_plotter, remove_plotter, set_sweeper, remove_sweeper, rename_instrument, set_trimmer, set_temperature, set_model, set_sweep, set_channels, set_x_axis, set_ac, set_ac_channels, set_transient, set_transient_channels, set_spectrum, set_limits, use_limits.",
+            + "The types of edits are set_value, set_supply, remove_supply, set_meter, remove_meter, set_plotter, remove_plotter, set_sweeper, remove_sweeper, rename_instrument, set_trimmer, set_environment, set_model, set_ac, set_ac_channels, set_transient, set_transient_channels, set_spectrum, set_limits, use_limits.",
             await ProjectClient.ProblemAsync(response));
     }
 }

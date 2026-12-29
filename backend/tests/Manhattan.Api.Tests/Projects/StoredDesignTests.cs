@@ -17,33 +17,75 @@ public sealed class StoredDesignTests
     [Fact]
     public async Task A_stored_design_is_read_and_written_without_a_difference()
     {
-        var stored = await ReadFileAsync(12);
+        var stored = await ReadFileAsync(13);
 
         var written = StoredDesign.Write(StoredDesign.Read(stored));
 
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(stored), JsonNode.Parse(written)), written);
     }
 
-    [Fact]
-    public async Task Before_the_twelfth_format_there_are_no_supplies_on_the_bench()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    [InlineData(9)]
+    [InlineData(10)]
+    [InlineData(11)]
+    [InlineData(12)]
+    public async Task A_design_of_an_older_format_is_read_and_from_then_on_is_the_same(int format)
     {
-        var eleventh = JsonNode.Parse(await ReadFileAsync(11))!.AsObject();
+        var stored = await ReadFileAsync(format);
 
-        var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(eleventh.ToJsonString())))!.AsObject();
+        var written = StoredDesign.Write(StoredDesign.Read(stored));
 
-        eleventh["format"] = 12;
-        WithoutSupplies(eleventh);
-        Assert.True(JsonNode.DeepEquals(eleventh, written), written.ToJsonString());
+        Assert.Equal(written, StoredDesign.Write(StoredDesign.Read(written)));
+        Assert.Equal(PartsOf(stored), PartsOf(written));
+
+        static IEnumerable<string> PartsOf(string design) =>
+            JsonNode.Parse(design)!["parts"]!.AsArray().Select(part => $"{part!["reference"]} {part["component"]} {part["value"]}");
     }
 
     [Fact]
-    public async Task The_twelfth_format_has_supplies_between_two_terminals()
+    public async Task What_was_a_voltage_on_a_net_is_a_supply_from_that_net_to_ground()
     {
         var bench = StoredDesign.Read(await ReadFileAsync(12)).Bench;
 
         Assert.Equal(
-            [new Supply("I1", SupplyKind.Current, 10e-6, "OUT", "GND"), new Supply("V1", SupplyKind.Voltage, 5, "OUT", "GND")],
-            bench.Supplies.Values);
+            [
+                new("I1", SupplyKind.Current, 10e-6, "OUT", "GND"),
+                new("V+", SupplyKind.Voltage, 12, "V+", "GND"),
+                new("V-", SupplyKind.Voltage, -12.5, "V-", "GND"),
+                new Supply("V1", SupplyKind.Voltage, 5, "OUT", "GND"),
+            ],
+            bench.Supplies.Values.OrderBy(supply => supply.Name, StringComparer.Ordinal));
+        Assert.Equal(new BenchEnvironment(40), bench.Environment);
+        Assert.Equal("V+", bench.Ac!.Excitation!.Subject);
+    }
+
+    [Fact]
+    public async Task What_named_such_a_net_names_its_supply_also_when_that_cannot_have_the_same_name()
+    {
+        var stored = JsonNode.Parse(await ReadFileAsync(12))!.AsObject();
+        var bench = stored["bench"]!;
+        bench["sources"] = JsonNode.Parse("""{ "X1": 5, "V-": -5 }""");
+        bench["ac"]!["excitation"]!["subject"] = "X1";
+        bench["ac"]!["traces"] = JsonNode.Parse("""{ "kind": "supply", "subject": "X1", "opposite": "V-", "from": 1, "to": 5, "step": 1 }""");
+        bench["acChannels"] = JsonNode.Parse("""[{ "reading": "I(X1)", "reference": "X1", "quantity": "magnitude" }]""");
+        bench["transient"] = null;
+
+        var read = StoredDesign.Read(stored.ToJsonString()).Bench;
+
+        // There is a part X1.
+        Assert.Equal(new Supply("X1 2", SupplyKind.Voltage, 5, "X1", "GND"), read.Supplies["X1 2"]);
+        Assert.Equal("-X1 2.Voltage", read.Supplies["V-"].Formula);
+        Assert.Equal("X1 2", read.Ac!.Excitation!.Subject);
+        Assert.Equal(new(SweepKind.Voltage, "X1 2"), read.Ac.Traces!.Parameter);
+        Assert.Equal([new AcChannel("X1 2.Current", "X1", AcQuantity.Magnitude)], read.AcChannels!.Value);
     }
 
     [Theory]
@@ -52,9 +94,11 @@ public sealed class StoredDesignTests
     [InlineData(-40.0)]
     public void An_environment_is_stored(double? celsius)
     {
-        var read = StoredDesign.Read(StoredDesign.Write(Design.Empty.SetTemperature(celsius)));
+        var environment = celsius is { } degrees ? new BenchEnvironment(degrees) : null;
 
-        Assert.Equal(celsius, read.Bench.Environment);
+        var read = StoredDesign.Read(StoredDesign.Write(Design.Empty.SetEnvironment(environment)));
+
+        Assert.Equal(environment, read.Bench.Environment);
     }
 
     [Fact]
@@ -62,12 +106,12 @@ public sealed class StoredDesignTests
     {
         var resistor = new NewPart("R1", "resistor") { Value = "1k", Nets = new Dictionary<string, string> { ["1"] = "A", ["2"] = "B" } };
         var supply = new Supply("V2", SupplyKind.Voltage, 1, "A", "B", Formula: "V1.Voltage / 10");
-        var design = Design.Empty.AddPart(resistor).SetSupply(supply).SetTemperature(25, "V1.Voltage * 5");
+        var design = Design.Empty.AddPart(resistor).SetSupply(supply).SetEnvironment(new(25, "V1.Voltage * 5"));
 
         var read = StoredDesign.Read(StoredDesign.Write(design)).Bench;
 
         Assert.Equal(supply, read.Supplies["V2"]);
-        Assert.Equal("V1.Voltage * 5", read.EnvironmentFormula);
+        Assert.Equal("V1.Voltage * 5", read.Environment!.Formula);
     }
 
     [Fact]
@@ -91,21 +135,6 @@ public sealed class StoredDesignTests
     }
 
     [Fact]
-    public async Task A_design_of_the_first_format_is_the_same_with_nothing_on_its_bench()
-    {
-        var first = JsonNode.Parse(await ReadFileAsync(1))!.AsObject();
-
-        var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(first.ToJsonString())))!.AsObject();
-
-        first["format"] = 12;
-        WithoutLimits(first);
-        WithKeptOffBoard(first);
-        first["library"]![0]!["behavior"] = "unknown";
-        first["bench"] = JsonNode.Parse("""{ "sources": {}, "trimmers": {}, "temperature": 25, "models": {}, "sweep": null, "channels": null, "ac": null, "acChannels": null, "transient": null, "transientChannels": null, "spectrum": null, "supplies": [] }""");
-        Assert.True(JsonNode.DeepEquals(first, written), written.ToJsonString());
-    }
-
-    [Fact]
     public void A_built_in_component_of_the_first_format_gets_to_know_what_it_does()
     {
         var stored = JsonNode.Parse(StoredDesign.Write(Design.Empty.AddPart(new("Q1", "npn-cbe")).AddPart(new("J1", "generic-2"))))!;
@@ -119,38 +148,6 @@ public sealed class StoredDesignTests
 
         Assert.Equal(Behavior.Npn, read.Parts["Q1"].Definition.Behavior);
         Assert.Equal(Behavior.Unknown, read.Parts["J1"].Definition.Behavior);
-    }
-
-    [Fact]
-    public async Task A_design_of_the_second_format_is_the_same_without_a_sweep()
-    {
-        var second = JsonNode.Parse(await ReadFileAsync(2))!.AsObject();
-
-        var written = JsonNode.Parse(StoredDesign.Write(StoredDesign.Read(second.ToJsonString())))!.AsObject();
-
-        second["format"] = 12;
-        WithoutSupplies(second);
-        WithoutLimits(second);
-        WithKeptOffBoard(second);
-        second["bench"]!["sweep"] = null;
-        second["bench"]!["channels"] = null;
-        WithoutSignals(second);
-        Assert.True(JsonNode.DeepEquals(second, written), written.ToJsonString());
-    }
-
-    [Fact]
-    public async Task In_the_third_format_the_channels_are_in_the_sweep_which_is_always_on()
-    {
-        var third = StoredDesign.Write(StoredDesign.Read(await ReadFileAsync(3)));
-
-        var fourth = JsonNode.Parse(await ReadFileAsync(4))!.AsObject();
-        fourth["format"] = 12;
-        WithoutSupplies(fourth);
-        WithoutSignals(fourth);
-        WithPoints(fourth);
-        WithoutLimits(fourth);
-        WithKeptOffBoard(fourth);
-        Assert.True(JsonNode.DeepEquals(fourth, JsonNode.Parse(third)), third);
     }
 
     [Fact]
@@ -262,7 +259,7 @@ public sealed class StoredDesignTests
         Assert.Equal("Start Middle End", NamesOf<TextAnchor>());
         Assert.Equal("Name Flag Ground Power Terminal", NamesOf<LabelStyle>());
         Assert.Equal("Npn Pnp Diode", NamesOf<ModelKind>());
-        Assert.Equal("Voltage Supply Current Resistance Trimmer Temperature Capacitance Inductance SignalVoltage SignalCurrent SignalFrequency SignalEdge SignalWidth SignalDelay", NamesOf<SweepKind>());
+        Assert.Equal("Voltage Current Sweeper Resistance Trimmer Temperature Capacitance Inductance SignalVoltage SignalCurrent SignalFrequency SignalEdge SignalWidth SignalDelay", NamesOf<SweepKind>());
         Assert.Equal("Voltage Current", NamesOf<ExcitationKind>());
         Assert.Equal("Gain Magnitude Phase UnwrappedPhase GroupDelay", NamesOf<AcQuantity>());
         Assert.Equal("Rest FirstLevel", NamesOf<StartPoint>());
@@ -277,60 +274,6 @@ public sealed class StoredDesignTests
 
     private static string NamesOf<T>()
         where T : struct, Enum => string.Join(' ', Enum.GetNames<T>());
-
-    /// <summary>As a design of before there were any is written now.</summary>
-    private static void WithoutSupplies(JsonObject design) => design["bench"]!["supplies"] = new JsonArray();
-
-    private static void WithoutLimits(JsonObject design)
-    {
-        design["limits"] = new JsonArray();
-        foreach (var part in design["parts"]!.AsArray())
-        {
-            part!["limits"] = null;
-        }
-    }
-
-    /// <summary>As a design of before a footprint could be missing is written now.</summary>
-    private static void WithKeptOffBoard(JsonObject design)
-    {
-        foreach (var part in design["parts"]!.AsArray())
-        {
-            part!["isKeptOffBoard"] = part["board"] is null;
-        }
-    }
-
-    /// <summary>As a sweep of before there were points is written now.</summary>
-    private static void WithPoints(JsonObject design)
-    {
-        foreach (var axis in new[] { design["bench"]!["sweep"]?["x"], design["bench"]!["sweep"]?["traces"] })
-        {
-            if (axis is JsonObject found)
-            {
-                found["points"] = null;
-            }
-        }
-    }
-
-    /// <summary>As a design of before small signals could be measured is written now.</summary>
-    private static void WithoutSignals(JsonObject design)
-    {
-        design["bench"]!["ac"] = null;
-        design["bench"]!["acChannels"] = null;
-        design["bench"]!["transient"] = null;
-        design["bench"]!["transientChannels"] = null;
-        design["bench"]!["spectrum"] = null;
-    }
-
-    [Fact]
-    public async Task The_eleventh_format_says_what_is_along_x_and_has_logarithmic_and_listed_values()
-    {
-        var bench = StoredDesign.Read(await ReadFileAsync(11)).Bench;
-
-        Assert.Equal(new Channel("Ic(Q2)", IsAbsolute: true), bench.X);
-        Assert.True(bench.Sweep!.X.IsLogarithmic);
-        Assert.Equal([9m, 12m, 15m], bench.Sweep.Traces!.Values);
-        Assert.Null(StoredDesign.Read(await ReadFileAsync(10)).Bench.X);
-    }
 
     private static Task<string> ReadFileAsync(int format) => File.ReadAllTextAsync(
         Path.Combine(AppContext.BaseDirectory, "Projects", $"stored-design-{format}.json"), TestContext.Current.CancellationToken);

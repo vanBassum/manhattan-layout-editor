@@ -1,5 +1,5 @@
 import type { Schemas } from "@/api/client"
-import { summaryOf, targetOf } from "@/viewer/edits"
+import { summaryOf, targetOf, type CircuitEdit } from "@/drafts/edits"
 
 /** An edit that is not saved yet, and the version that was on the screen when it was made. */
 export type Change = Schemas["DraftChange"]
@@ -20,21 +20,34 @@ interface Moment {
 
 export const noDraft: Draft = { changes: [], past: [], future: [] }
 
-/** A draft as the backend takes it. A sweeper had a target once, and a draft can be older than that. */
-export function withoutSweepTargets(draft: Draft): Draft {
-  const cleaned = (changes: Change[]) =>
-    changes.map((change) => {
-      const edit = { ...change.edit }
-      if ("target" in edit) delete edit.target
-      return { ...change, edit }
+/** A draft as the backend takes it: one that is older can have an edit that is called otherwise now, or is gone. */
+export function withCurrentEdits(draft: Draft): Draft {
+  const current = (changes: Change[]) =>
+    changes.flatMap((change) => {
+      const edit = currentEdit(change.edit)
+      return edit ? [{ ...change, edit }] : []
     })
-  const cleanedMoments = (moments: Moment[]) =>
-    moments.map((moment) => ({ ...moment, changes: cleaned(moment.changes) }))
+  const currentMoments = (moments: Moment[]) =>
+    moments.map((moment) => ({ ...moment, changes: current(moment.changes) }))
   return {
-    changes: cleaned(draft.changes),
-    past: cleanedMoments(draft.past),
-    future: cleanedMoments(draft.future),
+    changes: current(draft.changes),
+    past: currentMoments(draft.past),
+    future: currentMoments(draft.future),
   }
+}
+
+const goneEdits = ["set_source", "set_sweep", "set_channels", "set_x_axis"]
+
+function currentEdit(stored: CircuitEdit): CircuitEdit | null {
+  const type: string = stored.type
+  if (goneEdits.includes(type)) return null
+  if (type === "set_temperature") {
+    return { ...stored, type: "set_environment" } as CircuitEdit
+  }
+  // A sweeper had a target once.
+  const edit = { ...stored }
+  if ("target" in edit) delete edit.target
+  return edit
 }
 
 /** How many steps can be undone. */

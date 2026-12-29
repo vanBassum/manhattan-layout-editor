@@ -1,7 +1,6 @@
 import {
   environmentTemperature,
   isEnvironmentTemperature,
-  setEnvironment,
 } from "@/bench/instruments/environment"
 import {
   suggestionsOf,
@@ -9,7 +8,7 @@ import {
   type Outcome,
 } from "@/bench/instruments/formulas"
 import { parse, unitProblem, type Sample } from "@/bench/instruments/formula"
-import { modeOf, setSupply, type Supply } from "@/bench/instruments/supplies"
+import { modeOf, type Supply } from "@/bench/instruments/supplies"
 import {
   isPointCount,
   unitOfSweeper,
@@ -17,9 +16,8 @@ import {
   type Sweeper,
 } from "@/bench/instruments/sweepers"
 import { nameOf } from "@/bench/instruments/units"
+import type { BenchSetup } from "@/bench/useMeasurement"
 import { quantity } from "@/components/quantity"
-import { noDraft, withChange, type Change } from "@/drafts/draft"
-import type { CircuitEdit } from "@/viewer/edits"
 
 /** A number that an instrument is set to, or the formula that it follows from. */
 export interface Setting {
@@ -33,13 +31,6 @@ export interface Setting {
   accepts: (value: number) => boolean
   /** What has to have a value too before this has one, besides what its formula names. */
   needs?: string[]
-  /** The edit that gives it a value. Null when what measures does not know it. */
-  set: ((value: number) => CircuitEdit) | null
-}
-
-export interface Environment {
-  celsius: number
-  formula: string
 }
 
 /** The setting of a source: what it keeps. */
@@ -60,7 +51,6 @@ function settingsOfSweeper(sweeper: Sweeper): Setting[] {
     value: sweeper.start,
     formula: sweeper.startFormula,
     accepts: Number.isFinite,
-    set: null,
   }
   const end: Setting = {
     ...start,
@@ -116,18 +106,17 @@ export const formulasForSweeper = (settings: Setting[], sweeper: string) => ({
 })
 
 /** Everything on the bench that a formula can name. */
-export const settingsOf = (
-  supplies: Supply[],
-  environment: Environment | null,
-  sweepers: Sweeper[]
-): Setting[] => [
+export const settingsOf = ({
+  supplies,
+  environment,
+  sweepers,
+}: Pick<BenchSetup, "supplies" | "environment" | "sweepers">): Setting[] => [
   ...supplies.map((supply) => ({
     name: settingOfSupply(supply),
     unit: modeOf(supply.kind).unit,
     value: supply.value,
     formula: supply.formula,
     accepts: Number.isFinite,
-    set: (value: number) => setSupply({ ...supply, value, formula: "" }),
   })),
   ...(environment
     ? [
@@ -136,29 +125,11 @@ export const settingsOf = (
           value: environment.celsius,
           formula: environment.formula,
           accepts: isEnvironmentTemperature,
-          set: (value: number) => setEnvironment(value),
         },
       ]
     : []),
   ...sweepers.flatMap(settingsOfSweeper),
 ]
-
-/** Where a sweeper is while it runs. */
-export interface Swept {
-  /** Such as "S1.Value". */
-  name: string
-  value: number
-}
-
-export const withSwept = (
-  settings: Setting[],
-  { name, value }: Swept
-): Setting[] =>
-  settings.map((setting) =>
-    setting.name === name
-      ? { ...setting, value, formula: "", needs: [] }
-      : setting
-  )
 
 export interface Evaluation {
   /** By the name of the setting. Only of those without a problem. */
@@ -284,28 +255,3 @@ export const problemText = (problems: Record<string, string>) =>
   Object.entries(problems)
     .map(([name, problem]) => `${name}: ${problem}`)
     .join(" ")
-
-/**
- * The changes to measure the bench with: every formula is a number in them, as what measures knows no formulas. Throws
- * an error when one has no value.
- * @param settings As they are with these changes.
- */
-export function changesToMeasure(
-  changes: Change[],
-  version: number,
-  settings: Setting[],
-  swept?: Swept
-): Change[] {
-  const { values, problems } = evaluate(
-    swept ? withSwept(settings, swept) : settings
-  )
-  if (Object.keys(problems).length > 0) throw new Error(problemText(problems))
-  return settings
-    .flatMap(({ name, formula, set }) =>
-      formula !== "" && set ? [set(values[name])] : []
-    )
-    .reduce((draft, edit) => withChange(draft, { edit, madeOn: version }), {
-      ...noDraft,
-      changes,
-    }).changes
-}

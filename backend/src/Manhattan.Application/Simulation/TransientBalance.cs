@@ -24,7 +24,7 @@ public sealed record TransientBalance(string Net, double Seconds, double Rest, d
     {
         var readings = new TransientReadings(driven, solution);
         var worst = new TransientBalance("", 0, 0, AllowedAmps);
-        foreach (var net in CurrentsOf(driven.Circuit, solution, readings).Where(current => current.Net != Circuit.Ground)
+        foreach (var net in CurrentsOf(driven.Circuit, solution, readings).Where(current => current.Net != Circuit.Ground && current.Net != driven.Circuit.Reference)
                      .GroupBy(current => current.Net, current => current.Amps))
         {
             var (currents, capacitors) = (net.ToArray(), CapacitorsOn(net.Key, driven.Circuit, solution));
@@ -63,9 +63,9 @@ public sealed record TransientBalance(string Net, double Seconds, double Rest, d
     ];
 
     private static IEnumerable<(string Net, Func<int, double> Amps)> CurrentsOf(Circuit circuit, TransientSolution solution, TransientReadings readings) =>
-        circuit.Sources.Select(source =>
+        circuit.Supplies.SelectMany(supply =>
         {
-            var delivered = solution.SourceAmps[source.Net];
-            return (source.Net, (Func<int, double>)(k => -delivered[k]));
+            var delivered = solution.SupplyAmps[supply.Name];
+            return new (string Net, Func<int, double> Amps)[] { (supply.Positive, k => -delivered[k]), (supply.Negative, k => delivered[k]) };
         }).Concat(TransientReadings.CurrentsInto(circuit, solution, readings).Select(current => (current.At.Net, current.Amps)));
 }

@@ -11,8 +11,6 @@ export function targetOf(edit: CircuitEdit): string {
     case "set_value":
     case "set_trimmer":
       return `${edit.type} ${edit.reference}`
-    case "set_source":
-      return `${edit.type} ${edit.net}`
     // Taking a supply away takes the place of what was set on it, and the other way round.
     case "set_supply":
     case "remove_supply":
@@ -34,10 +32,7 @@ export function targetOf(edit: CircuitEdit): string {
       return `${edit.type} ${edit.name}`
     case "use_limits":
       return `${edit.type} ${edit.references.join()}`
-    case "set_temperature":
-    case "set_sweep":
-    case "set_channels":
-    case "set_x_axis":
+    case "set_environment":
     case "set_ac":
     case "set_ac_channels":
     case "set_transient":
@@ -57,8 +52,6 @@ export function partsOf(edit: CircuitEdit): [setting: string, text: string] {
         edit.reference,
         edit.percent === null ? "not set" : `${edit.percent} %`,
       ]
-    case "set_source":
-      return [edit.net, edit.volts === null ? "no source" : `${edit.volts} V`]
     case "set_supply":
       return [edit.name, supplyText(edit)]
     case "remove_supply":
@@ -79,21 +72,8 @@ export function partsOf(edit: CircuitEdit): [setting: string, text: string] {
         `Model of ${edit.value}`,
         edit.text === null ? "no model" : (edit.text.split(/\s+/)[1] ?? ""),
       ]
-    case "set_temperature":
+    case "set_environment":
       return ["Environment", environmentText(edit)]
-    case "set_sweep":
-      return ["The sweep", edit.sweep ? "this one" : "no sweep"]
-    case "set_channels":
-      return ["The channels", "these"]
-    case "set_x_axis":
-      return [
-        "The x-axis",
-        edit.x
-          ? edit.x.isAbsolute
-            ? `|${edit.x.reading}|`
-            : edit.x.reading
-          : "the parameter of the sweep",
-      ]
     case "set_ac":
       return [
         "The frequency response",
@@ -129,7 +109,7 @@ const plotterText = ({ x, y, series }: Schemas["CircuitEditSetPlotter"]) =>
 const environmentText = ({
   celsius,
   formula,
-}: Schemas["CircuitEditSetTemperature"]) =>
+}: Schemas["CircuitEditSetEnvironment"]) =>
   celsius === null ? "not on the bench" : formula || `${celsius} °C`
 
 const sweeperText = (sweeper: Schemas["CircuitEditSetSweeper"]) => {
@@ -165,10 +145,6 @@ function phraseOf(edit: CircuitEdit): string {
       return edit.percent === null
         ? `forget how ${edit.reference} is set`
         : `set ${edit.reference} to ${edit.percent} %`
-    case "set_source":
-      return edit.volts === null
-        ? `remove the source on ${edit.net}`
-        : `put ${edit.volts} V on ${edit.net}`
     case "set_supply":
       return `set ${edit.name} to ${supplyText(edit)}`
     case "remove_supply":
@@ -188,20 +164,10 @@ function phraseOf(edit: CircuitEdit): string {
       return edit.text === null
         ? `remove the model of ${edit.value}`
         : `set the model of ${edit.value}`
-    case "set_temperature":
+    case "set_environment":
       return edit.celsius === null
         ? "take the environment off the bench"
         : `set the environment to ${environmentText(edit)}`
-    case "set_sweep":
-      return !edit.sweep
-        ? "remove the sweep"
-        : edit.sweep.isEnabled === false
-          ? "switch the sweep off"
-          : `sweep ${edit.sweep.x.subject ?? "the temperature"}`
-    case "set_channels":
-      return "choose the channels"
-    case "set_x_axis":
-      return "choose what is along the x-axis"
     case "set_ac":
       return edit.ac
         ? `measure from ${edit.ac.from} to ${edit.ac.to} Hz`

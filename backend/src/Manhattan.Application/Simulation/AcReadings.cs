@@ -11,7 +11,7 @@ internal sealed class AcReadings(Circuit circuit, Excitation excitation, AcWaves
 {
     /// <summary>
     /// As a part of the largest amplitude in the circuit. Below this it is the rounding of the simulator, so a net that has no
-    /// signal, such as a supply, gets no phase.
+    /// signal, such as that of a supply, gets no phase.
     /// </summary>
     private const double Silence = 1e-15;
 
@@ -63,7 +63,7 @@ internal sealed class AcReadings(Circuit circuit, Excitation excitation, AcWaves
         ? _loudestVolts ??= Loudest(waves.Volts.Values)
         : _loudestAmps ??= Loudest(
             circuit.Elements.Where(element => element is not Transistor).Select(Through)
-                .Concat(waves.SourceAmps.Values)
+                .Concat(waves.SupplyAmps.Values)
                 .Concat(waves.TransistorAmps.Values.SelectMany(amps => new[] { amps.Collector, amps.Base, amps.Emitter })));
 
     private double[] Loudest(IEnumerable<Complex[]> curves)
@@ -86,7 +86,6 @@ internal sealed class AcReadings(Circuit circuit, Excitation excitation, AcWaves
 
     private static IEnumerable<Definition> DefinitionsOf(Circuit circuit) =>
     [
-        .. circuit.Sources.Select(source => Current(ReadingGroup.Sources, source.Net, readings => readings.Waves.SourceAmps[source.Net])),
         .. circuit.Elements.OfType<Transistor>().SelectMany(transistor => new Definition[]
         {
             new(transistor.Name, new(ReadingGroup.Transistors, $"Ic({transistor.Name})", "Ic", "A"), readings => readings.Waves.TransistorAmps[transistor.Name].Collector),
@@ -106,6 +105,13 @@ internal sealed class AcReadings(Circuit circuit, Excitation excitation, AcWaves
             Voltage(ReadingGroup.CurrentSources, source.Name, source.To, source.From),
             Current(ReadingGroup.CurrentSources, source.Name, readings => readings.Through(source)),
         }),
+        .. circuit.Supplies.SelectMany(supply => new Definition[]
+        {
+            Voltage(ReadingGroup.Supplies, supply.Name, supply.Positive, supply.Negative),
+            new(supply.Name, new(ReadingGroup.Supplies, $"{supply.Name}.Current", "Current", "A"), readings => readings.Waves.SupplyAmps[supply.Name]),
+        }),
+        .. circuit.Meters.Where(meter => circuit.HasNet(meter.Positive) && circuit.HasNet(meter.Negative))
+            .Select(meter => Voltage(ReadingGroup.Meters, meter.Name, meter.Positive, meter.Negative)),
     ];
 
     private AcWaves Waves => waves;
@@ -115,6 +121,10 @@ internal sealed class AcReadings(Circuit circuit, Excitation excitation, AcWaves
 
     private static Definition Voltage(ReadingGroup group, string name, Terminal from, Terminal to) =>
         new(name, new(group, $"V({name})", "Voltage", "V"), readings => readings.Between(from, to));
+
+    /// <summary>Of an instrument.</summary>
+    private static Definition Voltage(ReadingGroup group, string name, string positive, string negative) =>
+        new(name, new(group, $"{name}.Voltage", "Voltage", "V"), readings => [.. readings.Waves.Volts[positive].Zip(readings.Waves.Volts[negative], (a, b) => a - b)]);
 
     private static Definition Current(ReadingGroup group, string name, Func<AcReadings, Complex[]> of) =>
         new(name, new(group, $"I({name})", "Current", "A"), of);

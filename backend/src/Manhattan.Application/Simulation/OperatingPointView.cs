@@ -52,7 +52,6 @@ public sealed record MeasurementMethod(string Simulator, Tolerances Tolerances, 
 /// <summary>Everything in V, A and W, measured from ground.</summary>
 public sealed record OperatingPointReadings(
     IReadOnlyList<NetReading> Nets,
-    IReadOnlyList<SourceReading> Sources,
     IReadOnlyList<TransistorReading> Transistors,
     IReadOnlyList<DiodeReading> Diodes,
     [property: Description("Each half of a trimmer is one, with its pins in the name.")] IReadOnlyList<ResistorReading> Resistors,
@@ -67,11 +66,6 @@ public sealed record OperatingPointReadings(
         double Between(Terminal from, Terminal to) => solution.Volts[from.Net] - solution.Volts[to.Net];
         return new(
             [.. circuit.Nets.Select(net => new NetReading(net, Short(solution.Volts[net])))],
-            [
-                .. from source in circuit.Sources
-                   let amps = solution.SourceAmps[source.Net]
-                   select new SourceReading(source.Net, source.Volts, Short(amps), Short(source.Volts * amps)),
-            ],
             [
                 .. circuit.Elements.OfType<Transistor>().Select(transistor => TransistorReading.Of(
                     transistor,
@@ -139,9 +133,6 @@ public sealed record OperatingPointReadings(
 }
 
 public sealed record NetReading(string Net, double Volts);
-
-public sealed record SourceReading(
-    string Net, double Volts, [property: Description("What it delivers; below 0 it takes current.")] double Amps, double Watts);
 
 public sealed record TransistorReading(
     string Reference,

@@ -1,52 +1,27 @@
 import { useEffect, useRef, useState } from "react"
 
 import { useApi } from "@/api/ApiContext"
+import { unwrap, type Schemas } from "@/api/client"
+import { eventsOf } from "@/api/events"
 import type { Sample } from "@/bench/instruments/formula"
-import { sampleOf } from "@/bench/instruments/plotters"
-import type { SweepProgress } from "@/bench/instruments/SweeperPanel"
-import {
-  changesToMeasure,
-  evaluate,
-  isUsed,
-  type Setting,
-  type Swept,
-} from "@/bench/instruments/settings"
-import {
-  valueNameOf,
-  valuesOf,
-  type Sweeper,
-} from "@/bench/instruments/sweepers"
-import {
-  measureOperatingPoint,
-  type OperatingPoint,
-} from "@/bench/useMeasurement"
+import type { SweepProgress } from "@/bench/instruments/sweepers"
 import type { Change } from "@/drafts/draft"
-
-/** What is measured, as it is at this moment. */
-interface Bench {
-  version: number | undefined
-  changes: Change[]
-  settings: Setting[]
-  /** Whether the settings are those of these changes, and not yet the ones before. */
-  isSettled: boolean
-  /** Gets what the instruments read at every step. */
-  onSample: (sample: Sample) => void
-}
 
 interface Running {
   /** Its name. */
   sweeper: string
   progress: SweepProgress
-  /** Null until the first step is measured. */
-  measured: OperatingPoint | null
 }
 
 /**
- * Runs a sweeper: one measurement for each value. What names it in a formula gets that value only in what is measured,
- * so nothing has to be put back and there is nothing to undo. What else changes on the bench meanwhile counts from the
- * next step on.
+ * Runs the sweeper of the bench. The backend goes through its range and says what the instruments read at every step.
+ * What changes on the bench meanwhile counts from the next run on.
+ * @param onSamples Gets what the instruments read at the steps that were measured since the time before.
  */
-export function useSweep(projectId: string, bench: Bench) {
+export function useSweep(
+  projectId: string,
+  onSamples: (samples: Sample[]) => void
+) {
   const api = useApi()
   const [running, setRunning] = useState<Running | null>(null)
   const [failure, setFailure] = useState<{
@@ -54,9 +29,9 @@ export function useSweep(projectId: string, bench: Bench) {
     message: string
   } | null>(null)
 
-  const latest = useRef(bench)
+  const latest = useRef(onSamples)
   useEffect(() => {
-    if (bench.isSettled) latest.current = bench
+    latest.current = onSamples
   })
   const controller = useRef<AbortController | null>(null)
   const stop = () => {
@@ -65,65 +40,53 @@ export function useSweep(projectId: string, bench: Bench) {
   }
   useEffect(() => () => controller.current?.abort(), [projectId])
 
-  async function measure(swept: Swept, signal: AbortSignal) {
-    const { version, changes, settings } = latest.current
-    if (!isUsed(evaluate(settings), swept.name)) {
-      throw new Error(`Nothing uses ${swept.name} any more.`)
-    }
-    const measured = await measureOperatingPoint(
-      api,
-      projectId,
-      version!,
-      changesToMeasure(changes, version!, settings, swept),
-      signal
-    )
-    const { status, readings, missing, temperature } = measured.measurement
-    if (status !== "valid" || !readings) {
-      throw new Error(
-        missing.map(({ message }) => message).join(" ") ||
-          (measured.measurement.problem ?? "Nothing could be measured.")
-      )
-    }
-    return {
-      measured,
-      sample: sampleOf(readings, temperature, { [swept.name]: swept.value }),
-    }
-  }
-
-  async function run(sweeper: Sweeper) {
+  /** Until it ended, or was stopped. */
+  async function run(sweeper: string, version: number, changes: Change[]) {
     controller.current?.abort()
     const { signal } = (controller.current = new AbortController())
     setFailure(null)
-    const values = valuesOf(sweeper)
+    setRunning({ sweeper, progress: { done: 0, total: null } })
     try {
-      for (const [k, value] of values.entries()) {
-        const progress = { step: k + 1, steps: values.length, value }
-        const step = { sweeper: sweeper.name, progress }
-        setRunning((before) => ({
-          ...step,
-          measured: before?.measured ?? null,
-        }))
-        const { measured, sample } = await measure(
-          { name: valueNameOf(sweeper.name), value },
-          signal
-        )
+      const problems: string[] = []
+      let isComplete = false
+      const stream = await unwrap(
+        api.POST("/api/projects/{id}/measurements/operating-point/sweep", {
+          params: { path: { id: projectId } },
+          body: { version, changes },
+          parseAs: "stream",
+          signal,
+        })
+      )
+      const events = eventsOf<Schemas["RunProgress"]>(
+        stream as ReadableStream<Uint8Array<ArrayBuffer>>
+      )
+      for await (const { done, total, points } of events) {
         if (signal.aborted) return
-        latest.current.onSample(sample)
-        setRunning({ ...step, measured })
+        setRunning({ sweeper, progress: { done, total } })
+        latest.current(
+          points.flatMap(({ readings }) => (readings ? [readings] : []))
+        )
+        problems.push(...points.flatMap(({ problem }) => problem ?? []))
+        isComplete = done === total
       }
-      setRunning(null)
+      if (signal.aborted) return
+      if (!isComplete) throw new Error("The measurement was broken off.")
+      if (problems.length > 0) {
+        throw new Error(
+          `Steps that could not be measured: ${problems.length}. ${problems[0]}`
+        )
+      }
     } catch (error) {
       if (signal.aborted) return
-      setRunning(null)
-      setFailure({ sweeper: sweeper.name, message: (error as Error).message })
+      setFailure({ sweeper, message: (error as Error).message })
     }
+    setRunning(null)
   }
 
   return {
     running,
     failureOf: (sweeper: string) =>
       failure?.sweeper === sweeper ? failure.message : null,
-    /** Until it ended, or was stopped. */
     run,
     stop,
   }

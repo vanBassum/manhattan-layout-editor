@@ -48,7 +48,7 @@ internal sealed class AcTable(PreparedAc prepared, CutoffReference? cutoff)
         AcData.Of(prepared.Setup),
         prepared.Inputs,
         _hertz,
-        prepared.Setup.ActiveTraces is { } traces ? SweepAxisValues.Of(traces) : null,
+        prepared.Setup.ActiveTraces is { } traces ? SweepAxisValues.Of(traces, prepared.Design) : null,
         [
             .. _ratios.Index().Select(ratio => new AcResponseView(
                 ratio.Item.Reading, ratio.Item.Reference, UnitOf(ratio.Item), [.. _traces.Select(trace => trace[ratio.Index])])),

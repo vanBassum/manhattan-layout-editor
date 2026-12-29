@@ -2,12 +2,11 @@ import {
   environmentTemperature,
   isEnvironmentTemperature,
   temperatureRange,
+  type Environment,
 } from "@/bench/instruments/environment"
 import { QuantityInput } from "@/bench/instruments/fields"
 import type { Formulas } from "@/bench/instruments/formulas"
 import { InstrumentFace, Setting } from "@/bench/instruments/InstrumentFace"
-import type { Environment } from "@/bench/instruments/settings"
-
 import { quantity } from "@/components/quantity"
 
 interface Props {
@@ -17,7 +16,6 @@ interface Props {
   /** How warm the circuit was when it was measured; null when it was not. */
   reading: number | null
   isUnsaved: boolean
-
   /** Null when it cannot be changed, such as on an older version. */
   onChange: ((environment: Environment) => void) | null
 }
@@ -28,7 +26,6 @@ export function EnvironmentPanel({
   formulas,
   reading,
   isUnsaved,
-
   onChange,
 }: Props) {
   const { unit } = environmentTemperature

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using Manhattan.Domain.Designs;
 using Manhattan.Domain.Library;
 
@@ -52,10 +53,10 @@ public sealed record AcSetup(FrequencyRange Frequencies, Excitation? Excitation,
         }
     }
 
-    internal AcSetup RenamePart(string reference, string newReference) => this with
+    internal AcSetup Rename(string subject, string newSubject) => this with
     {
-        Excitation = Excitation?.RenamePart(reference, newReference),
-        Traces = Traces is null ? null : Traces with { Parameter = Traces.Parameter.RenamePart(reference, newReference) },
+        Excitation = Excitation?.Rename(subject, newSubject),
+        Traces = Traces is null ? null : Traces with { Parameter = Traces.Parameter.Rename(subject, newSubject) },
     };
 }
 
@@ -104,20 +105,26 @@ public sealed record FrequencyRange(double From, double To, int Points, bool IsL
 
 public enum ExcitationKind
 {
-    /// <summary>The source on a net.</summary>
+    /// <summary>A supply that keeps a voltage.</summary>
     Voltage,
 
-    /// <summary>A current source in the schematic.</summary>
+    /// <summary>A supply that drives a current, or a current source in the schematic.</summary>
     Current,
 }
 
 /// <summary>The small signal, on top of the direct voltage or current of a source. All other sources have none.</summary>
-/// <param name="Subject">The net or the part.</param>
+/// <param name="Subject">The supply or the part.</param>
 /// <param name="Amplitude">In V or A.</param>
 /// <param name="Phase">In degrees.</param>
 public sealed record Excitation(ExcitationKind Kind, string Subject, double Amplitude = 1, double Phase = 0)
 {
     private const double MaxPhase = 360;
+
+    /// <summary>As a number: the amplitude with its phase.</summary>
+    public Complex ToComplex() => Complex.FromPolarCoordinates(Amplitude, Phase * Math.PI / 180);
+
+    /// <summary>The small signal of a supply: none, unless it is where the signal comes in.</summary>
+    public Complex SignalOf(Supply supply) => supply.Name == Subject ? ToComplex() : Complex.Zero;
 
     internal void Check(Design design)
     {
@@ -136,20 +143,20 @@ public sealed record Excitation(ExcitationKind Kind, string Subject, double Ampl
         {
             var known = choices.Select(choice => choice.Subject).ToList();
             throw new DomainException(
-                $"There is no {(Kind == ExcitationKind.Voltage ? "source on a net" : "current source")} \"{Subject}\" for the signal to come in. "
-                + (known.Count > 0 ? $"There are {string.Join(", ", known)}." : "Put a source on the input first, such as 0 V."));
+                $"There is no {(Kind == ExcitationKind.Voltage ? "voltage" : "current")} supply \"{Subject}\" for the signal to come in. "
+                + (known.Count > 0 ? $"There are {string.Join(", ", known)}." : "Connect a supply to the input first, such as 0 V."));
         }
     }
 
     /// <summary>Everything that can be one in a design.</summary>
     public static IReadOnlyList<(ExcitationKind Kind, string Subject)> ChoicesIn(Design design) =>
     [
-        .. design.Bench.Sources.Keys.Select(net => (ExcitationKind.Voltage, net)),
+        .. design.Bench.Supplies.Values.Select(supply =>
+            (supply.Kind == SupplyKind.Voltage ? ExcitationKind.Voltage : ExcitationKind.Current, supply.Name)),
         .. design.Parts.Values.Where(part => part.Definition.Behavior == Behavior.CurrentSource).Select(part => (ExcitationKind.Current, part.Reference)),
     ];
 
-    internal Excitation RenamePart(string reference, string newReference) =>
-        Kind == ExcitationKind.Current && Subject == reference ? this with { Subject = newReference } : this;
+    internal Excitation Rename(string subject, string newSubject) => Subject == subject ? this with { Subject = newSubject } : this;
 }
 
 public enum AcQuantity
@@ -171,9 +178,9 @@ public enum AcQuantity
 /// <param name="Reference">The reading it is divided by. Null to look at it by itself.</param>
 public sealed record AcChannel(string Reading, string? Reference, AcQuantity Quantity)
 {
-    internal AcChannel RenamePart(string reference, string newReference) => this with
+    internal AcChannel Rename(string subject, string newSubject) => this with
     {
-        Reading = Channel.RenamePartIn(Reading, reference, newReference),
-        Reference = Reference is null ? null : Channel.RenamePartIn(Reference, reference, newReference),
+        Reading = Channel.RenameIn(Reading, subject, newSubject),
+        Reference = Reference is null ? null : Channel.RenameIn(Reference, subject, newSubject),
     };
 }

@@ -9,6 +9,11 @@ namespace Manhattan.Domain.Simulation;
 /// <param name="Formula">What the value follows from, such as "IC.Current / 10". Empty: it is the value itself.</param>
 public sealed record Supply(string Name, SupplyKind Kind, double Value, string Positive, string Negative, string Formula = "")
 {
+    /// <summary>What a formula calls what it keeps.</summary>
+    internal string Setting => Kind == SupplyKind.Voltage ? $"{Name}.Voltage" : $"{Name}.Current";
+
+    internal string Unit => Kind == SupplyKind.Voltage ? "V" : "A";
+
     internal void Check()
     {
         if (Name.Trim().Length == 0 || Name != Name.Trim())

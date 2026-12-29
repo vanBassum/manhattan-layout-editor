@@ -49,7 +49,7 @@ type Story = StoryObj<typeof SweeperPanel>
 
 export const Ready: Story = {}
 export const Running: Story = {
-  args: { progress: { step: 12, steps: 31, value: 12.6e-6 } },
+  args: { progress: { done: 200, total: 1000 } },
 }
 /** The range follows from what a source is set to; pointing at a field says what that gives. */
 export const WithFormulas: Story = {

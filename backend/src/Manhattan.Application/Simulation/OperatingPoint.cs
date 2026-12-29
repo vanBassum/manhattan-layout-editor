@@ -27,12 +27,11 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
 
     /// <summary>Measures a version with the changes on it that are not saved yet, and draws what it measured in the schematic.</summary>
     /// <param name="version">Left out: the current one.</param>
-    /// <param name="at">A point of the sweep to measure, in place of what is on the bench. Nothing on the bench changes.</param>
     public async Task<DrawnOperatingPoint> MeasureAndDrawAsync(
-        Guid id, int? version, IReadOnlyList<DraftChange> changes, SweepPoint? at, CancellationToken cancellationToken)
+        Guid id, int? version, IReadOnlyList<DraftChange> changes, CancellationToken cancellationToken)
     {
         var draft = await Draft.LoadAsync(projects, id, version, changes, cancellationToken);
-        var design = at is null ? draft.Design : PreparedSweep.Of(draft.Version.Number, draft.Design).At(at);
+        var design = draft.Design;
         var measured = await MeasureAsync(design, cancellationToken);
         var stretches = StretchesOf(design, measured);
         var limits = LimitsOf(design, measured);
@@ -40,7 +39,7 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
         var things = measured.Readings is { } readings ? MeasuredThing.Of(readings) : [];
         return new(
             measurement,
-            BenchView.Of(draft.Version.Number, draft.Design),
+            BenchView.Of(draft.Version.Number, design),
             things,
             MeasuredStretch.Of(design, measured.Circuit, things, stretches),
             limits?.Checks ?? [],
@@ -58,7 +57,11 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
                 $"Nothing was measured. {measured.Problem ?? string.Join(' ', measured.Circuit.Gaps.Select(gap => gap.Message))}");
     }
 
-    IReadOnlyList<AvailableReading> IPointAnalysis.ReadingsOf(Circuit circuit) => AvailableReading.Of(circuit);
+    IReadOnlyList<AvailableReading> IPointAnalysis.ReadingsOf(Circuit circuit) =>
+    [
+        .. AvailableReading.Of(circuit),
+        .. circuit.Settings.Select(setting => new AvailableReading(ReadingGroup.Settings, setting.Name, setting.Name, setting.Unit)),
+    ];
 
     async Task<IReadOnlyList<PointResult>> IPointAnalysis.MeasureAsync(IReadOnlyList<Circuit> circuits, CancellationToken cancellationToken)
     {
@@ -68,7 +71,9 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
 
     private static PointResult ResultOf(Measurement measured) => new(
         measured.Readings is { } readings
-            ? MeasuredThing.Of(readings).SelectMany(thing => thing.Readings).ToDictionary(reading => reading.Name, reading => reading.Value)
+            ? MeasuredThing.Of(readings).SelectMany(thing => thing.Readings).Select(reading => (reading.Name, reading.Value))
+                .Concat(measured.Circuit.Settings.Select(setting => (setting.Name, (double?)setting.Value)))
+                .ToDictionary(reading => reading.Name, reading => reading.Item2)
             : null,
         measured.Method,
         measured.Problem,
@@ -84,7 +89,7 @@ public sealed class OperatingPoint(IProjectRepository projects, ICircuitSimulato
             temporary,
             [.. measured.Circuit.Gaps],
             measured.Problem,
-            design.Bench.Temperature,
+            measured.Circuit.Temperature,
             [.. design.Bench.Trimmers.Select(trimmer => new TrimmerSetting(trimmer.Key, trimmer.Value))],
             measured.Readings,
             measured.Method,

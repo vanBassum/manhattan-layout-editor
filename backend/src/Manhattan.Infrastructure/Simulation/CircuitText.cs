@@ -34,8 +34,8 @@ internal sealed partial class CircuitText
     /// <param name="excitation">The small signal. With one, all currents of transistors and diodes run through a meter: ngspice gives the direct current for them at any frequency.</param>
     public void AddElements(Excitation? excitation = null) => AddElements(
         excitation is not null,
-        source => $"DC {Text(source.Volts)}{SignalOf(excitation, ExcitationKind.Voltage, source.Net)}",
-        source => $"DC {Text(source.Amps)}{SignalOf(excitation, ExcitationKind.Current, source.Name)}");
+        supply => $"DC {Text(supply.Value)}{SignalOf(excitation, supply.Name)}",
+        source => $"DC {Text(source.Amps)}{SignalOf(excitation, source.Name)}");
 
     /// <summary>
     /// With what the sources do over the time. One with a signal is two: the first goes from the direct value to the first
@@ -46,14 +46,17 @@ internal sealed partial class CircuitText
     {
         AddElements(
             hasMeters: true,
-            source => driven.SignalOf(source) is { } signal ? FirstOf(signal, source.Volts, driven.Start, stop) : $"DC {Text(source.Volts)}",
+            supply => driven.SignalOf(supply) is { } signal ? FirstOf(signal, supply.Value, driven.Start, stop) : $"DC {Text(supply.Value)}",
             source => driven.SignalOf(source) is { } signal ? FirstOf(signal, source.Amps, driven.Start, stop) : $"DC {Text(source.Amps)}",
-            source => driven.SignalOf(source) is not null);
-        foreach (var (k, source) in _circuit.Sources.Index())
+            supply => driven.SignalOf(supply) is not null);
+        foreach (var (k, supply) in _circuit.Supplies.Index())
         {
-            if (driven.SignalOf(source) is { } signal)
+            if (driven.SignalOf(supply) is { } signal)
             {
-                Line($"vw{k} w{k} 0 DC 0 {WordOf(signal)}({string.Join(' ', WaveOf(signal, stop))})");
+                var ends = supply.Kind == SupplyKind.Voltage
+                    ? $"vws{k} ws{k} {_nodes[supply.Negative]}"
+                    : $"iws{k} {_nodes[supply.Negative]} {_nodes[supply.Positive]}";
+                Line($"{ends} DC 0 {WordOf(signal)}({string.Join(' ', WaveOf(signal, stop))})");
             }
         }
 
@@ -67,9 +70,9 @@ internal sealed partial class CircuitText
     }
 
     /// <param name="hasMeters">Whether all currents of transistors and diodes run through a meter. What ngspice says of them by itself is only right at rest.</param>
-    /// <param name="isSplit">Whether a source is on top of another one, on the node w with its number.</param>
+    /// <param name="isSplit">Whether a voltage supply is on top of another one, on the node ws with its number.</param>
     private void AddElements(
-        bool hasMeters, Func<VoltageSource, string> volts, Func<CurrentSource, string> amps, Func<VoltageSource, bool>? isSplit = null)
+        bool hasMeters, Func<Supply, string> supplied, Func<CurrentSource, string> amps, Func<Supply, bool>? isSplit = null)
     {
         var models = _circuit.Elements
             .Select(element => element switch { Diode diode => diode.Model, Transistor transistor => transistor.Model, _ => null })
@@ -84,21 +87,16 @@ internal sealed partial class CircuitText
                 """);
         }
 
-        foreach (var (k, source) in _circuit.Sources.Index())
-        {
-            Line($"v{k} {_nodes[source.Net]} {(isSplit?.Invoke(source) == true ? $"w{k}" : "0")} {volts(source)}");
-        }
-
         // A current source drives its current into the second node.
         foreach (var (k, supply) in _circuit.Supplies.Index())
         {
             if (supply.Kind == SupplyKind.Voltage)
             {
-                Line($"vs{k} {_nodes[supply.Positive]} {_nodes[supply.Negative]} DC {Text(supply.Value)}");
+                Line($"vs{k} {_nodes[supply.Positive]} {(isSplit?.Invoke(supply) == true ? $"ws{k}" : _nodes[supply.Negative])} {supplied(supply)}");
             }
             else
             {
-                Line($"is{k} {_nodes[supply.Negative]} {_nodes[supply.Positive]} DC {Text(supply.Value)}");
+                Line($"is{k} {_nodes[supply.Negative]} {_nodes[supply.Positive]} {supplied(supply)}");
             }
         }
 
@@ -176,8 +174,8 @@ internal sealed partial class CircuitText
 
     private static string Text(double value) => value.ToString("R", CultureInfo.InvariantCulture);
 
-    private static string SignalOf(Excitation? excitation, ExcitationKind kind, string subject) =>
-        excitation is not null && (excitation.Kind, excitation.Subject) == (kind, subject)
+    private static string SignalOf(Excitation? excitation, string subject) =>
+        excitation?.Subject == subject
             ? string.Create(CultureInfo.InvariantCulture, $" AC {excitation.Amplitude:R} {excitation.Phase:R}")
             : "";
 
@@ -197,8 +195,7 @@ internal sealed partial class CircuitText
     /// <summary>Makes of one circuit the next.</summary>
     public void AddChanges(Circuit before, Circuit after)
     {
-        if (before.Elements.Count != after.Elements.Count || before.Sources.Length != after.Sources.Length
-            || !before.Supplies.SequenceEqual(after.Supplies))
+        if (before.Elements.Count != after.Elements.Count || before.Supplies.Length != after.Supplies.Length)
         {
             throw NotAlike();
         }
@@ -208,16 +205,16 @@ internal sealed partial class CircuitText
             Line($"option temp={after.Temperature:R}");
         }
 
-        foreach (var (k, (old, source)) in before.Sources.Zip(after.Sources).Index())
+        foreach (var (k, (old, supply)) in before.Supplies.Zip(after.Supplies).Index())
         {
-            if (old with { Volts = source.Volts } != source)
+            if (old with { Value = supply.Value } != supply)
             {
                 throw NotAlike();
             }
 
-            if (old != source)
+            if (old != supply)
             {
-                Line($"alter v{k} = {source.Volts:R}");
+                Line($"alter {NameOf(supply, k)} = {supply.Value:R}");
             }
         }
 
@@ -248,9 +245,9 @@ internal sealed partial class CircuitText
     /// <summary>Gives the sources the signals of the next circuit, after <see cref="AddChanges"/>.</summary>
     public void AddChangedSignals(DrivenCircuit before, DrivenCircuit after, double stop)
     {
-        foreach (var (k, (old, source)) in before.Circuit.Sources.Zip(after.Circuit.Sources).Index())
+        foreach (var (k, (old, supply)) in before.Circuit.Supplies.Zip(after.Circuit.Supplies).Index())
         {
-            AddChange($"v{k}", before.SignalOf(old), after.SignalOf(source), old.Volts, source.Volts);
+            AddChange(NameOf(supply, k), before.SignalOf(old), after.SignalOf(supply), old.Value, supply.Value);
         }
 
         foreach (var (k, (old, element)) in before.Circuit.Elements.Zip(after.Circuit.Elements).Index())
@@ -278,21 +275,20 @@ internal sealed partial class CircuitText
         }
     }
 
+    private static string NameOf(Supply supply, int k) => supply.Kind == SupplyKind.Voltage ? $"vs{k}" : $"is{k}";
+
     private static ArgumentException NotAlike() => new("Circuits that are solved together differ only in temperature and values.");
 
     /// <summary>The circuit at rest, from the values of a plot.</summary>
+    /// <param name="circuit">The one that was solved: a current supply is not in the plot, and has the value that this one gives it.</param>
     /// <param name="diodeAmps">What flows into the diode with this number.</param>
-    public Solution SolutionOf(PlotValues values, string simulator, Func<int, double> diodeAmps, Func<int, TransistorAmps> transistorAmps) => new(
+    public Solution SolutionOf(
+        Circuit circuit, PlotValues values, string simulator, Func<int, double> diodeAmps, Func<int, TransistorAmps> transistorAmps) => new(
         simulator,
         _nodes.ToDictionary(node => node.Key, node => node.Value == "0" ? 0 : values.Real($"v({node.Value})", node.Value)),
-
-        // ngspice counts the current into a source.
-        _circuit.Sources.Index().ToDictionary(source => source.Item.Net, source => -values.Real($"i(v{source.Index})", $"v{source.Index}#branch")),
-        _circuit.Supplies.Index().ToDictionary(
+        circuit.Supplies.Index().ToDictionary(
             supply => supply.Item.Name,
-            supply => supply.Item.Kind == SupplyKind.Voltage
-                ? -values.Real($"i(vs{supply.Index})", $"vs{supply.Index}#branch")
-                : supply.Item.Value),
+            supply => supply.Item.Kind == SupplyKind.Voltage ? -values.Real(NamesOfAmps(supply.Index)) : supply.Item.Value),
         ByName<Diode, double>(diodeAmps),
         ByName<Transistor, TransistorAmps>(transistorAmps),
         ByName<Inductor, double>(k => values.Real($"i(l{k})", $"l{k}#branch")));
@@ -301,9 +297,20 @@ internal sealed partial class CircuitText
     public IReadOnlyDictionary<string, Complex[]> WavesOfNets(PlotValues values, int points) =>
         _nodes.ToDictionary(node => node.Key, node => node.Value == "0" ? new Complex[points] : values.All($"v({node.Value})", node.Value));
 
-    public IReadOnlyDictionary<string, Complex[]> WavesOfSources(PlotValues values) => _circuit.Sources.Index().ToDictionary(
-        source => source.Item.Net,
-        source => Array.ConvertAll(values.All($"i(v{source.Index})", $"v{source.Index}#branch"), Complex.Negate));
+    /// <summary>What each supply delivers, by its name.</summary>
+    /// <param name="ampsOf">Gets the names that ngspice can give its current. That is the current into it, and only a supply that keeps a voltage has one.</param>
+    /// <param name="isAsked">Which names. Left out: all of them.</param>
+    public IReadOnlyDictionary<string, TValue> BySupply<TValue>(Func<Supply, string[], TValue> ampsOf, Func<string, bool>? isAsked = null) =>
+        _circuit.Supplies.Index().Where(supply => isAsked?.Invoke(supply.Item.Name) != false)
+            .ToDictionary(supply => supply.Item.Name, supply => ampsOf(supply.Item, NamesOfAmps(supply.Index)));
+
+    private static string[] NamesOfAmps(int supply) => [$"i(vs{supply})", $"vs{supply}#branch"];
+
+    /// <summary>What to save to know what the supplies deliver.</summary>
+    /// <inheritdoc cref="BySupply"/>
+    public IEnumerable<string> SupplyCurrents(Func<string, bool>? isAsked = null) => _circuit.Supplies.Index()
+        .Where(supply => supply.Item.Kind == SupplyKind.Voltage && isAsked?.Invoke(supply.Item.Name) != false)
+        .Select(supply => $"i(vs{supply.Index})");
 
     /// <summary>For every element of a kind, by its name, what belongs to its number.</summary>
     /// <param name="isAsked">Which names. Left out: all of them.</param>

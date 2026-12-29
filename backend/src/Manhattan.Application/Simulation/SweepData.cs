@@ -1,44 +1,42 @@
 using System.ComponentModel;
+using Manhattan.Domain;
+using Manhattan.Domain.Designs;
 using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Simulation;
 
-[Description("Does an analysis again and again while a parameter changes. It never changes the design.")]
+[Description("What changes in a sweep. It is not kept: it is of one measurement.")]
 public sealed record SweepData
 {
-    [Description("The parameter along the horizontal axis.")]
-    public required SweepAxisData X { get; init; }
+    [Description("The parameter along the horizontal axis. Null: the sweeper on the bench goes through its range.")]
+    public SweepAxisData? X { get; init; }
 
     [Description("A second parameter: everything is measured for each of its values. Null for none.")]
     public SweepAxisData? Traces { get; init; }
 
-    [Description("Whether the viewer shows the sweep. When it is off it only remembers how it was set.")]
-    public bool IsEnabled { get; init; } = true;
-
-    internal Sweep ToSweep() =>
-        new(X.ToAxis(), Traces?.ToAxis(), IsEnabled);
+    internal Sweep ToSweep(Design design) => new(
+        X?.ToAxis()
+            ?? Sweep.Of(design.Bench)?.X
+            ?? throw new DomainException("There is no sweeper on the bench. Say what to sweep, or put one there with set_sweeper."),
+        Traces?.ToAxis());
 
     internal static SweepData Of(Sweep sweep) => new()
     {
         X = SweepAxisData.Of(sweep.X),
         Traces = sweep.Traces is null ? null : SweepAxisData.Of(sweep.Traces),
-        IsEnabled = sweep.IsEnabled,
     };
 }
 
 public sealed record SweepAxisData
 {
-    [Description("voltage: the source on a net. supply: the sources on two nets, the value on subject and minus the value on opposite. "
-        + "current: a current source, in A. resistance: a resistor, in Ω. trimmer: its position in %. temperature: of all parts, in °C. "
+    [Description("voltage: what a voltage supply is set to. current: the same of a current supply or a current source in the schematic, in A. "
+        + "sweeper: the value of a sweeper, with all that follows from it. resistance: a resistor, in Ω. trimmer: its position in %. temperature: of all parts, in °C. "
         + "capacitance: in F, not at rest. Only over the time: inductance, in H, and of the signal on subject signalVoltage or signalCurrent: its amplitude, half of "
         + "what it goes up and down, or the size of a step; signalFrequency, in Hz; signalEdge, signalWidth and signalDelay, in s.")]
     public required SweepKind Kind { get; init; }
 
-    [Description("The net or the part, such as \"V+\" or \"RV1\". Null for the temperature.")]
+    [Description("The instrument or the part, such as \"V1\" or \"RV1\". Null for the temperature.")]
     public string? Subject { get; init; }
-
-    [Description("The other net of a supply, such as \"V-\".")]
-    public string? Opposite { get; init; }
 
     public required decimal From { get; init; }
 
@@ -57,13 +55,12 @@ public sealed record SweepAxisData
     [Description("The values themselves, such as -40, 25 and 125. From, To, Step and Points are then kept to go back to. Leave it out to go from From to To.")]
     public IReadOnlyList<decimal>? Values { get; init; }
 
-    internal SweepAxis ToAxis() => new(new(Kind, Subject, Opposite), From, To, Step, Points, IsLogarithmic, Values);
+    internal SweepAxis ToAxis() => new(new(Kind, Subject), From, To, Step, Points, IsLogarithmic, Values);
 
     internal static SweepAxisData Of(SweepAxis axis) => new()
     {
         Kind = axis.Parameter.Kind,
         Subject = axis.Parameter.Subject,
-        Opposite = axis.Parameter.Opposite,
         From = axis.From,
         To = axis.To,
         Step = axis.Step,

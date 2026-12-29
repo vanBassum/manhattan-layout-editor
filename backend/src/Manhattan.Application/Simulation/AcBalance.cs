@@ -31,9 +31,10 @@ public sealed record AcBalance(string Net, double Hertz, double Rest, double All
     {
         var count = waves.Hertz.Count;
         var nets = circuit.Nets.Append(Circuit.Ground).ToDictionary(net => net, _ => new Sum(count));
-        foreach (var source in circuit.Sources)
+        foreach (var supply in circuit.Supplies)
         {
-            nets[source.Net].Add(waves.SourceAmps[source.Net], sign: -1);
+            nets[supply.Positive].Add(waves.SupplyAmps[supply.Name], sign: -1);
+            nets[supply.Negative].Add(waves.SupplyAmps[supply.Name], sign: 1);
         }
 
         foreach (var element in circuit.Elements)
@@ -64,7 +65,7 @@ public sealed record AcBalance(string Net, double Hertz, double Rest, double All
 
         var largest = Enumerable.Range(0, count).Select(k => nets.Values.Max(net => net.Largest[k])).ToArray();
         return (from net in nets
-                where net.Key != Circuit.Ground // what flows into it comes from outside the circuit
+                where net.Key != Circuit.Ground && net.Key != circuit.Reference // what flows into it comes from outside the circuit
                 from k in Enumerable.Range(0, count)
                 select new AcBalance(
                     net.Key,

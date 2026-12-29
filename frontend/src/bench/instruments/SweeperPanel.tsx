@@ -15,19 +15,11 @@ import {
   valueNameOf,
   valuesOf,
   type Sweeper,
+  type SweepProgress,
   type SweepQuantity,
 } from "@/bench/instruments/sweepers"
-
-import { quantity } from "@/components/quantity"
 import { SelectMenu } from "@/components/SelectMenu"
 import { series as allSeries, type SeriesId } from "@/components/series"
-
-/** Where a sweep is: the step that is measured now, from 1. */
-export interface SweepProgress {
-  step: number
-  steps: number
-  value: number
-}
 
 interface Props {
   sweeper: Sweeper
@@ -151,7 +143,7 @@ export function SweeperPanel({
           aria-label={`Progress of ${name}`}
           className="truncate text-right text-xs leading-7 text-muted-foreground tabular-nums"
         >
-          {quantity(progress.value, unit)} · {progress.step}/{progress.steps}
+          {progress.done}/{progress.total ?? "…"}
         </output>
       ) : (
         <Remark

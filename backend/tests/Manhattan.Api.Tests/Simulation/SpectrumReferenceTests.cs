@@ -119,7 +119,7 @@ public sealed class SpectrumReferenceTests(NgspiceFixture ngspice)
     public async Task A_transistor_has_the_harmonics_of_an_exponent()
     {
         const double amplitude = 0.04, thermal = 1.38064852e-23 * 298.15 / 1.6021766208e-19;
-        var design = Circuits.Of("Q1 npn-cbe IDEAL C B GND").SetSource("B", 0.6).SetSource("C", 5).SetTemperature(25)
+        var design = Circuits.Of("Q1 npn-cbe IDEAL C B GND").SetSource("B", 0.6).SetSource("C", 5).SetEnvironment(new(25))
             .WithModel("IDEAL", ".model IDEAL NPN(IS=1e-15 BF=100)");
 
         var spectrum = await SpectrumOfAsync(design, new SineWave(0.6, amplitude, 1000), "Ic(Q1)", net: "B", maxStep: 1e-6);

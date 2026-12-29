@@ -21,7 +21,6 @@ public sealed record CurrentBalance(string Net, double Rest, double Allowed)
     public static CurrentBalance WorstOf(Circuit circuit, Solution solution)
     {
         var currents = PinCurrents.Of(circuit, solution).Select(current => (current.At.Net, current.Amps))
-            .Concat(circuit.Sources.Select(source => (source.Net, Amps: -solution.SourceAmps[source.Net])))
             .Concat(circuit.Supplies.SelectMany(supply => new[]
             {
                 (Net: supply.Positive, Amps: -solution.SupplyAmps[supply.Name]),

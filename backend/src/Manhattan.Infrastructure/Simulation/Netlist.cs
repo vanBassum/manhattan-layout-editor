@@ -55,7 +55,7 @@ internal sealed class Netlist
             var values = new PlotValues(plot);
             if (values.CircuitIn(solutions.Length) is { } k)
             {
-                solutions[k] = ReadSolution(values, simulator);
+                solutions[k] = ReadSolution(_circuits[k], values, simulator);
             }
         }
 
@@ -63,9 +63,10 @@ internal sealed class Netlist
     }
 
     /// <returns>Null when something is missing in it.</returns>
-    private Solution? ReadSolution(PlotValues values, string simulator)
+    private Solution? ReadSolution(Circuit circuit, PlotValues values, string simulator)
     {
         var solution = _text.SolutionOf(
+            circuit,
             values,
             simulator,
             k => values.Real($"i(@d{k}[id])", $"@d{k}[id]"),

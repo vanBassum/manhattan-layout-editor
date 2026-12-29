@@ -19,6 +19,8 @@ public sealed class OfferedParametersTests(NgspiceFixture ngspice)
         "I1 current-source 1mA GND OUT", "D1 diode X OUT GND", "Q1 npn-cbe Y V+ OUT GND")
         .WithModel("X", ".model X D(IS=1e-14 N=1 CJO=10p)").WithModel("Y", ".model Y NPN(IS=1e-15 BF=100 CJE=10p)")
         .SetSource("V+", 5).SetSource("V-", -5).SetSource("IN", 0).SetTrimmer("RV1", 50)
+        .SetSupply(new("I2", SupplyKind.Current, 1e-4, "OUT", "GND", Formula: "S1.Value"))
+        .SetSweeper(new("S1", 1e-5, 1e-4, Points: 5, IsLog: false, Quantity: SweepQuantity.Current))
         .SetTransient(new(
             [
                 new(ExcitationKind.Voltage, "IN", new PulseWave(0, 0.2, 1e-6, 1e-6, 5e-6, 20e-6, 2e-6)),

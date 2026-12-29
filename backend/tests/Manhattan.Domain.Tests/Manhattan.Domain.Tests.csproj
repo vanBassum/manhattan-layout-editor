@@ -8,4 +8,8 @@
     <EmbeddedResource Include="Examples\*.json" LogicalName="%(Filename)" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\..\..\shared\formula-examples.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

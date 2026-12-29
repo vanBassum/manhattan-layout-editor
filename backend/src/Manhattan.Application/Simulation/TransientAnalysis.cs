@@ -62,7 +62,7 @@ public sealed class TransientAnalysis(IProjectRepository projects, ICircuitSimul
             circuit.Gaps,
             PreparedTransient.InputsOf(circuit, setup, new(design)),
             time,
-            problem is null && setup.ActiveTraces is { } traces ? SweepAxisValues.Of(traces) : null,
+            problem is null && setup.ActiveTraces is { } traces ? SweepAxisValues.Of(traces, design) : null,
             SweepOption.OverTime(design),
             sources,
             [

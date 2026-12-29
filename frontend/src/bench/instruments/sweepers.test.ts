@@ -9,6 +9,7 @@ import {
   type Sweeper,
 } from "@/bench/instruments/sweepers"
 import { series } from "@/components/series"
+import examples from "../../../../shared/formula-examples.json"
 
 const sweeper: Sweeper = {
   name: "S1",
@@ -23,11 +24,14 @@ const sweeper: Sweeper = {
   pointsFormula: "",
 }
 
-test("the values go from the start to the end, by the same amount or the same factor", () => {
-  expect(valuesOf(sweeper)).toEqual([1e-6, 1e-5, 1e-4, 1e-3])
-  expect(
-    valuesOf({ ...sweeper, start: 5, end: -1, points: 4, isLog: false })
-  ).toEqual([5, 3, 1, -1])
+test.each(examples.ranges)("the range %j", ({ values, problem, ...range }) => {
+  const one = {
+    ...newSweeper([]),
+    ...range,
+    series: (range.series ?? null) as Sweeper["series"],
+  }
+  expect(problemOf(one)).toBe(problem ?? null)
+  if (values) expect(valuesOf(one)).toEqual(values)
 })
 
 test("a series gives its own values between the start and the end, up and down", () => {
@@ -44,16 +48,6 @@ test("a series gives its own values between the start and the end, up and down",
   }
 })
 
-test("a series says why it cannot run", () => {
-  const e6 = { ...sweeper, series: "e6" as const }
-  expect(problemOf({ ...e6, start: 0 })).toBe(
-    "E6 needs a start and an end above 0."
-  )
-  expect(problemOf({ ...e6, start: 2.3, end: 3.2 })).toBe(
-    "E6 has nothing between the start and the end."
-  )
-})
-
 test("every quantity has a range of its own that can run at once", () => {
   expect(problemOf(newSweeper([]))).toBeNull()
   for (const { id, range } of sweepQuantities) {
@@ -64,11 +58,4 @@ test("every quantity has a range of its own that can run at once", () => {
     expect(changed).toMatchObject({ quantity: id, ...range, startFormula: "" })
     expect(problemOf(changed)).toBeNull()
   }
-})
-
-test("it says why it cannot run", () => {
-  expect(problemOf(sweeper)).toBeNull()
-  expect(problemOf({ ...sweeper, start: 0 })).toBe(
-    "Log needs a start and an end above 0."
-  )
 })

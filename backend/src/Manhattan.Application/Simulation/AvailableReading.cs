@@ -20,7 +20,6 @@ public sealed record AvailableReading(ReadingGroup Group, string Name, string La
     internal static Solution Nothing(Circuit circuit) => new(
         "",
         circuit.Nets.Append(Circuit.Ground).ToDictionary(net => net, _ => 0.0),
-        circuit.Sources.ToDictionary(source => source.Net, _ => 0.0),
         circuit.Supplies.ToDictionary(supply => supply.Name, _ => 0.0),
         circuit.Elements.OfType<Diode>().ToDictionary(diode => diode.Name, _ => 0.0),
         circuit.Elements.OfType<Transistor>().ToDictionary(transistor => transistor.Name, _ => new TransistorAmps(0, 0, 0)),
@@ -32,11 +31,11 @@ public sealed record AvailableReading(ReadingGroup Group, string Name, string La
             ? $"There are two readings called \"{twice}\". Give the part or the net another name."
             : null;
 
-    /// <summary>What to look at as long as nobody chose: what amplifies, or else where no source is.</summary>
+    /// <summary>What to look at as long as nobody chose: what amplifies, or else where no supply is.</summary>
     internal static IReadOnlyList<Channel> Suggest(Design design, IReadOnlyList<AvailableReading> readings)
     {
         var currents = readings.Where(reading => reading is { Group: ReadingGroup.Transistors, Label: "Ic" });
-        var voltages = readings.Where(reading => reading.Group == ReadingGroup.Nets && !design.Bench.Sources.ContainsKey(reading.Name));
+        var voltages = readings.Where(reading => reading.Group == ReadingGroup.Nets && !design.Bench.IsDriven(reading.Name));
         return
         [
             .. currents.Select(reading => new Channel(reading.Name, IsAbsolute: true))

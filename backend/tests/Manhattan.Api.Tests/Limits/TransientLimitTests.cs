@@ -112,7 +112,7 @@ public sealed class TransientLimitTests(NgspiceFixture ngspice)
 
         // At rest it flows all the time.
         var atRest = await new OperatingPoint(new OneDesign(design.SetSource("IN", 8)), Ngspice(await ngspice.SettingsAsync()))
-            .MeasureAndDrawAsync(Guid.Empty, null, [], null, Token);
+            .MeasureAndDrawAsync(Guid.Empty, null, [], Token);
         Assert.Equal((LimitKind.ForwardCurrent, LimitOutcome.Exceeded), (atRest.Checks.Single().Kind, atRest.Checks.Single().Outcome));
     }
 

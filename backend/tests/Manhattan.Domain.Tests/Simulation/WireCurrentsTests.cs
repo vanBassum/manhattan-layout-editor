@@ -85,9 +85,9 @@ public sealed class WireCurrentsTests
     }
 
     [Fact]
-    public void A_source_delivers_at_the_label_of_its_net()
+    public void A_supply_delivers_at_the_label_of_its_net()
     {
-        var design = Wired([(2, 10), (2, 20)], [(2, 10), (6, 10)]).SetLabels([new(new(6, 10), "IN")]).SetSource("IN", 5);
+        var design = Wired([(2, 10), (2, 20)], [(2, 10), (6, 10)]).SetLabels([new(new(6, 10), "IN"), new(new(50, 50), "GND")]).SetSource("IN", 5);
 
         Assert.Equal(["(2, 10) > (2, 20): 2", "(6, 10) > (2, 10): 3"], Currents(design));
     }

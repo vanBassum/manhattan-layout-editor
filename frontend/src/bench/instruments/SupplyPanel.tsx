@@ -25,7 +25,6 @@ interface Props {
   isUnsaved: boolean
   /** For what it keeps. */
   formulas: Formulas
-
   /** Null when it cannot be changed, such as on an older version. */
   onChange: ((supply: Supply) => void) | null
 }
@@ -40,7 +39,6 @@ export function SupplyPanel({
   reading,
   isUnsaved,
   formulas,
-
   onChange,
 }: Props) {
   const mode = modeOf(supply.kind)

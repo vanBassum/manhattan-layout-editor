@@ -4,6 +4,7 @@ import type { Sample } from "@/bench/instruments/formula"
 import {
   axesOf,
   type Plotter,
+  type Point,
   type PlotReading,
 } from "@/bench/instruments/plotters"
 import { useStored } from "@/settings/useStored"
@@ -34,13 +35,17 @@ export function usePlots(
   )
 
   const record = useCallback(
-    (now: Sample) =>
+    (measured: Sample[]) =>
       change((all) =>
-        plotters.reduce((all, plotter) => {
-          const old = all[plotter.name] ?? noSamples
-          return isNewPoint(plotter, readings, old.at(-1), now)
-            ? { ...all, [plotter.name]: [...old, now] }
-            : all
+        plotters.reduce((all, { name, ...axes }) => {
+          const { pointOf } = axesOf({ name, ...axes }, readings)
+          if (!pointOf) return all
+          const samples = [...(all[name] ?? noSamples)]
+          for (const sample of measured) {
+            if (isNewPoint(pointOf, samples.at(-1), sample))
+              samples.push(sample)
+          }
+          return { ...all, [name]: samples }
         }, all)
       ),
     [plotters, readings, change]
@@ -57,15 +62,16 @@ export function usePlots(
     ])
     if (what === seen.current) return
     seen.current = what
-    record(now)
+    record([now])
   }, [run, now, plotters, record])
 
   return {
     /** False when the browser has no room for them: then they are gone when the page loads again. */
     isStored,
-    /** For what is not measured by a run, such as a step of a sweep. */
+    /** For what the steps of a sweep read. */
     record,
     samplesOf: (plotter: string) => samples[plotter] ?? noSamples,
+    hasPoints: Object.values(samples).some(({ length }) => length > 0),
     clear: (plotter: string) =>
       change((all) => ({ ...all, [plotter]: noSamples })),
     clearAll: () => change(() => noPlots),
@@ -84,13 +90,10 @@ export function usePlots(
 
 /** Whether X, Y or the series has another value than in the last sample. Without a value for all there is no point. */
 function isNewPoint(
-  plotter: Plotter,
-  readings: PlotReading[],
+  pointOf: (sample: Sample) => Point | null,
   last: Sample | undefined,
   now: Sample
 ): boolean {
-  const { pointOf } = axesOf(plotter, readings)
-  if (!pointOf) return false
   const point = pointOf(now)
   if (!point) return false
   const before = last && pointOf(last)

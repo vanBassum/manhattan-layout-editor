@@ -64,6 +64,23 @@ test("a sweeper that was kept with a target can still be saved, without it", asy
   expect(changesIn(tab)).toEqual([sweeper])
 })
 
+test("an edit that is called otherwise now is kept, and one that is gone does not stop the others", async () => {
+  const old = (edit: object) => ({ edit, madeOn: 1 }) as unknown as Change
+  const first = await loaded()
+  set(first, old({ type: "set_temperature", celsius: 85, formula: "" }))
+  set(first, old({ type: "set_sweep", sweep: null }))
+  set(first, value("R1", "22k"))
+  await first.settled()
+
+  expect(changesIn(await loaded())).toEqual([
+    {
+      edit: { type: "set_environment", celsius: 85, formula: "" },
+      madeOn: 1,
+    },
+    value("R1", "22k"),
+  ])
+})
+
 test("undo takes back the last step, in whichever tab it was", async () => {
   const [one, two] = [await loaded(), await loaded()]
   set(one, value("R1", "22k"))

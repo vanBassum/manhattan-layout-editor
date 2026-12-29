@@ -18,7 +18,7 @@ import { Choice } from "@/drafts/Choice"
 import { isSame } from "@/drafts/draft"
 import { isBlocked, useDraft } from "@/drafts/useDraft"
 import { useSave } from "@/drafts/useSave"
-import { partsOf, targetOf } from "@/viewer/edits"
+import { partsOf, targetOf } from "@/drafts/edits"
 import { useHistory } from "@/viewer/useDesign"
 
 /** Saves what is not saved of a project, also with Ctrl+S. What has to be chosen first shows under it. */

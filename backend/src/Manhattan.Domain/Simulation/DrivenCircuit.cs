@@ -16,15 +16,16 @@ public sealed record DrivenCircuit(Circuit Circuit, ImmutableArray<Signal> Signa
         [.. (design.Bench.Transient?.Signals ?? []).Where(signal => signal.Waveform is not null)],
         design.Bench.Transient?.From ?? StartPoint.Rest);
 
-    /// <summary>Null when the source keeps its direct voltage.</summary>
-    public Signal? SignalOf(VoltageSource source) => SignalOf(ExcitationKind.Voltage, source.Net);
+    /// <summary>Null when the supply keeps its direct value.</summary>
+    public Signal? SignalOf(Supply supply) =>
+        SignalOf(supply.Kind == SupplyKind.Voltage ? ExcitationKind.Voltage : ExcitationKind.Current, supply.Name);
 
     /// <summary>Null when the source keeps its direct current.</summary>
     public Signal? SignalOf(CurrentSource source) => SignalOf(ExcitationKind.Current, source.Name);
 
     /// <summary>The circuit as it is at one moment: every source has the value that it has then.</summary>
     public Circuit At(double seconds) => Circuit.WithSources(
-        source => SignalOf(source)?.ValueAt(seconds, source.Volts, Start) ?? source.Volts,
+        supply => SignalOf(supply)?.ValueAt(seconds, supply.Value, Start) ?? supply.Value,
         source => SignalOf(source)?.ValueAt(seconds, source.Amps, Start) ?? source.Amps);
 
     /// <summary>After how long all signals start again together, in s.</summary>

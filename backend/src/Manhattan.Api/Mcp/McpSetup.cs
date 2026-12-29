@@ -31,7 +31,7 @@ internal static class McpSetup
         The schematic decides what is connected. Draw it first, then use the edit update_board to take the connections over,
         then lay out the islands, and then place the parts with their leads on them.
 
-        To measure a circuit, put sources, trimmer positions and models on it with edit_design, and then use a tool that
+        To measure a circuit, put supplies, trimmer positions and models on it with edit_design, and then use a tool that
         starts with measure_. get_bench says what is still missing. To see a measurement as the user sees it, use plot;
         screenshot with at shows one point of it in the schematic.
 
@@ -75,6 +75,10 @@ internal static class McpSetup
             {
                 tool.ProtocolTool.InputSchema = ToolSchema.WithShortEdits(
                     ToolSchema.WriteOut(tool.ProtocolTool.InputSchema), SimulationTools.Temporary);
+                if (tool.ProtocolTool.Name != SimulationTools.MeasureSweepTool)
+                {
+                    tool.ProtocolTool.InputSchema = ToolSchema.WithShortSweeps(tool.ProtocolTool.InputSchema);
+                }
             }
         });
         return services;

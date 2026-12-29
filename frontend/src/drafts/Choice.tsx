@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button"
 import { isBlocked, type Pending, type ProjectDraft } from "@/drafts/useDraft"
-import { partsOf } from "@/viewer/edits"
+import { partsOf } from "@/drafts/edits"
 
 interface Props {
   /** The change that there may be to a setting. */

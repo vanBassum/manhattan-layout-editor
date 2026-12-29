@@ -6,28 +6,9 @@ using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Edits;
 
-[Description("Puts a direct voltage between a net and ground for measurements, in place of what is on it, or takes it away.")]
-public sealed record SetSource : CircuitEdit
-{
-    [Description("The name of a net label, such as \"V+\". An input needs a source too, of 0 V, when only capacitors are connected to it.")]
-    public required string Net { get; init; }
-
-    [Description("The voltage. Null takes the source away.")]
-    public required double? Volts { get; init; }
-
-    public override Design Apply(Design design) => design.SetSource(Net, Volts);
-
-    internal override Setting Setting => Of(Volts);
-
-    internal override Setting SettingIn(Design design) =>
-        Of(design.Bench.Sources.TryGetValue(Net, out var volts) ? volts : null);
-
-    private static Setting Of(double? volts) => new(volts is { } value ? $"{InText(value)} V" : "no source");
-}
-
 [Description("Puts a supply on the bench, or changes the one with this name: a voltage or a current between two terminals, "
     + "in place of drawing it. It is not part of the schematic. Neither end has to be ground; without ground, voltages are "
-    + "measured from the negative end of the first supply.")]
+    + "measured from the negative end of the first supply. An input needs one too, of 0 V, when only capacitors are connected to it.")]
 public sealed record SetSupply : CircuitEdit
 {
     [Description("How it is known on the bench, such as V1 or I1. Not the reference of a part.")]
@@ -46,7 +27,7 @@ public sealed record SetSupply : CircuitEdit
 
     [Description("What the value follows from: a formula with settings of other instruments, numbers, + - * / and brackets, such as "
         + "\"IC.Current / 10\" or \"V1.Voltage / 10 kΩ\". Its unit has to fit. A supply has only what it keeps; others are "
-        + "\"Environment.Temperature\" and \"S1.Value\". Only the viewer works it out; the measure tools need a number. Empty: the value itself.")]
+        + "\"Environment.Temperature\" and \"S1.Value\". Empty: the value itself.")]
     public string Formula { get; init; } = "";
 
     private Supply Supply => new(Name, Kind, Value, Positive, Negative, Formula);
@@ -147,9 +128,9 @@ public sealed record RemovePlotter : CircuitEdit
     internal override Setting SettingIn(Design design) => PlotterSetting.Of(design.Bench.Plotters.GetValueOrDefault(Name));
 }
 
-[Description("Puts a sweeper on the bench, or changes the one with this name; there is one at most. When somebody runs the bench in "
-    + "the viewer, its value goes from start to end, measured at every step for the plotters. Supplies and the environment follow "
-    + "it by a formula, such as \"S1.Value / 10\". To measure a range yourself, use measure_sweep.")]
+[Description("Puts a sweeper on the bench, or changes the one with this name; there is one at most. In a run of "
+    + "the viewer and in measure_sweep its value goes from start to end. Supplies and the environment follow "
+    + "it by a formula, such as \"S1.Value / 10\".")]
 public sealed record SetSweeper : CircuitEdit
 {
     [Description("How it is known on the bench, such as S1. Not the reference of a part or the name of another instrument.")]
@@ -284,7 +265,7 @@ public sealed record SetTrimmer : CircuitEdit
 
 [Description("Puts an environment on the bench, or changes how warm it is: that is the temperature of all parts for "
     + "measurements. There is at most one. Without an environment it is 25 °C.")]
-public sealed record SetTemperature : CircuitEdit
+public sealed record SetEnvironment : CircuitEdit
 {
     [Description("From -55 to 175. Null takes the environment off the bench.")]
     public required double? Celsius { get; init; }
@@ -293,17 +274,19 @@ public sealed record SetTemperature : CircuitEdit
         + "not count. Empty: the given temperature.")]
     public string Formula { get; init; } = "";
 
-    public override Design Apply(Design design) => design.SetTemperature(Celsius, Formula);
+    private BenchEnvironment? Environment => Celsius is { } celsius ? new(celsius, Formula) : null;
 
-    internal override Setting Setting => Of(Celsius, Formula);
+    public override Design Apply(Design design) => design.SetEnvironment(Environment);
 
-    internal override Setting SettingIn(Design design) => Of(design.Bench.Environment, design.Bench.EnvironmentFormula);
+    internal override Setting Setting => Of(Environment);
 
-    private static Setting Of(double? celsius, string formula) => new(celsius switch
+    internal override Setting SettingIn(Design design) => Of(design.Bench.Environment);
+
+    private static Setting Of(BenchEnvironment? environment) => new(environment switch
     {
         null => "no environment",
-        _ when formula.Length > 0 => $"{formula} (in °C)",
-        { } value => $"{InText(value)} °C",
+        { Formula: { Length: > 0 } formula } => $"{formula} (in °C)",
+        _ => $"{InText(environment.Celsius)} °C",
     });
 }
 
@@ -334,58 +317,6 @@ public sealed record SetModel : CircuitEdit
             $"{model.Kind} {string.Join(' ', model.Parameters.Select(parameter => $"{parameter.Key}={parameter.Value:R}"))}");
 }
 
-[Description("Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels, and what is along the horizontal axis with set_x_axis.")]
-public sealed record SetSweep : CircuitEdit
-{
-    [Description("All of it: what is left out is gone. Null takes the sweep away.")]
-    public required SweepData? Sweep { get; init; }
-
-    public override Design Apply(Design design) => design.SetSweep(Sweep?.ToSweep());
-
-    internal override Setting Setting => Of(Sweep?.ToSweep());
-
-    internal override Setting SettingIn(Design design) => Of(design.Bench.Sweep);
-
-    private static Setting Of(Sweep? sweep) => sweep is null
-        ? new("no sweep")
-        : new(
-            sweep.Traces is null ? $"{sweep.X}" : $"{sweep.X}, and {sweep.Traces}",
-            $"{sweep.X.Parameter} {sweep.Traces?.Parameter} {sweep.IsEnabled}");
-}
-
-[Description("Says what to look at in a graph: at most 8 readings. It changes nothing about the circuit.")]
-public sealed record SetChannels : CircuitEdit
-{
-    [Description("All of them, in order. Null leaves the choice to the viewer.")]
-    public required IReadOnlyList<ChannelData>? Channels { get; init; }
-
-    public override Design Apply(Design design) => design.SetChannels(Chosen);
-
-    internal override Setting Setting => Of(Chosen);
-
-    internal override Setting SettingIn(Design design) => Of(design.Bench.Channels);
-
-    private List<Channel>? Chosen => Channels?.Select(channel => channel.ToChannel()).ToList();
-
-    internal static Setting Of(IEnumerable<Channel>? channels) => new(
-        channels is null ? "no choice" : string.Join(", ", channels.Select(channel => channel.IsAbsolute ? $"|{channel.Reading}|" : channel.Reading)));
-}
-
-[Description("Says what the horizontal axis of a sweep shows: the parameter of the sweep, or a reading that is measured at every point, such as Ic(Q1). Each trace then has the values of its own points along x. It changes nothing about the circuit, and nothing is measured again for it.")]
-public sealed record SetXAxis : CircuitEdit
-{
-    [Description("Null: the parameter of the sweep.")]
-    public required ChannelData? X { get; init; }
-
-    public override Design Apply(Design design) => design.SetXAxis(X?.ToChannel());
-
-    internal override Setting Setting => Of(X?.ToChannel());
-
-    internal override Setting SettingIn(Design design) => Of(design.Bench.X);
-
-    private static Setting Of(Channel? x) => x is null ? new("the parameter of the sweep") : SetChannels.Of([x]);
-}
-
 [Description("Says how the answer to small signals is measured, for measure_frequency_response and the viewer: the frequencies, where the signal comes in, and a parameter for traces. It changes nothing about the circuit. What to look at is set with set_ac_channels.")]
 public sealed record SetAc : CircuitEdit
 {
@@ -407,7 +338,7 @@ public sealed record SetAc : CircuitEdit
             + $"{ac.Traces} {ac.Traces?.Parameter} {ac.HasTraces}");
 }
 
-[Description("Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the sources, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: the direct voltages stay those of set_source. What to look at is set with set_transient_channels.")]
+[Description("Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the supplies, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: at rest every supply keeps its own value. What to look at is set with set_transient_channels.")]
 public sealed record SetTransient : CircuitEdit
 {
     [Description("All of it: what is left out is gone. Null takes it away.")]
@@ -437,11 +368,14 @@ public sealed record SetTransientChannels : CircuitEdit
 
     public override Design Apply(Design design) => design.SetTransientChannels(Chosen);
 
-    internal override Setting Setting => SetChannels.Of(Chosen);
+    internal override Setting Setting => Of(Chosen);
 
-    internal override Setting SettingIn(Design design) => SetChannels.Of(design.Bench.TransientChannels);
+    internal override Setting SettingIn(Design design) => Of(design.Bench.TransientChannels);
 
     private List<Channel>? Chosen => Channels?.Select(channel => channel.ToChannel()).ToList();
+
+    private static Setting Of(IEnumerable<Channel>? channels) => new(
+        channels is null ? "no choice" : string.Join(", ", channels.Select(channel => channel.IsAbsolute ? $"|{channel.Reading}|" : channel.Reading)));
 }
 
 [Description("Says which part of a measurement over the time its spectrum is of, for measure_spectrum and the viewer. It changes nothing about the circuit, and nothing about measure_transient. Without it everything is chosen by itself, which is nearly always right.")]

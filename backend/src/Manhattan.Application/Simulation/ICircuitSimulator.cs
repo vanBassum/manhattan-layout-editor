@@ -7,7 +7,7 @@ public interface ICircuitSimulator
 {
     /// <summary>The state in which each circuit comes to rest. What one has for an answer does not depend on the others.</summary>
     /// <param name="circuits">
-    /// Circuits without gaps. They are the same but for the temperature and the values of resistors, capacitors and sources, which
+    /// Circuits without gaps. They are the same but for the temperature and the values of resistors, capacitors, supplies and current sources, which
     /// makes many of them together a lot faster than one by one.
     /// </param>
     /// <returns>An answer for each, in their order.</returns>
@@ -15,7 +15,7 @@ public interface ICircuitSimulator
 
     /// <summary>How each circuit answers a small signal around the state in which it comes to rest.</summary>
     /// <param name="circuits"><inheritdoc cref="SolveAsync"/></param>
-    /// <param name="excitation">A source that they all have.</param>
+    /// <param name="excitation">Of a supply or a current source that they all have.</param>
     /// <returns>An answer for each, in their order. It can have values that are no number.</returns>
     Task<IReadOnlyList<AcAnswer>> SolveAcAsync(
         IReadOnlyList<Circuit> circuits, Excitation excitation, FrequencyRange frequencies, Tolerances tolerances, CancellationToken cancellationToken);
@@ -46,7 +46,6 @@ public sealed record Tolerances(double Relative, double Volts, double Amps)
 
 /// <param name="Simulator">What solved it, with its version.</param>
 /// <param name="Volts">By net, ground included.</param>
-/// <param name="SourceAmps">What each source delivers, by net.</param>
 /// <param name="SupplyAmps">What each supply on the bench delivers out of its positive end, by name.</param>
 /// <param name="DiodeAmps">From anode to cathode, by name.</param>
 /// <param name="InductorAmps">From its first pin to its second, by name.</param>
@@ -54,7 +53,6 @@ public sealed record Tolerances(double Relative, double Volts, double Amps)
 public sealed record Solution(
     string Simulator,
     IReadOnlyDictionary<string, double> Volts,
-    IReadOnlyDictionary<string, double> SourceAmps,
     IReadOnlyDictionary<string, double> SupplyAmps,
     IReadOnlyDictionary<string, double> DiodeAmps,
     IReadOnlyDictionary<string, TransistorAmps> TransistorAmps,

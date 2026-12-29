@@ -66,6 +66,21 @@ public sealed class AcAnalysisTests(NgspiceFixture ngspice)
         Assert.InRange(actual!.Value, expected - (Math.Abs(expected) * part), expected + (Math.Abs(expected) * part));
 
     [Fact]
+    public async Task A_current_supply_gives_an_impedance_in_a_circuit_without_ground()
+    {
+        var range = new FrequencyRange(10, 1e5, 5);
+        var design = Circuits.Of("R1 resistor 1k B E", "C1 capacitor 159nF B E")
+            .SetSupply(new("I1", SupplyKind.Current, 1e-3, "B", "E"));
+
+        var (response, _) = await AskAsync(design, range, "I1.Voltage", "I1.Current", new(ExcitationKind.Current, "I1"));
+
+        foreach (var (k, hertz) in range.Values.Index())
+        {
+            Near(1000 / new Complex(1, hertz / LowPassHertz).Magnitude, response.Magnitude[k], 1e-6);
+        }
+    }
+
+    [Fact]
     public async Task A_divider_is_the_same_at_every_frequency()
     {
         var range = new FrequencyRange(1, 1e6, 10);
@@ -164,7 +179,7 @@ public sealed class AcAnalysisTests(NgspiceFixture ngspice)
     public async Task A_small_current_of_a_transistor_is_not_its_direct_current()
     {
         var design = Circuits.Of("RC resistor 1k V C", "Q1 npn-cbe X C B GND", "RB resistor 100k IN B")
-            .SetSource("V", 12).SetSource("IN", 5).SetTemperature(27).WithModel("X", ".model X NPN(IS=1e-14 BF=100)");
+            .SetSource("V", 12).SetSource("IN", 5).SetEnvironment(new(27)).WithModel("X", ".model X NPN(IS=1e-14 BF=100)");
 
         var (gain, measured) = await AskAsync(design, new(1, 1e3, 1), "Ic(Q1)", "Ib(Q1)");
         var (output, _) = await AskAsync(design, new(1, 1e3, 1), "C");
@@ -316,7 +331,7 @@ public sealed class AcAnalysisTests(NgspiceFixture ngspice)
         var chosen = LowPass.SetAc(new(new(10, 1e6, 10), In));
 
         await Refused("Choose where the signal comes in. There are IN.", LowPass);
-        await Refused("no source on a net \"IN\"", chosen.SetSource("IN", null));
+        await Refused("no voltage supply \"IN\"", chosen.RemoveSupply("IN"));
         await Refused("no reading \"NOWHERE\"", chosen.SetAcChannels([new("NOWHERE", "IN", AcQuantity.Gain)]));
         await Refused("no gain in dB", chosen.SetAcChannels([new("OUT", "I(R1)", AcQuantity.Gain)]));
         await Refused("has no value", chosen.SetValue("R1", ""));
@@ -326,7 +341,7 @@ public sealed class AcAnalysisTests(NgspiceFixture ngspice)
     [InlineData("stopped halfway")]
     [InlineData("do not add up")]
     [InlineData("gave no number")]
-    [InlineData("signal of its source")]
+    [InlineData("does not have its signal")]
     public async Task An_answer_that_is_wrong_is_no_answer(string problem)
     {
         var simulator = new Tampered(await NgspiceAsync(), waves => problem switch

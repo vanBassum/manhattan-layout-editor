@@ -18,7 +18,7 @@ internal static class TransientSuggestion
 
     public static TransientSetup SetupOf(Design design) => design.Bench.Transient ?? Nothing;
 
-    /// <summary>The channels of the design, or else the signals and the last labelled net that has no source.</summary>
+    /// <summary>The channels of the design, or else the signals and the last labelled net that has no supply.</summary>
     public static IReadOnlyList<Channel> ChannelsOf(Design design, TransientSetup setup, IReadOnlyList<AvailableReading> readings)
     {
         if (design.Bench.TransientChannels is { } channels)
@@ -28,27 +28,36 @@ internal static class TransientSuggestion
 
         var labels = design.Wiring.Labels.Select(label => label.Name).ToHashSet();
         var output = readings.LastOrDefault(reading => reading.Group == ReadingGroup.Nets
-            && labels.Contains(reading.Name) && !design.Bench.Sources.ContainsKey(reading.Name));
+            && labels.Contains(reading.Name) && !design.Bench.IsDriven(reading.Name));
         return
         [
             .. setup.Signals.Where(signal => signal.Waveform is not null).Take(MostSignals)
-                .Select(signal => new Channel(signal.Kind == ExcitationKind.Voltage ? signal.Subject : $"I({signal.Subject})")),
+                .Select(signal => new Channel(ReadingOf(design, signal))),
             .. output is null ? [] : new[] { new Channel(output.Name) },
         ];
     }
 
-    /// <summary>Every source, with a signal of each type to start from.</summary>
-    public static IReadOnlyList<SignalOption> OptionsOf(Design design, TransientSetup setup) =>
-    [
-        .. Excitation.ChoicesIn(design).Select(choice =>
-        {
-            var rest = choice.Kind == ExcitationKind.Voltage
-                ? design.Bench.Sources[choice.Subject]
-                : Quantity.Parse(design.Parts[choice.Subject].Value, "A") ?? 0;
-            var now = setup.Signals.FirstOrDefault(signal => (signal.Kind, signal.Subject) == choice)?.Waveform;
-            return new SignalOption(choice.Kind, choice.Subject, rest, [.. WavesLike(now, rest, choice.Kind).Select(WaveformData.Of)]);
-        }),
-    ];
+    private static string ReadingOf(Design design, Signal signal) =>
+        !design.Bench.Supplies.ContainsKey(signal.Subject) ? $"I({signal.Subject})"
+        : signal.Kind == ExcitationKind.Voltage ? $"{signal.Subject}.Voltage"
+        : $"{signal.Subject}.Current";
+
+    /// <summary>Every supply and current source, with a signal of each type to start from.</summary>
+    public static IReadOnlyList<SignalOption> OptionsOf(Design design, TransientSetup setup)
+    {
+        var supplies = design.Bench.InNumbers.Supplies;
+        return
+        [
+            .. Excitation.ChoicesIn(design).Select(choice =>
+            {
+                var rest = supplies.TryGetValue(choice.Subject, out var supply)
+                    ? supply.Value
+                    : Quantity.Parse(design.Parts[choice.Subject].Value, "A") ?? 0;
+                var now = setup.Signals.FirstOrDefault(signal => (signal.Kind, signal.Subject) == choice)?.Waveform;
+                return new SignalOption(choice.Kind, choice.Subject, rest, [.. WavesLike(now, rest, choice.Kind).Select(WaveformData.Of)]);
+            }),
+        ];
+    }
 
     /// <summary>One of each type, with the levels and the times of what there is now.</summary>
     /// <param name="now">Null when there is no signal yet.</param>

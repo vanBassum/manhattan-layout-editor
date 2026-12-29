@@ -45,7 +45,7 @@ public sealed class AcSetupTests
     public void The_signal_comes_in_at_a_source_that_is_there()
     {
         Refused("There are IN, I1", () => Filter.SetAc(new(Audio, new(ExcitationKind.Voltage, "OUT"))));
-        Refused("no source on a net \"I1\"", () => Filter.SetAc(new(Audio, new(ExcitationKind.Voltage, "I1"))));
+        Refused("no voltage supply \"I1\"", () => Filter.SetAc(new(Audio, new(ExcitationKind.Voltage, "I1"))));
         Refused("above 0", () => Filter.SetAc(new(Audio, new(ExcitationKind.Voltage, "IN", Amplitude: 0))));
         Refused("phase", () => Filter.SetAc(new(Audio, new(ExcitationKind.Voltage, "IN", Phase: 1000))));
 
@@ -71,11 +71,10 @@ public sealed class AcSetupTests
 
         Refused("no part \"C9\"", () => Filter.SetAc(new(Audio, null, gone)));
         Refused("no part \"C9\"", () => Filter.SetTransient(new([], Traces: gone)));
-        Refused("no part \"C9\"", () => Filter.SetSweep(new(gone with { Parameter = new(SweepKind.Resistance, "C9") }, null)));
+        Refused("no part \"C9\"", () => new Sweep(gone with { Parameter = new(SweepKind.Resistance, "C9") }, null).Check(Filter));
 
         Assert.Equal(gone, Filter.SetAc(new(Audio, null, gone, HasTraces: false)).Bench.Ac!.Traces);
         Assert.Equal(gone, Filter.SetTransient(new([], Traces: gone, HasTraces: false)).Bench.Transient!.Traces);
-        Assert.Equal(gone, Filter.SetSweep(new(gone, null, IsEnabled: false)).Bench.Sweep!.X);
 
         // Nor do they count for how much there is to measure.
         var many = new SweepAxis(new(SweepKind.Temperature), 0, 49, 1);
@@ -84,7 +83,7 @@ public sealed class AcSetupTests
 
     [Fact]
     public void A_capacitor_does_nothing_at_rest() =>
-        Refused("at rest", () => Filter.SetSweep(new(new(new(SweepKind.Capacitance, "C1"), 1, 2, 1), null)));
+        Refused("at rest", () => new Sweep(new(new(SweepKind.Capacitance, "C1"), 1, 2, 1), null).Check(Filter));
 
     [Fact]
     public void Renaming_a_part_renames_it_in_everything_that_is_measured()
@@ -103,6 +102,6 @@ public sealed class AcSetupTests
     public void A_gain_is_of_two_readings() =>
         Refused("needs a reference", () => Filter.SetAcChannels([new("OUT", null, AcQuantity.Gain)]));
 
-    private static void Refused(string because, Func<Design> edit) =>
-        Assert.Contains(because, Assert.Throws<DomainException>(edit).Message, StringComparison.Ordinal);
+    private static void Refused(string because, Action change) =>
+        Assert.Contains(because, Assert.Throws<DomainException>(change).Message, StringComparison.Ordinal);
 }

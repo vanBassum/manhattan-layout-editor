@@ -48,7 +48,7 @@ internal sealed record AcMeasurement(Measurement? AtRest, AcSolution? Solution =
                 return $"The simulator stopped halfway: it gave {waves.Hertz.Count} of the {asked.Count} frequencies.";
             }
 
-            var curves = waves.Volts.Values.Concat(waves.SourceAmps.Values).Concat(waves.DiodeAmps.Values)
+            var curves = waves.Volts.Values.Concat(waves.SupplyAmps.Values).Concat(waves.DiodeAmps.Values)
                 .Concat(waves.TransistorAmps.Values.SelectMany(amps => new[] { amps.Collector, amps.Base, amps.Emitter })).ToList();
             var broken = Enumerable.Range(0, asked.Count).Where(k => curves.Exists(curve => !Complex.IsFinite(curve[k]))).ToList();
             if (broken.Count > 0)
@@ -57,16 +57,16 @@ internal sealed record AcMeasurement(Measurement? AtRest, AcSolution? Solution =
                     + "The operating point is right, so the cause is most likely a model that does not hold at this temperature.";
             }
 
-            return circuit.Sources.FirstOrDefault(source => !HasItsSignal(source, waves)) is { } wrong
-                ? $"The answer of the simulator is wrong: {wrong.Net} does not have the signal of its source."
+            return circuit.Supplies.FirstOrDefault(supply => supply.Kind == SupplyKind.Voltage && !HasItsSignal(supply, waves)) is { } wrong
+                ? $"The answer of the simulator is wrong: {wrong.Name} does not have its signal."
                 : null;
         }
 
-        bool HasItsSignal(VoltageSource source, AcWaves waves)
+        bool HasItsSignal(Supply supply, AcWaves waves)
         {
-            var isExcited = (excitation.Kind, excitation.Subject) == (ExcitationKind.Voltage, source.Net);
-            var signal = isExcited ? AcCurrents.SignalOf(excitation) : Complex.Zero;
-            return Array.TrueForAll(waves.Volts[source.Net], volts => (volts - signal).Magnitude <= Deviation * excitation.Amplitude);
+            var signal = excitation.SignalOf(supply);
+            return waves.Volts[supply.Positive].Zip(waves.Volts[supply.Negative])
+                .All(volts => (volts.First - volts.Second - signal).Magnitude <= Deviation * excitation.Amplitude);
         }
     }
 }

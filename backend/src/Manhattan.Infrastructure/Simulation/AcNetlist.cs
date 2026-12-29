@@ -22,20 +22,21 @@ internal sealed class AcNetlist
     private readonly IReadOnlyList<Circuit> _circuits;
     private readonly Circuit _circuit;
     private readonly CircuitText _text;
+    private readonly Excitation _excitation;
 
     public string Text { get; }
 
     public AcNetlist(IReadOnlyList<Circuit> circuits, Excitation excitation, FrequencyRange frequencies, Tolerances tolerances)
     {
-        (_circuits, _circuit) = (circuits, circuits[0]);
+        (_circuits, _circuit, _excitation) = (circuits, circuits[0], excitation);
         _text = new(_circuit);
-        Text = Write(excitation, frequencies, tolerances);
+        Text = Write(frequencies, tolerances);
     }
 
-    private string Write(Excitation excitation, FrequencyRange frequencies, Tolerances tolerances)
+    private string Write(FrequencyRange frequencies, Tolerances tolerances)
     {
         var line = _text.Line;
-        _text.AddElements(excitation);
+        _text.AddElements(_excitation);
 
         // With the operating point that it starts from itself, and not one that is solved once more.
         line($".options {CircuitText.Options(tolerances, _circuit)} keepopinfo");
@@ -70,7 +71,7 @@ internal sealed class AcNetlist
 
     private IEnumerable<string> Currents() =>
     [
-        .. _circuit.Sources.Index().Select(source => $"i(v{source.Index})"),
+        .. _text.SupplyCurrents(),
         .. _circuit.Elements.Index().SelectMany(element => element.Item switch
         {
             Inductor => [$"i(l{element.Index})"],
@@ -92,7 +93,7 @@ internal sealed class AcNetlist
             if (plot.Name == "AC Operating Point" && values.CircuitIn(atRest.Length) is { } circuit)
             {
                 var solution = _text.SolutionOf(
-                    values, simulator, k => Meter(values, "d", k), k => new(Meter(values, "c", k), Meter(values, "b", k), Meter(values, "e", k)));
+                    _circuits[circuit], values, simulator, k => Meter(values, "d", k), k => new(Meter(values, "c", k), Meter(values, "b", k), Meter(values, "e", k)));
                 atRest[circuit] = values.IsComplete && values.IsFinite ? solution : null;
             }
             else if (plot.Name == "AC Analysis" && values.CircuitIn(curves.Length) is { } curve)
@@ -119,7 +120,9 @@ internal sealed class AcNetlist
         return new(
             hertz,
             _text.WavesOfNets(values, hertz.Length),
-            _text.WavesOfSources(values),
+            _text.BySupply((supply, names) => supply.Kind == SupplyKind.Voltage
+                ? Array.ConvertAll(values.All(names), Complex.Negate)
+                : [.. Enumerable.Repeat(_excitation.SignalOf(supply), hertz.Length)]),
             _text.ByName<Diode, Complex[]>(k => WavesOfMeter(values, "d", k)),
             _text.ByName<Transistor, TransistorWaves>(k =>
                 new(WavesOfMeter(values, "c", k), WavesOfMeter(values, "b", k), WavesOfMeter(values, "e", k))));

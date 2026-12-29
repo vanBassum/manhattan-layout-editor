@@ -10,7 +10,6 @@ namespace Manhattan.Domain.Simulation;
 /// <param name="Series">The same: every value of it has points of its own, in a colour of its own. Empty: all points are alike.</param>
 public sealed record Plotter(string Name, string X, string Y, bool IsLogX, bool IsLogY, string Series = "")
 {
-
     internal void Check()
     {
         if (Name.Trim().Length == 0 || Name != Name.Trim())
@@ -21,6 +20,31 @@ public sealed record Plotter(string Name, string X, string Y, bool IsLogX, bool 
         InstrumentFormula.Check(X, $"What is along an axis of {Name}");
         InstrumentFormula.Check(Y, $"What is along an axis of {Name}");
         InstrumentFormula.Check(Series, $"What the series of {Name} are by");
+    }
+
+    /// <summary>What is along an axis and is no formula with these readings. An axis that nobody chose is no problem.</summary>
+    internal IEnumerable<string> ProblemsWith(IReadOnlyDictionary<string, string> readings)
+    {
+        foreach (var (axis, formula) in new[] { ("x", X), ("y", Y), ("series", Series) })
+        {
+            if (formula.Length > 0 && ProblemIn(formula) is { } problem)
+            {
+                yield return $"{Name}, {axis}: {problem}";
+            }
+        }
+
+        string? ProblemIn(string formula)
+        {
+            try
+            {
+                InstrumentFormula.Parse(formula, readings, "reading");
+                return null;
+            }
+            catch (DomainException problem)
+            {
+                return problem.Message;
+            }
+        }
     }
 
     /// <summary>The same plotter, when an instrument that it reads is called otherwise.</summary>

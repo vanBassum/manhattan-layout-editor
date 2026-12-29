@@ -1,4 +1,11 @@
-import type { CircuitEdit } from "@/viewer/edits"
+import type { CircuitEdit } from "@/drafts/edits"
+
+/** How warm everything around the circuit is. */
+export interface Environment {
+  celsius: number
+  /** What the temperature follows from, instead of the given one. Empty: the given one. */
+  formula: string
+}
 
 /** The environment around the circuit. There is one at most, so it has no name of its own to choose. */
 export const environmentTemperature = {
@@ -16,15 +23,11 @@ export const temperatureRange = "from −55 to 175 °C"
 export const isEnvironmentTemperature = (celsius: number) =>
   celsius >= -55 && celsius <= 175
 
-/**
- * @param celsius Null takes the environment off the bench.
- * @param formula What the temperature follows from, instead of the given one. Empty: the given one.
- */
+/** @param environment Null takes it off the bench. */
 export const setEnvironment = (
-  celsius: number | null,
-  formula = ""
+  environment: Environment | null
 ): CircuitEdit => ({
-  type: "set_temperature",
-  celsius,
-  formula,
+  type: "set_environment",
+  celsius: environment?.celsius ?? null,
+  formula: environment?.formula ?? "",
 })

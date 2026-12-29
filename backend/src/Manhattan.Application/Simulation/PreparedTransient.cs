@@ -54,11 +54,6 @@ public sealed record PreparedTransient
             throw new DomainException($"Nothing was measured. {string.Join(' ', first.Gaps.Select(gap => gap.Message))}");
         }
 
-        if (!first.Supplies.IsEmpty)
-        {
-            throw new DomainException("The supplies on the bench are only measured at rest for now, not over the time.");
-        }
-
         var readings = TransientReadings.AvailableIn(first);
         var channels = TransientSuggestion.ChannelsOf(design, setup, readings);
         if (ProblemIn(channels, readings) is { } problem)
@@ -113,7 +108,7 @@ public sealed record PreparedTransient
         var choices = Excitation.ChoicesIn(design).Select(choice => choice.Subject).ToList();
         return choices.Count > 0
             ? $"Choose a signal first, for {(choices.Count == 1 ? choices[0] : $"one or more of {string.Join(", ", choices)}")}."
-            : "Put a source on the input first, such as 0 V.";
+            : "Connect a supply to the input first, such as 0 V.";
     }
 
     /// <summary>Why these cannot be looked at. Null when they can.</summary>

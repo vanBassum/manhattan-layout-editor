@@ -410,23 +410,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/projects/{id}/measurements/operating-point/sweep/setup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** How the sweep is set, what else it can be set to, and what it would measure. */
-        post: operations["GetSweepSetup"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/projects/{id}/measurements/operating-point/sweep": {
         parameters: {
             query?: never;
@@ -436,8 +419,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Measures the sweep of the design. Says how far it is, and gives the result with the last event. Leaving stops it. */
-        post: operations["MeasureSweep"];
+        /** Measures the bench while its sweeper goes through its range. Says what the instruments read at every step. Leaving stops it. */
+        post: operations["RunSweeper"];
         delete?: never;
         options?: never;
         head?: never;
@@ -561,7 +544,7 @@ export interface components {
             isRight?: boolean;
         };
         AcChannelData: {
-            /** @description The name of a reading: a net such as VOUT for its voltage, V(R1), I(R1), Ic(Q2), Ib(Q2), Vce(Q2) or Vbe(Q2). */
+            /** @description The name of a reading: a net such as VOUT for its voltage, V(R1), I(R1), Ic(Q2), Ib(Q2), Vce(Q2) or Vbe(Q2), or of an instrument V1.Voltage or V1.Current. */
             reading: string;
             /** @description The reading it is divided by, such as VIN. Null to look at it by itself. A voltage divided by a current is an impedance in Ω. */
             reference?: null | string;
@@ -724,6 +707,12 @@ export interface components {
         };
         /** @enum {unknown} */
         Behavior: "unknown" | "none" | "resistor" | "trimmer" | "capacitor" | "diode" | "npn" | "pnp" | "currentSource" | "inductor";
+        BenchEnvironment: {
+            /** Format: double */
+            celsius: number;
+            /** @default  */
+            formula: string;
+        };
         BenchModel: {
             /** @description The value of the parts it is for. */
             value: string;
@@ -737,11 +726,6 @@ export interface components {
             /** @description What the model says as well, but the simulator has no use for. */
             unused: string[];
         };
-        BenchSource: {
-            net: string;
-            /** Format: double */
-            volts: number;
-        };
         BenchTrimmer: {
             reference: string;
             value: string;
@@ -754,7 +738,6 @@ export interface components {
         BenchView: {
             /** Format: int32 */
             version: number;
-            sources: components["schemas"]["BenchSource"][];
             /** @description The instruments that drive the circuit between two terminals. */
             supplies: components["schemas"]["Supply"][];
             /** @description The instruments that measure a voltage between two terminals. */
@@ -767,24 +750,12 @@ export interface components {
             terminals: string[];
             /** @description All trimmers of the design. */
             trimmers: components["schemas"]["BenchTrimmer"][];
-            /**
-             * Format: double
-             * @description Of all parts, in °C.
-             */
-            temperature: number;
-            /** @description Whether an environment on the bench sets that. Without one it is 25 °C. */
-            hasEnvironment: boolean;
-            /** @description What the temperature of the environment follows from; the temperature itself then does not count. Empty without a formula. */
-            environmentFormula: string;
+            environment: null | components["schemas"]["BenchEnvironment"];
             models: components["schemas"]["BenchModel"][];
             /** @description What has to be known or done before anything can be measured. */
             missing: components["schemas"]["CircuitGap"][];
-            /** @description The nets that have no source and can get one. */
-            freeNets: string[];
-            sweep: null | components["schemas"]["SweepData"];
-            /** @description What to look at in a graph. Null when nobody chose. */
-            channels: null | components["schemas"]["ChannelData"][];
-            x: null | components["schemas"]["ChannelData"];
+            /** @description What makes no sense in what the plotters show or the sweeper goes through. The circuit can be measured all the same. */
+            problems: string[];
             ac: null | components["schemas"]["AcData"];
             /** @description What to look at over the frequency. Null when nobody chose. */
             acChannels: null | components["schemas"]["AcChannelData"][];
@@ -863,12 +834,12 @@ export interface components {
         /** @enum {unknown} */
         ChangeState: "unsaved" | "same" | "conflict" | "impossible";
         ChannelData: {
-            /** @description The name of a reading: Ic(Q2), Ib(Q2), Vce(Q2), Vbe(Q2), β(Q2), V(R1), I(R1), P(R1), or a net such as VOUT for its voltage. */
+            /** @description The name of a reading: Ic(Q2), Ib(Q2), Vce(Q2), Vbe(Q2), β(Q2), V(R1), I(R1), P(R1), V1.Voltage or V1.Current of an instrument, or a net such as VOUT for its voltage. */
             reading: string;
             /** @description Without its sign, to compare an NPN with a PNP. */
             isAbsolute?: boolean;
         };
-        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetSupply"] | components["schemas"]["CircuitEditRemoveSupply"] | components["schemas"]["CircuitEditSetMeter"] | components["schemas"]["CircuitEditRemoveMeter"] | components["schemas"]["CircuitEditSetPlotter"] | components["schemas"]["CircuitEditRemovePlotter"] | components["schemas"]["CircuitEditSetSweeper"] | components["schemas"]["CircuitEditRemoveSweeper"] | components["schemas"]["CircuitEditRenameInstrument"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetSweep"] | components["schemas"]["CircuitEditSetChannels"] | components["schemas"]["CircuitEditSetXAxis"] | components["schemas"]["CircuitEditSetAc"] | components["schemas"]["CircuitEditSetAcChannels"] | components["schemas"]["CircuitEditSetTransient"] | components["schemas"]["CircuitEditSetTransientChannels"] | components["schemas"]["CircuitEditSetSpectrum"] | components["schemas"]["CircuitEditSetLimits"] | components["schemas"]["CircuitEditUseLimits"];
+        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSupply"] | components["schemas"]["CircuitEditRemoveSupply"] | components["schemas"]["CircuitEditSetMeter"] | components["schemas"]["CircuitEditRemoveMeter"] | components["schemas"]["CircuitEditSetPlotter"] | components["schemas"]["CircuitEditRemovePlotter"] | components["schemas"]["CircuitEditSetSweeper"] | components["schemas"]["CircuitEditRemoveSweeper"] | components["schemas"]["CircuitEditRenameInstrument"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetEnvironment"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetAc"] | components["schemas"]["CircuitEditSetAcChannels"] | components["schemas"]["CircuitEditSetTransient"] | components["schemas"]["CircuitEditSetTransientChannels"] | components["schemas"]["CircuitEditSetSpectrum"] | components["schemas"]["CircuitEditSetLimits"] | components["schemas"]["CircuitEditUseLimits"];
         /** @description Takes a meter off the bench. */
         CircuitEditRemoveMeter: {
             /** @enum {string} */
@@ -915,12 +886,17 @@ export interface components {
             /** @description All of them, in order. Null leaves the choice to the viewer. */
             channels: null | components["schemas"]["AcChannelData"][];
         };
-        /** @description Says what to look at in a graph: at most 8 readings. It changes nothing about the circuit. */
-        CircuitEditSetChannels: {
+        /** @description Puts an environment on the bench, or changes how warm it is: that is the temperature of all parts for measurements. There is at most one. Without an environment it is 25 °C. */
+        CircuitEditSetEnvironment: {
             /** @enum {string} */
-            type: "set_channels";
-            /** @description All of them, in order. Null leaves the choice to the viewer. */
-            channels: null | components["schemas"]["ChannelData"][];
+            type: "set_environment";
+            /**
+             * Format: double
+             * @description From -55 to 175. Null takes the environment off the bench.
+             */
+            celsius: null | number;
+            /** @description What the temperature follows from, as for a supply, such as "S1.Value + 5 °C"; the given temperature then does not count. Empty: the given temperature. */
+            formula?: string;
         };
         /** @description Says what a kind of part can take, from its datasheet, or takes that away. It changes nothing about the circuit: measurements only tell which parts get too much. */
         CircuitEditSetLimits: {
@@ -968,25 +944,13 @@ export interface components {
             /** @description What the points are told apart by: a reading or a formula, as for an axis, such as "VCE.Voltage". Every value of it has a colour of its own. Empty: all points are alike. */
             series?: string;
         };
-        /** @description Puts a direct voltage between a net and ground for measurements, in place of what is on it, or takes it away. */
-        CircuitEditSetSource: {
-            /** @enum {string} */
-            type: "set_source";
-            /** @description The name of a net label, such as "V+". An input needs a source too, of 0 V, when only capacitors are connected to it. */
-            net: string;
-            /**
-             * Format: double
-             * @description The voltage. Null takes the source away.
-             */
-            volts: null | number;
-        };
         /** @description Says which part of a measurement over the time its spectrum is of, for measure_spectrum and the viewer. It changes nothing about the circuit, and nothing about measure_transient. Without it everything is chosen by itself, which is nearly always right. */
         CircuitEditSetSpectrum: {
             /** @enum {string} */
             type: "set_spectrum";
             spectrum: null | components["schemas"]["SpectrumData"];
         };
-        /** @description Puts a supply on the bench, or changes the one with this name: a voltage or a current between two terminals, in place of drawing it. It is not part of the schematic. Neither end has to be ground; without ground, voltages are measured from the negative end of the first supply. */
+        /** @description Puts a supply on the bench, or changes the one with this name: a voltage or a current between two terminals, in place of drawing it. It is not part of the schematic. Neither end has to be ground; without ground, voltages are measured from the negative end of the first supply. An input needs one too, of 0 V, when only capacitors are connected to it. */
         CircuitEditSetSupply: {
             /** @enum {string} */
             type: "set_supply";
@@ -1002,16 +966,10 @@ export interface components {
             positive: string;
             /** @description The name of a terminal. A current goes out of the circuit here, into the supply. */
             negative: string;
-            /** @description What the value follows from: a formula with settings of other instruments, numbers, + - * / and brackets, such as "IC.Current / 10" or "V1.Voltage / 10 kΩ". Its unit has to fit. A supply has only what it keeps; others are "Environment.Temperature" and "S1.Value". Only the viewer works it out; the measure tools need a number. Empty: the value itself. */
+            /** @description What the value follows from: a formula with settings of other instruments, numbers, + - * / and brackets, such as "IC.Current / 10" or "V1.Voltage / 10 kΩ". Its unit has to fit. A supply has only what it keeps; others are "Environment.Temperature" and "S1.Value". Empty: the value itself. */
             formula?: string;
         };
-        /** @description Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels, and what is along the horizontal axis with set_x_axis. */
-        CircuitEditSetSweep: {
-            /** @enum {string} */
-            type: "set_sweep";
-            sweep: null | components["schemas"]["SweepData"];
-        };
-        /** @description Puts a sweeper on the bench, or changes the one with this name; there is one at most. When somebody runs the bench in the viewer, its value goes from start to end, measured at every step for the plotters. Supplies and the environment follow it by a formula, such as "S1.Value / 10". To measure a range yourself, use measure_sweep. */
+        /** @description Puts a sweeper on the bench, or changes the one with this name; there is one at most. In a run of the viewer and in measure_sweep its value goes from start to end. Supplies and the environment follow it by a formula, such as "S1.Value / 10". */
         CircuitEditSetSweeper: {
             /** @enum {string} */
             type: "set_sweeper";
@@ -1044,19 +1002,7 @@ export interface components {
             /** @description As the formula of a supply. */
             pointsFormula?: string;
         };
-        /** @description Puts an environment on the bench, or changes how warm it is: that is the temperature of all parts for measurements. There is at most one. Without an environment it is 25 °C. */
-        CircuitEditSetTemperature: {
-            /** @enum {string} */
-            type: "set_temperature";
-            /**
-             * Format: double
-             * @description From -55 to 175. Null takes the environment off the bench.
-             */
-            celsius: null | number;
-            /** @description What the temperature follows from, as for a supply, such as "S1.Value + 5 °C"; the given temperature then does not count. Empty: the given temperature. */
-            formula?: string;
-        };
-        /** @description Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the sources, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: the direct voltages stay those of set_source. What to look at is set with set_transient_channels. */
+        /** @description Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the supplies, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: at rest every supply keeps its own value. What to look at is set with set_transient_channels. */
         CircuitEditSetTransient: {
             /** @enum {string} */
             type: "set_transient";
@@ -1086,12 +1032,6 @@ export interface components {
             type: "set_value";
             reference: string;
             value: string;
-        };
-        /** @description Says what the horizontal axis of a sweep shows: the parameter of the sweep, or a reading that is measured at every point, such as Ic(Q1). Each trace then has the values of its own points along x. It changes nothing about the circuit, and nothing is measured again for it. */
-        CircuitEditSetXAxis: {
-            /** @enum {string} */
-            type: "set_x_axis";
-            x: null | components["schemas"]["ChannelData"];
         };
         /** @description Chooses which limits parts have. Needed for resistors and capacitors, and where get_limits has a warning. */
         CircuitEditUseLimits: {
@@ -1198,7 +1138,7 @@ export interface components {
              */
             hertz?: null | number;
         };
-        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditKeepOffBoard"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetSupply"] | components["schemas"]["DesignEditRemoveSupply"] | components["schemas"]["DesignEditSetMeter"] | components["schemas"]["DesignEditRemoveMeter"] | components["schemas"]["DesignEditSetPlotter"] | components["schemas"]["DesignEditRemovePlotter"] | components["schemas"]["DesignEditSetSweeper"] | components["schemas"]["DesignEditRemoveSweeper"] | components["schemas"]["DesignEditRenameInstrument"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"] | components["schemas"]["DesignEditSetXAxis"] | components["schemas"]["DesignEditSetAc"] | components["schemas"]["DesignEditSetAcChannels"] | components["schemas"]["DesignEditSetTransient"] | components["schemas"]["DesignEditSetTransientChannels"] | components["schemas"]["DesignEditSetSpectrum"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
+        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditKeepOffBoard"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSupply"] | components["schemas"]["DesignEditRemoveSupply"] | components["schemas"]["DesignEditSetMeter"] | components["schemas"]["DesignEditRemoveMeter"] | components["schemas"]["DesignEditSetPlotter"] | components["schemas"]["DesignEditRemovePlotter"] | components["schemas"]["DesignEditSetSweeper"] | components["schemas"]["DesignEditRemoveSweeper"] | components["schemas"]["DesignEditRenameInstrument"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetEnvironment"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetAc"] | components["schemas"]["DesignEditSetAcChannels"] | components["schemas"]["DesignEditSetTransient"] | components["schemas"]["DesignEditSetTransientChannels"] | components["schemas"]["DesignEditSetSpectrum"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
         /** @description Puts more net labels in the schematic. */
         DesignEditAddLabels: {
             /** @enum {string} */
@@ -1394,13 +1334,6 @@ export interface components {
             /** @description All of them, in order. Null leaves the choice to the viewer. */
             channels: null | components["schemas"]["AcChannelData"][];
         };
-        /** @description Says what to look at in a graph: at most 8 readings. It changes nothing about the circuit. */
-        DesignEditSetChannels: {
-            /** @enum {string} */
-            type: "set_channels";
-            /** @description All of them, in order. Null leaves the choice to the viewer. */
-            channels: null | components["schemas"]["ChannelData"][];
-        };
         /** @description Makes parts another kind of component, for example a transistor with its pins in another order. Wires do not move, so check the nets afterwards. A part in a package that the new kind lacks leaves the board until set_footprint, unless that kind has only one. */
         DesignEditSetComponent: {
             /** @enum {string} */
@@ -1408,6 +1341,18 @@ export interface components {
             references: string[];
             /** @description The id of a component, as for add_part. */
             component: string;
+        };
+        /** @description Puts an environment on the bench, or changes how warm it is: that is the temperature of all parts for measurements. There is at most one. Without an environment it is 25 °C. */
+        DesignEditSetEnvironment: {
+            /** @enum {string} */
+            type: "set_environment";
+            /**
+             * Format: double
+             * @description From -55 to 175. Null takes the environment off the bench.
+             */
+            celsius: null | number;
+            /** @description What the temperature follows from, as for a supply, such as "S1.Value + 5 °C"; the given temperature then does not count. Empty: the given temperature. */
+            formula?: string;
         };
         /** @description Chooses the package of parts, also of those that have none yet or are kept off the board. Their leads are straightened; those on the board stay in their place, others get a free spot. */
         DesignEditSetFootprint: {
@@ -1497,25 +1442,13 @@ export interface components {
             /** @description What the points are told apart by: a reading or a formula, as for an axis, such as "VCE.Voltage". Every value of it has a colour of its own. Empty: all points are alike. */
             series?: string;
         };
-        /** @description Puts a direct voltage between a net and ground for measurements, in place of what is on it, or takes it away. */
-        DesignEditSetSource: {
-            /** @enum {string} */
-            type: "set_source";
-            /** @description The name of a net label, such as "V+". An input needs a source too, of 0 V, when only capacitors are connected to it. */
-            net: string;
-            /**
-             * Format: double
-             * @description The voltage. Null takes the source away.
-             */
-            volts: null | number;
-        };
         /** @description Says which part of a measurement over the time its spectrum is of, for measure_spectrum and the viewer. It changes nothing about the circuit, and nothing about measure_transient. Without it everything is chosen by itself, which is nearly always right. */
         DesignEditSetSpectrum: {
             /** @enum {string} */
             type: "set_spectrum";
             spectrum: null | components["schemas"]["SpectrumData"];
         };
-        /** @description Puts a supply on the bench, or changes the one with this name: a voltage or a current between two terminals, in place of drawing it. It is not part of the schematic. Neither end has to be ground; without ground, voltages are measured from the negative end of the first supply. */
+        /** @description Puts a supply on the bench, or changes the one with this name: a voltage or a current between two terminals, in place of drawing it. It is not part of the schematic. Neither end has to be ground; without ground, voltages are measured from the negative end of the first supply. An input needs one too, of 0 V, when only capacitors are connected to it. */
         DesignEditSetSupply: {
             /** @enum {string} */
             type: "set_supply";
@@ -1531,16 +1464,10 @@ export interface components {
             positive: string;
             /** @description The name of a terminal. A current goes out of the circuit here, into the supply. */
             negative: string;
-            /** @description What the value follows from: a formula with settings of other instruments, numbers, + - * / and brackets, such as "IC.Current / 10" or "V1.Voltage / 10 kΩ". Its unit has to fit. A supply has only what it keeps; others are "Environment.Temperature" and "S1.Value". Only the viewer works it out; the measure tools need a number. Empty: the value itself. */
+            /** @description What the value follows from: a formula with settings of other instruments, numbers, + - * / and brackets, such as "IC.Current / 10" or "V1.Voltage / 10 kΩ". Its unit has to fit. A supply has only what it keeps; others are "Environment.Temperature" and "S1.Value". Empty: the value itself. */
             formula?: string;
         };
-        /** @description Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels, and what is along the horizontal axis with set_x_axis. */
-        DesignEditSetSweep: {
-            /** @enum {string} */
-            type: "set_sweep";
-            sweep: null | components["schemas"]["SweepData"];
-        };
-        /** @description Puts a sweeper on the bench, or changes the one with this name; there is one at most. When somebody runs the bench in the viewer, its value goes from start to end, measured at every step for the plotters. Supplies and the environment follow it by a formula, such as "S1.Value / 10". To measure a range yourself, use measure_sweep. */
+        /** @description Puts a sweeper on the bench, or changes the one with this name; there is one at most. In a run of the viewer and in measure_sweep its value goes from start to end. Supplies and the environment follow it by a formula, such as "S1.Value / 10". */
         DesignEditSetSweeper: {
             /** @enum {string} */
             type: "set_sweeper";
@@ -1573,19 +1500,7 @@ export interface components {
             /** @description As the formula of a supply. */
             pointsFormula?: string;
         };
-        /** @description Puts an environment on the bench, or changes how warm it is: that is the temperature of all parts for measurements. There is at most one. Without an environment it is 25 °C. */
-        DesignEditSetTemperature: {
-            /** @enum {string} */
-            type: "set_temperature";
-            /**
-             * Format: double
-             * @description From -55 to 175. Null takes the environment off the bench.
-             */
-            celsius: null | number;
-            /** @description What the temperature follows from, as for a supply, such as "S1.Value + 5 °C"; the given temperature then does not count. Empty: the given temperature. */
-            formula?: string;
-        };
-        /** @description Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the sources, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: the direct voltages stay those of set_source. What to look at is set with set_transient_channels. */
+        /** @description Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the supplies, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: at rest every supply keeps its own value. What to look at is set with set_transient_channels. */
         DesignEditSetTransient: {
             /** @enum {string} */
             type: "set_transient";
@@ -1622,12 +1537,6 @@ export interface components {
             type: "set_wires";
             /** @description Each wire is a list of points [[x, y], [x, y], ...] in grid steps, with every step horizontal or vertical. A wire connects at its ends and to whatever ends on it; wires that only cross do not connect. */
             wires: number[][][];
-        };
-        /** @description Says what the horizontal axis of a sweep shows: the parameter of the sweep, or a reading that is measured at every point, such as Ic(Q1). Each trace then has the values of its own points along x. It changes nothing about the circuit, and nothing is measured again for it. */
-        DesignEditSetXAxis: {
-            /** @enum {string} */
-            type: "set_x_axis";
-            x: null | components["schemas"]["ChannelData"];
         };
         /** @description Puts all leads of a part back to how they leave its package. */
         DesignEditStraightenLeads: {
@@ -1803,29 +1712,6 @@ export interface components {
             seconds: number[];
             actual: number[];
         };
-        ExceededRange: {
-            /**
-             * Format: int32
-             * @description The place of the first point in the columns, from 0.
-             */
-            from: number;
-            /**
-             * Format: int32
-             * @description That of the last one.
-             */
-            to: number;
-            /**
-             * Format: int32
-             * @description That of the worst one.
-             */
-            worst: number;
-            /** Format: double */
-            actual: number;
-            /** Format: double */
-            allowed: number;
-            /** @description The same for every point from the first to the last. Null when only the worst was asked for. */
-            points: null | components["schemas"]["LimitUse"][];
-        };
         ExceededTime: {
             /** Format: double */
             from: number;
@@ -1833,11 +1719,11 @@ export interface components {
             to: number;
             points: null | components["schemas"]["ExceededPoints"];
         };
-        /** @description The small signal, on top of the direct voltage or current of one source. All other sources have none. */
+        /** @description The small signal, on top of the direct voltage or current of one supply. All others have none. */
         ExcitationData: {
-            /** @description voltage: the source on a net. current: a current source in the schematic. */
+            /** @description voltage: a supply that keeps a voltage. current: a supply that drives a current, or a current source in the schematic. */
             kind: components["schemas"]["ExcitationKind"];
-            /** @description The net or the part, such as "VIN". */
+            /** @description The supply or the part, such as "V1". */
             subject: string;
             /**
              * Format: double
@@ -1855,11 +1741,6 @@ export interface components {
         ExcitationOption: {
             kind: components["schemas"]["ExcitationKind"];
             subject: string;
-        };
-        FailedPoint: {
-            /** Format: int32 */
-            point: number;
-            reason: string;
         };
         FailedTrace: {
             /** Format: int32 */
@@ -1920,7 +1801,7 @@ export interface components {
             direction: components["schemas"]["Direction"];
         };
         /** @enum {unknown} */
-        GapKind: "schematic" | "value" | "behavior" | "source" | "trimmer" | "model";
+        GapKind: "schematic" | "value" | "behavior" | "bench" | "trimmer" | "model";
         GraphicData: components["schemas"]["GraphicDataLineData"] | components["schemas"]["GraphicDataPolygonData"] | components["schemas"]["GraphicDataRectData"] | components["schemas"]["GraphicDataCircleData"] | components["schemas"]["GraphicDataTextData"];
         GraphicDataCircleData: {
             /** @enum {string} */
@@ -2098,12 +1979,6 @@ export interface components {
             /** @description Every part that can have limits. */
             parts: components["schemas"]["PartLimits"][];
         };
-        LimitUse: {
-            /** Format: double */
-            actual: number;
-            /** Format: double */
-            allowed: number;
-        };
         Me: {
             email: string;
             name: string;
@@ -2184,7 +2059,6 @@ export interface components {
         };
         OperatingPointReadings: {
             nets: components["schemas"]["NetReading"][];
-            sources: components["schemas"]["SourceReading"][];
             transistors: components["schemas"]["TransistorReading"][];
             diodes: components["schemas"]["DiodeReading"][];
             /** @description Each half of a trimmer is one, with its pins in the name. */
@@ -2196,12 +2070,6 @@ export interface components {
             supplies: components["schemas"]["SupplyReading"][];
             /** @description The meters on the bench. */
             meters: components["schemas"]["MeterReading"][];
-        };
-        OperatingPointRequest: {
-            /** Format: int32 */
-            version: null | number;
-            changes: components["schemas"]["DraftChange"][];
-            at?: null | components["schemas"]["SweepPoint"];
         };
         OperatingPointView: {
             /** @description valid: the readings can be used. notMeasured: something is missing first. invalid: the simulator gave no answer, or a wrong one. Without valid there are no readings. */
@@ -2323,7 +2191,7 @@ export interface components {
             dutyCycle?: null | number;
         };
         /** @enum {unknown} */
-        ReadingGroup: "sources" | "transistors" | "diodes" | "nets" | "resistors" | "capacitors" | "inductors" | "currentSources" | "supplies" | "meters";
+        ReadingGroup: "transistors" | "diodes" | "nets" | "resistors" | "capacitors" | "inductors" | "currentSources" | "supplies" | "meters" | "settings";
         ResistorReading: {
             name: string;
             /**
@@ -2340,6 +2208,21 @@ export interface components {
             state: components["schemas"]["ChangeState"];
             saved: null | string;
             problem: null | string;
+        };
+        RunPoint: {
+            /** @description What the instruments read, such as "V1.Current". Null when there is no answer that can be trusted. */
+            readings: null | {
+                [key: string]: number;
+            };
+            /** @description Why there is none. */
+            problem: null | string;
+        };
+        RunProgress: {
+            /** Format: int32 */
+            done: number;
+            /** Format: int32 */
+            total: number;
+            points: components["schemas"]["RunPoint"][];
         };
         SchematicPart: {
             reference: string;
@@ -2408,18 +2291,6 @@ export interface components {
         };
         SignedOut: {
             continueAt: null | string;
-        };
-        SourceReading: {
-            net: string;
-            /** Format: double */
-            volts: number;
-            /**
-             * Format: double
-             * @description What it delivers; below 0 it takes current.
-             */
-            amps: number;
-            /** Format: double */
-            watts: number;
         };
         /** @description Which part of a measurement over the time its spectrum is of. What is null is chosen by itself, and that is nearly always right. */
         SpectrumData: {
@@ -2505,8 +2376,8 @@ export interface components {
             eventId?: null | string;
             reconnectionInterval?: null | string;
         };
-        SseItemOfSweepProgress: {
-            data?: components["schemas"]["SweepProgress"];
+        SseItemOfRunProgress: {
+            data?: components["schemas"]["RunProgress"];
             eventType?: null | string;
             eventId?: null | string;
             reconnectionInterval?: null | string;
@@ -2551,12 +2422,10 @@ export interface components {
             watts: number;
         };
         SweepAxisData: {
-            /** @description voltage: the source on a net. supply: the sources on two nets, the value on subject and minus the value on opposite. current: a current source, in A. resistance: a resistor, in Ω. trimmer: its position in %. temperature: of all parts, in °C. capacitance: in F, not at rest. Only over the time: inductance, in H, and of the signal on subject signalVoltage or signalCurrent: its amplitude, half of what it goes up and down, or the size of a step; signalFrequency, in Hz; signalEdge, signalWidth and signalDelay, in s. */
+            /** @description voltage: what a voltage supply is set to. current: the same of a current supply or a current source in the schematic, in A. sweeper: the value of a sweeper, with all that follows from it. resistance: a resistor, in Ω. trimmer: its position in %. temperature: of all parts, in °C. capacitance: in F, not at rest. Only over the time: inductance, in H, and of the signal on subject signalVoltage or signalCurrent: its amplitude, half of what it goes up and down, or the size of a step; signalFrequency, in Hz; signalEdge, signalWidth and signalDelay, in s. */
             kind: components["schemas"]["SweepKind"];
-            /** @description The net or the part, such as "V+" or "RV1". Null for the temperature. */
+            /** @description The instrument or the part, such as "V1" or "RV1". Null for the temperature. */
             subject?: null | string;
-            /** @description The other net of a supply, such as "V-". */
-            opposite?: null | string;
             /** Format: double */
             from: number;
             /** Format: double */
@@ -2581,19 +2450,6 @@ export interface components {
             unit: string;
             values: number[];
         };
-        SweepColumn: {
-            name: string;
-            unit: string;
-            values: (null | number)[];
-        };
-        /** @description Does an analysis again and again while a parameter changes. It never changes the design. */
-        SweepData: {
-            /** @description The parameter along the horizontal axis. */
-            x: components["schemas"]["SweepAxisData"];
-            traces?: null | components["schemas"]["SweepAxisData"];
-            /** @description Whether the viewer shows the sweep. When it is off it only remembers how it was set. */
-            isEnabled?: boolean;
-        };
         Sweeper: {
             name: string;
             /** Format: double */
@@ -2612,26 +2468,11 @@ export interface components {
             /** @default  */
             pointsFormula: string;
         };
-        SweepExceedance: {
-            part: string;
-            kind: components["schemas"]["LimitKind"];
-            unit: string;
-            reading: null | string;
-            ranges: components["schemas"]["ExceededRange"][];
-        };
         /** @enum {unknown} */
-        SweepKind: "voltage" | "supply" | "current" | "resistance" | "trimmer" | "temperature" | "capacitance" | "inductance" | "signalVoltage" | "signalCurrent" | "signalFrequency" | "signalEdge" | "signalWidth" | "signalDelay";
-        SweepLimits: {
-            /** @description The limits that are exceeded somewhere. */
-            exceeded: components["schemas"]["SweepExceedance"][];
-            /** @description The limits that are known, and of which it still cannot be said at some points. Each with the first reason. */
-            unknown: components["schemas"]["UnknownLimit"][];
-            coverage: components["schemas"]["LimitCoverage"];
-        };
+        SweepKind: "voltage" | "current" | "sweeper" | "resistance" | "trimmer" | "temperature" | "capacitance" | "inductance" | "signalVoltage" | "signalCurrent" | "signalFrequency" | "signalEdge" | "signalWidth" | "signalDelay";
         SweepOption: {
             kind: components["schemas"]["SweepKind"];
             subject: null | string;
-            opposite: null | string;
             name: string;
             unit: string;
             /** Format: double */
@@ -2643,53 +2484,10 @@ export interface components {
             /** Format: double */
             traceStep: number;
         };
-        SweepPoint: {
-            /** Format: double */
-            x: number;
-            /** Format: double */
-            trace: null | number;
-            inputs: string;
-        };
-        SweepProgress: {
-            /** Format: int32 */
-            done: number;
-            /** Format: int32 */
-            total: number;
-            result: null | components["schemas"]["SweepResult"];
-        };
         /** @enum {unknown} */
         SweepQuantity: "number" | "voltage" | "current" | "temperature";
-        SweepResult: {
-            /** Format: int32 */
-            version: number;
-            sweep: components["schemas"]["SweepData"];
-            inputs: string;
-            x: components["schemas"]["SweepAxisValues"];
-            traces: null | components["schemas"]["SweepAxisValues"];
-            /** @description First all points of the first trace along x, then all of the next. */
-            columns: components["schemas"]["SweepColumn"][];
-            /** @description The points without an answer that can be trusted. They are null in every column. */
-            failed: components["schemas"]["FailedPoint"][];
-            method: null | components["schemas"]["MeasurementMethod"];
-            /** @description What the parts can take, as their datasheets say, at every point. It has nothing to do with whether a point is valid. */
-            limits: components["schemas"]["SweepLimits"];
-            xAxis?: null | components["schemas"]["ChannelData"];
-        };
         /** @enum {unknown} */
         SweepSeries: "oneTwoFive" | "e6" | "e12" | "e24" | null;
-        SweepSetup: {
-            bench: components["schemas"]["BenchView"];
-            limits: components["schemas"]["LimitsView"];
-            sweep: components["schemas"]["SweepData"];
-            problem: null | string;
-            missing: components["schemas"]["CircuitGap"][];
-            inputs: string;
-            x: null | components["schemas"]["SweepAxisValues"];
-            traces: null | components["schemas"]["SweepAxisValues"];
-            options: components["schemas"]["SweepOption"][];
-            readings: components["schemas"]["AvailableReading"][];
-            channels: components["schemas"]["ChannelData"][];
-        };
         SymbolPlace: {
             reference: string;
             /**
@@ -2764,9 +2562,9 @@ export interface components {
             /** @description What can be wrong with the curve. */
             warnings: string[];
         };
-        /** @description How a circuit is measured over the time: the signals that come in, and how long and how closely it is followed. It never changes the design. At t = 0 the circuit is at rest, with every source at its direct voltage or current. */
+        /** @description How a circuit is measured over the time: the signals that come in, and how long and how closely it is followed. It never changes the design. At t = 0 the circuit is at rest, with every supply at its direct voltage or current. */
         TransientData: {
-            /** @description At most one for a source, and as many sources as are needed at the same time. A source without one keeps its direct value. */
+            /** @description At most one for a supply, and for as many supplies as are needed at the same time. A supply without one keeps its direct value. */
             signals: components["schemas"]["SignalData"][];
             /**
              * Format: double
@@ -2783,7 +2581,7 @@ export interface components {
              * @description The longest step, in s. The simulator takes smaller ones where it has to. Null for one that fits the signals.
              */
             maxStep?: null | number;
-            /** @description rest: every source is at its direct value before t = 0, and then goes to the first level of its signal in the time of an edge. firstLevel: as if every signal was at its first level forever, so that a coupling capacitor is already charged. */
+            /** @description rest: every supply is at its direct value before t = 0, and then goes to the first level of its signal in the time of an edge. firstLevel: as if every signal was at its first level forever, so that a coupling capacitor is already charged. */
             startFrom?: components["schemas"]["StartPoint"];
             /** @description trapezoidal: the most accurate. gear: less accurate, for when the result has an oscillation at every step that the circuit does not have. */
             method?: components["schemas"]["IntegrationMethod"];
@@ -3002,11 +2800,6 @@ export interface components {
              * @description How far the wiper is from pin 1.
              */
             percent: number;
-        };
-        UnknownLimit: {
-            part: string;
-            kind: components["schemas"]["LimitKind"];
-            reason: string;
         };
         VersionRequest: {
             /** Format: int32 */
@@ -4220,7 +4013,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OperatingPointRequest"];
+                "application/json": components["schemas"]["DraftRequest"];
             };
         };
         responses: {
@@ -4253,7 +4046,7 @@ export interface operations {
             };
         };
     };
-    GetSweepSetup: {
+    RunSweeper: {
         parameters: {
             query?: never;
             header?: never;
@@ -4274,51 +4067,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SweepSetup"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    MeasureSweep: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DraftRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/event-stream": components["schemas"]["SseItemOfSweepProgress"];
+                    "text/event-stream": components["schemas"]["SseItemOfRunProgress"];
                 };
             };
             /** @description Bad Request */

@@ -9,7 +9,9 @@ public sealed class SweepTests
     private static readonly Design Design = Design.Empty
         .AddPart(new("RV1", "trimmer") { Value = "10k" })
         .AddPart(new("R1", "resistor") { Value = "1k" })
-        .SetLabels([new NetLabel(new(0, 0), "V+"), new NetLabel(new(5, 5), "V-")]);
+        .SetLabels([new NetLabel(new(0, 0), "V+"), new NetLabel(new(5, 5), "V-"), new NetLabel(new(9, 9), "GND")])
+        .SetSource("V+", 12)
+        .SetSource("V-", -12);
 
     private static readonly SweepParameter Trimmer = new(SweepKind.Trimmer, "RV1");
     private static readonly SweepParameter Temperature = new(SweepKind.Temperature);
@@ -55,12 +57,13 @@ public sealed class SweepTests
     }
 
     [Fact]
-    public void Listed_values_are_measured_from_low_to_high_and_each_once()
+    public void Listed_values_go_up_unless_they_are_listed_downwards()
     {
         var axis = new SweepAxis(Temperature, 0, 50, 50, Listed: [125, -40, 25]);
 
         Assert.Equal([-40m, 25m, 125m], axis.Values);
         Assert.Equal(3, axis.Count);
+        Assert.Equal([5m, 2m, 1m], (axis with { Listed = [5, 2, 1] }).Values);
         Assert.Equal("Temperature at -40, 25, 125 °C", axis.ToString());
         Assert.Throws<DomainException>(() => new SweepAxis(Temperature, 0, 50, 50, Listed: [25, 25]).Count);
         Assert.Throws<DomainException>(() => new SweepAxis(Temperature, 0, 50, 50, Listed: []).Count);
@@ -80,18 +83,21 @@ public sealed class SweepTests
     public void Goes_through_the_first_parameter_for_every_value_of_the_second_and_leaves_the_design_alone()
     {
         var points = Of(new(Trimmer, 10, 20, 10), new(Temperature, 0, 50, 50)).Over(Design)
-            .Select(point => (point.Bench.Temperature, point.Bench.Trimmers["RV1"]));
+            .Select(point => (point.Bench.Environment!.Celsius, point.Bench.Trimmers["RV1"]));
 
         Assert.Equal([(0, 10), (0, 20), (50, 10), (50, 20)], points);
         Assert.Empty(Design.Bench.Trimmers);
     }
 
     [Fact]
-    public void A_supply_is_as_much_above_ground_as_below()
+    public void A_supply_that_follows_another_with_a_formula_goes_along()
     {
-        var points = Of(new(new(SweepKind.Supply, "V+", "V-"), 9, 12, 3)).Over(Design).Select(point => point.Bench.Sources);
+        var symmetrical = Design.SetSupply(Design.Bench.Supplies["V-"] with { Formula = "-V+.Voltage" });
 
-        Assert.Equal([(9, -9), (12, -12)], points.Select(sources => (sources["V+"], sources["V-"])));
+        var voltages = Of(new(new(SweepKind.Voltage, "V+"), 9, 12, 3)).Over(symmetrical)
+            .Select(point => point.Bench.InNumbers.Supplies);
+
+        Assert.Equal([(9, -9), (12, -12)], voltages.Select(at => (at["V+"].Value, at["V-"].Value)));
     }
 
     [Fact]
@@ -111,26 +117,6 @@ public sealed class SweepTests
     }
 
     [Fact]
-    public void Follows_a_part_that_gets_another_name()
-    {
-        Channel[] channels = [new("I(RV1.1-2)"), new("RV1.2"), new("Ic(RV10)"), new("V+", IsAbsolute: true)];
-
-        var bench = Design.SetSweep(Of(new(Trimmer, 0, 100, 1))).SetChannels(channels).RenamePart("RV1", "RV2").Bench;
-
-        Assert.Equal("RV2", bench.Sweep!.X.Parameter.Subject);
-        Assert.Equal([new("I(RV2.1-2)"), new("RV2.2"), new("Ic(RV10)"), new("V+", IsAbsolute: true)], bench.Channels!);
-    }
-
-    [Fact]
-    public void Nobody_chose_is_not_the_same_as_nothing_to_see()
-    {
-        Assert.Null(Design.Bench.Channels);
-        Assert.Empty(Design.SetChannels([]).Bench.Channels!);
-        Assert.Throws<DomainException>(() => Design.SetChannels([.. Enumerable.Range(1, 9).Select(k => new Channel($"V(R{k})"))]));
-        Assert.Throws<DomainException>(() => Design.SetChannels([new(" ")]));
-    }
-
-    [Fact]
     public void Refuses_what_cannot_be_swept()
     {
         Refused("above 0", Of(new(Trimmer, 0, 100, 0)));
@@ -145,10 +131,10 @@ public sealed class SweepTests
         Refused("RV1 is no resistor", Of(new(new(SweepKind.Resistance, "RV1"), 1, 100, 1)));
         Refused("stay above 0", Of(new(new(SweepKind.Resistance, "R1"), 0, 100, 1)));
         Refused("no part \"R9\"", Of(new(new(SweepKind.Resistance, "R9"), 1, 100, 1)));
-        Refused("two nets", Of(new(new(SweepKind.Supply, "V+"), 0, 10, 1)));
-        Refused("change the same thing", Of(new(new(SweepKind.Voltage, "V+"), 0, 10, 1), new(new(SweepKind.Supply, "V+", "V-"), 0, 10, 5)));
+        Refused("no voltage supply IN", Of(new(new(SweepKind.Voltage, "IN"), 0, 10, 1)));
+        Refused("change the same thing", Of(new(new(SweepKind.Voltage, "V+"), 0, 10, 1), new(new(SweepKind.Voltage, "V+"), 0, 10, 5)));
     }
 
     private static void Refused(string reason, Sweep sweep) =>
-        Assert.Contains(reason, Assert.Throws<DomainException>(() => Design.SetSweep(sweep)).Message, StringComparison.Ordinal);
+        Assert.Contains(reason, Assert.Throws<DomainException>(() => sweep.Check(Design)).Message, StringComparison.Ordinal);
 }

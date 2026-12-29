@@ -10,7 +10,7 @@ namespace Manhattan.Domain.Simulation;
 /// <param name="To">The last value, or the first that is not reached when the steps do not end there.</param>
 /// <param name="Points">How many values there are, From and To included. Null when Step sets them; Step is then kept to go back to.</param>
 /// <param name="IsLogarithmic">With Points: each value is the same factor larger than the one before, instead of the same amount.</param>
-/// <param name="Listed">The values themselves, from low to high. From, To, Step and Points are then kept to go back to.</param>
+/// <param name="Listed">The values themselves. They go from high to low when they are listed that way, and else from low to high. From, To, Step and Points are then kept to go back to.</param>
 public sealed record SweepAxis(
     SweepParameter Parameter,
     decimal From,
@@ -108,7 +108,7 @@ public sealed record SweepAxis(
 
     public override int GetHashCode() => HashCode.Combine(Parameter, From, To, Step, Points, IsLogarithmic, Listed?.Count);
 
-    /// <summary>Each value once, from low to high. Refused when two are the same.</summary>
+    /// <summary>Each value once. Refused when two are the same.</summary>
     private List<decimal> Ordered(IReadOnlyList<decimal> listed)
     {
         var ordered = listed.Order().ToList();
@@ -118,6 +118,11 @@ public sealed record SweepAxis(
             {
                 throw new DomainException($"{Parameter.Name} has {Text(ordered[k])} twice.");
             }
+        }
+
+        if (listed.Zip(listed.Skip(1)).All(pair => pair.First > pair.Second))
+        {
+            ordered.Reverse();
         }
 
         return ordered;
@@ -147,13 +152,31 @@ public sealed record SweepAxis(
 /// A measurement that is done again and again while a parameter changes, and all of that for every value of a second one.
 /// It does not say what is measured each time.
 /// </summary>
-/// <param name="IsEnabled">Whether it is done. When it is off it only remembers how it was set.</param>
-public sealed record Sweep(SweepAxis X, SweepAxis? Traces, bool IsEnabled = true)
+public sealed record Sweep(SweepAxis X, SweepAxis? Traces)
 {
     public const int MaxPoints = 5000;
     internal const int MaxTraces = 50;
 
     public int Count => X.Count * (Traces?.Count ?? 1);
+
+    /// <summary>The sweep of the sweeper on the bench, as the viewer runs it.</summary>
+    /// <returns>Null without a sweeper. Refused when it cannot go through its range.</returns>
+    public static Sweep? Of(Bench bench)
+    {
+        var values = new BenchValues(bench);
+        if (values.Numbers.Sweepers.Values.FirstOrDefault() is not { } sweeper)
+        {
+            return null;
+        }
+
+        if ((values.Problems.FirstOrDefault(problem => problem.Instrument == sweeper.Name).Message ?? sweeper.Problem) is { } problem)
+        {
+            throw new DomainException($"{sweeper.Name} cannot run. {problem}");
+        }
+
+        List<decimal> listed = [.. sweeper.Values.Select(value => (decimal)value)];
+        return new(new(new(SweepKind.Sweeper, sweeper.Name), listed.Min(), listed.Max(), Step: 1, Listed: listed), null);
+    }
 
     /// <summary>The design at every point: first all of the first trace, then all of the next.</summary>
     public IEnumerable<Design> Over(Design design) =>
@@ -200,12 +223,6 @@ public sealed record Sweep(SweepAxis X, SweepAxis? Traces, bool IsEnabled = true
 
         return X.Parameter.Set(Traces is null ? design : Traces.Parameter.Set(design, trace!.Value), x);
     }
-
-    internal Sweep RenamePart(string reference, string newReference) => this with
-    {
-        X = X with { Parameter = X.Parameter.RenamePart(reference, newReference) },
-        Traces = Traces is null ? null : Traces with { Parameter = Traces.Parameter.RenamePart(reference, newReference) },
-    };
 
     internal static DomainException TooMany(string found) =>
         new($"A sweep has at most {MaxPoints} points. {found}. Make the steps larger or the range smaller.");

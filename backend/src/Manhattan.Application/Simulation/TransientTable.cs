@@ -81,7 +81,7 @@ internal sealed class TransientTable(PreparedTransient prepared, int mostPoints)
         TransientData.Of(prepared.Setup),
         prepared.Inputs,
         prepared.Time,
-        prepared.Setup.ActiveTraces is { } traces ? SweepAxisValues.Of(traces) : null,
+        prepared.Setup.ActiveTraces is { } traces ? SweepAxisValues.Of(traces, prepared.Design) : null,
         [.. prepared.Readings.Select(reading => new TransientChannel(reading.Name, reading.Unit))],
         _traces,
         _failed,

@@ -1,12 +1,6 @@
 import { expect, test } from "vitest"
 
-import { inMode, newSupply, nextName } from "@/bench/instruments/supplies"
-
-test("a new source takes the first name that is free, also of the parts", () => {
-  expect(nextName([])).toBe("V1")
-  expect(nextName(["V1", "V3"])).toBe("V2")
-  expect(nextName(["V1", "I1", "R1"])).toBe("V2")
-})
+import { inMode, newSupply } from "@/bench/instruments/supplies"
 
 test("a new source keeps a voltage, back to ground when it can, and else on any two terminals", () => {
   expect(newSupply([], ["GND", "IN", "OUT"])).toEqual({

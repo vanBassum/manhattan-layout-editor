@@ -5,28 +5,6 @@ namespace Manhattan.Domain.Designs;
 
 public sealed partial record Design
 {
-    /// <summary>Puts a direct voltage between a net and ground.</summary>
-    /// <param name="net">The name of a label, as other names change with the design.</param>
-    /// <param name="volts">Null takes the source away.</param>
-    public Design SetSource(string net, double? volts)
-    {
-        if (volts is null)
-        {
-            return Bench.Sources.ContainsKey(net)
-                ? this with { Bench = Bench.WithSource(net, null) }
-                : throw new DomainException($"There is no source on {net}.");
-        }
-
-        if (Schematics.NetLabel.IsGround(net))
-        {
-            throw new DomainException($"{net} is ground: every voltage is measured from there, so it cannot have a source.");
-        }
-
-        return Wiring.Labels.Any(label => label.Name == net)
-            ? this with { Bench = Bench.WithSource(net, volts) }
-            : throw new DomainException($"There is no net with the label \"{net}\". Put a label on the net first.");
-    }
-
     /// <summary>Puts a supply on the bench, or changes the one with its name. It connects to nets by their labels.</summary>
     public Design SetSupply(Supply supply)
     {
@@ -116,7 +94,7 @@ public sealed partial record Design
                     : Bench.Sweepers.TryGetValue(name, out var sweeper)
                         ? Bench.WithoutSweeper(name).WithSweeper(sweeper with { Name = newName })
                         : throw new DomainException($"There is no instrument {name} on the bench.");
-        return this with { Bench = renamed.WithInstrumentRenamedInOthers(name, newName) };
+        return this with { Bench = renamed.WithInstrumentRenamedElsewhere(name, newName) };
     }
 
     public Design RemoveMeter(string name) => Bench.Meters.ContainsKey(name)
@@ -129,34 +107,17 @@ public sealed partial record Design
         : throw new DomainException($"{reference} is no trimmer.");
 
     /// <summary>Puts the circuit in an environment, or changes how warm that is.</summary>
-    /// <param name="celsius">Null takes the environment away.</param>
-    /// <param name="formula">What the temperature follows from. Empty: it is the given one.</param>
-    public Design SetTemperature(double? celsius, string formula = "") => this with { Bench = Bench.WithEnvironment(celsius, formula) };
+    /// <param name="environment">Null takes it away.</param>
+    public Design SetEnvironment(BenchEnvironment? environment) => this with { Bench = Bench.WithEnvironment(environment) };
+
+    /// <summary>The design while the sweeper on its bench is somewhere in its range. Only to measure it: this is not stored.</summary>
+    internal Design WithSweeperAt(string name, double value) => this with { Bench = Bench.WithSweeperAt(name, value) };
 
     /// <summary>Says how all parts with a value behave.</summary>
     /// <param name="model">Null takes the model away.</param>
     public Design SetModel(string value, SpiceModel? model) => model is not null || Bench.Models.ContainsKey(value.Trim())
         ? this with { Bench = Bench.WithModel(value, model) }
         : throw new DomainException($"There is no model for \"{value}\".");
-
-    /// <param name="sweep">Null takes it away. One that is off is not done, so it can also be of a part that is gone.</param>
-    public Design SetSweep(Sweep? sweep)
-    {
-        if (sweep is { IsEnabled: true })
-        {
-            sweep.Check(this);
-        }
-
-        return this with { Bench = Bench.WithSweep(sweep) };
-    }
-
-    /// <summary>Says what to look at in a graph. A reading does not have to be there: parts come and go.</summary>
-    /// <param name="channels">Null when nobody chose.</param>
-    public Design SetChannels(IReadOnlyCollection<Channel>? channels) => this with { Bench = Bench.WithChannels(channels) };
-
-    /// <summary>Says what the horizontal axis of a sweep shows. A reading does not have to be there: parts come and go.</summary>
-    /// <param name="x">Null: the parameter of the sweep.</param>
-    public Design SetXAxis(Channel? x) => this with { Bench = Bench.WithX(x) };
 
     /// <param name="ac">Null takes it away.</param>
     public Design SetAc(AcSetup? ac)
@@ -165,7 +126,8 @@ public sealed partial record Design
         return this with { Bench = Bench.WithAc(ac) };
     }
 
-    /// <inheritdoc cref="SetChannels"/>
+    /// <summary>Says what to look at in a graph. A reading does not have to be there: parts come and go.</summary>
+    /// <param name="channels">Null when nobody chose.</param>
     public Design SetAcChannels(IReadOnlyCollection<AcChannel>? channels) => this with { Bench = Bench.WithAcChannels(channels) };
 
     /// <param name="transient">Null takes it away.</param>
@@ -179,7 +141,7 @@ public sealed partial record Design
     /// <param name="spectrum">Null takes it away.</param>
     public Design SetSpectrum(SpectrumSetup? spectrum) => this with { Bench = Bench.WithSpectrum(spectrum) };
 
-    /// <inheritdoc cref="SetChannels"/>
+    /// <inheritdoc cref="SetAcChannels"/>
     public Design SetTransientChannels(IReadOnlyCollection<Channel>? channels) =>
         this with { Bench = Bench.WithTransientChannels(channels) };
 

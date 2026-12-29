@@ -5,55 +5,34 @@ using Manhattan.Domain.Simulation;
 
 namespace Manhattan.Application.Simulation;
 
-/// <summary>The sweep of a design, that can be measured: nothing is missing.</summary>
-public sealed record PreparedSweep
+/// <summary>A sweep of a design, that can be measured: nothing is missing.</summary>
+internal sealed record PreparedSweep
 {
-    internal int Version { get; }
+    public int Version { get; }
 
-    internal Design Design { get; }
+    public Design Design { get; }
 
-    internal Sweep Sweep { get; }
+    public Sweep Sweep { get; }
 
     /// <summary>The circuit at the first point.</summary>
-    internal Circuit First { get; }
+    public Circuit First { get; }
 
-    internal LimitChecker Limits { get; }
+    public LimitChecker Limits { get; }
 
-    internal string Inputs { get; }
-
-    private PreparedSweep(int version, Design design, Sweep sweep, Circuit first)
-    {
+    private PreparedSweep(int version, Design design, Sweep sweep, Circuit first) =>
         (Version, Design, Sweep, First, Limits) = (version, design, sweep, first, new(design));
-        Inputs = InputsOf(first, sweep, Limits);
-    }
 
     /// <summary>Refused when it cannot be measured.</summary>
-    internal static PreparedSweep Of(int version, Design design)
+    /// <param name="sweep">Null: along the sweeper on the bench.</param>
+    public static PreparedSweep Of(int version, Design design, SweepData? sweep)
     {
-        var sweep = SweepOption.SweepOf(design);
-        sweep.Check(design);
+        var asked = (sweep ?? new()).ToSweep(design);
+        asked.Check(design);
 
         // The values of a sweep do not change what is missing: where they could, they are refused before.
-        var first = new Circuit(sweep.Over(design).First());
+        var first = new Circuit(asked.Over(design).First());
         return first.Gaps.Count == 0
-            ? new(version, design, sweep, first)
+            ? new(version, design, asked, first)
             : throw new DomainException($"Nothing was measured. {string.Join(' ', first.Gaps.Select(gap => gap.Message))}");
     }
-
-    /// <summary>The design at one point of a result of this sweep.</summary>
-    internal Design At(SweepPoint point) => point.Inputs == Inputs
-        ? Sweep.At(Design, point.X, point.Trace)
-        : throw new DomainException("The circuit or the sweep changed since this point was measured. Run the sweep again.");
-
-    /// <summary>
-    /// A code for everything that the result depends on: the circuit at the first point, and how the parameters change from
-    /// there. What the design has for such a parameter itself is not in it.
-    /// </summary>
-    internal static string InputsOf(Circuit first, Sweep sweep, LimitChecker limits) =>
-        CircuitInputs.CodeOf(first, [sweep.X.ToString(), $"{sweep.Traces}", .. limits.Inputs]);
 }
-
-/// <summary>One point of a result of a sweep, to look at by itself.</summary>
-/// <param name="Trace">The value of the second parameter. Null when there is none.</param>
-/// <param name="Inputs">Those of the result. When they are others now, it would be another point.</param>
-public sealed record SweepPoint(decimal X, decimal? Trace, string Inputs);

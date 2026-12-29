@@ -160,8 +160,8 @@ public sealed class TransientSetupTests
     {
         var pulsed = Filter.SetTransient(On(Pulse));
 
-        Refused("transient analysis", () => pulsed.SetSweep(new(new(new(SweepKind.SignalVoltage, "IN"), 1, 2, 1), null)));
-        Refused("frequency response", () => pulsed.SetSweep(new(new(new(SweepKind.Inductance, "L1"), 1, 2, 1), null)));
+        Refused("transient analysis", () => new Sweep(new(new(SweepKind.SignalVoltage, "IN"), 1, 2, 1), null).Check(pulsed));
+        Refused("frequency response", () => new Sweep(new(new(SweepKind.Inductance, "L1"), 1, 2, 1), null).Check(pulsed));
         Refused("transient analysis", () => pulsed.SetAc(new(new(1, 10, 10), null, new(new(SweepKind.SignalVoltage, "IN"), 1, 2, 1))));
         Assert.Equal("2", new SweepParameter(SweepKind.Inductance, "L1").Set(pulsed, 2).Parts["L1"].Value);
     }
@@ -179,6 +179,6 @@ public sealed class TransientSetupTests
         Assert.Equal([new Channel("I(IIN)")], bench.TransientChannels!.Value);
     }
 
-    private static void Refused(string because, Func<object> change) =>
+    private static void Refused(string because, Action change) =>
         Assert.Contains(because, Assert.Throws<DomainException>(change).Message, StringComparison.Ordinal);
 }

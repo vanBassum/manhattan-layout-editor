@@ -17,8 +17,8 @@ const plotter: Plotter = {
   isLogY: false,
   series: "",
 }
-const readings = plotReadingsOf(
-  [
+const readings = plotReadingsOf({
+  supplies: [
     {
       name: "VCE",
       kind: "voltage",
@@ -36,10 +36,10 @@ const readings = plotReadingsOf(
       negative: "E",
     },
   ],
-  [{ name: "M1", positive: "B", negative: "E" }],
-  true,
-  [newSweeper([])]
-)
+  meters: [{ name: "M1", positive: "B", negative: "E" }],
+  environment: { celsius: 25, formula: "" },
+  sweepers: [newSweeper([])],
+})
 
 const colorOf = (series: number) => `color ${series}`
 

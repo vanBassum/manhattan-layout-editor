@@ -7,17 +7,13 @@ import {
   type Named,
   type Sample,
 } from "@/bench/instruments/formula"
-import type { Meter } from "@/bench/instruments/meters"
-import { nextName, type Supply } from "@/bench/instruments/supplies"
+import { nextName } from "@/bench/instruments/instruments"
 import { nameOf } from "@/bench/instruments/units"
-import {
-  unitOfSweeper,
-  valueNameOf,
-  type Sweeper,
-} from "@/bench/instruments/sweepers"
+import { unitOfSweeper, valueNameOf } from "@/bench/instruments/sweepers"
+import type { BenchSetup } from "@/bench/useMeasurement"
 import type { ChartData } from "@/chart/types"
 import { quantity } from "@/components/quantity"
-import type { CircuitEdit } from "@/viewer/edits"
+import type { CircuitEdit } from "@/drafts/edits"
 
 export type Plotter = Schemas["Plotter"]
 
@@ -45,19 +41,22 @@ export const removePlotter = (name: string): CircuitEdit => ({
 export type PlotReading = Named
 
 /** Everything that the instruments on the bench can read, also when nothing is measured. */
-export const plotReadingsOf = (
-  supplies: Supply[],
-  meters: Meter[],
-  hasEnvironment: boolean,
-  sweepers: Sweeper[]
-): PlotReading[] => [
+export const plotReadingsOf = ({
+  supplies,
+  meters,
+  environment,
+  sweepers,
+}: Pick<
+  BenchSetup,
+  "supplies" | "meters" | "environment" | "sweepers"
+>): PlotReading[] => [
   ...supplies.flatMap(({ name }) => [
     { name: `${name}.Voltage`, unit: "V" },
     { name: `${name}.Current`, unit: "A" },
     { name: `${name}.Power`, unit: "W" },
   ]),
   ...meters.map(({ name }) => ({ name: `${name}.Voltage`, unit: "V" })),
-  ...(hasEnvironment ? [environmentTemperature] : []),
+  ...(environment ? [environmentTemperature] : []),
   ...sweepers.map((sweeper) => ({
     name: valueNameOf(sweeper.name),
     unit: unitOfSweeper(sweeper),
@@ -116,7 +115,8 @@ export interface Plot {
   series: { name: string; color: string }[]
 }
 
-interface Point {
+/** What a plotter makes of a sample. */
+export interface Point {
   x: number
   y: number
   /** How its value is written, which is what makes it a series. Empty when the points are not told apart. */

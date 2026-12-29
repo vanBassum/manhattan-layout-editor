@@ -58,14 +58,12 @@ internal sealed class SweepTable
     public SweepResult ToResult() => new(
         _prepared.Version,
         SweepData.Of(_prepared.Sweep),
-        _prepared.Inputs,
-        SweepAxisValues.Of(_prepared.Sweep.X),
-        _prepared.Sweep.Traces is { } traces ? SweepAxisValues.Of(traces) : null,
+        SweepAxisValues.Of(_prepared.Sweep.X, _prepared.Design),
+        _prepared.Sweep.Traces is { } traces ? SweepAxisValues.Of(traces, _prepared.Design) : null,
         [.. _readings.Select(reading => new SweepColumn(reading.Name, reading.Unit, _columns[reading.Name]))],
         _failed,
         _worst,
-        _limits.ToResult(),
-        _prepared.Design.Bench.X is { } x ? ChannelData.Of(x) : null);
+        _limits.ToResult());
 
     private static double PartOfAllowed(MeasurementMethod method) => method.Balance.Rest / method.Balance.Allowed;
 }

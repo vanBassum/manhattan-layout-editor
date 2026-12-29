@@ -19,12 +19,12 @@ public sealed record AcSolution(Solution AtRest, AcWaves Waves, AcWaves Beside)
 /// <summary>The amplitude and phase of everything, each with a value for every frequency.</summary>
 /// <param name="Hertz">As the simulator used them.</param>
 /// <param name="Volts">By net, ground included.</param>
-/// <param name="SourceAmps">What each source delivers, by net.</param>
+/// <param name="SupplyAmps">What each supply delivers out of its positive end, by name.</param>
 /// <param name="DiodeAmps">From anode to cathode, by name.</param>
 public sealed record AcWaves(
     IReadOnlyList<double> Hertz,
     IReadOnlyDictionary<string, Complex[]> Volts,
-    IReadOnlyDictionary<string, Complex[]> SourceAmps,
+    IReadOnlyDictionary<string, Complex[]> SupplyAmps,
     IReadOnlyDictionary<string, Complex[]> DiodeAmps,
     IReadOnlyDictionary<string, TransistorWaves> TransistorAmps);
 

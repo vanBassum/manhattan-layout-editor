@@ -133,21 +133,21 @@ public sealed class SupplyTests
     }
 
     [Fact]
-    public void A_formula_follows_a_renamed_instrument_and_is_not_measured_as_a_number()
+    public void A_formula_follows_a_renamed_instrument_and_is_measured_as_its_number()
     {
         var design = Transistor.SetSupply(Voltage)
             .SetSupply(new("V2", SupplyKind.Voltage, 1, "B", "E", Formula: "V1.Voltage / 10"))
-            .SetTemperature(25, "V1.Voltage * 5");
+            .SetEnvironment(new(25, "V1.Voltage / 1 V * 8 °C"));
 
         var renamed = design.RenameInstrument("V1", "VCE").Bench;
 
         Assert.Equal("VCE.Voltage / 10", renamed.Supplies["V2"].Formula);
-        Assert.Equal("VCE.Voltage * 5", renamed.EnvironmentFormula);
-        Assert.Collection(
-            Gaps(design),
-            gap => Assert.Contains("V1.Voltage / 10", gap, StringComparison.Ordinal),
-            gap => Assert.Contains("V1.Voltage * 5", gap, StringComparison.Ordinal));
-        Assert.Throws<DomainException>(() => design.SetTemperature(25, new string('1', 201)));
+        Assert.Equal("VCE.Voltage / 1 V * 8 °C", renamed.Environment!.Formula);
+        var circuit = new Circuit(design);
+        Assert.Empty(circuit.Gaps);
+        Assert.Equal(0.5, circuit.Supplies.Single(supply => supply.Name == "V2").Value);
+        Assert.Equal(40, circuit.Temperature);
+        Assert.Throws<DomainException>(() => design.SetEnvironment(new(25, new string('1', 201))));
     }
 
     [Fact]

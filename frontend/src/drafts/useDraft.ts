@@ -14,7 +14,7 @@ import {
   type Change,
 } from "@/drafts/draft"
 import { useDraftStore } from "@/drafts/DraftContext"
-import { targetOf, type CircuitEdit } from "@/viewer/edits"
+import { targetOf, type CircuitEdit } from "@/drafts/edits"
 
 /** A change with how it stands. As long as nothing else is known, it can be saved. */
 export type Pending = Schemas["ReviewedChange"] & { change: Change }

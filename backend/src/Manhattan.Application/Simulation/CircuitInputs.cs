@@ -18,7 +18,7 @@ internal static class CircuitInputs
         string[] inputs =
         [
             string.Create(CultureInfo.InvariantCulture, $"{circuit.Temperature:R}"),
-            .. circuit.Sources.Select(source => source.ToString()),
+            .. circuit.Supplies.Select(supply => supply.ToString()),
             .. circuit.Elements.Select(element => element.ToString()),
             .. models,
             .. others,

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Manhattan.Application.Drawings;
 using Manhattan.Application.Edits;
+using Manhattan.Application.Projects;
 using Manhattan.Domain;
 using Manhattan.Domain.Simulation;
 
@@ -23,11 +24,17 @@ public sealed record PlotRequest
 
     public IReadOnlyList<CircuitEdit> Temporary { get; init; } = [];
 
-    /// <summary>The readings to show; for a frequency response also a ratio, such as "VOUT/VIN". Null: the channels of the design.</summary>
+    /// <summary>The readings to show; for a sweep also a formula with them, and for a frequency response also a ratio, such as "VOUT/VIN". Null: the channels of the design, or what its first plotter shows.</summary>
     public IReadOnlyList<string>? Channels { get; init; }
 
     /// <summary>Of a frequency response: what to show of every channel. Null: gain and phase.</summary>
     public IReadOnlyList<AcQuantity>? Quantities { get; init; }
+
+    /// <summary>What a sweep changes. Null: the sweeper on the bench.</summary>
+    public SweepData? Sweep { get; init; }
+
+    /// <summary>The reading along x in a sweep, or a formula. Null: as the first plotter has it when that says what to show, and else what the sweep changes.</summary>
+    public string? Along { get; init; }
 
     /// <summary>[from, to] along x. Of a frequency response or over the time, that part is measured in detail.</summary>
     public IReadOnlyList<double>? X { get; init; }
@@ -61,7 +68,7 @@ public sealed record PlotPicture(byte[] Png, string Caption);
 /// The graphs of the measurements, as pictures: for an assistant to see what the user sees. Every graph is measured by the
 /// analysis itself, with the setup of the design; this only decides what goes on which axis.
 /// </summary>
-public sealed class Plots(SweepRunner sweep, AcAnalysis ac, TransientAnalysis transient, IDrawingRenderer renderer)
+public sealed class Plots(IProjectRepository projects, SweepRunner sweep, AcAnalysis ac, TransientAnalysis transient, IDrawingRenderer renderer)
 {
     private const int MostChannels = 8;
 
@@ -98,18 +105,31 @@ public sealed class Plots(SweepRunner sweep, AcAnalysis ac, TransientAnalysis tr
 
     private async Task<Chart> SweepAsync(Guid id, PlotRequest request, CancellationToken cancellationToken)
     {
-        var result = await sweep.MeasureAsync(id, request.Version, request.Temporary, request.Channels, cancellationToken);
+        // Without a choice it shows what the first plotter does.
+        var saved = (await projects.LoadAsync(id, request.Version, cancellationToken)).Version.Design;
+        var plotter = request.Channels is null
+            ? DesignEdit.ApplyAll(saved, request.Temporary).Bench.Plotters.Values.FirstOrDefault(plotter => plotter.X.Length > 0 && plotter.Y.Length > 0)
+            : null;
+        var along = request.Along ?? plotter?.X;
+        var shown = request.Channels ?? (plotter is null ? null : [plotter.Y]);
+        if (along is not null && shown is null)
+        {
+            throw new DomainException($"Say which channels to show along {along}.");
+        }
+
+        var result = await sweep.MeasureAsync(
+            id, request.Version, request.Temporary, request.Sweep, along is null ? shown : [.. shown!, along], cancellationToken);
         var length = result.X.Values.Count;
         var traces = result.Traces?.Values ?? [];
-        var along = result.XAxis is { } x ? result.Columns.First(column => column.Name == x.Reading) : null;
+        var x = along is null ? null : result.Columns.First(column => column.Name == along);
 
         // Along a reading each trace has its own values of x, in the order of the sweep: a point without one is left out.
-        IReadOnlyList<double> XOf(int trace) => along is null
+        IReadOnlyList<double> XOf(int trace) => x is null
             ? [.. result.X.Values.Select(value => (double)value)]
-            : [.. along.Values.Skip(trace * length).Take(length).Select(value => value is { } known ? (result.XAxis!.IsAbsolute ? Math.Abs(known) : known) : double.NaN)];
+            : [.. x.Values.Skip(trace * length).Take(length).Select(value => value ?? double.NaN)];
 
         var curves = new List<(string Name, string Unit, IReadOnlyList<double> X, IReadOnlyList<double?> Y)>();
-        foreach (var column in result.Columns.Where(column => column != along))
+        foreach (var column in result.Columns.Where(column => column != x || shown!.Contains(column.Name)))
         {
             for (var t = 0; t < Math.Max(1, traces.Count); t++)
             {
@@ -119,7 +139,7 @@ public sealed class Plots(SweepRunner sweep, AcAnalysis ac, TransientAnalysis tr
             }
         }
 
-        var axis = along is null ? new ChartAxis(result.X.Name, result.X.Unit) : new ChartAxis(result.XAxis!.IsAbsolute ? $"|{along.Name}|" : along.Name, along.Unit);
+        var axis = x is null ? new ChartAxis(result.X.Name, result.X.Unit) : new ChartAxis(x.Name, x.Unit);
         return ChartOf($"DC sweep, version {result.Version}", axis, curves, Notes(result.Failed.Select(point => point.Reason)));
     }
 

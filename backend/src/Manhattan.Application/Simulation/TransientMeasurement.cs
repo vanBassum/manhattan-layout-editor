@@ -64,11 +64,11 @@ internal sealed record TransientMeasurement(
             return $"The simulator gave no number at {Time(seconds[Enumerable.Range(0, seconds.Length).First(k => solution.Curves.Any(curve => !double.IsFinite(curve[k])))])}.";
         }
 
-        foreach (var source in driven.Circuit.Sources)
+        foreach (var supply in driven.Circuit.Supplies.Where(supply => supply.Kind == SupplyKind.Voltage))
         {
-            if (FirstOther(driven, source, solution) is { } at)
+            if (FirstOther(driven, supply, solution) is { } at)
             {
-                return $"The answer of the simulator is wrong: {source.Net} does not follow its signal at {Time(at)}.";
+                return $"The answer of the simulator is wrong: {supply.Name} does not follow its signal at {Time(at)}.";
             }
         }
 
@@ -82,14 +82,14 @@ internal sealed record TransientMeasurement(
             : null;
     }
 
-    /// <summary>The first moment at which a source has another voltage than it should. Null when there is none.</summary>
-    private static double? FirstOther(DrivenCircuit driven, VoltageSource source, TransientSolution solution)
+    /// <summary>The first moment at which a supply has another voltage than it should. Null when there is none.</summary>
+    private static double? FirstOther(DrivenCircuit driven, Supply supply, TransientSolution solution)
     {
-        var (signal, volts) = (driven.SignalOf(source), solution.Volts[source.Net]);
-        for (var k = 0; k < volts.Length; k++)
+        var (signal, positive, negative) = (driven.SignalOf(supply), solution.Volts[supply.Positive], solution.Volts[supply.Negative]);
+        for (var k = 0; k < positive.Length; k++)
         {
-            var asked = signal?.ValueAt(solution.Seconds[k], source.Volts, driven.Start) ?? source.Volts;
-            if (!(Math.Abs(volts[k] - asked) <= DeviationVolts + (Deviation * (Math.Abs(asked) + (signal?.Waveform?.Reach ?? 0)))))
+            var asked = signal?.ValueAt(solution.Seconds[k], supply.Value, driven.Start) ?? supply.Value;
+            if (!(Math.Abs(positive[k] - negative[k] - asked) <= DeviationVolts + (Deviation * (Math.Abs(asked) + Math.Abs(negative[k]) + (signal?.Waveform?.Reach ?? 0)))))
             {
                 return solution.Seconds[k];
             }

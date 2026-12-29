@@ -1389,7 +1389,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OperatingPointRequest"
+                "$ref": "#/components/schemas/DraftRequest"
               }
             }
           },
@@ -1429,75 +1429,13 @@
         }
       }
     },
-    "/api/projects/{id}/measurements/operating-point/sweep/setup": {
-      "post": {
-        "tags": [
-          "Simulation"
-        ],
-        "summary": "How the sweep is set, what else it can be set to, and what it would measure.",
-        "operationId": "GetSweepSetup",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DraftRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SweepSetup"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/projects/{id}/measurements/operating-point/sweep": {
       "post": {
         "tags": [
           "Simulation"
         ],
-        "summary": "Measures the sweep of the design. Says how far it is, and gives the result with the last event. Leaving stops it.",
-        "operationId": "MeasureSweep",
+        "summary": "Measures the bench while its sweeper goes through its range. Says what the instruments read at every step. Leaving stops it.",
+        "operationId": "RunSweeper",
         "parameters": [
           {
             "name": "id",
@@ -1545,7 +1483,7 @@
             "content": {
               "text/event-stream": {
                 "schema": {
-                  "$ref": "#/components/schemas/SseItemOfSweepProgress"
+                  "$ref": "#/components/schemas/SseItemOfRunProgress"
                 }
               }
             }
@@ -1967,7 +1905,7 @@
         "properties": {
           "reading": {
             "type": "string",
-            "description": "The name of a reading: a net such as VOUT for its voltage, V(R1), I(R1), Ic(Q2), Ib(Q2), Vce(Q2) or Vbe(Q2)."
+            "description": "The name of a reading: a net such as VOUT for its voltage, V(R1), I(R1), Ic(Q2), Ib(Q2), Vce(Q2) or Vbe(Q2), or of an instrument V1.Voltage or V1.Current."
           },
           "reference": {
             "type": [
@@ -2680,6 +2618,23 @@
           "inductor"
         ]
       },
+      "BenchEnvironment": {
+        "required": [
+          "celsius"
+        ],
+        "type": "object",
+        "properties": {
+          "celsius": {
+            "type": "number",
+            "format": "double"
+          },
+          "formula": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "additionalProperties": false
+      },
       "BenchModel": {
         "required": [
           "value",
@@ -2728,23 +2683,6 @@
         },
         "additionalProperties": false
       },
-      "BenchSource": {
-        "required": [
-          "net",
-          "volts"
-        ],
-        "type": "object",
-        "properties": {
-          "net": {
-            "type": "string"
-          },
-          "volts": {
-            "type": "number",
-            "format": "double"
-          }
-        },
-        "additionalProperties": false
-      },
       "BenchTrimmer": {
         "required": [
           "reference",
@@ -2773,22 +2711,16 @@
       "BenchView": {
         "required": [
           "version",
-          "sources",
           "supplies",
           "meters",
           "plotters",
           "sweepers",
           "terminals",
           "trimmers",
-          "temperature",
-          "hasEnvironment",
-          "environmentFormula",
+          "environment",
           "models",
           "missing",
-          "freeNets",
-          "sweep",
-          "channels",
-          "x",
+          "problems",
           "ac",
           "acChannels",
           "transient",
@@ -2800,12 +2732,6 @@
           "version": {
             "type": "integer",
             "format": "int32"
-          },
-          "sources": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BenchSource"
-            }
           },
           "supplies": {
             "type": "array",
@@ -2849,18 +2775,16 @@
             },
             "description": "All trimmers of the design."
           },
-          "temperature": {
-            "type": "number",
-            "description": "Of all parts, in °C.",
-            "format": "double"
-          },
-          "hasEnvironment": {
-            "type": "boolean",
-            "description": "Whether an environment on the bench sets that. Without one it is 25 °C."
-          },
-          "environmentFormula": {
-            "type": "string",
-            "description": "What the temperature of the environment follows from; the temperature itself then does not count. Empty without a formula."
+          "environment": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What says how warm the circuit is. Null: it is 25 °C.",
+                "$ref": "#/components/schemas/BenchEnvironment"
+              }
+            ]
           },
           "models": {
             "type": "array",
@@ -2875,44 +2799,12 @@
             },
             "description": "What has to be known or done before anything can be measured."
           },
-          "freeNets": {
+          "problems": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The nets that have no source and can get one."
-          },
-          "sweep": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "How the parameters change in a sweep. Null when nobody set it; then measure_sweep makes a choice.",
-                "$ref": "#/components/schemas/SweepData"
-              }
-            ]
-          },
-          "channels": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/ChannelData"
-            },
-            "description": "What to look at in a graph. Null when nobody chose."
-          },
-          "x": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "What the horizontal axis of a sweep shows. Null: the parameter of the sweep.",
-                "$ref": "#/components/schemas/ChannelData"
-              }
-            ]
+            "description": "What makes no sense in what the plotters show or the sweeper goes through. The circuit can be measured all the same."
           },
           "ac": {
             "oneOf": [
@@ -3210,7 +3102,7 @@
         "properties": {
           "reading": {
             "type": "string",
-            "description": "The name of a reading: Ic(Q2), Ib(Q2), Vce(Q2), Vbe(Q2), β(Q2), V(R1), I(R1), P(R1), or a net such as VOUT for its voltage."
+            "description": "The name of a reading: Ic(Q2), Ib(Q2), Vce(Q2), Vbe(Q2), β(Q2), V(R1), I(R1), P(R1), V1.Voltage or V1.Current of an instrument, or a net such as VOUT for its voltage."
           },
           "isAbsolute": {
             "type": "boolean",
@@ -3227,9 +3119,6 @@
         "anyOf": [
           {
             "$ref": "#/components/schemas/CircuitEditSetValue"
-          },
-          {
-            "$ref": "#/components/schemas/CircuitEditSetSource"
           },
           {
             "$ref": "#/components/schemas/CircuitEditSetSupply"
@@ -3262,19 +3151,10 @@
             "$ref": "#/components/schemas/CircuitEditSetTrimmer"
           },
           {
-            "$ref": "#/components/schemas/CircuitEditSetTemperature"
+            "$ref": "#/components/schemas/CircuitEditSetEnvironment"
           },
           {
             "$ref": "#/components/schemas/CircuitEditSetModel"
-          },
-          {
-            "$ref": "#/components/schemas/CircuitEditSetSweep"
-          },
-          {
-            "$ref": "#/components/schemas/CircuitEditSetChannels"
-          },
-          {
-            "$ref": "#/components/schemas/CircuitEditSetXAxis"
           },
           {
             "$ref": "#/components/schemas/CircuitEditSetAc"
@@ -3302,7 +3182,6 @@
           "propertyName": "type",
           "mapping": {
             "set_value": "#/components/schemas/CircuitEditSetValue",
-            "set_source": "#/components/schemas/CircuitEditSetSource",
             "set_supply": "#/components/schemas/CircuitEditSetSupply",
             "remove_supply": "#/components/schemas/CircuitEditRemoveSupply",
             "set_meter": "#/components/schemas/CircuitEditSetMeter",
@@ -3313,11 +3192,8 @@
             "remove_sweeper": "#/components/schemas/CircuitEditRemoveSweeper",
             "rename_instrument": "#/components/schemas/CircuitEditRenameInstrument",
             "set_trimmer": "#/components/schemas/CircuitEditSetTrimmer",
-            "set_temperature": "#/components/schemas/CircuitEditSetTemperature",
+            "set_environment": "#/components/schemas/CircuitEditSetEnvironment",
             "set_model": "#/components/schemas/CircuitEditSetModel",
-            "set_sweep": "#/components/schemas/CircuitEditSetSweep",
-            "set_channels": "#/components/schemas/CircuitEditSetChannels",
-            "set_x_axis": "#/components/schemas/CircuitEditSetXAxis",
             "set_ac": "#/components/schemas/CircuitEditSetAc",
             "set_ac_channels": "#/components/schemas/CircuitEditSetAcChannels",
             "set_transient": "#/components/schemas/CircuitEditSetTransient",
@@ -3482,31 +3358,33 @@
         "additionalProperties": false,
         "description": "Says what to look at over the frequency: at most 8 readings or ratios. It changes nothing about the circuit."
       },
-      "CircuitEditSetChannels": {
+      "CircuitEditSetEnvironment": {
         "required": [
-          "channels",
+          "celsius",
           "type"
         ],
         "properties": {
           "type": {
             "enum": [
-              "set_channels"
+              "set_environment"
             ],
             "type": "string"
           },
-          "channels": {
+          "celsius": {
             "type": [
               "null",
-              "array"
+              "number"
             ],
-            "items": {
-              "$ref": "#/components/schemas/ChannelData"
-            },
-            "description": "All of them, in order. Null leaves the choice to the viewer."
+            "description": "From -55 to 175. Null takes the environment off the bench.",
+            "format": "double"
+          },
+          "formula": {
+            "type": "string",
+            "description": "What the temperature follows from, as for a supply, such as \"S1.Value + 5 °C\"; the given temperature then does not count. Empty: the given temperature."
           }
         },
         "additionalProperties": false,
-        "description": "Says what to look at in a graph: at most 8 readings. It changes nothing about the circuit."
+        "description": "Puts an environment on the bench, or changes how warm it is: that is the temperature of all parts for measurements. There is at most one. Without an environment it is 25 °C."
       },
       "CircuitEditSetLimits": {
         "required": [
@@ -3644,35 +3522,6 @@
         "additionalProperties": false,
         "description": "Puts a plotter on the bench, or changes the one with this name: it plots what the supplies and meters read against each other. It says what is along the axes; the points are collected in the viewer, one for every run that gives another X or Y."
       },
-      "CircuitEditSetSource": {
-        "required": [
-          "net",
-          "volts",
-          "type"
-        ],
-        "properties": {
-          "type": {
-            "enum": [
-              "set_source"
-            ],
-            "type": "string"
-          },
-          "net": {
-            "type": "string",
-            "description": "The name of a net label, such as \"V+\". An input needs a source too, of 0 V, when only capacitors are connected to it."
-          },
-          "volts": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "description": "The voltage. Null takes the source away.",
-            "format": "double"
-          }
-        },
-        "additionalProperties": false,
-        "description": "Puts a direct voltage between a net and ground for measurements, in place of what is on it, or takes it away."
-      },
       "CircuitEditSetSpectrum": {
         "required": [
           "spectrum",
@@ -3738,38 +3587,11 @@
           },
           "formula": {
             "type": "string",
-            "description": "What the value follows from: a formula with settings of other instruments, numbers, + - * / and brackets, such as \"IC.Current / 10\" or \"V1.Voltage / 10 kΩ\". Its unit has to fit. A supply has only what it keeps; others are \"Environment.Temperature\" and \"S1.Value\". Only the viewer works it out; the measure tools need a number. Empty: the value itself."
+            "description": "What the value follows from: a formula with settings of other instruments, numbers, + - * / and brackets, such as \"IC.Current / 10\" or \"V1.Voltage / 10 kΩ\". Its unit has to fit. A supply has only what it keeps; others are \"Environment.Temperature\" and \"S1.Value\". Empty: the value itself."
           }
         },
         "additionalProperties": false,
-        "description": "Puts a supply on the bench, or changes the one with this name: a voltage or a current between two terminals, in place of drawing it. It is not part of the schematic. Neither end has to be ground; without ground, voltages are measured from the negative end of the first supply."
-      },
-      "CircuitEditSetSweep": {
-        "required": [
-          "sweep",
-          "type"
-        ],
-        "properties": {
-          "type": {
-            "enum": [
-              "set_sweep"
-            ],
-            "type": "string"
-          },
-          "sweep": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "All of it: what is left out is gone. Null takes the sweep away.",
-                "$ref": "#/components/schemas/SweepData"
-              }
-            ]
-          }
-        },
-        "additionalProperties": false,
-        "description": "Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels, and what is along the horizontal axis with set_x_axis."
+        "description": "Puts a supply on the bench, or changes the one with this name: a voltage or a current between two terminals, in place of drawing it. It is not part of the schematic. Neither end has to be ground; without ground, voltages are measured from the negative end of the first supply. An input needs one too, of 0 V, when only capacitors are connected to it."
       },
       "CircuitEditSetSweeper": {
         "required": [
@@ -3838,35 +3660,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Puts a sweeper on the bench, or changes the one with this name; there is one at most. When somebody runs the bench in the viewer, its value goes from start to end, measured at every step for the plotters. Supplies and the environment follow it by a formula, such as \"S1.Value / 10\". To measure a range yourself, use measure_sweep."
-      },
-      "CircuitEditSetTemperature": {
-        "required": [
-          "celsius",
-          "type"
-        ],
-        "properties": {
-          "type": {
-            "enum": [
-              "set_temperature"
-            ],
-            "type": "string"
-          },
-          "celsius": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "description": "From -55 to 175. Null takes the environment off the bench.",
-            "format": "double"
-          },
-          "formula": {
-            "type": "string",
-            "description": "What the temperature follows from, as for a supply, such as \"S1.Value + 5 °C\"; the given temperature then does not count. Empty: the given temperature."
-          }
-        },
-        "additionalProperties": false,
-        "description": "Puts an environment on the bench, or changes how warm it is: that is the temperature of all parts for measurements. There is at most one. Without an environment it is 25 °C."
+        "description": "Puts a sweeper on the bench, or changes the one with this name; there is one at most. In a run of the viewer and in measure_sweep its value goes from start to end. Supplies and the environment follow it by a formula, such as \"S1.Value / 10\"."
       },
       "CircuitEditSetTransient": {
         "required": [
@@ -3893,7 +3687,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the sources, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: the direct voltages stay those of set_source. What to look at is set with set_transient_channels."
+        "description": "Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the supplies, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: at rest every supply keeps its own value. What to look at is set with set_transient_channels."
       },
       "CircuitEditSetTransientChannels": {
         "required": [
@@ -3971,33 +3765,6 @@
         },
         "additionalProperties": false,
         "description": "Sets the value of a part, such as \"4k7\" or \"BD140\"."
-      },
-      "CircuitEditSetXAxis": {
-        "required": [
-          "x",
-          "type"
-        ],
-        "properties": {
-          "type": {
-            "enum": [
-              "set_x_axis"
-            ],
-            "type": "string"
-          },
-          "x": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "Null: the parameter of the sweep.",
-                "$ref": "#/components/schemas/ChannelData"
-              }
-            ]
-          }
-        },
-        "additionalProperties": false,
-        "description": "Says what the horizontal axis of a sweep shows: the parameter of the sweep, or a reading that is measured at every point, such as Ic(Q1). Each trace then has the values of its own points along x. It changes nothing about the circuit, and nothing is measured again for it."
       },
       "CircuitEditUseLimits": {
         "required": [
@@ -4417,9 +4184,6 @@
             "$ref": "#/components/schemas/DesignEditSetIsolation"
           },
           {
-            "$ref": "#/components/schemas/DesignEditSetSource"
-          },
-          {
             "$ref": "#/components/schemas/DesignEditSetSupply"
           },
           {
@@ -4450,19 +4214,10 @@
             "$ref": "#/components/schemas/DesignEditSetTrimmer"
           },
           {
-            "$ref": "#/components/schemas/DesignEditSetTemperature"
+            "$ref": "#/components/schemas/DesignEditSetEnvironment"
           },
           {
             "$ref": "#/components/schemas/DesignEditSetModel"
-          },
-          {
-            "$ref": "#/components/schemas/DesignEditSetSweep"
-          },
-          {
-            "$ref": "#/components/schemas/DesignEditSetChannels"
-          },
-          {
-            "$ref": "#/components/schemas/DesignEditSetXAxis"
           },
           {
             "$ref": "#/components/schemas/DesignEditSetAc"
@@ -4513,7 +4268,6 @@
             "set_island": "#/components/schemas/DesignEditSetIsland",
             "move_island": "#/components/schemas/DesignEditMoveIsland",
             "set_isolation": "#/components/schemas/DesignEditSetIsolation",
-            "set_source": "#/components/schemas/DesignEditSetSource",
             "set_supply": "#/components/schemas/DesignEditSetSupply",
             "remove_supply": "#/components/schemas/DesignEditRemoveSupply",
             "set_meter": "#/components/schemas/DesignEditSetMeter",
@@ -4524,11 +4278,8 @@
             "remove_sweeper": "#/components/schemas/DesignEditRemoveSweeper",
             "rename_instrument": "#/components/schemas/DesignEditRenameInstrument",
             "set_trimmer": "#/components/schemas/DesignEditSetTrimmer",
-            "set_temperature": "#/components/schemas/DesignEditSetTemperature",
+            "set_environment": "#/components/schemas/DesignEditSetEnvironment",
             "set_model": "#/components/schemas/DesignEditSetModel",
-            "set_sweep": "#/components/schemas/DesignEditSetSweep",
-            "set_channels": "#/components/schemas/DesignEditSetChannels",
-            "set_x_axis": "#/components/schemas/DesignEditSetXAxis",
             "set_ac": "#/components/schemas/DesignEditSetAc",
             "set_ac_channels": "#/components/schemas/DesignEditSetAcChannels",
             "set_transient": "#/components/schemas/DesignEditSetTransient",
@@ -5099,32 +4850,6 @@
         "additionalProperties": false,
         "description": "Says what to look at over the frequency: at most 8 readings or ratios. It changes nothing about the circuit."
       },
-      "DesignEditSetChannels": {
-        "required": [
-          "channels",
-          "type"
-        ],
-        "properties": {
-          "type": {
-            "enum": [
-              "set_channels"
-            ],
-            "type": "string"
-          },
-          "channels": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/ChannelData"
-            },
-            "description": "All of them, in order. Null leaves the choice to the viewer."
-          }
-        },
-        "additionalProperties": false,
-        "description": "Says what to look at in a graph: at most 8 readings. It changes nothing about the circuit."
-      },
       "DesignEditSetComponent": {
         "required": [
           "references",
@@ -5151,6 +4876,34 @@
         },
         "additionalProperties": false,
         "description": "Makes parts another kind of component, for example a transistor with its pins in another order. Wires do not move, so check the nets afterwards. A part in a package that the new kind lacks leaves the board until set_footprint, unless that kind has only one."
+      },
+      "DesignEditSetEnvironment": {
+        "required": [
+          "celsius",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_environment"
+            ],
+            "type": "string"
+          },
+          "celsius": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "From -55 to 175. Null takes the environment off the bench.",
+            "format": "double"
+          },
+          "formula": {
+            "type": "string",
+            "description": "What the temperature follows from, as for a supply, such as \"S1.Value + 5 °C\"; the given temperature then does not count. Empty: the given temperature."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Puts an environment on the bench, or changes how warm it is: that is the temperature of all parts for measurements. There is at most one. Without an environment it is 25 °C."
       },
       "DesignEditSetFootprint": {
         "required": [
@@ -5417,35 +5170,6 @@
         "additionalProperties": false,
         "description": "Puts a plotter on the bench, or changes the one with this name: it plots what the supplies and meters read against each other. It says what is along the axes; the points are collected in the viewer, one for every run that gives another X or Y."
       },
-      "DesignEditSetSource": {
-        "required": [
-          "net",
-          "volts",
-          "type"
-        ],
-        "properties": {
-          "type": {
-            "enum": [
-              "set_source"
-            ],
-            "type": "string"
-          },
-          "net": {
-            "type": "string",
-            "description": "The name of a net label, such as \"V+\". An input needs a source too, of 0 V, when only capacitors are connected to it."
-          },
-          "volts": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "description": "The voltage. Null takes the source away.",
-            "format": "double"
-          }
-        },
-        "additionalProperties": false,
-        "description": "Puts a direct voltage between a net and ground for measurements, in place of what is on it, or takes it away."
-      },
       "DesignEditSetSpectrum": {
         "required": [
           "spectrum",
@@ -5511,38 +5235,11 @@
           },
           "formula": {
             "type": "string",
-            "description": "What the value follows from: a formula with settings of other instruments, numbers, + - * / and brackets, such as \"IC.Current / 10\" or \"V1.Voltage / 10 kΩ\". Its unit has to fit. A supply has only what it keeps; others are \"Environment.Temperature\" and \"S1.Value\". Only the viewer works it out; the measure tools need a number. Empty: the value itself."
+            "description": "What the value follows from: a formula with settings of other instruments, numbers, + - * / and brackets, such as \"IC.Current / 10\" or \"V1.Voltage / 10 kΩ\". Its unit has to fit. A supply has only what it keeps; others are \"Environment.Temperature\" and \"S1.Value\". Empty: the value itself."
           }
         },
         "additionalProperties": false,
-        "description": "Puts a supply on the bench, or changes the one with this name: a voltage or a current between two terminals, in place of drawing it. It is not part of the schematic. Neither end has to be ground; without ground, voltages are measured from the negative end of the first supply."
-      },
-      "DesignEditSetSweep": {
-        "required": [
-          "sweep",
-          "type"
-        ],
-        "properties": {
-          "type": {
-            "enum": [
-              "set_sweep"
-            ],
-            "type": "string"
-          },
-          "sweep": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "All of it: what is left out is gone. Null takes the sweep away.",
-                "$ref": "#/components/schemas/SweepData"
-              }
-            ]
-          }
-        },
-        "additionalProperties": false,
-        "description": "Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels, and what is along the horizontal axis with set_x_axis."
+        "description": "Puts a supply on the bench, or changes the one with this name: a voltage or a current between two terminals, in place of drawing it. It is not part of the schematic. Neither end has to be ground; without ground, voltages are measured from the negative end of the first supply. An input needs one too, of 0 V, when only capacitors are connected to it."
       },
       "DesignEditSetSweeper": {
         "required": [
@@ -5611,35 +5308,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Puts a sweeper on the bench, or changes the one with this name; there is one at most. When somebody runs the bench in the viewer, its value goes from start to end, measured at every step for the plotters. Supplies and the environment follow it by a formula, such as \"S1.Value / 10\". To measure a range yourself, use measure_sweep."
-      },
-      "DesignEditSetTemperature": {
-        "required": [
-          "celsius",
-          "type"
-        ],
-        "properties": {
-          "type": {
-            "enum": [
-              "set_temperature"
-            ],
-            "type": "string"
-          },
-          "celsius": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "description": "From -55 to 175. Null takes the environment off the bench.",
-            "format": "double"
-          },
-          "formula": {
-            "type": "string",
-            "description": "What the temperature follows from, as for a supply, such as \"S1.Value + 5 °C\"; the given temperature then does not count. Empty: the given temperature."
-          }
-        },
-        "additionalProperties": false,
-        "description": "Puts an environment on the bench, or changes how warm it is: that is the temperature of all parts for measurements. There is at most one. Without an environment it is 25 °C."
+        "description": "Puts a sweeper on the bench, or changes the one with this name; there is one at most. In a run of the viewer and in measure_sweep its value goes from start to end. Supplies and the environment follow it by a formula, such as \"S1.Value / 10\"."
       },
       "DesignEditSetTransient": {
         "required": [
@@ -5666,7 +5335,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the sources, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: the direct voltages stay those of set_source. What to look at is set with set_transient_channels."
+        "description": "Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the supplies, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: at rest every supply keeps its own value. What to look at is set with set_transient_channels."
       },
       "DesignEditSetTransientChannels": {
         "required": [
@@ -5774,33 +5443,6 @@
         },
         "additionalProperties": false,
         "description": "Replaces all wires of the schematic."
-      },
-      "DesignEditSetXAxis": {
-        "required": [
-          "x",
-          "type"
-        ],
-        "properties": {
-          "type": {
-            "enum": [
-              "set_x_axis"
-            ],
-            "type": "string"
-          },
-          "x": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "Null: the parameter of the sweep.",
-                "$ref": "#/components/schemas/ChannelData"
-              }
-            ]
-          }
-        },
-        "additionalProperties": false,
-        "description": "Says what the horizontal axis of a sweep shows: the parameter of the sweep, or a reading that is measured at every point, such as Ic(Q1). Each trace then has the values of its own points along x. It changes nothing about the circuit, and nothing is measured again for it."
       },
       "DesignEditStraightenLeads": {
         "required": [
@@ -6512,53 +6154,6 @@
         },
         "additionalProperties": false
       },
-      "ExceededRange": {
-        "required": [
-          "from",
-          "to",
-          "worst",
-          "actual",
-          "allowed",
-          "points"
-        ],
-        "type": "object",
-        "properties": {
-          "from": {
-            "type": "integer",
-            "description": "The place of the first point in the columns, from 0.",
-            "format": "int32"
-          },
-          "to": {
-            "type": "integer",
-            "description": "That of the last one.",
-            "format": "int32"
-          },
-          "worst": {
-            "type": "integer",
-            "description": "That of the worst one.",
-            "format": "int32"
-          },
-          "actual": {
-            "type": "number",
-            "format": "double"
-          },
-          "allowed": {
-            "type": "number",
-            "format": "double"
-          },
-          "points": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/LimitUse"
-            },
-            "description": "The same for every point from the first to the last. Null when only the worst was asked for."
-          }
-        },
-        "additionalProperties": false
-      },
       "ExceededTime": {
         "required": [
           "from",
@@ -6596,12 +6191,12 @@
         "type": "object",
         "properties": {
           "kind": {
-            "description": "voltage: the source on a net. current: a current source in the schematic.",
+            "description": "voltage: a supply that keeps a voltage. current: a supply that drives a current, or a current source in the schematic.",
             "$ref": "#/components/schemas/ExcitationKind"
           },
           "subject": {
             "type": "string",
-            "description": "The net or the part, such as \"VIN\"."
+            "description": "The supply or the part, such as \"V1\"."
           },
           "amplitude": {
             "type": "number",
@@ -6615,7 +6210,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "The small signal, on top of the direct voltage or current of one source. All other sources have none."
+        "description": "The small signal, on top of the direct voltage or current of one supply. All others have none."
       },
       "ExcitationKind": {
         "enum": [
@@ -6634,23 +6229,6 @@
             "$ref": "#/components/schemas/ExcitationKind"
           },
           "subject": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false
-      },
-      "FailedPoint": {
-        "required": [
-          "point",
-          "reason"
-        ],
-        "type": "object",
-        "properties": {
-          "point": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "reason": {
             "type": "string"
           }
         },
@@ -6851,7 +6429,7 @@
           "schematic",
           "value",
           "behavior",
-          "source",
+          "bench",
           "trimmer",
           "model"
         ]
@@ -7475,24 +7053,6 @@
         },
         "additionalProperties": false
       },
-      "LimitUse": {
-        "required": [
-          "actual",
-          "allowed"
-        ],
-        "type": "object",
-        "properties": {
-          "actual": {
-            "type": "number",
-            "format": "double"
-          },
-          "allowed": {
-            "type": "number",
-            "format": "double"
-          }
-        },
-        "additionalProperties": false
-      },
       "Me": {
         "required": [
           "email",
@@ -7764,7 +7324,6 @@
       "OperatingPointReadings": {
         "required": [
           "nets",
-          "sources",
           "transistors",
           "diodes",
           "resistors",
@@ -7780,12 +7339,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/NetReading"
-            }
-          },
-          "sources": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SourceReading"
             }
           },
           "transistors": {
@@ -7838,39 +7391,6 @@
               "$ref": "#/components/schemas/MeterReading"
             },
             "description": "The meters on the bench."
-          }
-        },
-        "additionalProperties": false
-      },
-      "OperatingPointRequest": {
-        "required": [
-          "version",
-          "changes"
-        ],
-        "type": "object",
-        "properties": {
-          "version": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int32"
-          },
-          "changes": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DraftChange"
-            }
-          },
-          "at": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/SweepPoint"
-              }
-            ]
           }
         },
         "additionalProperties": false
@@ -8288,7 +7808,6 @@
       },
       "ReadingGroup": {
         "enum": [
-          "sources",
           "transistors",
           "diodes",
           "nets",
@@ -8297,7 +7816,8 @@
           "inductors",
           "currentSources",
           "supplies",
-          "meters"
+          "meters",
+          "settings"
         ]
       },
       "ResistorReading": {
@@ -8350,6 +7870,59 @@
               "null",
               "string"
             ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "RunPoint": {
+        "required": [
+          "readings",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "readings": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "What the instruments read, such as \"V1.Current\". Null when there is no answer that can be trusted."
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why there is none."
+          }
+        },
+        "additionalProperties": false
+      },
+      "RunProgress": {
+        "required": [
+          "done",
+          "total",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "done": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunPoint"
+            }
           }
         },
         "additionalProperties": false
@@ -8628,34 +8201,6 @@
               "null",
               "string"
             ]
-          }
-        },
-        "additionalProperties": false
-      },
-      "SourceReading": {
-        "required": [
-          "net",
-          "volts",
-          "amps",
-          "watts"
-        ],
-        "type": "object",
-        "properties": {
-          "net": {
-            "type": "string"
-          },
-          "volts": {
-            "type": "number",
-            "format": "double"
-          },
-          "amps": {
-            "type": "number",
-            "description": "What it delivers; below 0 it takes current.",
-            "format": "double"
-          },
-          "watts": {
-            "type": "number",
-            "format": "double"
           }
         },
         "additionalProperties": false
@@ -8952,11 +8497,11 @@
         },
         "additionalProperties": false
       },
-      "SseItemOfSweepProgress": {
+      "SseItemOfRunProgress": {
         "type": "object",
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/SweepProgress"
+            "$ref": "#/components/schemas/RunProgress"
           },
           "eventType": {
             "type": [
@@ -9097,7 +8642,7 @@
         "type": "object",
         "properties": {
           "kind": {
-            "description": "voltage: the source on a net. supply: the sources on two nets, the value on subject and minus the value on opposite. current: a current source, in A. resistance: a resistor, in Ω. trimmer: its position in %. temperature: of all parts, in °C. capacitance: in F, not at rest. Only over the time: inductance, in H, and of the signal on subject signalVoltage or signalCurrent: its amplitude, half of what it goes up and down, or the size of a step; signalFrequency, in Hz; signalEdge, signalWidth and signalDelay, in s.",
+            "description": "voltage: what a voltage supply is set to. current: the same of a current supply or a current source in the schematic, in A. sweeper: the value of a sweeper, with all that follows from it. resistance: a resistor, in Ω. trimmer: its position in %. temperature: of all parts, in °C. capacitance: in F, not at rest. Only over the time: inductance, in H, and of the signal on subject signalVoltage or signalCurrent: its amplitude, half of what it goes up and down, or the size of a step; signalFrequency, in Hz; signalEdge, signalWidth and signalDelay, in s.",
             "$ref": "#/components/schemas/SweepKind"
           },
           "subject": {
@@ -9105,14 +8650,7 @@
               "null",
               "string"
             ],
-            "description": "The net or the part, such as \"V+\" or \"RV1\". Null for the temperature."
-          },
-          "opposite": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The other net of a supply, such as \"V-\"."
+            "description": "The instrument or the part, such as \"V1\" or \"RV1\". Null for the temperature."
           },
           "from": {
             "type": "number",
@@ -9177,62 +8715,6 @@
         },
         "additionalProperties": false
       },
-      "SweepColumn": {
-        "required": [
-          "name",
-          "unit",
-          "values"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "unit": {
-            "type": "string"
-          },
-          "values": {
-            "type": "array",
-            "items": {
-              "type": [
-                "null",
-                "number"
-              ],
-              "format": "double"
-            }
-          }
-        },
-        "additionalProperties": false
-      },
-      "SweepData": {
-        "required": [
-          "x"
-        ],
-        "type": "object",
-        "properties": {
-          "x": {
-            "description": "The parameter along the horizontal axis.",
-            "$ref": "#/components/schemas/SweepAxisData"
-          },
-          "traces": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "A second parameter: everything is measured for each of its values. Null for none.",
-                "$ref": "#/components/schemas/SweepAxisData"
-              }
-            ]
-          },
-          "isEnabled": {
-            "type": "boolean",
-            "description": "Whether the viewer shows the sweep. When it is off it only remembers how it was set."
-          }
-        },
-        "additionalProperties": false,
-        "description": "Does an analysis again and again while a parameter changes. It never changes the design."
-      },
       "Sweeper": {
         "required": [
           "name",
@@ -9289,45 +8771,11 @@
         },
         "additionalProperties": false
       },
-      "SweepExceedance": {
-        "required": [
-          "part",
-          "kind",
-          "unit",
-          "reading",
-          "ranges"
-        ],
-        "type": "object",
-        "properties": {
-          "part": {
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/LimitKind"
-          },
-          "unit": {
-            "type": "string"
-          },
-          "reading": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "ranges": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ExceededRange"
-            }
-          }
-        },
-        "additionalProperties": false
-      },
       "SweepKind": {
         "enum": [
           "voltage",
-          "supply",
           "current",
+          "sweeper",
           "resistance",
           "trimmer",
           "temperature",
@@ -9341,39 +8789,10 @@
           "signalDelay"
         ]
       },
-      "SweepLimits": {
-        "required": [
-          "exceeded",
-          "unknown",
-          "coverage"
-        ],
-        "type": "object",
-        "properties": {
-          "exceeded": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SweepExceedance"
-            },
-            "description": "The limits that are exceeded somewhere."
-          },
-          "unknown": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/UnknownLimit"
-            },
-            "description": "The limits that are known, and of which it still cannot be said at some points. Each with the first reason."
-          },
-          "coverage": {
-            "$ref": "#/components/schemas/LimitCoverage"
-          }
-        },
-        "additionalProperties": false
-      },
       "SweepOption": {
         "required": [
           "kind",
           "subject",
-          "opposite",
           "name",
           "unit",
           "from",
@@ -9387,12 +8806,6 @@
             "$ref": "#/components/schemas/SweepKind"
           },
           "subject": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "opposite": {
             "type": [
               "null",
               "string"
@@ -9423,60 +8836,6 @@
         },
         "additionalProperties": false
       },
-      "SweepPoint": {
-        "required": [
-          "x",
-          "trace",
-          "inputs"
-        ],
-        "type": "object",
-        "properties": {
-          "x": {
-            "type": "number",
-            "format": "double"
-          },
-          "trace": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
-          },
-          "inputs": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false
-      },
-      "SweepProgress": {
-        "required": [
-          "done",
-          "total",
-          "result"
-        ],
-        "type": "object",
-        "properties": {
-          "done": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "total": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "result": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/SweepResult"
-              }
-            ]
-          }
-        },
-        "additionalProperties": false
-      },
       "SweepQuantity": {
         "enum": [
           "number",
@@ -9484,87 +8843,6 @@
           "current",
           "temperature"
         ]
-      },
-      "SweepResult": {
-        "required": [
-          "version",
-          "sweep",
-          "inputs",
-          "x",
-          "traces",
-          "columns",
-          "failed",
-          "method",
-          "limits"
-        ],
-        "type": "object",
-        "properties": {
-          "version": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "sweep": {
-            "$ref": "#/components/schemas/SweepData"
-          },
-          "inputs": {
-            "type": "string"
-          },
-          "x": {
-            "$ref": "#/components/schemas/SweepAxisValues"
-          },
-          "traces": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "The second parameter. Null when there is none.",
-                "$ref": "#/components/schemas/SweepAxisValues"
-              }
-            ]
-          },
-          "columns": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SweepColumn"
-            },
-            "description": "First all points of the first trace along x, then all of the next."
-          },
-          "failed": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FailedPoint"
-            },
-            "description": "The points without an answer that can be trusted. They are null in every column."
-          },
-          "method": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "With the balance of the point where the currents add up the least well. Null when no point was measured.",
-                "$ref": "#/components/schemas/MeasurementMethod"
-              }
-            ]
-          },
-          "limits": {
-            "description": "What the parts can take, as their datasheets say, at every point. It has nothing to do with whether a point is valid.",
-            "$ref": "#/components/schemas/SweepLimits"
-          },
-          "xAxis": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "The reading along the horizontal axis, as the design had it: each trace has the values of its own points. Null: the parameter of the sweep.",
-                "$ref": "#/components/schemas/ChannelData"
-              }
-            ]
-          }
-        },
-        "additionalProperties": false
       },
       "SweepSeries": {
         "enum": [
@@ -9574,87 +8852,6 @@
           "e24",
           null
         ]
-      },
-      "SweepSetup": {
-        "required": [
-          "bench",
-          "limits",
-          "sweep",
-          "problem",
-          "missing",
-          "inputs",
-          "x",
-          "traces",
-          "options",
-          "readings",
-          "channels"
-        ],
-        "type": "object",
-        "properties": {
-          "bench": {
-            "$ref": "#/components/schemas/BenchView"
-          },
-          "limits": {
-            "$ref": "#/components/schemas/LimitsView"
-          },
-          "sweep": {
-            "$ref": "#/components/schemas/SweepData"
-          },
-          "problem": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "missing": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CircuitGap"
-            }
-          },
-          "inputs": {
-            "type": "string"
-          },
-          "x": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/SweepAxisValues"
-              }
-            ]
-          },
-          "traces": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/SweepAxisValues"
-              }
-            ]
-          },
-          "options": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SweepOption"
-            }
-          },
-          "readings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AvailableReading"
-            }
-          },
-          "channels": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ChannelData"
-            }
-          }
-        },
-        "additionalProperties": false
       },
       "SymbolPlace": {
         "required": [
@@ -9943,7 +9140,7 @@
             "items": {
               "$ref": "#/components/schemas/SignalData"
             },
-            "description": "At most one for a source, and as many sources as are needed at the same time. A source without one keeps its direct value."
+            "description": "At most one for a supply, and for as many supplies as are needed at the same time. A supply without one keeps its direct value."
           },
           "start": {
             "type": "number",
@@ -9967,7 +9164,7 @@
             "format": "double"
           },
           "startFrom": {
-            "description": "rest: every source is at its direct value before t = 0, and then goes to the first level of its signal in the time of an edge. firstLevel: as if every signal was at its first level forever, so that a coupling capacitor is already charged.",
+            "description": "rest: every supply is at its direct value before t = 0, and then goes to the first level of its signal in the time of an edge. firstLevel: as if every signal was at its first level forever, so that a coupling capacitor is already charged.",
             "$ref": "#/components/schemas/StartPoint"
           },
           "method": {
@@ -9995,7 +9192,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "How a circuit is measured over the time: the signals that come in, and how long and how closely it is followed. It never changes the design. At t = 0 the circuit is at rest, with every source at its direct voltage or current."
+        "description": "How a circuit is measured over the time: the signals that come in, and how long and how closely it is followed. It never changes the design. At t = 0 the circuit is at rest, with every supply at its direct voltage or current."
       },
       "TransientExtreme": {
         "required": [
@@ -10724,26 +9921,6 @@
             "type": "number",
             "description": "How far the wiper is from pin 1.",
             "format": "double"
-          }
-        },
-        "additionalProperties": false
-      },
-      "UnknownLimit": {
-        "required": [
-          "part",
-          "kind",
-          "reason"
-        ],
-        "type": "object",
-        "properties": {
-          "part": {
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/LimitKind"
-          },
-          "reason": {
-            "type": "string"
           }
         },
         "additionalProperties": false

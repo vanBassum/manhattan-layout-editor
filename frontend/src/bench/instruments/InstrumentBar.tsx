@@ -1,52 +1,35 @@
-import {
-  BatteryMedium,
-  ChartScatter,
-  Gauge,
-  type LucideIcon,
-  Thermometer,
-  TrendingUp,
-} from "lucide-react"
-
-import { instruments, type Instrument } from "@/bench/instruments/supplies"
+import { instrumentKinds, type InstrumentKind } from "@/bench/instruments/kinds"
 import { Toolbar, ToolbarButton } from "@/components/Toolbar"
 
 /** What a dragged instrument carries, so the bench knows it when it is dropped. */
 export const instrumentType = "application/x-manhattan-instrument"
 
-export const iconOf: Record<Instrument, LucideIcon> = {
-  "DC Source": BatteryMedium,
-  Multimeter: Gauge,
-  Plotter: ChartScatter,
-  Sweeper: TrendingUp,
-  Environment: Thermometer,
-}
-
 interface Props {
   /** Why this instrument cannot be put on the bench now; null when it can. */
-  whyNot: (instrument: Instrument) => string | null
+  whyNot: (kind: InstrumentKind) => string | null
   /** Click: at the first free place. Dropping it on the bench puts it there. */
-  onAdd: (instrument: Instrument) => void
+  onAdd: (kind: InstrumentKind) => void
 }
 
 /** The bar above the bench with every instrument in a row: click one, or drag it to where it should stand. */
 export function InstrumentBar({ whyNot, onAdd }: Props) {
   return (
     <Toolbar label="Instruments">
-      {instruments.map((instrument) => {
-        const Icon = iconOf[instrument]
-        const why = whyNot(instrument)
+      {instrumentKinds.map((kind) => {
+        const { name, icon: Icon } = kind
+        const why = whyNot(kind)
         return (
           <ToolbarButton
-            key={instrument}
-            name={instrument}
+            key={name}
+            name={name}
             disabled={why !== null}
-            title={why ?? `Click or drag ${instrument} to the bench`}
+            title={why ?? `Click or drag ${name} to the bench`}
             draggable={why === null}
             onDragStart={(event) => {
-              event.dataTransfer.setData(instrumentType, instrument)
+              event.dataTransfer.setData(instrumentType, name)
               event.dataTransfer.effectAllowed = "copy"
             }}
-            onClick={() => onAdd(instrument)}
+            onClick={() => onAdd(kind)}
           >
             <Icon />
           </ToolbarButton>

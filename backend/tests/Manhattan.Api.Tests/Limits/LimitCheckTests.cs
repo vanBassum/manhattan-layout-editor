@@ -25,7 +25,7 @@ public sealed class LimitCheckTests(NgspiceFixture ngspice)
         NullLogger<NgspiceEngine>.Instance);
 
     private async Task<DrawnOperatingPoint> MeasureAsync(Design design) =>
-        await new OperatingPoint(new OneDesign(design), await NgspiceAsync()).MeasureAndDrawAsync(Guid.Empty, null, [], null, Token);
+        await new OperatingPoint(new OneDesign(design), await NgspiceAsync()).MeasureAndDrawAsync(Guid.Empty, null, [], Token);
 
     private async Task<string> ExceededAsync(Design design) => string.Join(
         ", ", (await MeasureAsync(design)).Measurement.Limits!.Exceeded.Select(check => $"{check.Part} {check.Kind}"));
@@ -142,12 +142,12 @@ public sealed class LimitCheckTests(NgspiceFixture ngspice)
         };
         var design = values.Aggregate(Circuits.OutputStage, (design, value) => design.SetValue(value.Key, value.Value))
             .SetFootprint(["Q5"], "TO-126")
-            .SetLimits("BD139", new("BD139", "BD139", "onsemi", ["TO-126"], new("onsemi BD139/D rev. 3", null), [Of(LimitKind.Power, 1.25)]))
-            .SetSweep(new(new(new(SweepKind.Trimmer, "RV1"), 0, 100, 1), new(new(SweepKind.Temperature), 25, 75, 25)));
+            .SetLimits("BD139", new("BD139", "BD139", "onsemi", ["TO-126"], new("onsemi BD139/D rev. 3", null), [Of(LimitKind.Power, 1.25)]));
+        var asked = SweepData.Of(new(new(new(SweepKind.Trimmer, "RV1"), 0, 100, 1), new(new(SweepKind.Temperature), 25, 75, 25)));
         var projects = new OneDesign(design);
 
         var sweep = new SweepRunner(projects, new OperatingPoint(projects, await NgspiceAsync()), TimeProvider.System);
-        var result = await sweep.MeasureAsync(Guid.Empty, null, [], ["P(Q5)"], Token);
+        var result = await sweep.MeasureAsync(Guid.Empty, null, [], asked, ["P(Q5)"], Token);
 
         Assert.Empty(result.Failed);
         var exceeded = Assert.Single(result.Limits.Exceeded);
@@ -160,27 +160,10 @@ public sealed class LimitCheckTests(NgspiceFixture ngspice)
         Assert.Null(range.Points);
 
         // Somebody who looks at a graph wants to know it at every point.
-        var whole = (await sweep.MeasureAsync(await sweep.PrepareAsync(Guid.Empty, null, [], Token), Token).LastAsync(Token)).Result!;
+        var whole = (await sweep.MeasureAsync(sweep.Prepare(1, design, asked), Token).LastAsync(Token)).Result!;
         var points = whole.Limits.Exceeded.Single().Ranges.Single().Points!;
         Assert.Equal(2, points.Count);
         Assert.Equal(whole.Columns.Single(column => column.Name == "P(Q5)").Values[242]!.Value, points[0].Actual, 1e-9);
         Assert.Equal(new(range.Actual, range.Allowed), points[1]);
-    }
-
-    [Fact]
-    public async Task Other_limits_make_a_sweep_old_and_another_source_for_them_does_not()
-    {
-        var design = Limit(Circuits.Of("R1 resistor 1k A GND").SetSource("A", 5), "R1", Of(LimitKind.Power, 0.25));
-        async Task<string> InputsAsync(Design design)
-        {
-            var projects = new OneDesign(design);
-            return (await new SweepRunner(projects, new OperatingPoint(projects, await NgspiceAsync()), TimeProvider.System)
-                .GetSetupAsync(Guid.Empty, null, [], Token)).Inputs;
-        }
-
-        var before = await InputsAsync(design);
-
-        Assert.NotEqual(before, await InputsAsync(Limit(design, "R1", Of(LimitKind.Power, 0.5))));
-        Assert.Equal(before, await InputsAsync(design.SetLimits("R1", new("R1", null, "Vishay", [], new("Another", null), [Of(LimitKind.Power, 0.25)]))));
     }
 }

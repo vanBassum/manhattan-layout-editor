@@ -10,10 +10,6 @@ namespace Manhattan.Application.Simulation;
 /// </summary>
 internal static class AcCurrents
 {
-    /// <summary>What an excitation is as a number: its amplitude with its phase.</summary>
-    public static Complex SignalOf(Excitation excitation) =>
-        Complex.FromPolarCoordinates(excitation.Amplitude, excitation.Phase * Math.PI / 180);
-
     /// <summary>Above -180° and up to 180°.</summary>
     public static double DegreesOf(Complex value)
     {
@@ -65,7 +61,7 @@ internal static class AcCurrents
                 return waves.DiodeAmps[diode.Name];
             case CurrentSource source:
                 var isExcited = (excitation.Kind, excitation.Subject) == (ExcitationKind.Current, source.Name);
-                return [.. Enumerable.Repeat(isExcited ? SignalOf(excitation) : Complex.Zero, waves.Hertz.Count)];
+                return [.. Enumerable.Repeat(isExcited ? excitation.ToComplex() : Complex.Zero, waves.Hertz.Count)];
             default:
                 throw new ArgumentOutOfRangeException(nameof(element), $"It is not known what flows through {element.Name}.");
         }

@@ -20,13 +20,17 @@ internal sealed class TransientReadings(DrivenCircuit driven, TransientSolution 
         return AvailableReading.Of(MeasuredThing.Of(OperatingPointReadings.Of(circuit, nothing), isOverTime: true));
     }
 
-    /// <summary>The nets and the elements that a reading is made of.</summary>
+    /// <summary>The nets, the elements and the supplies that a reading is made of.</summary>
     public static IEnumerable<string> PartsOf(AvailableReading reading, Circuit circuit)
     {
         var name = SubjectOf(reading);
-        return reading.Group is ReadingGroup.Nets or ReadingGroup.Sources
-            ? [name]
-            : [name, .. PinCurrents.TerminalsOf(circuit.Elements.First(element => element.Name == name)).Select(terminal => terminal.Net)];
+        return reading.Group switch
+        {
+            ReadingGroup.Nets => [name],
+            ReadingGroup.Supplies => circuit.Supplies.First(supply => supply.Name == name) is var supply ? [name, supply.Positive, supply.Negative] : [],
+            ReadingGroup.Meters => circuit.Meters.First(meter => meter.Name == name) is var meter ? new[] { meter.Positive, meter.Negative }.Where(circuit.HasNet) : [],
+            _ => [name, .. PinCurrents.TerminalsOf(circuit.Elements.First(element => element.Name == name)).Select(terminal => terminal.Net)],
+        };
     }
 
     /// <summary>What flows into each part at each of its pins, at every step.</summary>
@@ -86,9 +90,11 @@ internal sealed class TransientReadings(DrivenCircuit driven, TransientSolution 
         }
     }
 
-    public Func<int, double> Between(Terminal from, Terminal to)
+    public Func<int, double> Between(Terminal from, Terminal to) => Between(from.Net, to.Net);
+
+    private Func<int, double> Between(string from, string to)
     {
-        var (a, b) = (solution.Volts[from.Net], solution.Volts[to.Net]);
+        var (a, b) = (solution.Volts[from], solution.Volts[to]);
         return k => a[k] - b[k];
     }
 
@@ -99,9 +105,15 @@ internal sealed class TransientReadings(DrivenCircuit driven, TransientSolution 
         {
             case { Group: ReadingGroup.Nets }:
                 return Some(At(solution.Volts[name]));
-            case { Group: ReadingGroup.Sources }:
-                var amps = At(solution.SourceAmps[name]);
-                return reading.Unit == "A" ? Some(amps) : Some(Times(At(solution.Volts[name]), amps));
+            case { Group: ReadingGroup.Supplies }:
+                var supply = driven.Circuit.Supplies.First(supply => supply.Name == name);
+                var (kept, delivered) = (Between(supply.Positive, supply.Negative), At(solution.SupplyAmps[name]));
+                return Some(reading.Unit switch { "V" => kept, "A" => delivered, _ => Times(kept, delivered) });
+            case { Group: ReadingGroup.Meters }:
+                var meter = driven.Circuit.Meters.First(meter => meter.Name == name);
+                return driven.Circuit.HasNet(meter.Positive) && driven.Circuit.HasNet(meter.Negative)
+                    ? Some(Between(meter.Positive, meter.Negative))
+                    : _ => null;
             case { Group: ReadingGroup.Transistors }:
                 return OfTransistor((Transistor)_elements[name], reading.Label);
             default:
@@ -135,8 +147,11 @@ internal sealed class TransientReadings(DrivenCircuit driven, TransientSolution 
 
     private static Func<int, double?> Some(Func<int, double> value) => k => value(k);
 
-    /// <summary>The net or the element in the name of a reading: Q2 in "Ic(Q2)", and VOUT in "VOUT".</summary>
-    private static string SubjectOf(AvailableReading reading) => reading.Group == ReadingGroup.Nets
-        ? reading.Name
-        : reading.Name[(reading.Name.IndexOf('(', StringComparison.Ordinal) + 1)..^1];
+    /// <summary>What a reading is of: Q2 in "Ic(Q2)", V1 in "V1.Current", and VOUT in "VOUT".</summary>
+    private static string SubjectOf(AvailableReading reading) => reading.Group switch
+    {
+        ReadingGroup.Nets => reading.Name,
+        ReadingGroup.Supplies or ReadingGroup.Meters => reading.Name[..reading.Name.LastIndexOf('.')],
+        _ => reading.Name[(reading.Name.IndexOf('(', StringComparison.Ordinal) + 1)..^1],
+    };
 }

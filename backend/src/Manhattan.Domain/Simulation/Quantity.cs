@@ -12,16 +12,30 @@ public static partial class Quantity
     private static readonly (double Scale, string Prefix)[] Prefixes =
         [(1e9, "G"), (1e6, "M"), (1e3, "k"), (1, ""), (1e-3, "m"), (1e-6, "µ"), (1e-9, "n"), (1e-12, "p")];
 
+    /// <summary>A level, an angle, a percentage or a ratio is never written with a prefix, as "-600 mdB" or "20 m%".</summary>
+    private static readonly string[] UnitsWithPrefix = ["V", "A", "W", "Ω", "S", "F", "H", "Hz", "s"];
+
     /// <summary>Three digits that count, with the prefix that fits, such as "438 µA". The viewer does the same with what it writes.</summary>
     public static string Text(double value, string unit)
     {
         const int digits = 3;
-        var rounded = double.Parse(value.ToString($"E{digits - 1}", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+        var rounded = RoundedTo(digits, value);
+        if (!UnitsWithPrefix.Contains(unit))
+        {
+            return $"{rounded.ToString(CultureInfo.InvariantCulture)} {unit}".TrimEnd();
+        }
+
         var (scale, prefix) = Prefixes.FirstOrDefault(prefix => Math.Abs(rounded) >= prefix.Scale);
         return prefix is null
             ? $"0 {unit}"
             : $"{(rounded / scale).ToString($"G{digits}", CultureInfo.InvariantCulture)} {prefix}{unit}";
     }
+
+    /// <summary>Without what calculating adds, as in 0.30000000000000004.</summary>
+    internal static double Rounded(double value) => RoundedTo(12, value);
+
+    private static double RoundedTo(int digits, double value) =>
+        double.Parse(value.ToString($"E{digits - 1}", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
 
     /// <param name="unit">The unit it may be written with: "Ω", "F", "H" or "A".</param>
     /// <returns>Null when it cannot be read.</returns>

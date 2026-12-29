@@ -39,7 +39,7 @@ public sealed class OperatingPointTests(NgspiceFixture ngspice)
 
         Assert.Equal(3, solution.Volts["A"], Nanovolt);
         Assert.Equal(9, solution.Volts["W"], Nanovolt);
-        Assert.Equal(0.003 + 0.0012, solution.SourceAmps["IN"], 1e-11);
+        Assert.Equal(0.003 + 0.0012, solution.SupplyAmps["IN"], 1e-11);
         Assert.StartsWith("ngspice-", solution.Simulator, StringComparison.Ordinal);
     }
 
@@ -57,7 +57,7 @@ public sealed class OperatingPointTests(NgspiceFixture ngspice)
     public async Task A_diode_follows_the_law_of_Shockley()
     {
         var solution = await SolveAsync(
-            Circuits.Of("I1 current-source 1mA GND A", "D1 diode X GND A").SetTemperature(25).WithModel("X", ".model X D(IS=1e-14 N=1 TNOM=25)"));
+            Circuits.Of("I1 current-source 1mA GND A", "D1 diode X GND A").SetEnvironment(new(25)).WithModel("X", ".model X D(IS=1e-14 N=1 TNOM=25)"));
 
         // kT/q at 25 °C is 25.69258 mV.
         Assert.Equal(25.692579e-3 * Math.Log((1e-3 / 1e-14) + 1), solution.Volts["A"], 1e-6);
@@ -177,7 +177,7 @@ public sealed class OperatingPointTests(NgspiceFixture ngspice)
         var design = Circuits.OutputStage;
         var circuits = new[]
         {
-            design, design.SetTrimmer("RV1", 30).SetTemperature(75), design.SetValue("R6", "1k"), design.SetSource("V+", 9).SetSource("V-", -9), design,
+            design, design.SetTrimmer("RV1", 30).SetEnvironment(new(75)), design.SetValue("R6", "1k"), design.SetSource("V+", 9).SetSource("V-", -9), design,
         }.Select(changed => new Circuit(changed)).ToList();
 
         var together = await AnswerAsync(circuits);
@@ -187,7 +187,7 @@ public sealed class OperatingPointTests(NgspiceFixture ngspice)
             var alone = Assert.Single(await AnswerAsync([circuit])).Solution!;
             Assert.Equal(alone.Volts, answer.Solution!.Volts);
             Assert.Equal(alone.TransistorAmps, answer.Solution.TransistorAmps);
-            Assert.Equal(alone.SourceAmps, answer.Solution.SourceAmps);
+            Assert.Equal(alone.SupplyAmps, answer.Solution.SupplyAmps);
         }
     }
 
@@ -204,9 +204,8 @@ public sealed class OperatingPointTests(NgspiceFixture ngspice)
     {
         var circuit = new Circuit(Circuits.Of("R1 resistor 3k IN A", "R2 resistor 1k A GND").SetSource("IN", 12));
         Solution Answer(double volts) => new("test", new Dictionary<string, double> { ["IN"] = 12, ["A"] = volts, ["GND"] = 0 },
-            new Dictionary<string, double> { ["IN"] = (12 - volts) / 3000 }, new Dictionary<string, double>(), new Dictionary<string, double>(),
-            new Dictionary<string, TransistorAmps>(),
-            new Dictionary<string, double>());
+            new Dictionary<string, double> { ["IN"] = (12 - volts) / 3000 }, new Dictionary<string, double>(),
+            new Dictionary<string, TransistorAmps>(), new Dictionary<string, double>());
 
         Assert.True(CurrentBalance.WorstOf(circuit, Answer(3)).IsRight);
         var wrong = CurrentBalance.WorstOf(circuit, Answer(3.01));

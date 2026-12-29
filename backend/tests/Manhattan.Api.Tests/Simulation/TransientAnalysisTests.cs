@@ -55,7 +55,7 @@ public sealed class TransientAnalysisTests(NgspiceFixture ngspice)
         var pulse = await SetupOfAsync(Filter.SetTransient(With(On("IN", Pulse))));
         Assert.Null(pulse.Problem);
         Assert.Equal(new TransientTime(0, 65e-6, 1e-8), pulse.Time);
-        Assert.Equal(["IN", "OUT"], pulse.Channels.Select(channel => channel.Reading));
+        Assert.Equal(["IN.Voltage", "OUT"], pulse.Channels.Select(channel => channel.Reading));
     }
 
     [Fact]
@@ -119,6 +119,19 @@ public sealed class TransientAnalysisTests(NgspiceFixture ngspice)
     }
 
     [Fact]
+    public async Task A_current_supply_can_have_a_signal_in_a_circuit_without_ground()
+    {
+        var design = Circuits.Of("R1 resistor 1k B E").SetSupply(new("IB", SupplyKind.Current, 0, "B", "E"))
+            .SetTransient(With(new Signal(ExcitationKind.Current, "IB", new SineWave(1e-3, 1e-3, 1e3))))
+            .SetTransientChannels([new("IB.Current"), new("IB.Voltage")]);
+
+        var curves = (await MeasureAsync(design)).Curves[0].Curves;
+
+        Assert.Equal(2e-3, curves[0].Max!.Value, 1e-5);
+        Assert.All(curves[0].Values.Zip(curves[1].Values), at => Assert.Equal(1000 * at.First!.Value, at.Second!.Value, 1e-6));
+    }
+
+    [Fact]
     public async Task Two_sources_can_have_a_signal_at_the_same_time()
     {
         var design = Circuits.Of("R1 resistor 1k A OUT", "R2 resistor 1k B OUT", "I1 current-source 1mA OUT GND").SetSource("A", 0).SetSource("B", 0)
@@ -132,7 +145,7 @@ public sealed class TransientAnalysisTests(NgspiceFixture ngspice)
 
         var result = await MeasureAsync(design);
 
-        Assert.Equal(["A", "B", "I(I1)", "OUT"], result.Readings.Select(reading => reading.Reading));
+        Assert.Equal(["A.Voltage", "B.Voltage", "I(I1)", "OUT"], result.Readings.Select(reading => reading.Reading));
         var curves = result.Curves[0].Curves;
         Assert.All(Enumerable.Range(0, result.Curves[0].Seconds.Count), k => Assert.Equal(
             ((curves[0].Values[k] + curves[1].Values[k]) / 2 - (500 * curves[2].Values[k])).GetValueOrDefault(), curves[3].Values[k].GetValueOrDefault(), 1e-6));

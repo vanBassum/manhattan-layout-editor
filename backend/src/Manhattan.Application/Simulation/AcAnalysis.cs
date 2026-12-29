@@ -49,7 +49,7 @@ public sealed class AcAnalysis(IProjectRepository projects, ICircuitSimulator si
             circuit.Gaps,
             PreparedAc.InputsOf(circuit, setup),
             frequencies,
-            problem is null && setup.ActiveTraces is { } traces ? SweepAxisValues.Of(traces) : null,
+            problem is null && setup.ActiveTraces is { } traces ? SweepAxisValues.Of(traces, design) : null,
             SweepOption.OfSmallSignals(design),
             [.. Excitation.ChoicesIn(design).Select(choice => new ExcitationOption(choice.Kind, choice.Subject))],
             readings,

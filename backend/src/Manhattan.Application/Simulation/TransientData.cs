@@ -4,10 +4,10 @@ using Manhattan.Domain.Simulation;
 namespace Manhattan.Application.Simulation;
 
 [Description("How a circuit is measured over the time: the signals that come in, and how long and how closely it is followed. It never changes the design. "
-    + "At t = 0 the circuit is at rest, with every source at its direct voltage or current.")]
+    + "At t = 0 the circuit is at rest, with every supply at its direct voltage or current.")]
 public sealed record TransientData
 {
-    [Description("At most one for a source, and as many sources as are needed at the same time. A source without one keeps its direct value.")]
+    [Description("At most one for a supply, and for as many supplies as are needed at the same time. A supply without one keeps its direct value.")]
     public required IReadOnlyList<SignalData> Signals { get; init; }
 
     [Description("From where the result is given, in s. It is always calculated from 0, so use it to leave out how the circuit settles.")]
@@ -19,7 +19,7 @@ public sealed record TransientData
     [Description("The longest step, in s. The simulator takes smaller ones where it has to. Null for one that fits the signals.")]
     public double? MaxStep { get; init; }
 
-    [Description("rest: every source is at its direct value before t = 0, and then goes to the first level of its signal in the time of an edge. "
+    [Description("rest: every supply is at its direct value before t = 0, and then goes to the first level of its signal in the time of an edge. "
         + "firstLevel: as if every signal was at its first level forever, so that a coupling capacitor is already charged.")]
     public StartPoint StartFrom { get; init; } = StartPoint.Rest;
 

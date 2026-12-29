@@ -42,13 +42,13 @@ public sealed record AcData
     };
 }
 
-[Description("The small signal, on top of the direct voltage or current of one source. All other sources have none.")]
+[Description("The small signal, on top of the direct voltage or current of one supply. All others have none.")]
 public sealed record ExcitationData
 {
-    [Description("voltage: the source on a net. current: a current source in the schematic.")]
+    [Description("voltage: a supply that keeps a voltage. current: a supply that drives a current, or a current source in the schematic.")]
     public required ExcitationKind Kind { get; init; }
 
-    [Description("The net or the part, such as \"VIN\".")]
+    [Description("The supply or the part, such as \"V1\".")]
     public required string Subject { get; init; }
 
     [Description("In V or A. It does not change a ratio, and nothing clips however large it is: the measurement is linear.")]
@@ -65,7 +65,7 @@ public sealed record ExcitationData
 
 public sealed record AcChannelData
 {
-    [Description("The name of a reading: a net such as VOUT for its voltage, V(R1), I(R1), Ic(Q2), Ib(Q2), Vce(Q2) or Vbe(Q2).")]
+    [Description("The name of a reading: a net such as VOUT for its voltage, V(R1), I(R1), Ic(Q2), Ib(Q2), Vce(Q2) or Vbe(Q2), or of an instrument V1.Voltage or V1.Current.")]
     public required string Reading { get; init; }
 
     [Description("The reading it is divided by, such as VIN. Null to look at it by itself. A voltage divided by a current is an impedance in Ω.")]

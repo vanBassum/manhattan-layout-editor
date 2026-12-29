@@ -22,7 +22,7 @@ internal sealed partial class TransientNetlist
         _asked =
         [
             .. request.Only
-                ?? _circuit.Nets.Concat(_circuit.Sources.Select(source => source.Net)).Concat(_circuit.Elements.Select(element => element.Name)),
+                ?? _circuit.Nets.Concat(_circuit.Supplies.Select(supply => supply.Name)).Concat(_circuit.Elements.Select(element => element.Name)),
         ];
         Text = Write(request);
     }
@@ -32,7 +32,7 @@ internal sealed partial class TransientNetlist
         var line = _text.Line;
         _text.AddElements(_circuits[0], request.Stop);
         line($".options {CircuitText.Options(request.Tolerances, _circuit)}{(request.Method == IntegrationMethod.Gear ? " method=gear" : "")}");
-        line($".save {string.Join(' ', _circuit.Nets.Where(_asked.Contains).Select(_text.NodeOf).Append(CircuitText.Mark).Select(node => $"v({node})").Concat(Currents()))}");
+        line($".save {string.Join(' ', _circuit.Nets.Where(_asked.Contains).Select(_text.NodeOf).Where(node => node != "0").Append(CircuitText.Mark).Select(node => $"v({node})").Concat(Currents()))}");
         _text.StartCommands(isBinary: true);
         foreach (var (k, circuit) in _circuits.Index())
         {
@@ -51,7 +51,7 @@ internal sealed partial class TransientNetlist
 
     private IEnumerable<string> Currents() =>
     [
-        .. _circuit.Sources.Index().Where(source => _asked.Contains(source.Item.Net)).Select(source => $"i(v{source.Index})"),
+        .. _text.SupplyCurrents(_asked.Contains),
         .. _circuit.Elements.Index().Where(element => _asked.Contains(element.Item.Name)).SelectMany(element => element.Item switch
         {
             Capacitor => [$"@c{element.Index}[i]"],
@@ -86,21 +86,32 @@ internal sealed partial class TransientNetlist
         IReadOnlyDictionary<string, TValue> Asked<TElement, TValue>(Func<int, TValue> valueOf)
             where TElement : CircuitElement => _text.ByName<TElement, TValue>(valueOf, _asked.Contains);
 
+        double[] Volts(string node) => node == "0" ? new double[seconds.Length] : All($"v({node})", node);
+
         var mark = All($"v({CircuitText.Mark})", CircuitText.Mark);
+        if (mark is not [var number, ..] || (int)Math.Round(number) is var index && (index < 0 || index >= _circuits.Count))
+        {
+            return null;
+        }
+
+        var driven = _circuits[index];
+        double[] Driven(Supply supply)
+        {
+            var (signal, rest) = (driven.SignalOf(supply), driven.Circuit.Supplies.First(other => other.Name == supply.Name).Value);
+            return Array.ConvertAll(seconds, second => signal?.ValueAt(second, rest, driven.Start) ?? rest);
+        }
+
         var solution = new TransientSolution(
             "",
             seconds,
-            _circuit.Nets.Where(_asked.Contains).ToDictionary(net => net, net => All($"v({_text.NodeOf(net)})", _text.NodeOf(net)))
+            _circuit.Nets.Where(_asked.Contains).ToDictionary(net => net, net => Volts(_text.NodeOf(net)))
                 .Append(new(Circuit.Ground, new double[seconds.Length])).ToDictionary(),
-
-            // ngspice counts the current into a source.
-            _circuit.Sources.Index().Where(source => _asked.Contains(source.Item.Net)).ToDictionary(
-                source => source.Item.Net, source => Array.ConvertAll(All($"i(v{Number(source.Index)})", $"v{Number(source.Index)}#branch"), amps => -amps)),
+            _text.BySupply((supply, names) => supply.Kind == SupplyKind.Voltage ? Array.ConvertAll(All(names), amps => -amps) : Driven(supply), _asked.Contains),
             Asked<Diode, double[]>(k => Meter("d", k)),
             Asked<Transistor, TransistorCurves>(k => new(Meter("c", k), Meter("b", k), Meter("e", k))),
             Asked<Inductor, double[]>(k => All($"i(l{Number(k)})", $"l{Number(k)}#branch")),
             Asked<Capacitor, double[]>(k => All($"i(@c{Number(k)}[i])", $"@c{Number(k)}[i]")));
-        return isComplete && mark is [var number, ..] && number >= 0 && number < _circuits.Count ? ((int)Math.Round(number), solution) : null;
+        return isComplete ? (index, solution) : null;
     }
 
     /// <summary>Where every analysis that ngspice gave up could not go on, in their order. Null when it does not say.</summary>

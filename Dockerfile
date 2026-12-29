@@ -8,6 +8,8 @@ RUN corepack enable
 COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY frontend/ ./
+# Examples that its tests share with those of the backend; the types of the tests are checked in the build.
+COPY shared/ /shared/
 RUN pnpm build
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS backend

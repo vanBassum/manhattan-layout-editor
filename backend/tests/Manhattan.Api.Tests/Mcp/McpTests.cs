@@ -234,23 +234,33 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
         var bench = await CallAsync(mcp, "get_bench", new { project = "Test" });
         Assert.Equal("The position of RV1 is not set.", bench.GetProperty("missing")[0].GetProperty("message").GetString());
 
-        await EditAsync(mcp, 2, new { type = "set_source", net = "IN", volts = 12 }, new { type = "set_trimmer", reference = "RV1", percent = 50 });
+        await EditAsync(mcp, 2, new { type = "set_supply", name = "IN", kind = "voltage", value = 12, positive = "IN", negative = "GND" }, new { type = "set_trimmer", reference = "RV1", percent = 50 });
         var measured = await CallAsync(mcp, "measure_operating_point", new { project = "Test" });
         Assert.Equal(1.5, VoltsAtWiper(measured));
         var tried = await CallAsync(
             mcp, "measure_operating_point", new { project = "Test", temporary = new[] { new { type = "set_trimmer", reference = "RV1", percent = 0 } } });
         Assert.Equal(3, VoltsAtWiper(tried), 1e-5);
 
-        // Nobody set a sweep, so it is that of the trimmer.
-        var sweep = await CallAsync(mcp, "measure_sweep", new { project = "Test", readings = new[] { "W" } });
-        Assert.Equal("RV1", sweep.GetProperty("x").GetProperty("name").GetString());
-        var column = Assert.Single(sweep.GetProperty("columns").EnumerateArray().ToList());
-        Assert.Equal(1.5, column.GetProperty("values")[50].GetDouble());
-        await EditAsync(mcp, 3, new { type = "set_channels", channels = new[] { new { reading = "I(R1)" } } });
-        Assert.Equal("I(R1)", (await CallAsync(mcp, "get_bench", new { project = "Test" })).GetProperty("channels")[0].GetProperty("reading").GetString());
-        sweep = await CallAsync(mcp, "measure_sweep", new { project = "Test" });
-        Assert.Equal("I(R1)", Assert.Single(sweep.GetProperty("columns").EnumerateArray().ToList()).GetProperty("name").GetString());
-        Assert.Contains("There is no reading \"X\"", TextOf(await TryAsync(mcp, "measure_sweep", new { project = "Test", readings = new[] { "X" } })), StringComparison.Ordinal);
+        var trimmed = new { x = new { kind = "trimmer", subject = "RV1", from = 0, to = 100, step = 1 } };
+        var swept = await CallAsync(mcp, "measure_sweep", new { project = "Test", sweep = trimmed, readings = new[] { "W", "W / IN.Current" } });
+        Assert.Equal("RV1", swept.GetProperty("x").GetProperty("name").GetString());
+        var columns = swept.GetProperty("columns").EnumerateArray().ToList();
+        Assert.Equal(["V", "Ω"], columns.Select(column => column.GetProperty("unit").GetString()));
+        Assert.Equal([1.5, 500], columns.Select(column => column.GetProperty("values")[50].GetDouble()), (a, b) => Math.Abs(a - b) < 1e-3);
+        Assert.Contains("There is no reading \"X\"", TextOf(await TryAsync(mcp, "measure_sweep", new { project = "Test", sweep = trimmed, readings = new[] { "X" } })), StringComparison.Ordinal);
+
+        // Without a sweep it goes along the sweeper on the bench, and gives what the plotter shows.
+        Assert.Contains("There is no sweeper", TextOf(await TryAsync(mcp, "measure_sweep", new { project = "Test" })), StringComparison.Ordinal);
+        await EditAsync(
+            mcp,
+            3,
+            new { type = "set_sweeper", name = "S1", quantity = "voltage", start = 0, end = 8, points = 5 },
+            new { type = "set_supply", name = "IN", kind = "voltage", value = 12, positive = "IN", negative = "GND", formula = "S1.Value / 2" },
+            new { type = "set_plotter", name = "P1", x = "S1.Value", y = "IN.Voltage / IN.Current" });
+        swept = await CallAsync(mcp, "measure_sweep", new { project = "Test" });
+        Assert.Equal([0, 2, 4, 6, 8], swept.GetProperty("x").GetProperty("values").EnumerateArray().Select(value => value.GetDouble()));
+        Assert.Equal(["S1.Value", "IN.Voltage / IN.Current"], swept.GetProperty("columns").EnumerateArray().Select(column => column.GetProperty("name").GetString()));
+        Assert.Equal(4000, swept.GetProperty("columns")[1].GetProperty("values")[4].GetDouble(), 1e-3);
 
         using var plain = await ScreenshotAsync(mcp, new { project = "Test", view = "schematic" });
         using var withReadings = await ScreenshotAsync(mcp, new { project = "Test", view = "simulation" });
@@ -273,7 +283,7 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
             1,
             new { type = "add_part", reference = "R1", component = "resistor", value = "1k", nets = new[] { new { pin = "1", net = "IN" }, new { pin = "2", net = "OUT" } } },
             new { type = "add_part", reference = "C1", component = "capacitor", value = "159nF", nets = new[] { new { pin = "1", net = "OUT" }, new { pin = "2", net = "GND" } } },
-            new { type = "set_source", net = "IN", volts = 0 });
+            new { type = "set_supply", name = "IN", kind = "voltage", value = 0, positive = "IN", negative = "GND" });
 
         Assert.Contains("Choose where the signal comes in. There are IN.", TextOf(await TryAsync(mcp, "measure_frequency_response", new { project = "Test" })), StringComparison.Ordinal);
 
@@ -333,7 +343,7 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
             1,
             new { type = "add_part", reference = "R1", component = "resistor", value = "1k", nets = new[] { new { pin = "1", net = "IN" }, new { pin = "2", net = "OUT" } } },
             new { type = "add_part", reference = "C1", component = "capacitor", value = "1nF", nets = new[] { new { pin = "1", net = "OUT" }, new { pin = "2", net = "GND" } } },
-            new { type = "set_source", net = "IN", volts = 0 });
+            new { type = "set_supply", name = "IN", kind = "voltage", value = 0, positive = "IN", negative = "GND" });
         Assert.Contains("Choose a signal first, for IN.", TextOf(await TryAsync(mcp, "measure_transient", new { project = "Test" })), StringComparison.Ordinal);
 
         await EditAsync(
@@ -394,8 +404,7 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
             new { type = "add_part", reference = "R1", component = "resistor", value = "1k", x = 10, y = 10, nets = new[] { new { pin = "1", net = "IN" } } },
             new { type = "add_part", reference = "C1", component = "capacitor", value = "159nF", x = 20, y = 10, nets = new[] { new { pin = "2", net = "GND" } } },
             new { type = "add_wires", wires = new[] { new[] { new[] { 12, 10 }, new[] { 19, 10 } } } },
-            new { type = "set_source", net = "IN", volts = 1 },
-            new { type = "set_sweep", sweep = new { x = new { kind = "voltage", subject = "IN", from = 0, to = 5, step = 1 } } },
+            new { type = "set_supply", name = "IN", kind = "voltage", value = 1, positive = "IN", negative = "GND" },
             new { type = "set_ac", ac = new { from = 10, to = 1e5, points = 10, excitation = new { kind = "voltage", subject = "IN" } } },
             new
             {
@@ -404,8 +413,8 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
             });
 
         var resting = await ScreenshotAsync(mcp, new { project = "Test", view = "simulation" });
-        var other = await ScreenshotAsync(mcp, new { project = "Test", view = "simulation", temporary = new[] { new { type = "set_source", net = "IN", volts = 3 } } });
-        var swept = await ScreenshotAsync(mcp, new { project = "Test", view = "simulation", at = new { x = 3 } });
+        var other = await ScreenshotAsync(mcp, new { project = "Test", view = "simulation", temporary = new[] { new { type = "set_supply", name = "IN", kind = "voltage", value = 3, positive = "IN", negative = "GND" } } });
+        var swept = await ScreenshotAsync(mcp, new { project = "Test", view = "simulation", at = new { x = 3, sweep = new { x = new { kind = "voltage", subject = "IN", from = 0, to = 5, step = 1 } } } });
         Assert.NotEqual(resting.Pixels, other.Pixels);
         Assert.Equal(other.Pixels, swept.Pixels);
 
@@ -434,9 +443,7 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
             new { type = "add_part", reference = "D1", component = "diode", value = "1N4148", nets = new[] { new { pin = "1", net = "OUT" }, new { pin = "2", net = "GND" } } },
             new { type = "add_part", reference = "C1", component = "capacitor", value = "159nF", nets = new[] { new { pin = "1", net = "OUT" }, new { pin = "2", net = "GND" } } },
             new { type = "set_model", value = "1N4148", origin = "A test", text = ".model 1N4148 D(IS=2.52n RS=0.568 N=1.752 CJO=4p M=0.4 TT=20n)" },
-            new { type = "set_source", net = "IN", volts = 0 },
-            new { type = "set_sweep", sweep = new { x = new { kind = "voltage", subject = "IN", from = -2, to = 2, step = 0.05 } } },
-            new { type = "set_channels", channels = new[] { new { reading = "OUT" }, new { reading = "I(R1)" } } },
+            new { type = "set_supply", name = "IN", kind = "voltage", value = 0, positive = "IN", negative = "GND" },
             new { type = "set_ac", ac = new { from = 10, to = 1e6, points = 50, excitation = new { kind = "voltage", subject = "IN" } } },
             new { type = "set_ac_channels", channels = new[] { new { reading = "OUT", reference = "IN", quantity = "gain" }, new { reading = "OUT", reference = "IN", quantity = "phase" } } },
             new
@@ -446,9 +453,16 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
             },
             new { type = "set_transient_channels", channels = new[] { new { reading = "IN" }, new { reading = "OUT" } } });
 
-        foreach (var analysis in new[] { "sweep", "frequencyResponse", "transient", "spectrum" })
+        var sweep = new { x = new { kind = "voltage", subject = "IN", from = -2, to = 2, step = 0.05 } };
+        foreach (var analysis in new object[]
+            {
+                new { project = "Test", analysis = "sweep", sweep, channels = new[] { "OUT", "I(R1)" } },
+                new { project = "Test", analysis = "frequencyResponse" },
+                new { project = "Test", analysis = "transient" },
+                new { project = "Test", analysis = "spectrum" },
+            })
         {
-            var (image, caption) = await PlotAsync(mcp, new { project = "Test", analysis });
+            var (image, caption) = await PlotAsync(mcp, analysis);
             Assert.Equal((1200, 675), (image.Width, image.Height));
             Assert.Contains("version 2", caption, StringComparison.Ordinal);
         }
@@ -465,12 +479,13 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
             {
                 project = "Test",
                 analysis = "sweep",
-                temporary = new[] { new { type = "set_x_axis", x = new { reading = "I(R1)", isAbsolute = true } } },
+                sweep,
+                along = "I(R1)",
                 channels = new[] { "P(R1)" },
                 logX = true,
                 logY = true,
             });
-        Assert.Contains("x: |I(R1)| (A), logarithmic.", along, StringComparison.Ordinal);
+        Assert.Contains("x: I(R1) (A), logarithmic.", along, StringComparison.Ordinal);
         Assert.Contains("(W), logarithmic: P(R1).", along, StringComparison.Ordinal);
     }
 
@@ -485,7 +500,7 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
             1,
             new { type = "add_part", reference = "R1", component = "resistor", value = "100", nets = new[] { new { pin = "1", net = "A" }, new { pin = "2", net = "GND" } } },
             new { type = "add_part", reference = "Q1", component = "npn-ecb", value = "BD139", footprint = "TO-92", nets = new[] { new { pin = "1", net = "GND" }, new { pin = "2", net = "A" }, new { pin = "3", net = "GND" } } },
-            new { type = "set_source", net = "A", volts = 10 },
+            new { type = "set_supply", name = "A", kind = "voltage", value = 10, positive = "A", negative = "GND" },
             new { type = "set_model", value = "BD139", text = ".model BD139 NPN(IS=1e-14 BF=100)", origin = "Test" });
 
         JsonElement PartOf(JsonElement limits, string reference) =>
@@ -530,7 +545,7 @@ public sealed class McpTests(PostgresFixture postgres, NgspiceFixture ngspice)
             new { type = "add_part", reference = "R1", component = "resistor", value = "3k", nets = new[] { new { pin = "1", net = "IN" }, new { pin = "2", net = "OUT" } } },
             new { type = "add_part", reference = "RL", component = "resistor", value = "1k", nets = new[] { new { pin = "1", net = "OUT" }, new { pin = "2", net = "GND" } } },
             new { type = "keep_off_board", references = new[] { "RL" } },
-            new { type = "set_source", net = "IN", volts = 12 });
+            new { type = "set_supply", name = "IN", kind = "voltage", value = 12, positive = "IN", negative = "GND" });
 
         Assert.Equal(
             "Not on the board, as the footprint is not chosen yet: R1. Choose from Axial-10.16, Axial-7.62, 1206, 0805, 0603, or keep off the board.",
