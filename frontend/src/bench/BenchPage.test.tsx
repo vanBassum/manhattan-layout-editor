@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -731,7 +732,6 @@ test("what is wrong with a formula is at its field, while typing and when its so
   const volts = screen.getByRole("status", { name: "Voltage of V2" })
   await waitFor(() => expect(volts).toHaveTextContent("10 V"))
 
-  const before = backend.measurements.length
   await user.click(within(source).getByRole("button", { name: /^Remove/ }))
   await waitFor(() =>
     expect(field).toHaveAccessibleDescription(
@@ -739,6 +739,7 @@ test("what is wrong with a formula is at its field, while typing and when its so
     )
   )
   expect(volts).toHaveTextContent("—")
+  const before = backend.measurements.length
   await user.click(screen.getByRole("button", { name: "Run" }))
   expect(backend.measurements).toHaveLength(before)
 })
@@ -804,7 +805,7 @@ test("a sweep is one measurement, says how far it is, and Stop keeps what there 
   expect(screen.queryByRole("button", { name: "Run" })).toBeNull()
 
   await user.click(screen.getByRole("button", { name: "Stop" }))
-  backend.takeHeld()()
+  backend.takeHeld()!()
 
   expect(await screen.findByRole("button", { name: "Run" })).toBeEnabled()
   expect(sweptVolts()).toEqual([0, 1, 2])
@@ -884,6 +885,122 @@ test("the wheel over a value changes it and measures again, also when the wheel 
     screen.getByRole("button", { name: "Zoom to 100%" })
   ).toHaveTextContent("100%")
 })
+
+test("while a value turns, one measurement runs at a time and then the newest value is measured and saved", async () => {
+  await openBench()
+  await add("DC Source")
+  const source = await screen.findByRole("region", { name: "V1 · DC Source" })
+  const voltage = within(source).getByRole("combobox", {
+    name: "Voltage of V1",
+  })
+  const amps = within(source).getByRole("status", { name: "Current of V1" })
+  await user.click(screen.getByRole("button", { name: "Run" }))
+  await waitFor(() => expect(amps).toHaveTextContent("455 µA"))
+  backend.holdMeasurements()
+
+  // To 10 V, which is measured, and on to 100 V meanwhile.
+  fireEvent.wheel(voltage, { deltaY: -100 })
+  await waitFor(() => expect(measuredValues()).toEqual([5, 10]))
+  for (let k = 0; k < 3; k++) fireEvent.wheel(voltage, { deltaY: -100 })
+  await waitFor(() => expect(voltage).toHaveValue("100"))
+  expect(measuredValues()).toEqual([5, 10])
+
+  // What was running is shown, and only the newest value follows.
+  act(() => backend.takeHeld()!())
+  await waitFor(() => expect(amps).toHaveTextContent("909 µA"))
+  await waitFor(() => expect(measuredValues()).toEqual([5, 10, 100]))
+  act(() => backend.takeHeld()!())
+  await waitFor(() => expect(amps).toHaveTextContent("9.09 mA"))
+
+  // Saved while it turns: the last value counts.
+  fireEvent.wheel(voltage, { deltaY: 100 })
+  await user.click(screen.getByRole("button", { name: /^Save/ }))
+  await waitFor(() => expect(backend.changes).toHaveLength(1))
+  expect(backend.changes[0].body).toMatchObject({
+    edits: [{ type: "set_supply", value: 50 }],
+  })
+})
+
+test("a point has the settings that it was measured with, also when those changed meanwhile", async () => {
+  await openBench()
+  await add("Sweeper")
+  await add("Plotter")
+  const plotter = await screen.findByRole("region", { name: "P1 · Plotter" })
+  for (const axis of ["X", "Y"]) {
+    const field = within(plotter).getByRole("combobox", {
+      name: `${axis} of P1`,
+    })
+    await user.type(field, "S1.Value{Enter}")
+    await waitFor(() => expect(field).toHaveValue("S1.Value"))
+  }
+  const start = await screen.findByRole("combobox", { name: "Start of S1" })
+  await user.clear(start)
+  await user.type(start, "1{Enter}")
+  await user.click(screen.getByRole("button", { name: "Run" }))
+  await waitFor(() => expect(plottedValues()).toEqual([1]))
+  backend.holdMeasurements()
+
+  fireEvent.wheel(start, { deltaY: -100 })
+  await waitFor(() => expect(backend.measurements).toHaveLength(2))
+  for (let k = 0; k < 2; k++) fireEvent.wheel(start, { deltaY: -100 })
+  await waitFor(() => expect(start).toHaveValue("10"))
+  act(() => backend.takeHeld()!())
+  await waitFor(() => expect(plottedValues()).toEqual([1, 2]))
+  await waitFor(() => expect(backend.measurements).toHaveLength(3))
+  act(() => backend.takeHeld()!())
+  await waitFor(() => expect(plottedValues()).toEqual([1, 2, 10]))
+})
+
+test("a measurement from before an instrument was renamed is not waited for", async () => {
+  await openBench()
+  await add("DC Source")
+  const source = await screen.findByRole("region", { name: "V1 · DC Source" })
+  await user.click(screen.getByRole("button", { name: "Run" }))
+  await within(source).findByText("455 µA")
+  backend.holdMeasurements()
+  fireEvent.wheel(
+    within(source).getByRole("combobox", { name: "Voltage of V1" }),
+    { deltaY: -100 }
+  )
+  await waitFor(() => expect(backend.measurements).toHaveLength(2))
+
+  await user.click(
+    within(source).getByRole("button", { name: "Rename V1 · DC Source" })
+  )
+  const name = within(source).getByRole("textbox", {
+    name: "Name of V1 · DC Source",
+  })
+  await user.clear(name)
+  await user.type(name, "VCE{Enter}")
+
+  // The one that waits gets no answer, and the new name is measured all the same.
+  backend.takeHeld()
+  await waitFor(() => {
+    act(() => backend.takeHeld()?.())
+    expect(
+      screen.getByRole("status", { name: "Current of VCE" })
+    ).toHaveTextContent("909 µA")
+  })
+})
+
+/** What V1 was set to in every measurement that was asked for. */
+const measuredValues = () =>
+  backend.measurements.map(
+    ({ changes }) =>
+      changes.flatMap(({ edit }) =>
+        edit.type === "set_supply" ? [edit.value] : []
+      )[0]
+  )
+
+/** Where the sweeper was at every point of P1. */
+const plottedValues = () => {
+  const plots = JSON.parse(
+    localStorage.getItem("manhattan.bench.plots.p1") ?? "{}"
+  ) as {
+    P1?: Record<string, number>[]
+  }
+  return (plots.P1 ?? []).map((sample) => sample["S1.Value"])
+}
 
 test("an instrument cannot be called as another one, whatever its kind", async () => {
   await openBench()

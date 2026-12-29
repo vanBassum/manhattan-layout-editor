@@ -1,16 +1,22 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 
 import { useApi } from "@/api/ApiContext"
-import { unwrap } from "@/api/client"
-import { projectsKey } from "@/api/queryClient"
+import { unwrap, type ApiClient } from "@/api/client"
+import { justRead, projectsKey } from "@/api/queryClient"
 
-export function useProjects() {
-  const api = useApi()
-  return useQuery({
+export const projectsQuery = (api: ApiClient) =>
+  queryOptions({
     queryKey: projectsKey,
     queryFn: ({ signal }) => unwrap(api.GET("/api/projects", { signal })),
+    staleTime: justRead,
   })
-}
+
+export const useProjects = () => useQuery(projectsQuery(useApi()))
 
 export function useCreateProject() {
   const api = useApi()

@@ -42,6 +42,8 @@ const parts = [
 export class FakeBackend {
   /** Every change that was asked for: the last part of its address, and what was sent. */
   readonly changes: { path: string; body: unknown }[] = []
+  /** Everything that was read, by its address. */
+  readonly reads: string[] = []
   /** The message with which the next change is refused. */
   refusal: string | null = null
   isSignedIn = true
@@ -102,7 +104,7 @@ export class FakeBackend {
 
   /** Takes the oldest measurement that waits, to give it its answer later. */
   takeHeld() {
-    return this.held!.shift()!
+    return this.held!.shift()
   }
 
   /** The streams end, as when the backend starts again. */
@@ -145,6 +147,7 @@ export class FakeBackend {
 
   private async answer(request: Request): Promise<Response> {
     const url = new URL(request.url)
+    if (request.method === "GET") this.reads.push(url.pathname)
     if (!this.isSignedIn) {
       return refuse(401, "Nobody is signed in.")
     }

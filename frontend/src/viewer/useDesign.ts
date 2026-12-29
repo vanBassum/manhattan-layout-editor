@@ -2,7 +2,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query"
 
 import { useApi } from "@/api/ApiContext"
 import { unwrap, type ApiClient, type Schemas } from "@/api/client"
-import { historyKey } from "@/api/queryClient"
+import { historyKey, justRead } from "@/api/queryClient"
 import type { Change } from "@/drafts/draft"
 import { designOfBoard, designOfSchematic, type Side } from "@/viewer/design"
 
@@ -17,6 +17,7 @@ export const historyQuery = (api: ApiClient, projectId: string) =>
           signal,
         })
       ),
+    staleTime: justRead,
   })
 
 export const useHistory = (projectId: string) =>

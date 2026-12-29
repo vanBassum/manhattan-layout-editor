@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react"
 
+import type { Schemas } from "@/api/client"
+import type { Sample } from "@/bench/instruments/formula"
 import {
   plotReadingsOf,
   sampleOf,
@@ -24,6 +26,8 @@ import { usePlots } from "@/bench/usePlots"
 import { useSweep } from "@/bench/useSweep"
 import type { Change } from "@/drafts/draft"
 
+type DrawnOperatingPoint = Schemas["DrawnOperatingPoint"]
+
 const noSettings: Setting[] = []
 const noReadings: PlotReading[] = []
 const noPlotters: Plotter[] = []
@@ -31,15 +35,13 @@ const noSweepers: Sweeper[] = []
 
 /**
  * Measures the bench. A run is once as everything is set, or along the sweeper when a formula uses it. After the first
- * one, every change is measured too. What the instruments read goes to the plotters.
- * @param isOldSetup Whether the setup is still that of before the last changes.
+ * one, every change is measured too, without waiting for its setup. What the instruments read goes to the plotters.
  */
 export function useRun(
   projectId: string,
   version: number | undefined,
   changes: Change[],
-  setup: BenchSetup | undefined,
-  isOldSetup: boolean
+  setup: BenchSetup | undefined
 ) {
   // How many times it ran by hand. Zero as long as nothing was measured.
   const [run, setRun] = useState(0)
@@ -58,33 +60,15 @@ export function useRun(
   )
   const evaluation = useMemo(() => evaluate(settings), [settings])
   const hasProblem = Object.keys(evaluation.problems).length > 0
-  // The setup of before says nothing about these changes: a sweeper would be plotted at its old value.
-  const canMeasure = setup !== undefined && !isOldSetup && !hasProblem
 
   const measured = useOperatingPoint(
     projectId,
     version,
     changes,
-    hasRun && canMeasure
+    hasRun && !hasProblem
   )
   const result = hasRun && !hasProblem ? measured.data : undefined
-  // Not while the last measurement is still shown for a setup that has changed since.
-  const now = measured.isPlaceholderData ? undefined : result?.measurement
-  const sample = useMemo(
-    () =>
-      now?.readings
-        ? sampleOf(
-            now.readings,
-            now.temperature,
-            Object.fromEntries(
-              sweepers
-                .map(({ name }) => valueNameOf(name))
-                .map((name) => [name, evaluation.values[name]])
-            )
-          )
-        : null,
-    [now, sweepers, evaluation]
-  )
+  const sample = useMemo(() => (result ? sampleIn(result) : null), [result])
   const plots = usePlots(
     projectId,
     run,
@@ -105,7 +89,7 @@ export function useRun(
     }
     setRun(run + 1)
     // The first run measures by itself.
-    if (hasRun && canMeasure) void measured.refetch()
+    if (hasRun && !hasProblem) void measured.refetch()
   }
 
   return {
@@ -133,4 +117,17 @@ export function useRun(
               .join(" ") || result.measurement.problem
           : null,
   }
+}
+
+/** What the instruments read, with the sweepers where they were in that measurement: the bench can be set otherwise by now. */
+function sampleIn({ measurement, bench }: DrawnOperatingPoint): Sample | null {
+  const { readings, temperature } = measurement
+  if (!readings) return null
+  const { values } = evaluate(settingsOf(bench))
+  const names = bench.sweepers.map(({ name }) => valueNameOf(name))
+  return sampleOf(
+    readings,
+    temperature,
+    Object.fromEntries(names.map((name) => [name, values[name]]))
+  )
 }

@@ -390,7 +390,7 @@ sequenceDiagram
 ```
 
 - [`ProjectChanges`](../backend/src/Manhattan.Application/Projects/ProjectChanges.cs) geeft door wélk project veranderd is, niet wat. `ProjectEditor` en `ProjectCatalog` melden dat na het opslaan, dus elke wijziging telt mee, via MCP of REST.
-- De stream begint met een melding zonder project: lees alles opnieuw. Zo mist de viewer niets als de verbinding even weg was.
+- De stream begint met een melding zonder project: lees alles opnieuw. Zo mist de viewer niets als de verbinding even weg was. Wat een pagina die opent zelf net las (`justRead`), leest ze niet nog eens.
 - Dit werkt binnen één proces. Er kan dus maar één backend tegelijk draaien.
 
 ## Wie erin mag
@@ -625,6 +625,11 @@ beoordeeld; er wordt niets vooruit ontworpen.
   rekent het ook één keer door, en na de eerste run doet elke wijziging dat. Het
   schema toont dan de spanningen en stromen zoals de oude simulatie deed, en elke bron wat hij levert. Vóór de eerste run wordt
   niets gemeten: de werkbank leest de opstelling dan via `POST /draft/bench`.
+- **Een meting wacht niet op die opstelling, en er loopt er één tegelijk**
+  ([`useOperatingPoint`](../frontend/src/bench/useMeasurement.ts)). Draait iemand aan een waarde, dan maakt de viewer de
+  lopende meting af en meet daarna alleen de nieuwste waarde. Zo loopt het beeld mee en telt de laatste waarde altijd.
+  Verandert er meer dan een waarde, zoals een naam, dan breekt hij de lopende af. Een punt in een plotter hoort bij de
+  `bench` in het antwoord van de meting zelf, want de werkbank kan intussen anders staan.
 - **Eén tab per meetopstelling.** Een project heeft er nu één, de `Bench` van het ontwerp, dus er is één tab. Meer
   opstellingen vragen een ander opslagformaat; dat komt pas als het nodig is.
 - **Het thema is de neutrale preset van shadcn/ui**, als in FlexUI, met de eigen kleuren van Manhattan voor de

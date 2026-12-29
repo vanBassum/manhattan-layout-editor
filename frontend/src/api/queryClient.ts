@@ -32,6 +32,12 @@ export const meKey = ["me"]
 
 export const aiConnectionsKey = ["ai-connections"]
 
+/**
+ * How long, in ms, what was just read is not read again by itself, so that a page that opens reads everything once.
+ * A change that is told of is read at once.
+ */
+export const justRead = 3000
+
 /** What is read from the backend and can change. The designs themselves cannot: a version stays as it is. */
 export const projectsKey = ["projects"]
 

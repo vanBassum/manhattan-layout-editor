@@ -136,6 +136,18 @@ test("a change by somebody else comes in, and the user stays where they are", as
   expect(place()).toBe(before)
 })
 
+test("a page that opens reads everything once", async () => {
+  await open()
+  await drawn("R1 10k")
+  await screen.findByRole("button", { name: /Divider/ })
+
+  expect(backend.reads.toSorted()).toEqual([
+    "/api/auth/me",
+    "/api/projects",
+    "/api/projects/p1/versions",
+  ])
+})
+
 test("after a lost connection it catches up with what it missed", async () => {
   await open()
   vi.useFakeTimers({ shouldAdvanceTime: true })

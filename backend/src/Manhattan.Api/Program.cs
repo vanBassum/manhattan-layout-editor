@@ -14,6 +14,8 @@ builder.Services
     .AddInfrastructure(builder.Configuration)
     .AddReverseProxy(builder.Configuration)
     .AddRateLimits()
+    // The proxy in front of it does not do this. A stream of events is left as it is, so that nothing in it waits.
+    .AddResponseCompression(options => options.EnableForHttps = true)
     .AddSignIn(builder.Configuration, builder.Environment)
     .AddProblemDetails()
     .AddExceptionHandler<ErrorHandler>()
@@ -40,6 +42,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseResponseCompression();
 app.UseViewerFiles();
 app.UseRouting();
 app.UseRateLimiter();

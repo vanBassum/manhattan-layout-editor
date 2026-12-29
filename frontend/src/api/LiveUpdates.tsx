@@ -1,8 +1,14 @@
-import { useQueryClient } from "@tanstack/react-query"
+import { useQueryClient, type Query } from "@tanstack/react-query"
 import { createContext, use, useEffect, useState, type ReactNode } from "react"
 
 import type { Schemas } from "@/api/client"
-import { historiesKey, historyKey, meKey, projectsKey } from "@/api/queryClient"
+import {
+  historiesKey,
+  historyKey,
+  justRead,
+  meKey,
+  projectsKey,
+} from "@/api/queryClient"
 import type { paths } from "@/api/schema"
 
 const eventsPath = "/api/events" satisfies keyof paths
@@ -18,18 +24,27 @@ export function LiveUpdates({ children }: { children: ReactNode }) {
   useEffect(() => {
     let events: EventSource
     let retry: ReturnType<typeof setTimeout>
+    let hasBeenAway = false
 
     function connect() {
       events = new EventSource(eventsPath)
       events.onmessage = ({ data }: MessageEvent<string>) => {
         setConnected(true)
         const { projectId } = JSON.parse(data) as Schemas["ProjectChanged"]
-        void queryClient.invalidateQueries({ queryKey: projectsKey })
-        void queryClient.invalidateQueries({
-          queryKey: projectId ? historyKey(projectId) : historiesKey,
-        })
+        // A stream starts by saying that anything can have changed. What this page is reading, or just did, is new.
+        const isOpening = projectId === null && !hasBeenAway
+        const predicate = (query: Query) =>
+          !isOpening ||
+          (query.state.data !== undefined && query.isStaleByTime(justRead))
+        for (const queryKey of [
+          projectsKey,
+          projectId ? historyKey(projectId) : historiesKey,
+        ]) {
+          void queryClient.invalidateQueries({ queryKey, predicate })
+        }
       }
       events.onerror = () => {
+        hasBeenAway = true
         setConnected(false)
         // The browser connects again by itself, but not after an answer with an error.
         if (events.readyState === EventSource.CLOSED) {

@@ -37,12 +37,8 @@ export function BenchPage() {
   const project = useProject()
   const { id, version, changes, select, draft } = project
   const { data: design, error } = useDesign(id, "schematic", version, changes)
-  const {
-    data: setup,
-    error: setupError,
-    isPlaceholderData: isOldSetup,
-  } = useBenchSetup(id, version, changes)
-  const run = useRun(id, version, changes, setup, isOldSetup)
+  const { data: setup, error: setupError } = useBenchSetup(id, version, changes)
+  const run = useRun(id, version, changes, setup)
   const { sweep, plots, result } = run
   // Off at first: the wheel is for what is on the panels, such as the schematic.
   const [wheelZooms, setWheelZooms] = useStored("bench.wheelZooms", false)

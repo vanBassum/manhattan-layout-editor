@@ -85,7 +85,7 @@ test.each([
   "signing out does not sign in again, when the session ends %s the answer",
   async (_, delay) => {
     backend.signOutDelay = delay
-    open("/")
+    open("/projects/p1/schematic")
     await user.click(await screen.findByRole("button", { name: "Account" }))
     expect(await screen.findByText("owner@example.com")).toBeVisible()
     await user.click(screen.getByRole("menuitem", { name: "Sign out" }))
