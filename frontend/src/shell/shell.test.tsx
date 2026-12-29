@@ -74,6 +74,17 @@ test("a project that is gone is not gone on with", async () => {
   expect(address()).toBe("/")
 })
 
+test("a view that is no longer there is gone on with as the schematic", async () => {
+  localStorage.setItem(
+    "manhattan.last-visit",
+    '{"projectId":"p1","view":"simulation"}'
+  )
+  open()
+
+  await screen.findByText("R1 10k")
+  expect(address()).toBe("/projects/p1/schematic")
+})
+
 test("the tab of the bench leads to the circuit on the bench", async () => {
   open("/projects/p1/schematic")
   const benches = await screen.findByRole("navigation", { name: "Benches" })
