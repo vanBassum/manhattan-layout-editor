@@ -96,10 +96,13 @@ export function BenchPage() {
   const bench = useBenchLayout(id, start, newcomers)
 
   const measurement = isRunning ? measured.data?.measurement : undefined
-  const plots = usePlots(
-    id,
-    measurement?.readings ? sampleOf(measurement.readings) : null
+  // Not while the last measurement is still shown for a setup that has changed since.
+  const readingsNow = measured.isPlaceholderData ? null : measurement?.readings
+  const sample = useMemo(
+    () => (readingsNow ? sampleOf(readingsNow) : null),
+    [readingsNow]
   )
+  const plots = usePlots(id, isRunning, sample, plotters, plotReadings)
   const problem =
     measurement && measurement.status !== "valid"
       ? measurement.missing.map(({ message }) => message).join(" ") ||
@@ -226,19 +229,14 @@ export function BenchPage() {
     },
     icon: <PlotterIcon />,
     onRemove: draft
-      ? () => {
-          plots.stop(plotter.name)
-          draft.set(version!, removePlotter(plotter.name))
-        }
+      ? () => draft.set(version!, removePlotter(plotter.name))
       : undefined,
     content: (
       <PlotterPanel
         plotter={plotter}
         readings={plotReadings}
         samples={plots.samplesOf(plotter.name)}
-        isRecording={plots.isRecording(plotter.name)}
         isRunning={isRunning}
-        onToggleRecording={() => plots.toggle(plotter.name)}
         onClear={() => plots.clear(plotter.name)}
         onChange={draft && ((next) => draft.set(version!, setPlotter(next)))}
       />

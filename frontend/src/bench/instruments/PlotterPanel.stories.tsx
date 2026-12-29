@@ -58,9 +58,7 @@ const meta: Meta<typeof PlotterPanel> = {
       { name: "IB.Current", unit: "A" },
     ],
     samples,
-    isRecording: false,
     isRunning: true,
-    onToggleRecording: fn(),
     onClear: fn(),
     onChange: fn(),
   },
@@ -68,8 +66,9 @@ const meta: Meta<typeof PlotterPanel> = {
 export default meta
 type Story = StoryObj<typeof PlotterPanel>
 
-export const Recorded: Story = {}
-export const Recording: Story = { args: { isRecording: true } }
+export const Measured: Story = {}
+/** Cleared while the bench runs: the next change gives the first point. */
+export const Cleared: Story = { args: { samples: [] } }
 export const BothLogarithmic: Story = {
   args: { plotter: { ...meta.args!.plotter!, isLogY: true } },
 }
@@ -84,7 +83,7 @@ export const New: Story = {
 export const UnknownReading: Story = {
   args: { plotter: { ...meta.args!.plotter!, x: "VCC.Current" } },
 }
-/** Without a base current there is no gain. */
+/** Measured with other axes: without a base current there is no gain. */
 export const NotAllShown: Story = {
   args: {
     samples: [...samples, { "VCE.Current": 0.001, "IB.Current": 0 }],

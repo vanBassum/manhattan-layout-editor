@@ -248,7 +248,7 @@ test("an instrument is renamed in its title bar, and stays where it is", async (
   expect(renamed.parentElement!.style.cssText).toBe(place)
 })
 
-test("a plotter records a point after every change, against any reading or formula", async () => {
+test("while the bench runs, a plotter adds a point when X or Y changes", async () => {
   await openBench()
   await add("DC Source")
   await add("Plotter")
@@ -279,16 +279,9 @@ test("a plotter records a point after every change, against any reading or formu
     "V1.Voltage / V1.Current{Enter}"
   )
 
-  // Without Record nothing is kept.
-  await user.click(screen.getByRole("button", { name: "Run" }))
-  await waitFor(() =>
-    expect(
-      within(source).getByRole("status", { name: "Current of V1" })
-    ).toHaveTextContent("455 µA")
-  )
   expect(points).toHaveTextContent("0 points")
 
-  await user.click(inPlotter.getByRole("button", { name: "Record" }))
+  await user.click(screen.getByRole("button", { name: "Run" }))
   await waitFor(() => expect(points).toHaveTextContent("1 point"))
   await setVoltage("11")
   await waitFor(() => expect(points).toHaveTextContent("2 points"))
@@ -312,7 +305,12 @@ test("a plotter records a point after every change, against any reading or formu
   )
   expect(points).toHaveTextContent("2 points")
 
-  // Filling the bench it goes on recording.
+  // What is not along X or Y gives no point.
+  await add("Multimeter")
+  await screen.findByRole("region", { name: "M1 · Multimeter" })
+  expect(points).toHaveTextContent("2 points")
+
+  // Filling the bench it goes on.
   await user.click(inPlotter.getByRole("button", { name: "Fill the bench" }))
   await user.click(screen.getByRole("button", { name: "Restore" }))
   const again = within(screen.getByRole("region", { name: "P1 · Plotter" }))
@@ -320,17 +318,33 @@ test("a plotter records a point after every change, against any reading or formu
   await setVoltage("22")
   await waitFor(() => expect(pointsNow()).toHaveTextContent("3 points"))
 
-  await user.click(again.getByRole("button", { name: "Stop" }))
+  // Stopped, the plot stays, and nothing is added.
+  await user.click(screen.getByRole("button", { name: "Stop" }))
   await setVoltage("33")
-  await waitFor(() =>
-    expect(
-      within(source).getByRole("status", { name: "Current of V1" })
-    ).toHaveTextContent("3 mA")
-  )
   expect(pointsNow()).toHaveTextContent("3 points")
+  expect(again.getByRole("group", { name: "Plot of P1" })).toBeVisible()
 
+  // Cleared, the next run begins with what is set now, and not with what was measured last.
   await user.click(again.getByRole("button", { name: "Clear" }))
   expect(pointsNow()).toHaveTextContent("0 points")
+  await user.click(screen.getByRole("button", { name: "Run" }))
+  await waitFor(() => expect(pointsNow()).toHaveTextContent(/^1 point$/))
+  const stored = JSON.parse(
+    localStorage.getItem("manhattan.bench.plots.p1")!
+  ) as Record<string, Record<string, number>[]>
+  expect(stored.P1.map((sample) => sample["V1.Voltage"])).toEqual([33])
+
+  // Cleared while it runs, it stays empty until something changes.
+  await user.click(again.getByRole("button", { name: "Clear" }))
+  await user.click(
+    within(again.getByRole("group", { name: "Spacing of Y of P1" })).getByRole(
+      "button",
+      { name: "Log" }
+    )
+  )
+  expect(pointsNow()).toHaveTextContent("0 points")
+  await setVoltage("44")
+  await waitFor(() => expect(pointsNow()).toHaveTextContent(/^1 point$/))
 })
 
 test("a plotter keeps its points and goes on reading a source that is renamed", async () => {
@@ -344,7 +358,6 @@ test("a plotter keeps its points and goes on reading a source that is renamed", 
   await waitFor(() => expect(fieldOf("X")).toHaveValue("V1.Voltage"))
   await user.type(fieldOf("Y"), "V1.Current{Enter}")
   await user.click(screen.getByRole("button", { name: "Run" }))
-  await user.click(within(plotter).getByRole("button", { name: "Record" }))
   await within(plotter).findByRole("group", { name: "Plot of P1" })
 
   const source = await screen.findByRole("region", { name: "V1 · DC Source" })

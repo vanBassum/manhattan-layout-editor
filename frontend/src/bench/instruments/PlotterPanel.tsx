@@ -1,4 +1,4 @@
-import { Circle, List, Scan, Square, Trash2 } from "lucide-react"
+import { List, Scan, Trash2 } from "lucide-react"
 import { useMemo, useState } from "react"
 
 import type { Sample } from "@/bench/instruments/formula"
@@ -23,12 +23,10 @@ interface Props {
   plotter: Plotter
   /** What can be along an axis. */
   readings: PlotReading[]
-  /** What was recorded. */
+  /** What was measured. */
   samples: Sample[]
-  isRecording: boolean
-  /** Whether the bench is measured now: without that there is nothing to record. */
+  /** Whether the bench is measured now: only then points are added. */
   isRunning: boolean
-  onToggleRecording: () => void
   onClear: () => void
   /** Null when it cannot be changed, such as on an older version. */
   onChange: ((plotter: Plotter) => void) | null
@@ -37,16 +35,14 @@ interface Props {
 const everything: ChartView = {}
 
 /**
- * What is on the panel of a plotter: the points that were recorded, below it what is along the axes, and at the bottom
- * the buttons to record. When the panel is small, the axes go first.
+ * What is on the panel of a plotter: the points that were measured while the bench ran, below it what is along the axes,
+ * and at the bottom how many there are. When the panel is small, the axes go first.
  */
 export function PlotterPanel({
   plotter,
   readings,
   samples,
-  isRecording,
   isRunning,
-  onToggleRecording,
   onClear,
   onChange,
 }: Props) {
@@ -98,11 +94,9 @@ export function PlotterPanel({
               ? problems.join(" ")
               : x === "" || y === ""
                 ? "Choose what is along X and Y."
-                : !isRecording
-                  ? "Record collects a point after every change."
-                  : isRunning
-                    ? "Nothing to plot yet."
-                    : "Press Run to measure."}
+                : isRunning
+                  ? "A point comes after every change."
+                  : "Press Run to measure."}
           </p>
         )}
       </div>
@@ -129,18 +123,6 @@ export function PlotterPanel({
         />
       </div>
       <div className="flex shrink-0 items-center gap-2 border-t px-3 py-1.5">
-        <Button
-          variant="outline"
-          aria-pressed={isRecording}
-          onClick={onToggleRecording}
-        >
-          {isRecording ? (
-            <Square className="fill-current" />
-          ) : (
-            <Circle className="fill-destructive text-destructive" />
-          )}
-          {isRecording ? "Stop" : "Record"}
-        </Button>
         <Button
           variant="outline"
           disabled={samples.length === 0}

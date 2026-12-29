@@ -571,8 +571,9 @@ beoordeeld; er wordt niets vooruit ontworpen.
   Een bron heeft `Voltage`, `Current` en `Power`, een multimeter `Voltage`. Alleen de viewer rekent formules uit
   ([`formula.ts`](../frontend/src/bench/instruments/formula.ts)); de backend bewaart de tekst en past haar aan als een
   instrument anders gaat heten. **De meetpunten horen niet bij het ontwerp**: de browser onthoudt ze
-  (`bench.plots.<project>`, [`usePlots.ts`](../frontend/src/bench/usePlots.ts)). Tijdens Record komt er een punt bij
-  zodra er iets anders gemeten is. Een punt bewaart alle meetwaarden, dus andere assen tonen ook wat er al was. Er staan
+  (`bench.plots.<project>`, [`usePlots.ts`](../frontend/src/bench/usePlots.ts)). Zolang de werkbank draait, komt er een
+  punt bij zodra X of Y een andere waarde heeft; Stop laat de grafiek staan en Clear wist haar. Een plotter heeft dus
+  geen eigen knop om op te nemen, net als een multimeter. Een punt bewaart alle meetwaarden, dus andere assen tonen ook wat er al was. Er staan
   alleen punten en geen lijn, want met de hand meet je niet op volgorde. Wat niet op de assen past, wordt geteld.
 - **Een instrument hernoemen** gaat met `rename_instrument` (via MCP in één bewerking). Op de werkbank klik je op
   de naam in de titelbalk; daar is het een `remove_…` en een `set_…` onder de nieuwe naam, want in een concept staat

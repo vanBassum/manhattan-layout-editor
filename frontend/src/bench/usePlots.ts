@@ -1,6 +1,11 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef } from "react"
 
 import type { Sample } from "@/bench/instruments/formula"
+import {
+  axesOf,
+  type Plotter,
+  type PlotReading,
+} from "@/bench/instruments/plotters"
 import { useStored } from "@/settings/useStored"
 
 /** By the name of the plotter. */
@@ -10,49 +15,44 @@ const noPlots: Samples = {}
 const noSamples: Sample[] = []
 
 /**
- * What the plotters of a project recorded. While one records, it gets a sample every time that something else is
- * measured. A sample has all readings, so other axes show what was recorded before as well. This browser remembers
- * them: they are not part of the design.
- * @param now What the instruments read. Null while nothing is measured.
+ * What the plotters of a project measured. While the bench runs, each gets a sample every time that its X or Y has
+ * another value. A sample has all readings, so other axes show what was measured before as well. This browser
+ * remembers them: they are not part of the design.
+ * @param now What the instruments read. Null while that is not known.
  */
-export function usePlots(projectId: string, now: Sample | null) {
+export function usePlots(
+  projectId: string,
+  isRunning: boolean,
+  now: Sample | null,
+  plotters: Plotter[],
+  readings: PlotReading[]
+) {
   const [samples, change] = useStored(`bench.plots.${projectId}`, noPlots)
-  const [recording, setRecording] = useState<string[]>([])
 
-  // As text, so that measuring the same again is no change.
-  const text = now && JSON.stringify(now)
+  // What was looked at last, so that a cleared plot stays empty until something changes.
+  const seen = useRef<string | null>(null)
   useEffect(() => {
-    if (text === null || recording.length === 0) return
-    const sample = JSON.parse(text) as Sample
+    if (!isRunning) seen.current = null
+    if (!isRunning || !now) return
+    const what = JSON.stringify([now, plotters.map(({ x, y }) => [x, y])])
+    if (what === seen.current) return
+    seen.current = what
     change((all) =>
-      recording.reduce(
-        (all, name) => ({ ...all, [name]: withSample(all[name], sample) }),
-        all
-      )
+      plotters.reduce((all, plotter) => {
+        const old = all[plotter.name] ?? noSamples
+        return isNewPoint(plotter, readings, old.at(-1), now)
+          ? { ...all, [plotter.name]: [...old, now] }
+          : all
+      }, all)
     )
-  }, [text, recording, change])
+  }, [isRunning, now, plotters, readings, change])
 
   return {
     samplesOf: (plotter: string) => samples[plotter] ?? noSamples,
-    isRecording: (plotter: string) => recording.includes(plotter),
-    toggle: (plotter: string) =>
-      setRecording((now) =>
-        now.includes(plotter)
-          ? now.filter((name) => name !== plotter)
-          : [...now, plotter]
-      ),
-    stop: (plotter: string) =>
-      setRecording((now) => now.filter((name) => name !== plotter)),
     clear: (plotter: string) =>
       change((all) => ({ ...all, [plotter]: noSamples })),
     /** An instrument is called otherwise: the plotter itself, or one that was read. */
-    rename: (from: string, to: string) => {
-      // The same list when no plotter is renamed: another one would record what the source read under its old name.
-      setRecording((now) =>
-        now.includes(from)
-          ? now.map((name) => (name === from ? to : name))
-          : now
-      )
+    rename: (from: string, to: string) =>
       change((all) =>
         Object.fromEntries(
           Object.entries(all).map(([plotter, samples]) => [
@@ -60,20 +60,24 @@ export function usePlots(projectId: string, now: Sample | null) {
             samples.map((sample) => withInstrument(sample, from, to)),
           ])
         )
-      )
-    },
+      ),
   }
 }
 
-/** Not twice the same after each other: only a change is a new point. */
-function withSample(samples: Sample[] = noSamples, sample: Sample): Sample[] {
-  const last = samples.at(-1)
-  return last && isSame(last, sample) ? samples : [...samples, sample]
+/** Whether X or Y has another value than in the last sample. Without a value for both there is no point. */
+function isNewPoint(
+  plotter: Plotter,
+  readings: PlotReading[],
+  last: Sample | undefined,
+  now: Sample
+): boolean {
+  const { pointOf } = axesOf(plotter, readings)
+  if (!pointOf) return false
+  const point = pointOf(now)
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return false
+  const before = last && pointOf(last)
+  return point.x !== before?.x || point.y !== before?.y
 }
-
-const isSame = (a: Sample, b: Sample) =>
-  Object.keys(a).length === Object.keys(b).length &&
-  Object.entries(a).every(([name, value]) => b[name] === value)
 
 const withInstrument = (sample: Sample, from: string, to: string): Sample =>
   Object.fromEntries(

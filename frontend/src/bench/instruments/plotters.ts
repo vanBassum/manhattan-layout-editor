@@ -90,13 +90,14 @@ export interface Plot {
   leftOut: number
 }
 
-/** The samples along the axes of a plotter. */
-export function plotOf(
-  { x, y, isLogX, isLogY }: Plotter,
-  samples: Sample[],
-  readings: PlotReading[],
-  color: string
-): Plot {
+/** What a plotter has along X and Y in a sample. Null while an axis is not chosen, or cannot be read. */
+export function axesOf(
+  { x, y }: Plotter,
+  readings: PlotReading[]
+): {
+  pointOf: ((sample: Sample) => { x: number; y: number }) | null
+  problems: string[]
+} {
   const names = readings.map(({ name }) => name)
   const problems: string[] = []
   const formulaOf = (axis: string, text: string) => {
@@ -109,12 +110,28 @@ export function plotOf(
     }
   }
   const [across, up] = [formulaOf("X", x), formulaOf("Y", y)]
-  if (!across || !up) return { data: null, problems, leftOut: 0 }
+  return {
+    pointOf:
+      across && up ? (sample) => ({ x: across(sample), y: up(sample) }) : null,
+    problems,
+  }
+}
+
+/** The samples along the axes of a plotter. */
+export function plotOf(
+  plotter: Plotter,
+  samples: Sample[],
+  readings: PlotReading[],
+  color: string
+): Plot {
+  const { x, y, isLogX, isLogY } = plotter
+  const { pointOf, problems } = axesOf(plotter, readings)
+  if (!pointOf) return { data: null, problems, leftOut: 0 }
 
   const fits = (value: number, isLog: boolean) =>
     Number.isFinite(value) && (!isLog || value > 0)
   const points = samples
-    .map((sample) => ({ x: across(sample), y: up(sample) }))
+    .map(pointOf)
     .filter((point) => fits(point.x, isLogX) && fits(point.y, isLogY))
   // A formula has no unit of its own.
   const unitOf = (text: string) =>
