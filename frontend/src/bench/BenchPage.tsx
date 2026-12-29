@@ -345,7 +345,9 @@ export function BenchPage() {
       }))
       .filter(
         ({ plotter, renamed }) =>
-          renamed.x !== plotter.x || renamed.y !== plotter.y
+          renamed.x !== plotter.x ||
+          renamed.y !== plotter.y ||
+          renamed.series !== plotter.series
       )
     draft?.set(
       version!,

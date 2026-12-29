@@ -575,11 +575,19 @@ beoordeeld; er wordt niets vooruit ontworpen.
   punt bij als X of Y een andere waarde heeft; Clear wist de grafiek. Een plotter heeft dus
   geen eigen knop om op te nemen, net als een multimeter. Een punt bewaart alle meetwaarden, dus andere assen tonen ook wat er al was. Er staan
   alleen punten en geen lijn, want met de hand meet je niet op volgorde. Wat niet op de assen past, wordt geteld.
+  Met `Series`, ook een meetwaarde of formule, krijgt elke waarde daarvan een eigen kleur en legenda. Wat in vijf
+  cijfers gelijk is, is dezelfde reeks, want een gemeten waarde is nooit twee keer precies gelijk.
+- **Een Sweeper** ([`Sweeper`](../backend/src/Manhattan.Domain/Simulation/Sweeper.cs), in `Bench.Sweepers`) neemt een
+  instelling van een bron (`IB.Current`) van Start naar End, lineair of logaritmisch; wijzigen gaat met `set_sweeper` en
+  `remove_sweeper`. De viewer voert hem uit ([`useSweep.ts`](../frontend/src/bench/useSweep.ts)): per stap één gewone
+  meting van het werkpunt, waarna alle instrumenten die stap tonen en de plotters een punt krijgen. **De waarde staat
+  alleen in wat er gemeten wordt**, niet in het concept: de bron houdt haar eigen waarde en er is niets ongedaan te
+  maken. Er loopt er één tegelijk. Hij staat los van `Sweep` en `measure_sweep`, die in de backend een hele tabel meten.
 - **Een instrument hernoemen** gaat met `rename_instrument` (via MCP in één bewerking). Op de werkbank klik je op
   de naam in de titelbalk; daar is het een `remove_…` en een `set_…` onder de nieuwe naam, want in een concept staat
   elke wijziging op zichzelf, en een hernoeming van iets wat nog niet bewaard is, zou dan niets doen. Het paneel houdt
   zijn plek. Hij wordt alleen bewaard als er een is, dus het opslagformaat bleef 12.
-- **Run is één run, zonder Stop**: nu één berekening van het werkpunt, met wat nog niet bewaard is. Een bron bijstellen
+- **Run in de balk is één run, zonder Stop**: nu één berekening van het werkpunt, met wat nog niet bewaard is. Een bron bijstellen
   rekent het ook één keer door, en na de eerste run doet elke wijziging dat. Het
   schema toont dan de spanningen en stromen zoals de oude simulatie deed, en elke bron wat hij levert. Vóór de eerste run wordt
   niets gemeten: de werkbank leest de opstelling dan via `POST /draft/bench`.
@@ -604,7 +612,7 @@ instrumenten om te bouwen.
   stromen overal in het schema zijn iets extra's van de simulatie.
 - **Alles heeft een adres.** Een meetwaarde heeft een vaste naam (`V(M1)`, `I(V1)`, `Ic(Q2)`, [`MeasuredThing`](../backend/src/Manhattan.Application/Simulation/MeasuredThing.cs)),
   een instelling is een veld van een instrument met een naam (`V1.value`, `M1.positive`) en verandert met een
-  `DesignEdit`. Zo kan een latere **Controller** instellingen veranderen, los van de **Plotter** die meetwaarden
+  `DesignEdit`. Zo verandert de **Sweeper** instellingen, los van de **Plotter** die meetwaarden
   verzamelt en zonder dat een instrument ze kent. Beide zijn optioneel.
 - **Een echt apparaat blijft met de hand te bedienen.** De werkbank stuurt het alleen tijdens Run, en leest wat het
   werkelijk doet; aan de knoppen draaien mag. Wanneer de uitgangen dan weer uitgaan, is nog te beslissen.
@@ -614,7 +622,7 @@ instrumenten om te bouwen.
   zelf verbinding maakt met Manhattan, niet via de backend.
 
 Bewust nog niet gebouwd: een driverlaag, dat lokale programma, koppelingen aan apparaten, veiligheidsgrenzen,
-momentopnames als stroom, triggers en synchronisatie, en een Controller. Echte en gesimuleerde
+momentopnames als stroom, triggers en synchronisatie. Echte en gesimuleerde
 instrumenten in één opstelling mengen ook niet; dezelfde opstelling op beide meten en vergelijken wel, want de namen
 zijn gelijk.
 

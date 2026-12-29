@@ -9,7 +9,8 @@ namespace Manhattan.Domain.Simulation;
 /// <param name="Name">How it is known on the bench, such as P1.</param>
 /// <param name="X">A reading of an instrument, such as "VCE.Current", or a formula with them. Empty when nobody chose.</param>
 /// <param name="Y">The same, such as "VCE.Current / IB.Current".</param>
-public sealed record Plotter(string Name, string X, string Y, bool IsLogX, bool IsLogY)
+/// <param name="Series">The same: every value of it has points of its own, in a colour of its own. Empty: all points are alike.</param>
+public sealed record Plotter(string Name, string X, string Y, bool IsLogX, bool IsLogY, string Series = "")
 {
     private const int MaxFormula = 200;
 
@@ -24,12 +25,18 @@ public sealed record Plotter(string Name, string X, string Y, bool IsLogX, bool 
         {
             throw new DomainException($"What is along an axis of {Name} has at most {MaxFormula} characters.");
         }
+
+        if (Series.Length > MaxFormula)
+        {
+            throw new DomainException($"What the series of {Name} are by has at most {MaxFormula} characters.");
+        }
     }
 
     /// <summary>The same plotter, when an instrument that it reads is called otherwise.</summary>
     internal Plotter WithInstrumentRenamed(string name, string newName)
     {
         var reading = new Regex($@"(?<![\w.]){Regex.Escape(name)}(?=\.(Voltage|Current|Power)\b)");
-        return this with { X = reading.Replace(X, _ => newName), Y = reading.Replace(Y, _ => newName) };
+        string Renamed(string formula) => reading.Replace(formula, _ => newName);
+        return this with { X = Renamed(X), Y = Renamed(Y), Series = Renamed(Series) };
     }
 }

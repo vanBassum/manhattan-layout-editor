@@ -425,6 +425,26 @@ test("a sweeper takes a source through its range, and the plotters get every ste
   expect(backend.measurements).toHaveLength(6)
 })
 
+test("with a series, every value of it gets points of its own, until Clear", async () => {
+  const { plotter, sweeper } = await openSweep()
+  const field = plotter.getByRole("textbox", { name: "Series of P1" })
+  await user.type(field, "V1.Voltage{Enter}")
+  await waitFor(() => expect(field).toHaveValue("V1.Voltage"))
+  const legend = () =>
+    within(plotter.getByRole("list", { name: "Series of P1" }))
+      .getAllByRole("listitem")
+      .map(({ textContent }) => textContent)
+
+  for (let times = 1; times <= 2; times++) {
+    await user.click(await sweeper.findByRole("button", { name: "Run S1" }))
+    await waitFor(() => expect(sweptVolts()).toHaveLength(6 * times))
+    expect(legend()).toEqual(["0 V", "1 V", "2 V", "3 V", "4 V", "5 V"])
+  }
+
+  await user.click(plotter.getByRole("button", { name: "Clear" }))
+  expect(plotter.queryByRole("list", { name: "Series of P1" })).toBeNull()
+})
+
 test("while a sweep runs its source says so, and Stop ends it", async () => {
   const { sweeper } = await openSweep()
   backend.holdMeasurements()

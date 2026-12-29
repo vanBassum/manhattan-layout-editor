@@ -179,12 +179,12 @@ public sealed class SupplyTests
     public void A_plotter_goes_on_reading_an_instrument_that_is_renamed()
     {
         var design = Transistor.SetSupply(Voltage).SetSupply(Voltage with { Name = "V11" })
-            .SetPlotter(new("P1", "V1.Voltage", "V11.Current / V1.Current", IsLogX: false, IsLogY: false));
+            .SetPlotter(new("P1", "V1.Voltage", "V11.Current / V1.Current", IsLogX: false, IsLogY: false, Series: "V1.Voltage"));
 
         var renamed = design.RenameInstrument("V1", "V$1").RenameInstrument("P1", "hFE");
 
         Assert.Equal(
-            new Plotter("hFE", "V$1.Voltage", "V11.Current / V$1.Current", IsLogX: false, IsLogY: false),
+            new Plotter("hFE", "V$1.Voltage", "V11.Current / V$1.Current", IsLogX: false, IsLogY: false, Series: "V$1.Voltage"),
             Assert.Single(renamed.Bench.Plotters).Value);
     }
 }

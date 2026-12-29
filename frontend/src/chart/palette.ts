@@ -41,6 +41,14 @@ export function shadeOf(
   return hexOf(lightness, chroma * 0.85, hue)
 }
 
+/** For more of them than there are hues: after those, light and dark shades of the same hues. */
+export function manyColorOf(slot: number, isDark: boolean) {
+  const round = Math.floor(slot / hues.length)
+  return round === 0
+    ? colorOf(slot, isDark)
+    : shadeOf(slot, (round - 1) % 2, 2, isDark)
+}
+
 /** From OKLCH, in which equal steps look equal. In hex, as not every program that opens a picture knows OKLCH. */
 function hexOf(lightness: number, chroma: number, hue: number) {
   const a = chroma * Math.cos((hue * Math.PI) / 180)

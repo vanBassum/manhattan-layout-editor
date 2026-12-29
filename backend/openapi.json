@@ -3625,6 +3625,10 @@
           },
           "isLogY": {
             "type": "boolean"
+          },
+          "series": {
+            "type": "string",
+            "description": "What the points are told apart by: a reading or a formula, as for an axis, such as \"VCE.Voltage\". Every value of it has a colour of its own. Empty: all points are alike."
           }
         },
         "additionalProperties": false,
@@ -5359,6 +5363,10 @@
           },
           "isLogY": {
             "type": "boolean"
+          },
+          "series": {
+            "type": "string",
+            "description": "What the points are told apart by: a reading or a formula, as for an axis, such as \"VCE.Voltage\". Every value of it has a colour of its own. Empty: all points are alike."
           }
         },
         "additionalProperties": false,
@@ -8004,6 +8012,10 @@
           },
           "isLogY": {
             "type": "boolean"
+          },
+          "series": {
+            "type": "string",
+            "default": ""
           }
         },
         "additionalProperties": false

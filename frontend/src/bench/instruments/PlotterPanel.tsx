@@ -1,5 +1,5 @@
 import { List, Scan, Trash2 } from "lucide-react"
-import { useMemo, useState } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 
 import type { Sample } from "@/bench/instruments/formula"
 import { Choice } from "@/bench/instruments/InstrumentFace"
@@ -9,7 +9,7 @@ import {
   type PlotReading,
 } from "@/bench/instruments/plotters"
 import { Chart } from "@/chart/Chart"
-import { colorOf } from "@/chart/palette"
+import { manyColorOf } from "@/chart/palette"
 import { rangeOf } from "@/chart/range"
 import { sightOf } from "@/chart/sight"
 import type { ChartStyle, ChartView } from "@/chart/types"
@@ -45,8 +45,8 @@ export function PlotterPanel({
 }: Props) {
   const isDark = useIsDark()
   const { x, y, isLogX, isLogY } = plotter
-  const { data, problems, leftOut } = useMemo(
-    () => plotOf(plotter, samples, readings, colorOf(0, isDark)),
+  const { data, problems, leftOut, series } = useMemo(
+    () => plotOf(plotter, samples, readings, (k) => manyColorOf(k, isDark)),
     [plotter, samples, readings, isDark]
   )
   const style: ChartStyle = {
@@ -95,6 +95,22 @@ export function PlotterPanel({
           </p>
         )}
       </div>
+      {series.length > 0 && (
+        <ul
+          aria-label={`Series of ${plotter.name}`}
+          className="flex max-h-14 shrink-0 flex-wrap justify-center gap-x-3 overflow-y-auto px-3 pb-1.5 text-xs tabular-nums"
+        >
+          {series.map(({ name, color }) => (
+            <li key={name} className="flex items-center gap-1.5">
+              <span
+                className="size-2 rounded-full"
+                style={{ background: color }}
+              />
+              {name}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="shrink-0 space-y-1 border-t px-3 py-2 [@container(max-height:240px)]:hidden">
         <AxisField
           name="X"
@@ -115,6 +131,14 @@ export function PlotterPanel({
           onChange={
             onChange && ((y, isLogY) => onChange({ ...plotter, y, isLogY }))
           }
+        />
+        <FormulaRow
+          name="Series"
+          of={plotter.name}
+          formula={plotter.series}
+          placeholder="None"
+          readings={readings}
+          onChange={onChange && ((series) => onChange({ ...plotter, series }))}
         />
       </div>
       <div className="flex shrink-0 items-center gap-2 border-t px-3 py-1.5">
@@ -168,22 +192,65 @@ function AxisField({
   onChange: ((formula: string, isLog: boolean) => void) | null
 }) {
   return (
+    <FormulaRow
+      name={name}
+      of={of}
+      formula={formula}
+      placeholder="Such as VCE.Current / IB.Current"
+      readings={readings}
+      onChange={onChange && ((formula) => onChange(formula, isLog))}
+    >
+      <Choice<"linear" | "log">
+        label={`Spacing of ${name} of ${of}`}
+        value={isLog ? "log" : "linear"}
+        options={[
+          { value: "linear", name: "Linear" },
+          { value: "log", name: "Log" },
+        ]}
+        onChange={
+          onChange && ((spacing) => onChange(formula, spacing === "log"))
+        }
+      />
+    </FormulaRow>
+  )
+}
+
+/** A reading from the list, or a formula that is typed; and at the end what else there is to choose. */
+function FormulaRow({
+  name,
+  of,
+  formula,
+  placeholder,
+  readings,
+  onChange,
+  children,
+}: {
+  name: string
+  /** The name of the plotter. */
+  of: string
+  formula: string
+  placeholder: string
+  readings: PlotReading[]
+  onChange: ((formula: string) => void) | null
+  children?: ReactNode
+}) {
+  return (
     <div className="flex min-h-8 items-center gap-1">
-      <span className="w-4 shrink-0 text-muted-foreground">{name}</span>
+      <span className="w-10 shrink-0 text-muted-foreground">{name}</span>
       <div className="min-w-0 flex-1">
         <ValueField
           label={`${name} of ${of}`}
           value={formula}
-          placeholder="Such as VCE.Current / IB.Current"
+          placeholder={placeholder}
           isUnsaved={false}
-          onSet={onChange && ((formula) => onChange(formula, isLog))}
+          onSet={onChange}
         />
       </div>
       <SelectMenu
         label={`Reading for ${name} of ${of}`}
         value={null}
         options={readings.map(({ name }) => ({ value: name, name }))}
-        onChange={onChange && ((reading) => onChange(reading, isLog))}
+        onChange={onChange}
         align="end"
         trigger={
           <Button
@@ -196,19 +263,7 @@ function AxisField({
           </Button>
         }
       />
-      <div className="w-28 shrink-0">
-        <Choice<"linear" | "log">
-          label={`Spacing of ${name} of ${of}`}
-          value={isLog ? "log" : "linear"}
-          options={[
-            { value: "linear", name: "Linear" },
-            { value: "log", name: "Log" },
-          ]}
-          onChange={
-            onChange && ((spacing) => onChange(formula, spacing === "log"))
-          }
-        />
-      </div>
+      <div className="w-28 shrink-0">{children}</div>
     </div>
   )
 }

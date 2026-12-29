@@ -961,6 +961,8 @@ export interface components {
             /** @description Whether every factor of ten along the horizontal axis is as long as the next. */
             isLogX?: boolean;
             isLogY?: boolean;
+            /** @description What the points are told apart by: a reading or a formula, as for an axis, such as "VCE.Voltage". Every value of it has a colour of its own. Empty: all points are alike. */
+            series?: string;
         };
         /** @description Puts a direct voltage between a net and ground for measurements, in place of what is on it, or takes it away. */
         CircuitEditSetSource: {
@@ -1474,6 +1476,8 @@ export interface components {
             /** @description Whether every factor of ten along the horizontal axis is as long as the next. */
             isLogX?: boolean;
             isLogY?: boolean;
+            /** @description What the points are told apart by: a reading or a formula, as for an axis, such as "VCE.Voltage". Every value of it has a colour of its own. Empty: all points are alike. */
+            series?: string;
         };
         /** @description Puts a direct voltage between a net and ground for measurements, in place of what is on it, or takes it away. */
         DesignEditSetSource: {
@@ -2221,6 +2225,8 @@ export interface components {
             y: string;
             isLogX: boolean;
             isLogY: boolean;
+            /** @default  */
+            series: string;
         };
         PowerConditionData: {
             /**

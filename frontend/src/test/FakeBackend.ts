@@ -603,7 +603,8 @@ function edited(circuit: Circuit, edit: Schemas["CircuitEdit"]): Circuit {
     }
     case "set_plotter": {
       const { name, x = "", y = "", isLogX = false, isLogY = false } = edit
-      const plotter = { name, x, y, isLogX, isLogY }
+      const { series = "" } = edit
+      const plotter = { name, x, y, isLogX, isLogY, series }
       const plotters = { ...bench.plotters, [name]: plotter }
       return { values, bench: { ...bench, plotters } }
     }

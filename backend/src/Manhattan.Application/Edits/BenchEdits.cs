@@ -114,7 +114,11 @@ public sealed record SetPlotter : CircuitEdit
 
     public bool IsLogY { get; init; }
 
-    private Plotter Plotter => new(Name, X, Y, IsLogX, IsLogY);
+    [Description("What the points are told apart by: a reading or a formula, as for an axis, such as \"VCE.Voltage\". Every value of it "
+        + "has a colour of its own. Empty: all points are alike.")]
+    public string Series { get; init; } = "";
+
+    private Plotter Plotter => new(Name, X, Y, IsLogX, IsLogY, Series);
 
     public override Design Apply(Design design) => design.SetPlotter(Plotter);
 
@@ -212,7 +216,7 @@ internal static class PlotterSetting
 {
     public static Setting Of(Plotter? plotter) => plotter is null
         ? new("not on the bench")
-        : new($"{Axis(plotter.Y, plotter.IsLogY)} against {Axis(plotter.X, plotter.IsLogX)}");
+        : new($"{Axis(plotter.Y, plotter.IsLogY)} against {Axis(plotter.X, plotter.IsLogX)}{(plotter.Series.Length > 0 ? $", by {plotter.Series}" : "")}");
 
     private static string Axis(string formula, bool isLog) =>
         (formula.Length > 0 ? formula : "nothing") + (isLog ? " (logarithmic)" : "");

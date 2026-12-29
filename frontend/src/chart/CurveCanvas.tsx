@@ -185,7 +185,8 @@ export function CurveCanvas({
               paths: hasOnlyPoints ? () => null : linear,
               points: {
                 show: true,
-                size: 6,
+                // On a line they have to stand out from it.
+                size: hasOnlyPoints ? 4 : 6,
                 fill: color,
                 // A point without neighbours has no line to show it.
                 filter: (_, __, show) =>

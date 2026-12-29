@@ -3,6 +3,7 @@ import { parseFormula, type Sample } from "@/bench/instruments/formula"
 import type { Meter } from "@/bench/instruments/meters"
 import { nextName, type Supply } from "@/bench/instruments/supplies"
 import type { ChartData } from "@/chart/types"
+import { quantity } from "@/components/quantity"
 import type { CircuitEdit } from "@/viewer/edits"
 
 export type Plotter = Schemas["Plotter"]
@@ -14,6 +15,7 @@ export const newPlotter = (taken: string[]): Plotter => ({
   y: "",
   isLogX: false,
   isLogY: false,
+  series: "",
 })
 
 export const setPlotter = (plotter: Plotter): CircuitEdit => ({
@@ -78,6 +80,7 @@ export function withInstrumentRenamed(
     ...plotter,
     x: plotter.x.replace(reading, () => to),
     y: plotter.y.replace(reading, () => to),
+    series: plotter.series.replace(reading, () => to),
   }
 }
 
@@ -88,14 +91,29 @@ export interface Plot {
   problems: string[]
   /** How many samples have no place in it: without a value, or 0 and below on a logarithmic axis. */
   leftOut: number
+  /** In the order in which they were first measured. Empty when the points are not told apart. */
+  series: { name: string; color: string }[]
 }
 
-/** What a plotter has along X and Y in a sample. Null while an axis is not chosen, or cannot be read. */
+interface Point {
+  x: number
+  y: number
+  /** How its value is written, which is what makes it a series. Empty when the points are not told apart. */
+  series: string
+}
+
+/**
+ * A measured value is never twice exactly the same, so what is the same in five digits is one series.
+ */
+const seriesName = (value: number, unit: string) => quantity(value, unit, 5)
+
+/** The point of a plotter in a sample. Null while an axis is not chosen, or when something cannot be read. */
 export function axesOf(
-  { x, y }: Plotter,
+  { x, y, series }: Plotter,
   readings: PlotReading[]
 ): {
-  pointOf: ((sample: Sample) => { x: number; y: number }) | null
+  /** Gives null where one of its values is not there. */
+  pointOf: ((sample: Sample) => Point | null) | null
   problems: string[]
 } {
   const names = readings.map(({ name }) => name)
@@ -110,60 +128,78 @@ export function axesOf(
     }
   }
   const [across, up] = [formulaOf("X", x), formulaOf("Y", y)]
+  const apart = formulaOf("Series", series)
+  if (!across || !up || problems.length > 0) return { pointOf: null, problems }
+
+  const unit = unitOf(series, readings)
   return {
-    pointOf:
-      across && up ? (sample) => ({ x: across(sample), y: up(sample) }) : null,
+    pointOf: (sample) => {
+      const [x, y, of] = [across(sample), up(sample), apart ? apart(sample) : 0]
+      return [x, y, of].every(Number.isFinite)
+        ? { x, y, series: apart ? seriesName(of, unit) : "" }
+        : null
+    },
     problems,
   }
 }
 
-/** The samples along the axes of a plotter. */
+/** A formula has no unit of its own. */
+const unitOf = (text: string, readings: PlotReading[]) =>
+  readings.find(({ name }) => name === text)?.unit ?? ""
+
+/**
+ * The samples along the axes of a plotter.
+ * @param colorOf The colour of the first series, the second and so on.
+ */
 export function plotOf(
   plotter: Plotter,
   samples: Sample[],
   readings: PlotReading[],
-  color: string
+  colorOf: (series: number) => string
 ): Plot {
   const { x, y, isLogX, isLogY } = plotter
   const { pointOf, problems } = axesOf(plotter, readings)
-  if (!pointOf) return { data: null, problems, leftOut: 0 }
+  if (!pointOf) return { data: null, problems, leftOut: 0, series: [] }
 
-  const fits = (value: number, isLog: boolean) =>
-    Number.isFinite(value) && (!isLog || value > 0)
   const points = samples
     .map(pointOf)
-    .filter((point) => fits(point.x, isLogX) && fits(point.y, isLogY))
-  // A formula has no unit of its own.
-  const unitOf = (text: string) =>
-    readings.find(({ name }) => name === text)?.unit ?? ""
+    .filter((point) => point !== null)
+    .filter(({ x, y }) => (!isLogX || x > 0) && (!isLogY || y > 0))
+  const names = [...new Set(points.map(({ series }) => series))]
+  const unit = unitOf(y, readings)
   return {
     problems,
     leftOut: samples.length - points.length,
+    series:
+      plotter.series === ""
+        ? []
+        : names.map((name, k) => ({ name, color: colorOf(k) })),
     data:
       points.length === 0
         ? null
         : {
             x: {
               label: x,
-              unit: unitOf(x),
+              unit: unitOf(x, readings),
               values: [...new Set(points.map((point) => point.x))].sort(
                 (a, b) => a - b
               ),
             },
-            scales: [{ id: "y", label: y, unit: unitOf(y) }],
-            curves: [
-              {
-                id: "points",
+            scales: [{ id: "y", label: y, unit }],
+            curves: names.map((name, k) => {
+              const own = points.filter(({ series }) => series === name)
+              return {
+                id: `points ${name}`,
                 scale: "y",
-                color,
-                unit: unitOf(y),
-                x: points.map((point) => point.x),
-                values: points.map((point) => point.y),
+                color: colorOf(k),
+                unit,
+                x: own.map((point) => point.x),
+                values: own.map((point) => point.y),
                 column: y,
-                columnColor: color,
-                row: null,
-              },
-            ],
+                columnColor: colorOf(0),
+                row: name === "" ? null : name,
+              }
+            }),
             marks: [],
           },
   }

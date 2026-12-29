@@ -59,7 +59,7 @@ public sealed class StoredDesignTests
     [Fact]
     public void A_plotter_is_stored()
     {
-        var plotter = new Plotter("P1", "VCE.Current", "VCE.Current / IB.Current", IsLogX: true, IsLogY: false);
+        var plotter = new Plotter("P1", "VCE.Current", "VCE.Current / IB.Current", IsLogX: true, IsLogY: false, Series: "VCE.Voltage");
 
         var read = StoredDesign.Read(StoredDesign.Write(Design.Empty.SetPlotter(plotter)));
 

@@ -51,6 +51,7 @@ const meta: Meta<typeof PlotterPanel> = {
       y: "VCE.Current / IB.Current",
       isLogX: true,
       isLogY: false,
+      series: "",
     },
     readings: [
       { name: "VCE.Voltage", unit: "V" },
@@ -66,6 +67,19 @@ export default meta
 type Story = StoryObj<typeof PlotterPanel>
 
 export const Measured: Story = {}
+/** At three collector voltages, each with its own colour. */
+export const Series: Story = {
+  args: {
+    plotter: { ...meta.args!.plotter!, series: "VCE.Voltage" },
+    samples: [1, 5, 10].flatMap((volts) =>
+      samples.map((sample) => ({
+        ...sample,
+        "VCE.Voltage": volts,
+        "VCE.Current": sample["VCE.Current"] * (1 + volts / 40),
+      }))
+    ),
+  },
+}
 /** Cleared: the next run or change gives the first point. */
 export const Cleared: Story = { args: { samples: [] } }
 export const BothLogarithmic: Story = {
@@ -74,7 +88,14 @@ export const BothLogarithmic: Story = {
 /** Just put on the bench: nothing is along the axes yet. */
 export const New: Story = {
   args: {
-    plotter: { name: "P1", x: "", y: "", isLogX: false, isLogY: false },
+    plotter: {
+      name: "P1",
+      x: "",
+      y: "",
+      isLogX: false,
+      isLogY: false,
+      series: "",
+    },
     samples: [],
   },
 }

@@ -47,7 +47,11 @@ export function usePlots(
   const seen = useRef<string | null>(null)
   useEffect(() => {
     if (!now) return
-    const what = JSON.stringify([run, now, plotters.map(({ x, y }) => [x, y])])
+    const what = JSON.stringify([
+      run,
+      now,
+      plotters.map(({ x, y, series }) => [x, y, series]),
+    ])
     if (what === seen.current) return
     seen.current = what
     record(now)
@@ -72,7 +76,7 @@ export function usePlots(
   }
 }
 
-/** Whether X or Y has another value than in the last sample. Without a value for both there is no point. */
+/** Whether X, Y or the series has another value than in the last sample. Without a value for all there is no point. */
 function isNewPoint(
   plotter: Plotter,
   readings: PlotReading[],
@@ -82,9 +86,13 @@ function isNewPoint(
   const { pointOf } = axesOf(plotter, readings)
   if (!pointOf) return false
   const point = pointOf(now)
-  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return false
+  if (!point) return false
   const before = last && pointOf(last)
-  return point.x !== before?.x || point.y !== before?.y
+  return (
+    point.x !== before?.x ||
+    point.y !== before.y ||
+    point.series !== before.series
+  )
 }
 
 const withInstrument = (sample: Sample, from: string, to: string): Sample =>

@@ -122,8 +122,8 @@ export function partsOf(edit: CircuitEdit): [setting: string, text: string] {
 const supplyText = (supply: Schemas["Supply"]) =>
   `${quantity(supply.value, supply.kind === "voltage" ? "V" : "A")} from ${supply.negative} to ${supply.positive}`
 
-const plotterText = ({ x, y }: Schemas["CircuitEditSetPlotter"]) =>
-  `${y || "nothing"} against ${x || "nothing"}`
+const plotterText = ({ x, y, series }: Schemas["CircuitEditSetPlotter"]) =>
+  `${y || "nothing"} against ${x || "nothing"}${series ? ` by ${series}` : ""}`
 
 const sweeperText = (sweeper: Schemas["CircuitEditSetSweeper"]) => {
   const { target, start, end } = sweeper
