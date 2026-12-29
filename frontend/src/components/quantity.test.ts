@@ -7,6 +7,7 @@ import {
   preciseQuantity,
   quantity,
   usedOf,
+  oneStep,
 } from "@/components/quantity"
 
 test.each([
@@ -67,4 +68,18 @@ test("a value to change keeps all of its digits", () => {
     [1, 1e8, 12345.678, 0.05, 0].map((value) => exactQuantity(value, "Hz"))
   ).toEqual(["1 Hz", "100 MHz", "12.345678 kHz", "50 mHz", "0 Hz"])
   expect(parseQuantity(exactQuantity(12345.678, "Hz"), "Hz")).toBe(12345.678)
+})
+
+test.each([
+  [1.7, 1.8, 1.6],
+  [1.73, 1.8, 1.7],
+  [10e-6, 11e-6, 9.9e-6],
+  [99, 100, 98],
+  [100, 110, 99],
+  [5, 5.1, 4.9],
+  [-5, -4.9, -5.1],
+  [-1, -0.99, -1.1],
+  [0, 0.001, -0.001],
+])("a step from %d is %d up and %d down", (from, up, down) => {
+  expect([oneStep(from, 1), oneStep(from, -1)]).toEqual([up, down])
 })

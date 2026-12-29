@@ -380,3 +380,27 @@ test("a plotter keeps its points and goes on reading a source that is renamed", 
     within(plotter).getByRole("group", { name: "Plot of P1" })
   ).toBeVisible()
 })
+
+test("the wheel over a value changes it and measures again, also when the wheel zooms the bench", async () => {
+  await openBench()
+  await add("DC Source")
+  const source = await screen.findByRole("region", { name: "V1 · DC Source" })
+  const voltage = within(source).getByRole("textbox", { name: "Voltage of V1" })
+  await user.click(screen.getByRole("button", { name: "Run" }))
+  await user.click(
+    screen.getByRole("button", { name: "Zoom the bench with the wheel" })
+  )
+
+  // 5 V in five steps of 0.1 V, over 11 kΩ.
+  for (let k = 0; k < 5; k++) fireEvent.wheel(voltage, { deltaY: -100 })
+
+  await waitFor(() => expect(voltage).toHaveValue("5.5"))
+  await waitFor(() =>
+    expect(
+      within(source).getByRole("status", { name: "Current of V1" })
+    ).toHaveTextContent("500 µA")
+  )
+  expect(
+    screen.getByRole("button", { name: "Zoom to 100%" })
+  ).toHaveTextContent("100%")
+})

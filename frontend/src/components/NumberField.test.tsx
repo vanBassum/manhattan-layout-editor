@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { expect, test, vi } from "vitest"
 
@@ -45,4 +45,41 @@ test("volts and peak volts have a prefix too", async () => {
   expect(onSet).toHaveBeenLastCalledWith(2)
   await type(field, "20m")
   expect(onSet).toHaveBeenLastCalledWith(0.02)
+})
+
+test("every notch of the wheel is a step, also before the value has come back", () => {
+  const { field, onSet } = show(1.7e-6, "A")
+
+  fireEvent.wheel(field, { deltaY: -100 })
+  fireEvent.wheel(field, { deltaY: -100 })
+  fireEvent.wheel(field, { deltaY: 100 })
+
+  expect(onSet.mock.calls).toEqual([[1.8e-6], [1.9e-6], [1.8e-6]])
+})
+
+test("the wheel does not go where a value cannot be, and changes nothing that is only to read", () => {
+  const onSet = vi.fn()
+  const { rerender } = render(
+    <NumberField
+      label="Value"
+      value={1}
+      unit="V"
+      isUnsaved={false}
+      accepts={(value) => value >= 1}
+      onSet={onSet}
+    />
+  )
+  fireEvent.wheel(screen.getByRole("textbox"), { deltaY: 100 })
+  rerender(
+    <NumberField
+      label="Value"
+      value={1}
+      unit="V"
+      isUnsaved={false}
+      onSet={null}
+    />
+  )
+  fireEvent.wheel(screen.getByRole("textbox"), { deltaY: -100 })
+
+  expect(onSet).not.toHaveBeenCalled()
 })

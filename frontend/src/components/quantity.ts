@@ -57,6 +57,22 @@ export function usedOf(actual: number, allowed: number, unit: string): string {
 export const percentage = (part: number) =>
   `${Number((part * 100).toFixed(part > 0.9 && part < 1.1 ? 1 : 0))} %`
 
+/**
+ * One step up or down, in the second digit that counts: 1.7 to 1.8, 98 to 99, 100 to 110. So it goes as easily through
+ * microamperes as through volts, and never reaches 0 by itself. From 0 it starts at a thousandth.
+ */
+export function oneStep(value: number, direction: 1 | -1): number {
+  if (value === 0) return direction * 1e-3
+  const size = Math.abs(value)
+  const isGrowing = value > 0 === direction > 0
+  const [digits, power] = size.toExponential().split("e").map(Number)
+  // Down from 1, 10 or 100 the digits are those of what is below it.
+  const step = 10 ** (power - (digits === 1 && !isGrowing ? 2 : 1))
+  const steps = Number((size / step).toPrecision(10))
+  const next = isGrowing ? Math.floor(steps) + 1 : Math.ceil(steps) - 1
+  return Math.sign(value) * Number((next * step).toPrecision(12))
+}
+
 /** What somebody typed as a number, also with a comma. Null when it is none. */
 export function parseNumber(text: string): number | null {
   const number = Number(text.trim().replace(",", ".").replace("−", "-"))

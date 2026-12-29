@@ -1,7 +1,11 @@
+import { useRef } from "react"
+
+import { useWheel } from "@/components/useWheel"
 import { ValueField } from "@/components/ValueField"
 import {
   exactQuantity,
   hasPrefix,
+  oneStep,
   parseNumber,
   parseQuantity,
 } from "@/components/quantity"
@@ -21,10 +25,16 @@ interface Props {
   onClear?: () => void
 }
 
+/** How far the wheel goes for one step, in pixels: one notch of a mouse. */
+const notch = 100
+
+/** Within this, in ms, the wheel goes on from its last step: the value itself can come back later than the next one. */
+const sameTurn = 500
+
 /**
  * Every number that can be set. The unit stays at the right, in the field, with the prefix that makes the number short:
  * 1 with kHz, 500 with mV. A number alone is in that unit; with a prefix or a unit it is what it says, so 20k, 20 kHz
- * and 500 mV can always be typed.
+ * and 500 mV can always be typed. The wheel over the field changes it too, in steps of its second digit.
  */
 export function NumberField({
   value,
@@ -41,19 +51,41 @@ export function NumberField({
       ? Number((bare * scale).toPrecision(12))
       : (parseQuantity(text, unit) ?? parseQuantity(text, baseOf(unit).base))
   }
+
+  const element = useRef<HTMLDivElement>(null)
+  const turn = useRef({ pixels: 0, to: 0, at: -Infinity })
+  useWheel(element, (_, turned) => {
+    if (!onSet || value === null) return
+    const now = performance.now()
+    const { pixels, to, at } = turn.current
+    const isSameTurn = now - at < sameTurn
+    const total = (isSameTurn ? pixels : 0) + turned
+    const from = isSameTurn ? to : value
+    if (Math.abs(total) < notch) {
+      turn.current = { pixels: total, to: from, at: now }
+      return
+    }
+    const next = oneStep(from, total < 0 ? 1 : -1)
+    const isPossible = accepts(next)
+    turn.current = { pixels: 0, to: isPossible ? next : from, at: now }
+    if (isPossible) onSet(next)
+  })
+
   return (
-    <ValueField
-      {...props}
-      unit={shown}
-      value={number}
-      accepts={(text) =>
-        text === "" ? onClear !== undefined : isAccepted(read(text), accepts)
-      }
-      onSet={
-        onSet && ((text) => (text === "" ? onClear?.() : onSet(read(text)!)))
-      }
-      onClear={onClear}
-    />
+    <div ref={element} data-takes-wheel>
+      <ValueField
+        {...props}
+        unit={shown}
+        value={number}
+        accepts={(text) =>
+          text === "" ? onClear !== undefined : isAccepted(read(text), accepts)
+        }
+        onSet={
+          onSet && ((text) => (text === "" ? onClear?.() : onSet(read(text)!)))
+        }
+        onClear={onClear}
+      />
+    </div>
   )
 }
 

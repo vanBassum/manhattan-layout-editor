@@ -39,7 +39,7 @@ import {
 } from "@/chart/range"
 import type { Sight } from "@/chart/sight"
 import { xText } from "@/chart/ticks"
-import { useWheel } from "@/chart/useWheel"
+import { useWheel } from "@/components/useWheel"
 import { ValueTable } from "@/chart/ValueTable"
 import { placeNear, type ScreenPoint } from "@/components/cardPlace"
 import { preciseQuantity } from "@/components/quantity"

@@ -130,6 +130,8 @@ export function Board({
     function zoom(event: WheelEvent) {
       // Off, the wheel is for what is on the panels, and over the bench itself it does nothing.
       if (isFilled.current || !isWheelOn.current) return
+      // A field with a number always has the wheel to itself.
+      if ((event.target as Element).closest("[data-takes-wheel]")) return
       event.preventDefault()
       event.stopPropagation()
       const { left, top } = element.getBoundingClientRect()
