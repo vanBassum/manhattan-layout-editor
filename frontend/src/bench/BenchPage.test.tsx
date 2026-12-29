@@ -407,6 +407,20 @@ const sweptVolts = () =>
     }
   ).P1?.map((sample) => sample["V1.Voltage"]) ?? []
 
+test("the scroll resolution is chosen on the bench, for every number, and remembered", async () => {
+  await openBench()
+  await add("DC Source")
+  const source = await screen.findByRole("region", { name: "V1 · DC Source" })
+  const voltage = within(source).getByRole("textbox", { name: "Voltage of V1" })
+
+  await user.click(screen.getByRole("combobox", { name: "Scroll resolution" }))
+  await user.click(await screen.findByRole("option", { name: /Fine.*E12/ }))
+  fireEvent.wheel(voltage, { deltaY: -100 })
+
+  await waitFor(() => expect(voltage).toHaveValue("5.6"))
+  expect(localStorage.getItem("manhattan.scrollResolution")).toBe('"fine"')
+})
+
 test("a sweeper takes a source through its range, and the plotters get every step", async () => {
   const { plotter, sweeper } = await openSweep()
 

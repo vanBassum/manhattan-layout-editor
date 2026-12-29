@@ -1,5 +1,6 @@
 import { useRef } from "react"
 
+import { stopsOf, useScrollResolution } from "@/components/scrollResolution"
 import { useWheel } from "@/components/useWheel"
 import { ValueField } from "@/components/ValueField"
 import {
@@ -34,7 +35,8 @@ const sameTurn = 500
 /**
  * Every number that can be set. The unit stays at the right, in the field, with the prefix that makes the number short:
  * 1 with kHz, 500 with mV. A number alone is in that unit; with a prefix or a unit it is what it says, so 20k, 20 kHz
- * and 500 mV can always be typed. The wheel over the field changes it too, along 1, 2, 5 and 10.
+ * and 500 mV can always be typed. The wheel over the field changes it too, as fine as the scroll
+ * resolution says.
  */
 export function NumberField({
   value,
@@ -53,6 +55,7 @@ export function NumberField({
   }
 
   const element = useRef<HTMLDivElement>(null)
+  const [resolution] = useScrollResolution()
   const turn = useRef({ pixels: 0, to: 0, at: -Infinity })
   useWheel(element, (_, turned) => {
     if (!onSet || value === null) return
@@ -65,10 +68,9 @@ export function NumberField({
       turn.current = { pixels: total, to: from, at: now }
       return
     }
-    const next = oneStep(from, total < 0 ? 1 : -1)
-    const isPossible = accepts(next)
-    turn.current = { pixels: 0, to: isPossible ? next : from, at: now }
-    if (isPossible) onSet(next)
+    const next = nextOf(from, total < 0 ? 1 : -1, stopsOf(resolution), accepts)
+    turn.current = { pixels: 0, to: next ?? from, at: now }
+    if (next !== null) onSet(next)
   })
 
   return (
@@ -87,6 +89,21 @@ export function NumberField({
       />
     </div>
   )
+}
+
+/** The next stop that can be the value, within a decade: a whole number goes from 2 to 3, past 2.2. Null without one. */
+function nextOf(
+  from: number,
+  direction: 1 | -1,
+  stops: readonly number[],
+  accepts: (value: number) => boolean
+): number | null {
+  let next = from
+  for (let k = 0; k < stops.length; k++) {
+    next = oneStep(next, direction, stops)
+    if (accepts(next)) return next
+  }
+  return null
 }
 
 const isAccepted = (

@@ -1,6 +1,11 @@
-import { Mouse, Scan, ZoomIn, ZoomOut } from "lucide-react"
+import { Diff, Mouse, Scan, ZoomIn, ZoomOut } from "lucide-react"
 
 import { IconButton } from "@/components/IconButton"
+import {
+  scrollResolutions,
+  useScrollResolution,
+} from "@/components/scrollResolution"
+import { SelectMenu } from "@/components/SelectMenu"
 import { Button } from "@/components/ui/button"
 import { zoomLevels } from "@/bench/view"
 
@@ -18,7 +23,10 @@ interface Props {
   onToggleWheel: () => void
 }
 
-/** How far the bench is zoomed, with the buttons to change it: small, in a corner over the bench. */
+/**
+ * How far the bench is zoomed, with the buttons to change it, and what the wheel does: small, in a corner over the
+ * bench.
+ */
 export function ZoomControls({
   scale,
   onZoomOut,
@@ -28,6 +36,7 @@ export function ZoomControls({
   wheelZooms,
   onToggleWheel,
 }: Props) {
+  const [resolution, setResolution] = useScrollResolution()
   return (
     <div className="flex items-center gap-0.5 rounded-lg bg-card p-0.5 text-card-foreground shadow-sm ring-1 ring-foreground/10">
       <IconButton
@@ -69,6 +78,26 @@ export function ZoomControls({
       >
         <Mouse />
       </IconButton>
+      <SelectMenu
+        label="Scroll resolution"
+        value={resolution}
+        options={scrollResolutions.map(({ id, name, hint }) => ({
+          value: id,
+          name,
+          hint,
+        }))}
+        onChange={(next) => setResolution(() => next)}
+        align="end"
+        trigger={
+          <Button
+            variant="ghost"
+            size="icon"
+            title="Scroll resolution: how far the wheel changes a number"
+          >
+            <Diff />
+          </Button>
+        }
+      />
     </div>
   )
 }

@@ -82,5 +82,9 @@ test.each([
   [-1, -0.5, -2],
   [0, 0.001, -0.001],
 ])("a step from %d is %d up and %d down", (from, up, down) => {
-  expect([oneStep(from, 1), oneStep(from, -1)]).toEqual([up, down])
+  const stops = [1, 2, 5]
+  expect([oneStep(from, 1, stops), oneStep(from, -1, stops)]).toEqual([
+    up,
+    down,
+  ])
 })

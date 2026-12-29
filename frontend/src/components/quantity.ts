@@ -57,21 +57,25 @@ export function usedOf(actual: number, allowed: number, unit: string): string {
 export const percentage = (part: number) =>
   `${Number((part * 100).toFixed(part > 0.9 && part < 1.1 ? 1 : 0))} %`
 
-const steps = [1, 2, 5, 10]
-
 /**
- * One step up or down along 1, 2, 5, 10, 20, 50 and so on, as the knob of an instrument does: 1.7 goes to 2 or to 1. It
- * never reaches 0 by itself. From 0 it starts at a thousandth.
+ * One step up or down along the stops, which are the same in every decade: with 1, 2 and 5, 1.7 goes to 2 or to 1, and
+ * 5 to 10. It never reaches 0 by itself. From 0 it starts at a thousandth.
+ * @param stops From 1 up to 10, which is the 1 of the next decade.
  */
-export function oneStep(value: number, direction: 1 | -1): number {
+export function oneStep(
+  value: number,
+  direction: 1 | -1,
+  stops: readonly number[]
+): number {
   if (value === 0) return direction * 1e-3
   const [digits, power] = Math.abs(value).toExponential().split("e").map(Number)
   const isGrowing = value > 0 === direction > 0
   const next = isGrowing
-    ? steps.find((step) => step > digits)!
-    : // Down from 1, 10 or 100 the next one is of what is below it.
-      (steps.findLast((step) => step < digits) ?? 0.5)
-  return Math.sign(value) * Number(`${next}e${power}`)
+    ? `${stops.find((stop) => stop > digits) ?? 10}e${power}`
+    : digits > 1
+      ? `${stops.findLast((stop) => stop < digits)}e${power}`
+      : `${stops.at(-1)}e${power - 1}`
+  return Math.sign(value) * Number(next)
 }
 
 /** What somebody typed as a number, also with a comma. Null when it is none. */

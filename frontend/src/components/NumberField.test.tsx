@@ -1,8 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { expect, test, vi } from "vitest"
+import { beforeEach, expect, test, vi } from "vitest"
 
 import { NumberField } from "@/components/NumberField"
+import { scrollResolutions } from "@/components/scrollResolution"
+
+beforeEach(() => localStorage.clear())
 
 function show(value: number, unit: string) {
   const onSet = vi.fn()
@@ -82,4 +85,39 @@ test("the wheel does not go where a value cannot be, and changes nothing that is
   fireEvent.wheel(screen.getByRole("textbox"), { deltaY: -100 })
 
   expect(onSet).not.toHaveBeenCalled()
+})
+
+test.each(scrollResolutions)(
+  "with $name the wheel stops at every value of $hint, up and down again",
+  ({ id, stops }) => {
+    localStorage.setItem("manhattan.scrollResolution", JSON.stringify(id))
+    const { field, onSet } = show(1, "V")
+    const setTo = () => onSet.mock.calls.map(([value]) => value as number)
+
+    stops.forEach(() => fireEvent.wheel(field, { deltaY: -100 }))
+    expect(setTo()).toEqual([...stops.slice(1), 10])
+
+    onSet.mockClear()
+    stops.forEach(() => fireEvent.wheel(field, { deltaY: 100 }))
+    expect(setTo()).toEqual([...stops].reverse())
+  }
+)
+
+test("the wheel goes past what cannot be the value, such as 2.2 for a whole number", () => {
+  localStorage.setItem("manhattan.scrollResolution", '"extraFine"')
+  const onSet = vi.fn()
+  render(
+    <NumberField
+      label="Value"
+      value={2}
+      unit=""
+      isUnsaved={false}
+      accepts={Number.isInteger}
+      onSet={onSet}
+    />
+  )
+
+  fireEvent.wheel(screen.getByRole("textbox"), { deltaY: -100 })
+
+  expect(onSet).toHaveBeenCalledExactlyOnceWith(3)
 })
