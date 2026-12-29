@@ -134,4 +134,6 @@ export interface ChartStyle {
   hasGrid: boolean
   /** A dot on every value. */
   hasPoints: boolean
+  /** No lines between the values: for points that are not measured in the order of a curve. */
+  hasOnlyPoints?: boolean
 }

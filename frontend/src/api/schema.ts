@@ -759,6 +759,8 @@ export interface components {
             supplies: components["schemas"]["Supply"][];
             /** @description The instruments that measure a voltage between two terminals. */
             meters: components["schemas"]["Meter"][];
+            /** @description The instruments that plot what the others read. */
+            plotters: components["schemas"]["Plotter"][];
             /** @description What an instrument can be connected to: every terminal, and ground. */
             terminals: string[];
             /** @description All trimmers of the design. */
@@ -860,11 +862,17 @@ export interface components {
             /** @description Without its sign, to compare an NPN with a PNP. */
             isAbsolute?: boolean;
         };
-        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetSupply"] | components["schemas"]["CircuitEditRemoveSupply"] | components["schemas"]["CircuitEditSetMeter"] | components["schemas"]["CircuitEditRemoveMeter"] | components["schemas"]["CircuitEditRenameInstrument"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetSweep"] | components["schemas"]["CircuitEditSetChannels"] | components["schemas"]["CircuitEditSetXAxis"] | components["schemas"]["CircuitEditSetAc"] | components["schemas"]["CircuitEditSetAcChannels"] | components["schemas"]["CircuitEditSetTransient"] | components["schemas"]["CircuitEditSetTransientChannels"] | components["schemas"]["CircuitEditSetSpectrum"] | components["schemas"]["CircuitEditSetLimits"] | components["schemas"]["CircuitEditUseLimits"];
+        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetSupply"] | components["schemas"]["CircuitEditRemoveSupply"] | components["schemas"]["CircuitEditSetMeter"] | components["schemas"]["CircuitEditRemoveMeter"] | components["schemas"]["CircuitEditSetPlotter"] | components["schemas"]["CircuitEditRemovePlotter"] | components["schemas"]["CircuitEditRenameInstrument"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetSweep"] | components["schemas"]["CircuitEditSetChannels"] | components["schemas"]["CircuitEditSetXAxis"] | components["schemas"]["CircuitEditSetAc"] | components["schemas"]["CircuitEditSetAcChannels"] | components["schemas"]["CircuitEditSetTransient"] | components["schemas"]["CircuitEditSetTransientChannels"] | components["schemas"]["CircuitEditSetSpectrum"] | components["schemas"]["CircuitEditSetLimits"] | components["schemas"]["CircuitEditUseLimits"];
         /** @description Takes a meter off the bench. */
         CircuitEditRemoveMeter: {
             /** @enum {string} */
             type: "remove_meter";
+            name: string;
+        };
+        /** @description Takes a plotter off the bench. */
+        CircuitEditRemovePlotter: {
+            /** @enum {string} */
+            type: "remove_plotter";
             name: string;
         };
         /** @description Takes a supply off the bench. */
@@ -873,7 +881,7 @@ export interface components {
             type: "remove_supply";
             name: string;
         };
-        /** @description Gives a supply or a meter on the bench another name. */
+        /** @description Gives a supply, a meter or a plotter on the bench another name. Plotters that read it go along. */
         CircuitEditRenameInstrument: {
             /** @enum {string} */
             type: "rename_instrument";
@@ -931,6 +939,20 @@ export interface components {
             text: null | string;
             /** @description Where the model comes from, such as "LTspice standard.bjt". Needed with a text. */
             origin?: null | string;
+        };
+        /** @description Puts a plotter on the bench, or changes the one with this name: it plots what the supplies and meters read against each other. It says what is along the axes; the points are collected in the viewer, by hand. */
+        CircuitEditSetPlotter: {
+            /** @enum {string} */
+            type: "set_plotter";
+            /** @description How it is known on the bench, such as P1. Not the reference of a part or the name of another instrument. */
+            name: string;
+            /** @description What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as "VCE.Current / IB.Current". A supply has Voltage, Current and Power, a meter has Voltage. Empty: not chosen yet. */
+            x?: string;
+            /** @description The same for the vertical axis. */
+            y?: string;
+            /** @description Whether every factor of ten along the horizontal axis is as long as the next. */
+            isLogX?: boolean;
+            isLogY?: boolean;
         };
         /** @description Puts a direct voltage between a net and ground for measurements, in place of what is on it, or takes it away. */
         CircuitEditSetSource: {
@@ -1122,7 +1144,7 @@ export interface components {
              */
             hertz?: null | number;
         };
-        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditKeepOffBoard"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetSupply"] | components["schemas"]["DesignEditRemoveSupply"] | components["schemas"]["DesignEditSetMeter"] | components["schemas"]["DesignEditRemoveMeter"] | components["schemas"]["DesignEditRenameInstrument"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"] | components["schemas"]["DesignEditSetXAxis"] | components["schemas"]["DesignEditSetAc"] | components["schemas"]["DesignEditSetAcChannels"] | components["schemas"]["DesignEditSetTransient"] | components["schemas"]["DesignEditSetTransientChannels"] | components["schemas"]["DesignEditSetSpectrum"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
+        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditKeepOffBoard"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetSupply"] | components["schemas"]["DesignEditRemoveSupply"] | components["schemas"]["DesignEditSetMeter"] | components["schemas"]["DesignEditRemoveMeter"] | components["schemas"]["DesignEditSetPlotter"] | components["schemas"]["DesignEditRemovePlotter"] | components["schemas"]["DesignEditRenameInstrument"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"] | components["schemas"]["DesignEditSetXAxis"] | components["schemas"]["DesignEditSetAc"] | components["schemas"]["DesignEditSetAcChannels"] | components["schemas"]["DesignEditSetTransient"] | components["schemas"]["DesignEditSetTransientChannels"] | components["schemas"]["DesignEditSetSpectrum"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
         /** @description Puts more net labels in the schematic. */
         DesignEditAddLabels: {
             /** @enum {string} */
@@ -1264,6 +1286,12 @@ export interface components {
             type: "remove_parts";
             references: string[];
         };
+        /** @description Takes a plotter off the bench. */
+        DesignEditRemovePlotter: {
+            /** @enum {string} */
+            type: "remove_plotter";
+            name: string;
+        };
         /** @description Takes a supply off the bench. */
         DesignEditRemoveSupply: {
             /** @enum {string} */
@@ -1277,7 +1305,7 @@ export interface components {
             /** @description The wires to remove, from end to end, exactly as get_schematic gives them. */
             wires: unknown[];
         };
-        /** @description Gives a supply or a meter on the bench another name. */
+        /** @description Gives a supply, a meter or a plotter on the bench another name. Plotters that read it go along. */
         DesignEditRenameInstrument: {
             /** @enum {string} */
             type: "rename_instrument";
@@ -1392,6 +1420,20 @@ export interface components {
             reference: string;
             /** @description All pin numbers that are meant to be open; none for an empty list. */
             pins: string[];
+        };
+        /** @description Puts a plotter on the bench, or changes the one with this name: it plots what the supplies and meters read against each other. It says what is along the axes; the points are collected in the viewer, by hand. */
+        DesignEditSetPlotter: {
+            /** @enum {string} */
+            type: "set_plotter";
+            /** @description How it is known on the bench, such as P1. Not the reference of a part or the name of another instrument. */
+            name: string;
+            /** @description What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as "VCE.Current / IB.Current". A supply has Voltage, Current and Power, a meter has Voltage. Empty: not chosen yet. */
+            x?: string;
+            /** @description The same for the vertical axis. */
+            y?: string;
+            /** @description Whether every factor of ten along the horizontal axis is as long as the next. */
+            isLogX?: boolean;
+            isLogY?: boolean;
         };
         /** @description Puts a direct voltage between a net and ground for measurements, in place of what is on it, or takes it away. */
         DesignEditSetSource: {
@@ -2106,6 +2148,13 @@ export interface components {
             pin: string;
             /** @description The name of the net. The pin gets a label with this name. */
             net: string;
+        };
+        Plotter: {
+            name: string;
+            x: string;
+            y: string;
+            isLogX: boolean;
+            isLogY: boolean;
         };
         PowerConditionData: {
             /**

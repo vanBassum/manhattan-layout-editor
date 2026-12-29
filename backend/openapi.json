@@ -2776,6 +2776,7 @@
           "sources",
           "supplies",
           "meters",
+          "plotters",
           "terminals",
           "trimmers",
           "temperature",
@@ -2816,6 +2817,13 @@
               "$ref": "#/components/schemas/Meter"
             },
             "description": "The instruments that measure a voltage between two terminals."
+          },
+          "plotters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Plotter"
+            },
+            "description": "The instruments that plot what the others read."
           },
           "terminals": {
             "type": "array",
@@ -3218,6 +3226,12 @@
             "$ref": "#/components/schemas/CircuitEditRemoveMeter"
           },
           {
+            "$ref": "#/components/schemas/CircuitEditSetPlotter"
+          },
+          {
+            "$ref": "#/components/schemas/CircuitEditRemovePlotter"
+          },
+          {
             "$ref": "#/components/schemas/CircuitEditRenameInstrument"
           },
           {
@@ -3269,6 +3283,8 @@
             "remove_supply": "#/components/schemas/CircuitEditRemoveSupply",
             "set_meter": "#/components/schemas/CircuitEditSetMeter",
             "remove_meter": "#/components/schemas/CircuitEditRemoveMeter",
+            "set_plotter": "#/components/schemas/CircuitEditSetPlotter",
+            "remove_plotter": "#/components/schemas/CircuitEditRemovePlotter",
             "rename_instrument": "#/components/schemas/CircuitEditRenameInstrument",
             "set_trimmer": "#/components/schemas/CircuitEditSetTrimmer",
             "set_temperature": "#/components/schemas/CircuitEditSetTemperature",
@@ -3304,6 +3320,25 @@
         },
         "additionalProperties": false,
         "description": "Takes a meter off the bench."
+      },
+      "CircuitEditRemovePlotter": {
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "remove_plotter"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Takes a plotter off the bench."
       },
       "CircuitEditRemoveSupply": {
         "required": [
@@ -3347,7 +3382,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Gives a supply or a meter on the bench another name."
+        "description": "Gives a supply, a meter or a plotter on the bench another name. Plotters that read it go along."
       },
       "CircuitEditSetAc": {
         "required": [
@@ -3524,6 +3559,41 @@
         },
         "additionalProperties": false,
         "description": "Says how all transistors or diodes with a value behave, with a SPICE model, or takes that model away."
+      },
+      "CircuitEditSetPlotter": {
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_plotter"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "How it is known on the bench, such as P1. Not the reference of a part or the name of another instrument."
+          },
+          "x": {
+            "type": "string",
+            "description": "What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as \"VCE.Current / IB.Current\". A supply has Voltage, Current and Power, a meter has Voltage. Empty: not chosen yet."
+          },
+          "y": {
+            "type": "string",
+            "description": "The same for the vertical axis."
+          },
+          "isLogX": {
+            "type": "boolean",
+            "description": "Whether every factor of ten along the horizontal axis is as long as the next."
+          },
+          "isLogY": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Puts a plotter on the bench, or changes the one with this name: it plots what the supplies and meters read against each other. It says what is along the axes; the points are collected in the viewer, by hand."
       },
       "CircuitEditSetSource": {
         "required": [
@@ -4232,6 +4302,12 @@
             "$ref": "#/components/schemas/DesignEditRemoveMeter"
           },
           {
+            "$ref": "#/components/schemas/DesignEditSetPlotter"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditRemovePlotter"
+          },
+          {
             "$ref": "#/components/schemas/DesignEditRenameInstrument"
           },
           {
@@ -4306,6 +4382,8 @@
             "remove_supply": "#/components/schemas/DesignEditRemoveSupply",
             "set_meter": "#/components/schemas/DesignEditSetMeter",
             "remove_meter": "#/components/schemas/DesignEditRemoveMeter",
+            "set_plotter": "#/components/schemas/DesignEditSetPlotter",
+            "remove_plotter": "#/components/schemas/DesignEditRemovePlotter",
             "rename_instrument": "#/components/schemas/DesignEditRenameInstrument",
             "set_trimmer": "#/components/schemas/DesignEditSetTrimmer",
             "set_temperature": "#/components/schemas/DesignEditSetTemperature",
@@ -4704,6 +4782,25 @@
         "additionalProperties": false,
         "description": "Removes parts from the schematic and the board. Wires stay where they are."
       },
+      "DesignEditRemovePlotter": {
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "remove_plotter"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Takes a plotter off the bench."
+      },
       "DesignEditRemoveSupply": {
         "required": [
           "name",
@@ -4767,7 +4864,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Gives a supply or a meter on the bench another name."
+        "description": "Gives a supply, a meter or a plotter on the bench another name. Plotters that read it go along."
       },
       "DesignEditRenamePart": {
         "required": [
@@ -5123,6 +5220,41 @@
         },
         "additionalProperties": false,
         "description": "Says which pins of a part are left unconnected on purpose. They get a cross and are no problem any more."
+      },
+      "DesignEditSetPlotter": {
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_plotter"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "How it is known on the bench, such as P1. Not the reference of a part or the name of another instrument."
+          },
+          "x": {
+            "type": "string",
+            "description": "What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as \"VCE.Current / IB.Current\". A supply has Voltage, Current and Power, a meter has Voltage. Empty: not chosen yet."
+          },
+          "y": {
+            "type": "string",
+            "description": "The same for the vertical axis."
+          },
+          "isLogX": {
+            "type": "boolean",
+            "description": "Whether every factor of ten along the horizontal axis is as long as the next."
+          },
+          "isLogY": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Puts a plotter on the bench, or changes the one with this name: it plots what the supplies and meters read against each other. It says what is along the axes; the points are collected in the viewer, by hand."
       },
       "DesignEditSetSource": {
         "required": [
@@ -7693,6 +7825,34 @@
         },
         "additionalProperties": false,
         "description": "Connects one pin of a new part to a net."
+      },
+      "Plotter": {
+        "required": [
+          "name",
+          "x",
+          "y",
+          "isLogX",
+          "isLogY"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "x": {
+            "type": "string"
+          },
+          "y": {
+            "type": "string"
+          },
+          "isLogX": {
+            "type": "boolean"
+          },
+          "isLogY": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
       },
       "PowerConditionData": {
         "required": [

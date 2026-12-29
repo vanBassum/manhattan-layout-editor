@@ -121,4 +121,34 @@ public sealed class SupplyTests
         Assert.Throws<DomainException>(() => design.RenameInstrument("V1", " "));
         Assert.Throws<DomainException>(() => design.RenameInstrument("X9", "X10"));
     }
+
+    [Fact]
+    public void A_plotter_has_a_name_of_its_own()
+    {
+        var plotter = new Plotter("P1", "V1.Current", "", IsLogX: true, IsLogY: false);
+        var design = Transistor.SetSupply(Voltage).SetMeter(new("M1", "B", "E")).SetPlotter(plotter);
+
+        Assert.Equal(plotter, Assert.Single(design.Bench.Plotters).Value);
+        Assert.Throws<DomainException>(() => design.SetPlotter(plotter with { Name = "V1" }));
+        Assert.Throws<DomainException>(() => design.SetPlotter(plotter with { Name = "M1" }));
+        Assert.Throws<DomainException>(() => design.SetPlotter(plotter with { Name = "Q1" }));
+        Assert.Throws<DomainException>(() => design.SetSupply(Voltage with { Name = "P1" }));
+        Assert.Throws<DomainException>(() => design.SetMeter(new("P1", "B", "E")));
+        Assert.Throws<DomainException>(() => design.RenameInstrument("V1", "P1"));
+        Assert.Empty(design.RemovePlotter("P1").Bench.Plotters);
+        Assert.Throws<DomainException>(() => design.RemovePlotter("P2"));
+    }
+
+    [Fact]
+    public void A_plotter_goes_on_reading_an_instrument_that_is_renamed()
+    {
+        var design = Transistor.SetSupply(Voltage).SetSupply(Voltage with { Name = "V11" })
+            .SetPlotter(new("P1", "V1.Voltage", "V11.Current / V1.Current", IsLogX: false, IsLogY: false));
+
+        var renamed = design.RenameInstrument("V1", "V$1").RenameInstrument("P1", "hFE");
+
+        Assert.Equal(
+            new Plotter("hFE", "V$1.Voltage", "V11.Current / V$1.Current", IsLogX: false, IsLogY: false),
+            Assert.Single(renamed.Bench.Plotters).Value);
+    }
 }

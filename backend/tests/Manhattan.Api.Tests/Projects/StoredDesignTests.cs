@@ -47,6 +47,16 @@ public sealed class StoredDesignTests
     }
 
     [Fact]
+    public void A_plotter_is_stored()
+    {
+        var plotter = new Plotter("P1", "VCE.Current", "VCE.Current / IB.Current", IsLogX: true, IsLogY: false);
+
+        var read = StoredDesign.Read(StoredDesign.Write(Design.Empty.SetPlotter(plotter)));
+
+        Assert.Equal(plotter, Assert.Single(read.Bench.Plotters).Value);
+    }
+
+    [Fact]
     public async Task A_design_of_the_first_format_is_the_same_with_nothing_on_its_bench()
     {
         var first = JsonNode.Parse(await ReadFileAsync(1))!.AsObject();

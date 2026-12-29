@@ -53,6 +53,8 @@ test("every instrument of the menu comes on the bench, as often as it is chosen"
     "V2 · DC Source",
     "M1 · Multimeter",
     "M2 · Multimeter",
+    "P1 · Plotter",
+    "P2 · Plotter",
   ]
   for (const title of titles) {
     expect(await screen.findByRole("region", { name: title })).toBeVisible()
@@ -244,4 +246,124 @@ test("an instrument is renamed in its title bar, and stays where it is", async (
 
   const renamed = await screen.findByRole("region", { name: "VCE · DC Source" })
   expect(renamed.parentElement!.style.cssText).toBe(place)
+})
+
+test("a plotter records a point after every change, against any reading or formula", async () => {
+  await openBench()
+  await add("DC Source")
+  await add("Plotter")
+  const plotter = await screen.findByRole("region", { name: "P1 · Plotter" })
+  const inPlotter = within(plotter)
+  const points = inPlotter.getByRole("status", { name: "Points of P1" })
+  const source = await screen.findByRole("region", { name: "V1 · DC Source" })
+  const setVoltage = async (text: string) => {
+    const voltage = within(source).getByRole("textbox", {
+      name: "Voltage of V1",
+    })
+    await user.clear(voltage)
+    await user.type(voltage, `${text}{Enter}`)
+  }
+
+  // From the list, and as a formula.
+  await user.click(
+    inPlotter.getByRole("combobox", { name: "Reading for X of P1" })
+  )
+  await user.click(await screen.findByRole("option", { name: "V1.Voltage" }))
+  await waitFor(() =>
+    expect(inPlotter.getByRole("textbox", { name: "X of P1" })).toHaveValue(
+      "V1.Voltage"
+    )
+  )
+  await user.type(
+    inPlotter.getByRole("textbox", { name: "Y of P1" }),
+    "V1.Voltage / V1.Current{Enter}"
+  )
+
+  // Without Record nothing is kept.
+  await user.click(screen.getByRole("button", { name: "Run" }))
+  await waitFor(() =>
+    expect(
+      within(source).getByRole("status", { name: "Current of V1" })
+    ).toHaveTextContent("455 µA")
+  )
+  expect(points).toHaveTextContent("0 points")
+
+  await user.click(inPlotter.getByRole("button", { name: "Record" }))
+  await waitFor(() => expect(points).toHaveTextContent("1 point"))
+  await setVoltage("11")
+  await waitFor(() => expect(points).toHaveTextContent("2 points"))
+  expect(
+    await inPlotter.findByRole("group", { name: "Plot of P1" })
+  ).toBeVisible()
+
+  // Other axes are of the same points, each spread as it is chosen.
+  const spacing = (axis: string) =>
+    within(inPlotter.getByRole("group", { name: `Spacing of ${axis} of P1` }))
+  await user.click(spacing("X").getByRole("button", { name: "Log" }))
+  await waitFor(() =>
+    expect(spacing("X").getByRole("button", { name: "Log" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    )
+  )
+  expect(spacing("Y").getByRole("button", { name: "Linear" })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  )
+  expect(points).toHaveTextContent("2 points")
+
+  // Filling the bench it goes on recording.
+  await user.click(inPlotter.getByRole("button", { name: "Fill the bench" }))
+  await user.click(screen.getByRole("button", { name: "Restore" }))
+  const again = within(screen.getByRole("region", { name: "P1 · Plotter" }))
+  const pointsNow = () => again.getByRole("status", { name: "Points of P1" })
+  await setVoltage("22")
+  await waitFor(() => expect(pointsNow()).toHaveTextContent("3 points"))
+
+  await user.click(again.getByRole("button", { name: "Stop" }))
+  await setVoltage("33")
+  await waitFor(() =>
+    expect(
+      within(source).getByRole("status", { name: "Current of V1" })
+    ).toHaveTextContent("3 mA")
+  )
+  expect(pointsNow()).toHaveTextContent("3 points")
+
+  await user.click(again.getByRole("button", { name: "Clear" }))
+  expect(pointsNow()).toHaveTextContent("0 points")
+})
+
+test("a plotter keeps its points and goes on reading a source that is renamed", async () => {
+  await openBench()
+  await add("DC Source")
+  await add("Plotter")
+  const plotter = await screen.findByRole("region", { name: "P1 · Plotter" })
+  const fieldOf = (axis: string) =>
+    within(plotter).getByRole("textbox", { name: `${axis} of P1` })
+  await user.type(fieldOf("X"), "V1.Voltage{Enter}")
+  await waitFor(() => expect(fieldOf("X")).toHaveValue("V1.Voltage"))
+  await user.type(fieldOf("Y"), "V1.Current{Enter}")
+  await user.click(screen.getByRole("button", { name: "Run" }))
+  await user.click(within(plotter).getByRole("button", { name: "Record" }))
+  await within(plotter).findByRole("group", { name: "Plot of P1" })
+
+  const source = await screen.findByRole("region", { name: "V1 · DC Source" })
+  await user.click(
+    within(source).getByRole("button", { name: "Rename V1 · DC Source" })
+  )
+  const name = within(source).getByRole("textbox", {
+    name: "Name of V1 · DC Source",
+  })
+  await user.clear(name)
+  await user.type(name, "VCE{Enter}")
+
+  await waitFor(() => expect(fieldOf("Y")).toHaveValue("VCE.Current"))
+  expect(fieldOf("X")).toHaveValue("VCE.Voltage")
+  await screen.findByRole("region", { name: "VCE · DC Source" })
+  expect(
+    within(plotter).getByRole("status", { name: "Points of P1" })
+  ).toHaveTextContent(/^1 point$/)
+  expect(
+    within(plotter).getByRole("group", { name: "Plot of P1" })
+  ).toBeVisible()
 })

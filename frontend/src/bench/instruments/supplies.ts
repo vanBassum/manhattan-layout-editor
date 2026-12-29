@@ -6,7 +6,7 @@ export type SupplyKind = Schemas["SupplyKind"]
 export type SupplyReading = Schemas["SupplyReading"]
 
 /** Every instrument that can be put on the bench, in the order of the menu. */
-export const instruments = ["DC Source", "Multimeter"] as const
+export const instruments = ["DC Source", "Multimeter", "Plotter"] as const
 
 export type Instrument = (typeof instruments)[number]
 

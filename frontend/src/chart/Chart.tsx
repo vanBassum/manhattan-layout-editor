@@ -364,6 +364,7 @@ export function Chart({
               raster={raster}
               hasGrid={style.hasGrid}
               hasPoints={style.hasPoints}
+              hasOnlyPoints={style.hasOnlyPoints}
               isDark={isDark}
               lit={lit}
               taken={placedLimits.said}

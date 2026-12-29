@@ -565,6 +565,15 @@ beoordeeld; er wordt niets vooruit ontworpen.
   gelijkspanning van − naar + tussen twee aansluitpunten, zonder stroom te nemen: `V(M1)`, of `null` als een kant op
   een net zonder onderdelen zit. Hij zit niet in de netlist; zijn waarde volgt uit de spanningen van de netten.
   Wijzigen gaat met `set_meter` en `remove_meter`.
+- **Een Plotter** ([`Plotter`](../backend/src/Manhattan.Domain/Simulation/Plotter.cs), in `Bench.Plotters`) zet
+  meetwaarden van andere instrumenten tegen elkaar uit. X en Y zijn elk een formule als tekst, zoals
+  `VCE.Current / IB.Current`, en elk lineair of logaritmisch; wijzigen gaat met `set_plotter` en `remove_plotter`.
+  Een bron heeft `Voltage`, `Current` en `Power`, een multimeter `Voltage`. Alleen de viewer rekent formules uit
+  ([`formula.ts`](../frontend/src/bench/instruments/formula.ts)); de backend bewaart de tekst en past haar aan als een
+  instrument anders gaat heten. **De meetpunten horen niet bij het ontwerp**: de browser onthoudt ze
+  (`bench.plots.<project>`, [`usePlots.ts`](../frontend/src/bench/usePlots.ts)). Tijdens Record komt er een punt bij
+  zodra er iets anders gemeten is. Een punt bewaart alle meetwaarden, dus andere assen tonen ook wat er al was. Er staan
+  alleen punten en geen lijn, want met de hand meet je niet op volgorde. Wat niet op de assen past, wordt geteld.
 - **Een instrument hernoemen** gaat met `rename_instrument` (via MCP in één bewerking). Op de werkbank klik je op
   de naam in de titelbalk; daar is het een `remove_…` en een `set_…` onder de nieuwe naam, want in een concept staat
   elke wijziging op zichzelf, en een hernoeming van iets wat nog niet bewaard is, zou dan niets doen. Het paneel houdt
@@ -593,9 +602,8 @@ instrumenten om te bouwen.
   stromen overal in het schema zijn iets extra's van de simulatie.
 - **Alles heeft een adres.** Een meetwaarde heeft een vaste naam (`V(M1)`, `I(V1)`, `Ic(Q2)`, [`MeasuredThing`](../backend/src/Manhattan.Application/Simulation/MeasuredThing.cs)),
   een instelling is een veld van een instrument met een naam (`V1.value`, `M1.positive`) en verandert met een
-  `DesignEdit`. Zo kan een latere **Controller** instellingen veranderen en een latere **Plotter** meetwaarden
-  verzamelen (vrije X- en Y-as, meer traces), los van elkaar en zonder dat een instrument ze kent. Beide zijn
-  optioneel.
+  `DesignEdit`. Zo kan een latere **Controller** instellingen veranderen, los van de **Plotter** die meetwaarden
+  verzamelt en zonder dat een instrument ze kent. Beide zijn optioneel.
 - **Een echt apparaat blijft met de hand te bedienen.** De werkbank stuurt het alleen tijdens Run, en leest wat het
   werkelijk doet; aan de knoppen draaien mag. Stop betekent bij echte apparatuur: uitgangen uit.
 - **Waar een instrument echt op aansluit, hoort bij het lab, niet bij het ontwerp.** Het ontwerp zegt "V1 tussen C en
@@ -604,7 +612,7 @@ instrumenten om te bouwen.
   zelf verbinding maakt met Manhattan, niet via de backend.
 
 Bewust nog niet gebouwd: een driverlaag, dat lokale programma, koppelingen aan apparaten, veiligheidsgrenzen,
-momentopnames als stroom, triggers en synchronisatie, een Controller en een Plotter. Echte en gesimuleerde
+momentopnames als stroom, triggers en synchronisatie, en een Controller. Echte en gesimuleerde
 instrumenten in één opstelling mengen ook niet; dezelfde opstelling op beide meten en vergelijken wel, want de namen
 zijn gelijk.
 

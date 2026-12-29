@@ -29,6 +29,10 @@ public sealed record Bench
     public ImmutableSortedDictionary<string, Meter> Meters { get; private init; } =
         ImmutableSortedDictionary.Create<string, Meter>(NaturalOrder.Comparer);
 
+    /// <summary>The instruments that plot what the others read, by name.</summary>
+    public ImmutableSortedDictionary<string, Plotter> Plotters { get; private init; } =
+        ImmutableSortedDictionary.Create<string, Plotter>(NaturalOrder.Comparer);
+
     /// <summary>How far the wiper of a trimmer is from its first pin, in percent, by reference.</summary>
     public ImmutableSortedDictionary<string, double> Trimmers { get; private init; } =
         ImmutableSortedDictionary.Create<string, double>(NaturalOrder.Comparer);
@@ -91,6 +95,21 @@ public sealed record Bench
     }
 
     public Bench WithoutMeter(string name) => this with { Meters = Meters.Remove(name) };
+
+    public Bench WithPlotter(Plotter plotter)
+    {
+        plotter.Check();
+        return this with { Plotters = Plotters.SetItem(plotter.Name, plotter) };
+    }
+
+    public Bench WithoutPlotter(string name) => this with { Plotters = Plotters.Remove(name) };
+
+    /// <summary>Keeps what the plotters read, when an instrument is called otherwise.</summary>
+    internal Bench WithInstrumentRenamedInPlotters(string name, string newName) => this with
+    {
+        Plotters = Plotters.ToImmutableSortedDictionary(
+            plotter => plotter.Key, plotter => plotter.Value.WithInstrumentRenamed(name, newName), NaturalOrder.Comparer),
+    };
 
     /// <param name="percent">Null when it is not known.</param>
     public Bench WithTrimmer(string reference, double? percent) => percent switch

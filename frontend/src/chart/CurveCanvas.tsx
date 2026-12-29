@@ -32,6 +32,8 @@ interface Props {
   raster: ChartRaster | undefined
   hasGrid: boolean
   hasPoints: boolean
+  /** No lines between them. */
+  hasOnlyPoints?: boolean
   isDark: boolean
   /** The group of curves that stands out. Null: all of them. */
   lit: string | null
@@ -51,6 +53,7 @@ export function CurveCanvas({
   raster,
   hasGrid,
   hasPoints,
+  hasOnlyPoints = false,
   isDark,
   lit,
   taken,
@@ -179,7 +182,7 @@ export function CurveCanvas({
               ],
               stroke: color,
               width: 2,
-              paths: linear,
+              paths: hasOnlyPoints ? () => null : linear,
               points: {
                 show: true,
                 size: 6,
@@ -222,6 +225,7 @@ export function CurveCanvas({
     raster,
     hasGrid,
     hasPoints,
+    hasOnlyPoints,
     isDark,
   ])
 

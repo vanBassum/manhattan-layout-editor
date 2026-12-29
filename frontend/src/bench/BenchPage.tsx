@@ -22,12 +22,23 @@ import {
   setMeter,
   type Meter,
 } from "@/bench/instruments/meters"
+import {
+  newPlotter,
+  plotReadingsOf,
+  removePlotter,
+  sampleOf,
+  setPlotter,
+  withInstrumentRenamed,
+  type Plotter,
+} from "@/bench/instruments/plotters"
+import { PlotterPanel } from "@/bench/instruments/PlotterPanel"
 import type { Placement } from "@/bench/layout"
 import { RunButton } from "@/bench/RunButton"
 import { useStored } from "@/settings/useStored"
 import type { CircuitEdit } from "@/viewer/edits"
 import { useBenchLayout } from "@/bench/useBenchLayout"
 import { useBenchSetup, useOperatingPoint } from "@/bench/useMeasurement"
+import { usePlots } from "@/bench/usePlots"
 import { HeaderAction } from "@/shell/HeaderAction"
 import { SchematicIcon } from "@/shell/SchematicIcon"
 import { DrawingArea } from "@/viewer/DrawingArea"
@@ -43,9 +54,11 @@ const start: Placement[] = [{ id: "schematic", x: 0, y: 0, w: 14, h: 10 }]
 /** How large an instrument is when it comes on the bench, in cells. */
 const instrumentSize = { w: 5, h: 4 }
 const meterSize = { w: 4, h: 3 }
+const plotterSize = { w: 8, h: 7 }
 
 const noSupplies: Supply[] = []
 const noMeters: Meter[] = []
+const noPlotters: Plotter[] = []
 
 /**
  * The project on its bench: the circuit, with the instruments that drive it beside it. While it runs, every change is
@@ -63,17 +76,30 @@ export function BenchPage() {
 
   const supplies = setup?.supplies ?? noSupplies
   const meters = setup?.meters ?? noMeters
+  const plotters = setup?.plotters ?? noPlotters
   const terminals = setup?.terminals ?? []
   const newcomers = useMemo(
     () => [
       ...supplies.map(({ name }) => ({ id: panelOf(name), ...instrumentSize })),
       ...meters.map(({ name }) => ({ id: meterPanelOf(name), ...meterSize })),
+      ...plotters.map(({ name }) => ({
+        id: plotterPanelOf(name),
+        ...plotterSize,
+      })),
     ],
+    [supplies, meters, plotters]
+  )
+  const plotReadings = useMemo(
+    () => plotReadingsOf(supplies, meters),
     [supplies, meters]
   )
   const bench = useBenchLayout(id, start, newcomers)
 
   const measurement = isRunning ? measured.data?.measurement : undefined
+  const plots = usePlots(
+    id,
+    measurement?.readings ? sampleOf(measurement.readings) : null
+  )
   const problem =
     measurement && measurement.status !== "valid"
       ? measurement.missing.map(({ message }) => message).join(" ") ||
@@ -96,6 +122,7 @@ export function BenchPage() {
   const taken = [
     ...supplies.map(({ name }) => name),
     ...meters.map(({ name }) => name),
+    ...plotters.map(({ name }) => name),
     ...(design?.parts.map(({ reference }) => reference) ?? []),
   ]
 
@@ -131,7 +158,7 @@ export function BenchPage() {
       onRename:
         draft &&
         ((to) =>
-          rename(panelOf(supply.name), panelOf(to), [
+          rename(supply.name, to, panelOf, [
             removeSupply(supply.name),
             setSupply({ ...supply, name: to }),
           ])),
@@ -162,7 +189,7 @@ export function BenchPage() {
       onRename:
         draft &&
         ((to) =>
-          rename(meterPanelOf(meter.name), meterPanelOf(to), [
+          rename(meter.name, to, meterPanelOf, [
             removeMeter(meter.name),
             setMeter({ ...meter, name: to }),
           ])),
@@ -184,14 +211,66 @@ export function BenchPage() {
       />
     ),
   }))
+  const plotterItems = plotters.map((plotter): BoardItem => ({
+    placement: placementOf(plotterPanelOf(plotter.name)),
+    title: `${plotter.name} · Plotter`,
+    name: {
+      value: plotter.name,
+      onRename:
+        draft &&
+        ((to) =>
+          rename(plotter.name, to, plotterPanelOf, [
+            removePlotter(plotter.name),
+            setPlotter({ ...plotter, name: to }),
+          ])),
+    },
+    icon: <PlotterIcon />,
+    onRemove: draft
+      ? () => {
+          plots.stop(plotter.name)
+          draft.set(version!, removePlotter(plotter.name))
+        }
+      : undefined,
+    content: (
+      <PlotterPanel
+        plotter={plotter}
+        readings={plotReadings}
+        samples={plots.samplesOf(plotter.name)}
+        isRecording={plots.isRecording(plotter.name)}
+        isRunning={isRunning}
+        onToggleRecording={() => plots.toggle(plotter.name)}
+        onClear={() => plots.clear(plotter.name)}
+        onChange={draft && ((next) => draft.set(version!, setPlotter(next)))}
+      />
+    ),
+  }))
 
   /**
-   * Gives an instrument another name; its panel stays where it is. In a draft every change stands on its own, so it is
-   * the old one taken away and the same one under the new name.
+   * Gives an instrument another name; its panel stays where it is, and plotters go on reading it. In a draft every
+   * change stands on its own, so it is the old one taken away and the same one under the new name.
    */
-  function rename(from: string, to: string, edits: CircuitEdit[]) {
-    bench.rename(from, to)
-    for (const edit of edits) draft?.set(version!, edit)
+  function rename(
+    from: string,
+    to: string,
+    idOf: (name: string) => string,
+    edits: CircuitEdit[]
+  ) {
+    bench.rename(idOf(from), idOf(to))
+    plots.rename(from, to)
+    const readers = plotters
+      .map((plotter) => ({
+        plotter,
+        renamed: withInstrumentRenamed(plotter, from, to),
+      }))
+      .filter(
+        ({ plotter, renamed }) =>
+          renamed.x !== plotter.x || renamed.y !== plotter.y
+      )
+    draft?.set(
+      version!,
+      ...edits,
+      ...readers.map(({ renamed }) => setPlotter(renamed))
+    )
   }
   const why = !draft
     ? "An older version cannot be changed."
@@ -209,6 +288,14 @@ export function BenchPage() {
       bench.put(meterPanelOf(meter.name), { ...at, ...meterSize })
     if (at && supply)
       bench.put(panelOf(supply.name), { ...at, ...instrumentSize })
+    const plotter = instrument === "Plotter" ? newPlotter(taken) : null
+    if (at && plotter)
+      bench.put(plotterPanelOf(plotter.name), { ...at, ...plotterSize })
+    if (plotter) {
+      // An earlier one with this name can have left its points.
+      plots.clear(plotter.name)
+      draft?.set(version!, setPlotter(plotter))
+    }
     if (meter) draft?.set(version!, setMeter(meter))
     if (supply) draft?.set(version!, setSupply(supply))
   }
@@ -226,7 +313,7 @@ export function BenchPage() {
       </div>
       <div className="min-h-0 flex-1">
         <Board
-          items={[schematic, ...sources, ...multimeters]}
+          items={[schematic, ...sources, ...multimeters, ...plotterItems]}
           maximizedId={bench.maximizedId}
           onPlace={bench.move}
           onToggleMaximized={bench.toggleMaximized}
@@ -246,9 +333,11 @@ export function BenchPage() {
 
 const DcSourceIcon = iconOf["DC Source"]
 const MultimeterIcon = iconOf.Multimeter
+const PlotterIcon = iconOf.Plotter
 
 const isInstrument = (name: string): name is Instrument =>
   (instruments as readonly string[]).includes(name)
 
 const panelOf = (supply: string) => `supply.${supply}`
 const meterPanelOf = (meter: string) => `meter.${meter}`
+const plotterPanelOf = (plotter: string) => `plotter.${plotter}`

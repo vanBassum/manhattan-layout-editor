@@ -1,4 +1,9 @@
-import { BatteryMedium, Gauge, type LucideIcon } from "lucide-react"
+import {
+  BatteryMedium,
+  ChartScatter,
+  Gauge,
+  type LucideIcon,
+} from "lucide-react"
 
 import { instruments, type Instrument } from "@/bench/instruments/supplies"
 import { Toolbar, ToolbarButton } from "@/components/Toolbar"
@@ -9,6 +14,7 @@ export const instrumentType = "application/x-manhattan-instrument"
 export const iconOf: Record<Instrument, LucideIcon> = {
   "DC Source": BatteryMedium,
   Multimeter: Gauge,
+  Plotter: ChartScatter,
 }
 
 interface Props {

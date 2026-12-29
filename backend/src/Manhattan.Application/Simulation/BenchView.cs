@@ -12,6 +12,7 @@ public sealed record BenchView(
     IReadOnlyList<BenchSource> Sources,
     [property: Description("The instruments that drive the circuit between two terminals.")] IReadOnlyList<Supply> Supplies,
     [property: Description("The instruments that measure a voltage between two terminals.")] IReadOnlyList<Meter> Meters,
+    [property: Description("The instruments that plot what the others read.")] IReadOnlyList<Plotter> Plotters,
     [property: Description("What an instrument can be connected to: every terminal, and ground.")] IReadOnlyList<string> Terminals,
     [property: Description("All trimmers of the design.")] IReadOnlyList<BenchTrimmer> Trimmers,
     [property: Description("Of all parts, in °C.")] double Temperature,
@@ -35,6 +36,7 @@ public sealed record BenchView(
             [.. bench.Sources.Select(source => new BenchSource(source.Key, source.Value))],
             [.. bench.Supplies.Values],
             [.. bench.Meters.Values],
+            [.. bench.Plotters.Values],
             [
                 .. design.Wiring.Labels.Where(label => label.Style is LabelStyle.Terminal or LabelStyle.Ground)
                     .Select(label => label.Name).Distinct().Order(Domain.NaturalOrder.Comparer),

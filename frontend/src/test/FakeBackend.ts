@@ -11,6 +11,8 @@ interface Bench {
   supplies: Record<string, Schemas["Supply"]>
   /** By name. */
   meters: Record<string, Schemas["Meter"]>
+  /** By name. */
+  plotters: Record<string, Schemas["Plotter"]>
   percent: number | null
   temperature: number
   sweep: Schemas["SweepData"] | null
@@ -98,6 +100,7 @@ export class FakeBackend {
         sources: { IN: 11 },
         supplies: {},
         meters: {},
+        plotters: {},
         percent: 80,
         temperature: 25,
         sweep: null,
@@ -595,6 +598,17 @@ function edited(circuit: Circuit, edit: Schemas["CircuitEdit"]): Circuit {
       delete meters[edit.name]
       return { values, bench: { ...bench, meters } }
     }
+    case "set_plotter": {
+      const { name, x = "", y = "", isLogX = false, isLogY = false } = edit
+      const plotter = { name, x, y, isLogX, isLogY }
+      const plotters = { ...bench.plotters, [name]: plotter }
+      return { values, bench: { ...bench, plotters } }
+    }
+    case "remove_plotter": {
+      const plotters = { ...bench.plotters }
+      delete plotters[edit.name]
+      return { values, bench: { ...bench, plotters } }
+    }
     case "set_sweep":
       return { values, bench: { ...bench, sweep: edit.sweep } }
     case "set_channels":
@@ -652,6 +666,9 @@ function settingOf(
     case "set_meter":
     case "remove_meter":
       return JSON.stringify(bench.meters[edit.name] ?? null)
+    case "set_plotter":
+    case "remove_plotter":
+      return JSON.stringify(bench.plotters[edit.name] ?? null)
     case "rename_instrument":
       return edit.name in bench.supplies || edit.name in bench.meters
         ? `called ${edit.name}`
@@ -784,6 +801,7 @@ function measured(
       })),
       supplies: Object.values(bench.supplies),
       meters: Object.values(bench.meters),
+      plotters: Object.values(bench.plotters),
       // Here every net of the divider has a terminal.
       terminals: ["GND", "IN", "OUT"],
       trimmers: [{ reference: "RV1", value: "10k", percent: bench.percent }],

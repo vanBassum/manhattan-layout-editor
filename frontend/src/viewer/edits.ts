@@ -19,6 +19,9 @@ export function targetOf(edit: CircuitEdit): string {
     case "set_meter":
     case "remove_meter":
       return `meter ${edit.name}`
+    case "set_plotter":
+    case "remove_plotter":
+      return `plotter ${edit.name}`
     case "rename_instrument":
       return `name of ${edit.name}`
     case "set_model":
@@ -56,7 +59,10 @@ export function partsOf(edit: CircuitEdit): [setting: string, text: string] {
       return [edit.name, supplyText(edit)]
     case "remove_supply":
     case "remove_meter":
+    case "remove_plotter":
       return [edit.name, "not on the bench"]
+    case "set_plotter":
+      return [edit.name, plotterText(edit)]
     case "set_meter":
       return [edit.name, `${edit.negative} to ${edit.positive}`]
     case "rename_instrument":
@@ -110,6 +116,9 @@ export function partsOf(edit: CircuitEdit): [setting: string, text: string] {
 const supplyText = (supply: Schemas["Supply"]) =>
   `${quantity(supply.value, supply.kind === "voltage" ? "V" : "A")} from ${supply.negative} to ${supply.positive}`
 
+const plotterText = ({ x, y }: Schemas["CircuitEditSetPlotter"]) =>
+  `${y || "nothing"} against ${x || "nothing"}`
+
 /** What was done, as the history keeps it. */
 export function summaryOf(edits: CircuitEdit[]): string {
   const all = sentence(edits.map(phraseOf).join(", "))
@@ -144,9 +153,12 @@ function phraseOf(edit: CircuitEdit): string {
       return `set ${edit.name} to ${supplyText(edit)}`
     case "remove_supply":
     case "remove_meter":
+    case "remove_plotter":
       return `take ${edit.name} off the bench`
     case "set_meter":
       return `measure ${edit.name} from ${edit.negative} to ${edit.positive}`
+    case "set_plotter":
+      return `plot ${plotterText(edit)} on ${edit.name}`
     case "rename_instrument":
       return `rename ${edit.name} to ${edit.newName}`
     case "set_model":

@@ -95,7 +95,47 @@ public sealed record RemoveMeter : CircuitEdit
     internal override Setting SettingIn(Design design) => MeterSetting.Of(design.Bench.Meters.GetValueOrDefault(Name));
 }
 
-[Description("Gives a supply or a meter on the bench another name.")]
+[Description("Puts a plotter on the bench, or changes the one with this name: it plots what the supplies and meters read "
+    + "against each other. It says what is along the axes; the points are collected in the viewer, by hand.")]
+public sealed record SetPlotter : CircuitEdit
+{
+    [Description("How it is known on the bench, such as P1. Not the reference of a part or the name of another instrument.")]
+    public required string Name { get; init; }
+
+    [Description("What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as "
+        + "\"VCE.Current / IB.Current\". A supply has Voltage, Current and Power, a meter has Voltage. Empty: not chosen yet.")]
+    public string X { get; init; } = "";
+
+    [Description("The same for the vertical axis.")]
+    public string Y { get; init; } = "";
+
+    [Description("Whether every factor of ten along the horizontal axis is as long as the next.")]
+    public bool IsLogX { get; init; }
+
+    public bool IsLogY { get; init; }
+
+    private Plotter Plotter => new(Name, X, Y, IsLogX, IsLogY);
+
+    public override Design Apply(Design design) => design.SetPlotter(Plotter);
+
+    internal override Setting Setting => PlotterSetting.Of(Plotter);
+
+    internal override Setting SettingIn(Design design) => PlotterSetting.Of(design.Bench.Plotters.GetValueOrDefault(Name));
+}
+
+[Description("Takes a plotter off the bench.")]
+public sealed record RemovePlotter : CircuitEdit
+{
+    public required string Name { get; init; }
+
+    public override Design Apply(Design design) => design.RemovePlotter(Name);
+
+    internal override Setting Setting => PlotterSetting.Of(null);
+
+    internal override Setting SettingIn(Design design) => PlotterSetting.Of(design.Bench.Plotters.GetValueOrDefault(Name));
+}
+
+[Description("Gives a supply, a meter or a plotter on the bench another name. Plotters that read it go along.")]
 public sealed record RenameInstrument : CircuitEdit
 {
     [Description("Its name now, such as V1.")]
@@ -109,7 +149,19 @@ public sealed record RenameInstrument : CircuitEdit
     internal override Setting Setting => new($"called {NewName}");
 
     internal override Setting SettingIn(Design design) =>
-        new(design.Bench.Supplies.ContainsKey(Name) || design.Bench.Meters.ContainsKey(Name) ? $"called {Name}" : "not on the bench");
+        new(design.Bench.Supplies.ContainsKey(Name) || design.Bench.Meters.ContainsKey(Name) || design.Bench.Plotters.ContainsKey(Name)
+            ? $"called {Name}"
+            : "not on the bench");
+}
+
+internal static class PlotterSetting
+{
+    public static Setting Of(Plotter? plotter) => plotter is null
+        ? new("not on the bench")
+        : new($"{Axis(plotter.Y, plotter.IsLogY)} against {Axis(plotter.X, plotter.IsLogX)}");
+
+    private static string Axis(string formula, bool isLog) =>
+        (formula.Length > 0 ? formula : "nothing") + (isLog ? " (logarithmic)" : "");
 }
 
 internal static class MeterSetting

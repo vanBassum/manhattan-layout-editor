@@ -79,10 +79,16 @@ export function useDraft(projectId: string, version: number | undefined) {
     /** The change to the same setting as this edit, if there is one. */
     pendingOf: (edit: CircuitEdit) =>
       pending.find(({ change }) => targetOf(change.edit) === targetOf(edit)),
-    /** @param madeOn The version that is on the screen: that is what the user looked at. */
-    set: (madeOn: number, edit: CircuitEdit) =>
+    /**
+     * Edits that belong together are given together, so that nothing halfway is ever measured.
+     * @param madeOn The version that is on the screen: that is what the user looked at.
+     */
+    set: (madeOn: number, ...edits: CircuitEdit[]) =>
       store.update(projectId, (current) =>
-        withChange(current, { edit, madeOn })
+        edits.reduce(
+          (draft, edit) => withChange(draft, { edit, madeOn }),
+          current
+        )
       ),
     /** Chooses for the change, now that it is known what somebody else saved. */
     keep: ({ change: { edit } }: Pending) =>
