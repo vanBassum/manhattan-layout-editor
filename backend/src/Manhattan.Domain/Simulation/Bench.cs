@@ -41,8 +41,11 @@ public sealed record Bench
     public ImmutableSortedDictionary<string, double> Trimmers { get; private init; } =
         ImmutableSortedDictionary.Create<string, double>(NaturalOrder.Comparer);
 
+    /// <summary>What the temperature chamber around the circuit is set to, in °C. Null without a chamber.</summary>
+    public double? Chamber { get; private init; }
+
     /// <summary>Of all parts, in °C.</summary>
-    public double Temperature { get; private init; } = DefaultTemperature;
+    public double Temperature => Chamber ?? DefaultTemperature;
 
     /// <summary>By the value of the parts that behave like it, such as "BC546", whatever its case.</summary>
     public ImmutableSortedDictionary<string, SpiceModel> Models { get; private init; } =
@@ -133,10 +136,13 @@ public sealed record Bench
         _ => throw new DomainException($"The position of {reference} is from 0 to 100%, not {Text(percent.Value)}%."),
     };
 
-    public Bench WithTemperature(double celsius) => celsius is >= MinTemperature and <= MaxTemperature
-        ? this with { Temperature = celsius }
-        : throw new DomainException(
-            $"The temperature is from {Text(MinTemperature)} to {Text(MaxTemperature)} °C, not {Text(celsius)} °C.");
+    /// <param name="celsius">Null takes the temperature chamber away.</param>
+    public Bench WithChamber(double? celsius) => celsius switch
+    {
+        null or (>= MinTemperature and <= MaxTemperature) => this with { Chamber = celsius },
+        _ => throw new DomainException(
+            $"The temperature is from {Text(MinTemperature)} to {Text(MaxTemperature)} °C, not {Text(celsius.Value)} °C."),
+    };
 
     /// <param name="value">The value of the parts it is for.</param>
     /// <param name="model">Null takes the model away.</param>

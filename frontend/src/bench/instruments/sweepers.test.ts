@@ -15,7 +15,7 @@ const supplies: Supply[] = [
   { name: "VCE", kind: "voltage", value: 1, positive: "C", negative: "E" },
   { name: "IB", kind: "current", value: 1e-6, positive: "B", negative: "E" },
 ]
-const targets = targetsOf(supplies)
+const targets = targetsOf(supplies, true)
 const sweeper: Sweeper = {
   name: "S1",
   target: "IB.Current",
@@ -32,11 +32,13 @@ test("the values go from the start to the end, by the same amount or the same fa
   ).toEqual([5, 3, 1, -1])
 })
 
-test("of a source, what it keeps can be swept", () => {
+test("of a source, what it keeps can be swept, and the temperature when there is a chamber", () => {
   expect(targets.map(({ name, unit }) => [name, unit])).toEqual([
     ["VCE.Voltage", "V"],
     ["IB.Current", "A"],
+    ["Chamber.Temperature", "°C"],
   ])
+  expect(targetsOf(supplies, false)).toHaveLength(2)
 })
 
 test("every target can be swept at once, and keeps the range in the same unit", () => {
@@ -46,7 +48,7 @@ test("every target can be swept at once, and keeps the range in the same unit", 
     ).toBeNull()
   }
   const other = { ...supplies[1], name: "IC" }
-  const all = targetsOf([...supplies, other])
+  const all = targetsOf([...supplies, other], false)
   expect(onTarget(sweeper, "IC.Current", all)).toEqual({
     ...sweeper,
     target: "IC.Current",

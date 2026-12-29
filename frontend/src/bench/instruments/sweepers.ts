@@ -1,5 +1,11 @@
 import type { Schemas } from "@/api/client"
-import { modeOf, nextName, type Supply } from "@/bench/instruments/supplies"
+import { chamberTemperature, setChamber } from "@/bench/instruments/chamber"
+import {
+  modeOf,
+  nextName,
+  setSupply,
+  type Supply,
+} from "@/bench/instruments/supplies"
 import type { CircuitEdit } from "@/viewer/edits"
 
 export type Sweeper = Schemas["Sweeper"]
@@ -33,20 +39,32 @@ export interface Target {
   /** Such as "IB.Current". */
   name: string
   unit: string
-  supply: Supply
+  /** The edit that gives it a value. */
+  set: (value: number) => CircuitEdit
 }
 
-/** Everything on the bench that can be swept: of each source, what it keeps. */
-export const targetsOf = (supplies: Supply[]): Target[] =>
-  supplies.map((supply) => {
-    const { name, unit } = modeOf(supply.kind)
-    return { name: `${supply.name}.${name}`, unit, supply }
-  })
+/** The setting of a source that can be swept: what it keeps. */
+export const targetOfSupply = (supply: Supply): string =>
+  `${supply.name}.${modeOf(supply.kind).name}`
 
-/** The range to start with, as volts and amperes are nothing alike. */
+/** Everything on the bench that can be swept. */
+export const targetsOf = (
+  supplies: Supply[],
+  hasChamber: boolean
+): Target[] => [
+  ...supplies.map((supply) => ({
+    name: targetOfSupply(supply),
+    unit: modeOf(supply.kind).unit,
+    set: (value: number) => setSupply({ ...supply, value }),
+  })),
+  ...(hasChamber ? [{ ...chamberTemperature, set: setChamber }] : []),
+]
+
+/** The range to start with, as volts, amperes and degrees are nothing alike. */
 const rangeOf: Record<string, { start: number; end: number }> = {
   V: { start: 0, end: 5 },
   A: { start: 1e-6, end: 1e-3 },
+  "°C": { start: 0, end: 100 },
 }
 
 /** The sweeper on another target. Its range stays when that is in the same unit. */

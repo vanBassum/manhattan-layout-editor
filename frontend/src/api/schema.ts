@@ -772,6 +772,8 @@ export interface components {
              * @description Of all parts, in °C.
              */
             temperature: number;
+            /** @description Whether a temperature chamber on the bench sets that. Without one it is 25 °C. */
+            hasChamber: boolean;
             models: components["schemas"]["BenchModel"][];
             /** @description What has to be known or done before anything can be measured. */
             missing: components["schemas"]["CircuitGap"][];
@@ -954,7 +956,7 @@ export interface components {
             type: "set_plotter";
             /** @description How it is known on the bench, such as P1. Not the reference of a part or the name of another instrument. */
             name: string;
-            /** @description What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as "VCE.Current / IB.Current". A supply has Voltage, Current and Power, a meter has Voltage. Empty: not chosen yet. */
+            /** @description What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as "VCE.Current / IB.Current". A supply has Voltage, Current and Power, a meter has Voltage, and the temperature chamber is "Chamber.Temperature". Empty: not chosen yet. */
             x?: string;
             /** @description The same for the vertical axis. */
             y?: string;
@@ -1011,16 +1013,16 @@ export interface components {
             type: "set_sweeper";
             /** @description How it is known on the bench, such as S1. Not the reference of a part or the name of another instrument. */
             name: string;
-            /** @description What it changes: a supply with what that keeps, such as "IB.Current" or "VCE.Voltage". Empty: not chosen yet. */
+            /** @description What it changes: a supply with what that keeps, such as "IB.Current" or "VCE.Voltage", or "Chamber.Temperature" for the temperature chamber. Empty: not chosen yet. */
             target?: string;
             /**
              * Format: double
-             * @description The first value, in V or A.
+             * @description The first value, in V, A or °C.
              */
             start: number;
             /**
              * Format: double
-             * @description The last value, in V or A.
+             * @description The last value, in V, A or °C.
              */
             end: number;
             /**
@@ -1031,12 +1033,15 @@ export interface components {
             /** @description Whether each value is the same factor from the one before, instead of the same amount. Start and end are then above 0. */
             isLog?: boolean;
         };
-        /** @description Sets the temperature of all parts for measurements. It is 25 °C when nobody sets it. */
+        /** @description Puts a temperature chamber on the bench, or changes how warm it is: that is the temperature of all parts for measurements. There is at most one. Without a chamber it is 25 °C. */
         CircuitEditSetTemperature: {
             /** @enum {string} */
             type: "set_temperature";
-            /** Format: double */
-            celsius: number;
+            /**
+             * Format: double
+             * @description From -55 to 175. Null takes the chamber off the bench.
+             */
+            celsius: null | number;
         };
         /** @description Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the sources, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: the direct voltages stay those of set_source. What to look at is set with set_transient_channels. */
         CircuitEditSetTransient: {
@@ -1469,7 +1474,7 @@ export interface components {
             type: "set_plotter";
             /** @description How it is known on the bench, such as P1. Not the reference of a part or the name of another instrument. */
             name: string;
-            /** @description What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as "VCE.Current / IB.Current". A supply has Voltage, Current and Power, a meter has Voltage. Empty: not chosen yet. */
+            /** @description What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as "VCE.Current / IB.Current". A supply has Voltage, Current and Power, a meter has Voltage, and the temperature chamber is "Chamber.Temperature". Empty: not chosen yet. */
             x?: string;
             /** @description The same for the vertical axis. */
             y?: string;
@@ -1526,16 +1531,16 @@ export interface components {
             type: "set_sweeper";
             /** @description How it is known on the bench, such as S1. Not the reference of a part or the name of another instrument. */
             name: string;
-            /** @description What it changes: a supply with what that keeps, such as "IB.Current" or "VCE.Voltage". Empty: not chosen yet. */
+            /** @description What it changes: a supply with what that keeps, such as "IB.Current" or "VCE.Voltage", or "Chamber.Temperature" for the temperature chamber. Empty: not chosen yet. */
             target?: string;
             /**
              * Format: double
-             * @description The first value, in V or A.
+             * @description The first value, in V, A or °C.
              */
             start: number;
             /**
              * Format: double
-             * @description The last value, in V or A.
+             * @description The last value, in V, A or °C.
              */
             end: number;
             /**
@@ -1546,12 +1551,15 @@ export interface components {
             /** @description Whether each value is the same factor from the one before, instead of the same amount. Start and end are then above 0. */
             isLog?: boolean;
         };
-        /** @description Sets the temperature of all parts for measurements. It is 25 °C when nobody sets it. */
+        /** @description Puts a temperature chamber on the bench, or changes how warm it is: that is the temperature of all parts for measurements. There is at most one. Without a chamber it is 25 °C. */
         DesignEditSetTemperature: {
             /** @enum {string} */
             type: "set_temperature";
-            /** Format: double */
-            celsius: number;
+            /**
+             * Format: double
+             * @description From -55 to 175. Null takes the chamber off the bench.
+             */
+            celsius: null | number;
         };
         /** @description Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the sources, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: the direct voltages stay those of set_source. What to look at is set with set_transient_channels. */
         DesignEditSetTransient: {

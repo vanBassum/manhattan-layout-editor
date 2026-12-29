@@ -41,6 +41,18 @@ public sealed class BenchTests
     }
 
     [Fact]
+    public void The_temperature_is_that_of_the_chamber_and_25_degrees_without_one()
+    {
+        Assert.Null(WithTrimmer.Bench.Chamber);
+        Assert.Equal(25, WithTrimmer.Bench.Temperature);
+
+        var warm = WithTrimmer.SetTemperature(60);
+
+        Assert.Equal(60, new Circuit(warm).Temperature);
+        Assert.Equal(25, new Circuit(warm.SetTemperature(null)).Temperature);
+    }
+
+    [Fact]
     public void Refuses_what_cannot_be_set()
     {
         Refused("V- ", design => design.SetSource("V-", -12));

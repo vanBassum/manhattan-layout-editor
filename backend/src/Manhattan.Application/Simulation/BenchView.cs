@@ -17,6 +17,7 @@ public sealed record BenchView(
     [property: Description("What an instrument can be connected to: every terminal, and ground.")] IReadOnlyList<string> Terminals,
     [property: Description("All trimmers of the design.")] IReadOnlyList<BenchTrimmer> Trimmers,
     [property: Description("Of all parts, in °C.")] double Temperature,
+    [property: Description("Whether a temperature chamber on the bench sets that. Without one it is 25 °C.")] bool HasChamber,
     IReadOnlyList<BenchModel> Models,
     [property: Description("What has to be known or done before anything can be measured.")] IReadOnlyList<CircuitGap> Missing,
     [property: Description("The nets that have no source and can get one.")] IReadOnlyList<string> FreeNets,
@@ -50,6 +51,7 @@ public sealed record BenchView(
                     bench.Trimmers.TryGetValue(part.Reference, out var percent) ? percent : null)),
             ],
             bench.Temperature,
+            bench.Chamber is not null,
             [
                 .. bench.Models.Select(model => new BenchModel(
                     model.Key,

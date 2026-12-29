@@ -578,11 +578,15 @@ beoordeeld; er wordt niets vooruit ontworpen.
   Met `Series`, ook een meetwaarde of formule, krijgt elke waarde daarvan een eigen kleur en legenda. Wat in vijf
   cijfers gelijk is, is dezelfde reeks, want een gemeten waarde is nooit twee keer precies gelijk.
 - **Een Sweeper** ([`Sweeper`](../backend/src/Manhattan.Domain/Simulation/Sweeper.cs), in `Bench.Sweepers`) neemt een
-  instelling van een bron (`IB.Current`) van Start naar End, lineair of logaritmisch; wijzigen gaat met `set_sweeper` en
+  instelling van een ander instrument (`IB.Current`, `Chamber.Temperature`) van Start naar End, lineair of logaritmisch; wijzigen gaat met `set_sweeper` en
   `remove_sweeper`. De viewer voert hem uit ([`useSweep.ts`](../frontend/src/bench/useSweep.ts)): per stap één gewone
   meting van het werkpunt, waarna alle instrumenten die stap tonen en de plotters een punt krijgen. **De waarde staat
   alleen in wat er gemeten wordt**, niet in het concept: de bron houdt haar eigen waarde en er is niets ongedaan te
   maken. Er loopt er één tegelijk. Hij staat los van `Sweep` en `measure_sweep`, die in de backend een hele tabel meten.
+- **Een Temperature Chamber** (`Bench.Chamber`) bepaalt hoe warm de hele schakeling is, van −55 tot 175 °C. Zonder
+  kamer is dat 25 °C (`Bench.Temperature`). `set_temperature` zet hem neer of verandert hem, en haalt hem met `null` weg:
+  er is geen temperatuur los van de kamer. Er is er hooguit één, dus hij heeft geen eigen naam; de Sweeper en de
+  Plotter kennen hem als `Chamber.Temperature`. Zelfopwarming en temperaturen per onderdeel zijn er niet.
 - **Een instrument hernoemen** gaat met `rename_instrument` (via MCP in één bewerking). Op de werkbank klik je op
   de naam in de titelbalk; daar is het een `remove_…` en een `set_…` onder de nieuwe naam, want in een concept staat
   elke wijziging op zichzelf, en een hernoeming van iets wat nog niet bewaard is, zou dan niets doen. Het paneel houdt

@@ -21,22 +21,26 @@ const readings = plotReadingsOf(
     { name: "VCE", kind: "voltage", value: 1, positive: "C", negative: "E" },
     { name: "IB", kind: "current", value: 1e-5, positive: "B", negative: "E" },
   ],
-  [{ name: "M1", positive: "B", negative: "E" }]
+  [{ name: "M1", positive: "B", negative: "E" }],
+  true
 )
 
 const colorOf = (series: number) => `color ${series}`
 
 test("every reading that can be chosen is measured", () => {
-  const sample = sampleOf({
-    supplies: [
-      { name: "VCE", kind: "voltage", volts: 1, amps: 2, watts: 3 },
-      { name: "IB", kind: "current", volts: 4, amps: 5, watts: 6 },
-    ],
-    meters: [{ name: "M1", volts: 7 }],
-  })
+  const sample = sampleOf(
+    {
+      supplies: [
+        { name: "VCE", kind: "voltage", volts: 1, amps: 2, watts: 3 },
+        { name: "IB", kind: "current", volts: 4, amps: 5, watts: 6 },
+      ],
+      meters: [{ name: "M1", volts: 7 }],
+    },
+    8
+  )
 
   expect(readings.map(({ name }) => sample[name])).toEqual([
-    1, 2, 3, 4, 5, 6, 7,
+    1, 2, 3, 4, 5, 6, 7, 8,
   ])
 })
 

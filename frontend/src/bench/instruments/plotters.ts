@@ -1,4 +1,5 @@
 import type { Schemas } from "@/api/client"
+import { chamberTemperature } from "@/bench/instruments/chamber"
 import { parseFormula, type Sample } from "@/bench/instruments/formula"
 import type { Meter } from "@/bench/instruments/meters"
 import { nextName, type Supply } from "@/bench/instruments/supplies"
@@ -38,7 +39,8 @@ export interface PlotReading {
 /** Everything that the instruments on the bench can read, also when nothing is measured. */
 export const plotReadingsOf = (
   supplies: Supply[],
-  meters: Meter[]
+  meters: Meter[],
+  hasChamber: boolean
 ): PlotReading[] => [
   ...supplies.flatMap(({ name }) => [
     { name: `${name}.Voltage`, unit: "V" },
@@ -46,14 +48,18 @@ export const plotReadingsOf = (
     { name: `${name}.Power`, unit: "W" },
   ]),
   ...meters.map(({ name }) => ({ name: `${name}.Voltage`, unit: "V" })),
+  ...(hasChamber ? [chamberTemperature] : []),
 ]
 
 /** What the instruments read in a measurement, by the names of {@link plotReadingsOf}. */
-export function sampleOf({
-  supplies,
-  meters,
-}: Pick<Schemas["OperatingPointReadings"], "supplies" | "meters">): Sample {
-  const sample: Sample = {}
+export function sampleOf(
+  {
+    supplies,
+    meters,
+  }: Pick<Schemas["OperatingPointReadings"], "supplies" | "meters">,
+  celsius: number
+): Sample {
+  const sample: Sample = { [chamberTemperature.name]: celsius }
   for (const { name, volts, amps, watts } of supplies) {
     sample[`${name}.Voltage`] = volts
     sample[`${name}.Current`] = amps

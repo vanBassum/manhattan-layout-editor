@@ -236,6 +236,7 @@ internal sealed record StoredIsland(string Net, ImmutableArray<Rect> Rects, bool
 /// <param name="Meters">Null without meters.</param>
 /// <param name="Plotters">Null without plotters.</param>
 /// <param name="Sweepers">Null without sweepers.</param>
+/// <param name="HasChamber">Only for a temperature chamber that is as warm as it is without one: any other temperature is of a chamber.</param>
 internal sealed record StoredBench(
     IReadOnlyDictionary<string, double> Sources,
     IReadOnlyDictionary<string, double> Trimmers,
@@ -252,7 +253,8 @@ internal sealed record StoredBench(
     ImmutableArray<Supply>? Supplies = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<Meter>? Meters = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<Plotter>? Plotters = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<Sweeper>? Sweepers = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<Sweeper>? Sweepers = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? HasChamber = null)
 {
     public static StoredBench From(Bench bench) => new(
         bench.Sources,
@@ -270,11 +272,13 @@ internal sealed record StoredBench(
         [.. bench.Supplies.Values],
         bench.Meters.IsEmpty ? null : [.. bench.Meters.Values],
         bench.Plotters.IsEmpty ? null : [.. bench.Plotters.Values],
-        bench.Sweepers.IsEmpty ? null : [.. bench.Sweepers.Values]);
+        bench.Sweepers.IsEmpty ? null : [.. bench.Sweepers.Values],
+        bench.Chamber == Bench.DefaultTemperature ? true : null);
 
     public Bench ToBench()
     {
-        var bench = Bench.Empty.WithTemperature(Temperature);
+        var isInChamber = HasChamber is true || Temperature != Bench.DefaultTemperature;
+        var bench = Bench.Empty.WithChamber(isInChamber ? Temperature : null);
         bench = Sources.Aggregate(bench, (bench, source) => bench.WithSource(source.Key, source.Value));
         bench = (Supplies ?? []).Aggregate(bench, (bench, supply) => bench.WithSupply(supply));
         bench = (Meters ?? []).Aggregate(bench, (bench, meter) => bench.WithMeter(meter));

@@ -40,13 +40,15 @@ async function add(name: string) {
   await user.click(button)
 }
 
-test("every instrument of the menu comes on the bench, as often as it is chosen", async () => {
+test("every instrument of the menu comes on the bench, as often as it is chosen, and the chamber once", async () => {
   await openBench()
 
   for (const name of instruments) {
     await add(name)
-    await add(name)
+    if (name !== "Temperature Chamber") await add(name)
   }
+  const chamber = screen.getByRole("button", { name: "Temperature Chamber" })
+  await waitFor(() => expect(chamber).toBeDisabled())
 
   const titles = [
     "V1 · DC Source",
@@ -57,6 +59,7 @@ test("every instrument of the menu comes on the bench, as often as it is chosen"
     "P2 · Plotter",
     "S1 · Sweeper",
     "S2 · Sweeper",
+    "Temperature Chamber",
   ]
   for (const title of titles) {
     expect(await screen.findByRole("region", { name: title })).toBeVisible()
@@ -406,6 +409,76 @@ const sweptVolts = () =>
       P1?: Record<string, number>[]
     }
   ).P1?.map((sample) => sample["V1.Voltage"]) ?? []
+
+test("the chamber sets how warm the circuit is, for the sweeper and a series too", async () => {
+  const { plotter, sweeper } = await openSweep()
+  await add("Temperature Chamber")
+  const chamber = within(
+    await screen.findByRole("region", { name: "Temperature Chamber" })
+  )
+  const field = () =>
+    chamber.getByRole("textbox", { name: "Temperature of the chamber" })
+  expect(field()).toHaveValue("25")
+  expect(backend.measurements).toHaveLength(0)
+
+  // Adjusting it measures, as with a source.
+  await user.clear(field())
+  await user.type(field(), "85{Enter}")
+  await waitFor(() =>
+    expect(
+      chamber.getByRole("status", { name: "Temperature in the chamber" })
+    ).toHaveTextContent("85 °C")
+  )
+  // Colder than it can be, it stays as it was.
+  await user.clear(field())
+  await user.type(field(), "-60")
+  expect(field()).toBeInvalid()
+  await user.keyboard("{Escape}")
+  expect(field()).toHaveValue("85")
+  await user.click(plotter.getByRole("button", { name: "Clear" }))
+
+  await user.click(
+    plotter.getByRole("combobox", { name: "Reading for Series of P1" })
+  )
+  await user.click(
+    await screen.findByRole("option", { name: "Chamber.Temperature" })
+  )
+  await user.click(sweeper.getByRole("combobox", { name: /^Target of S1/ }))
+  await user.click(
+    await screen.findByRole("option", { name: "Chamber.Temperature" })
+  )
+  await waitFor(() =>
+    expect(sweeper.getByRole("textbox", { name: "End of S1" })).toHaveValue(
+      "100"
+    )
+  )
+  await user.click(sweeper.getByRole("button", { name: "Run S1" }))
+
+  await waitFor(() =>
+    expect(
+      within(plotter.getByRole("list", { name: "Series of P1" }))
+        .getAllByRole("listitem")
+        .map(({ textContent }) => textContent)
+    ).toEqual(expect.arrayContaining(["0 °C", "20 °C", "100 °C"]))
+  )
+  expect(field()).toHaveValue("85")
+
+  // Without the chamber it is 25 °C again.
+  await user.click(
+    screen.getByRole("button", {
+      name: "Remove Temperature Chamber from the bench",
+    })
+  )
+  await sweeper.findByText("There is no Chamber.Temperature to set.")
+  await waitFor(() =>
+    expect(
+      backend.measurements
+        .at(-1)
+        ?.changes.map(({ edit }) => edit)
+        .filter((edit) => edit.type === "set_temperature" && edit.celsius)
+    ).toEqual([])
+  )
+})
 
 test("the scroll resolution is chosen on the bench, for every number, and remembered", async () => {
   await openBench()

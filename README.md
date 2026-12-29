@@ -65,23 +65,24 @@ me the schematic and the board." Every change is a version that can be undone an
 
 Keep the project open at http://localhost:5178 while the assistant works: changes show up by themselves.
 
-| To                                                         | Do                                                                                                                                          |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Open, copy or begin a project                              | The name of the project at the top left. A browser tab holds one project, and goes on with it                                               |
-| Zoom and move                                              | Wheel and drag, or two fingers; F shows everything                                                                                          |
-| Light up a part, a net or a pin                            | Click it, in the drawing or in the list; Esc to stop                                                                                        |
-| Hide or fade a layer, such as the bodies over the copper   | View                                                                                                                                        |
-| Change the value of a part                                 | Select it, type, Enter                                                                                                                      |
-| Save all changes as one version                            | Save, or Ctrl+S. Until then the name of the project has a dot, and the assistant does not see them                                          |
-| Drop all changes                                           | The arrow beside Save > Discard changes                                                                                                     |
-| Undo and redo what is not saved                            | Ctrl+Z and Ctrl+Y                                                                                                                           |
-| Put the circuit on the bench                               | Bench, at the left or in the top bar. Drag a panel by its title, resize it from any side; a double click fills the bench for a while        |
-| Drive the circuit with a DC source                         | Bench > click or drag DC Source from the bar above the bench. Choose its terminals and value on its panel; Run or a change measures it once |
-| Measure a voltage with a multimeter                        | Bench > click or drag Multimeter from the bar above the bench. Choose its + and −; Run shows the voltage between them                       |
-| Plot what the instruments read against each other          | Bench > Plotter. Choose a reading for X and Y or type a formula, such as `VCE.Current / IB.Current`; every run or change adds a point       |
-| Compare curves in a plot                                   | The Plotter > Series, such as `VCE.Voltage`: every value of it gets a colour of its own                                                     |
-| Take a source through a range                              | Bench > Sweeper. Choose its target, such as `IB.Current`, the range and the points; Run adds every step to the plotters                     |
-| See or restore an older version, also one of the assistant | History                                                                                                                                     |
+| To                                                         | Do                                                                                                                                             |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open, copy or begin a project                              | The name of the project at the top left. A browser tab holds one project, and goes on with it                                                  |
+| Zoom and move                                              | Wheel and drag, or two fingers; F shows everything                                                                                             |
+| Light up a part, a net or a pin                            | Click it, in the drawing or in the list; Esc to stop                                                                                           |
+| Hide or fade a layer, such as the bodies over the copper   | View                                                                                                                                           |
+| Change the value of a part                                 | Select it, type, Enter                                                                                                                         |
+| Save all changes as one version                            | Save, or Ctrl+S. Until then the name of the project has a dot, and the assistant does not see them                                             |
+| Drop all changes                                           | The arrow beside Save > Discard changes                                                                                                        |
+| Undo and redo what is not saved                            | Ctrl+Z and Ctrl+Y                                                                                                                              |
+| Put the circuit on the bench                               | Bench, at the left or in the top bar. Drag a panel by its title, resize it from any side; a double click fills the bench for a while           |
+| Drive the circuit with a DC source                         | Bench > click or drag DC Source from the bar above the bench. Choose its terminals and value on its panel; Run or a change measures it once    |
+| Measure a voltage with a multimeter                        | Bench > click or drag Multimeter from the bar above the bench. Choose its + and −; Run shows the voltage between them                          |
+| Plot what the instruments read against each other          | Bench > Plotter. Choose a reading for X and Y or type a formula, such as `VCE.Current / IB.Current`; every run or change adds a point          |
+| Compare curves in a plot                                   | The Plotter > Series, such as `VCE.Voltage`: every value of it gets a colour of its own                                                        |
+| Take a source through a range                              | Bench > Sweeper. Choose its target, such as `IB.Current`, the range and the points; Run adds every step to the plotters                        |
+| Measure at another temperature                             | Bench > Temperature Chamber. It sets how warm the whole circuit is; without one that is 25 °C. A sweeper can change it, and a plotter reads it |
+| See or restore an older version, also one of the assistant | History                                                                                                                                        |
 
 ## Who may come in
 

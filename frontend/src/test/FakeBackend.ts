@@ -16,7 +16,8 @@ interface Bench {
   /** By name. */
   sweepers: Record<string, Schemas["Sweeper"]>
   percent: number | null
-  temperature: number
+  /** How warm the temperature chamber is; null without one. */
+  chamber: number | null
   sweep: Schemas["SweepData"] | null
   channels: Schemas["ChannelData"][] | null
   x: Schemas["ChannelData"] | null
@@ -105,7 +106,7 @@ export class FakeBackend {
         plotters: {},
         sweepers: {},
         percent: 80,
-        temperature: 25,
+        chamber: null,
         sweep: null,
         channels: null,
         x: null,
@@ -397,7 +398,7 @@ export class FakeBackend {
       if (edit.type === "set_limits" && edit.set?.source === "") {
         return { state: "impossible", saved: null, problem: "Say where from." }
       }
-      if (edit.type === "set_temperature" && edit.celsius > 200) {
+      if (edit.type === "set_temperature" && (edit.celsius ?? 0) > 200) {
         return { state: "impossible", saved: null, problem: "That is too hot." }
       }
       if (settingOf(edited(shown, edit), edit) === saved) {
@@ -558,7 +559,7 @@ function edited(circuit: Circuit, edit: Schemas["CircuitEdit"]): Circuit {
     case "set_trimmer":
       return { values, bench: { ...bench, percent: edit.percent } }
     case "set_temperature":
-      return { values, bench: { ...bench, temperature: edit.celsius } }
+      return { values, bench: { ...bench, chamber: edit.celsius } }
     case "set_source": {
       const sources = { ...bench.sources }
       delete sources[edit.net]
@@ -670,7 +671,7 @@ function settingOf(
     case "set_trimmer":
       return bench.percent === null ? "not set" : `${bench.percent} %`
     case "set_temperature":
-      return `${bench.temperature} °C`
+      return `${bench.chamber} °C`
     case "set_source":
       return edit.net in bench.sources
         ? `${bench.sources[edit.net]} V`
@@ -752,7 +753,7 @@ function measured(
       temporary: [],
       missing,
       problem,
-      temperature: bench.temperature,
+      temperature: bench.chamber ?? 25,
       trimmers: [],
       readings: isValid
         ? {
@@ -824,7 +825,8 @@ function measured(
       // Here every net of the divider has a terminal.
       terminals: ["GND", "IN", "OUT"],
       trimmers: [{ reference: "RV1", value: "10k", percent: bench.percent }],
-      temperature: bench.temperature,
+      temperature: bench.chamber ?? 25,
+      hasChamber: bench.chamber !== null,
       models: [],
       missing,
       freeNets: ["IN", "OUT"].filter((net) => !(net in bench.sources)),

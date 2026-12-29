@@ -26,16 +26,25 @@ const meta: Meta<typeof SweeperPanel> = {
   ],
   args: {
     sweeper,
-    targets: targetsOf([
-      { name: "VCE", kind: "voltage", value: 1, positive: "C", negative: "E" },
-      {
-        name: "IB",
-        kind: "current",
-        value: 1e-6,
-        positive: "B",
-        negative: "E",
-      },
-    ]),
+    targets: targetsOf(
+      [
+        {
+          name: "VCE",
+          kind: "voltage",
+          value: 1,
+          positive: "C",
+          negative: "E",
+        },
+        {
+          name: "IB",
+          kind: "current",
+          value: 1e-6,
+          positive: "B",
+          negative: "E",
+        },
+      ],
+      true
+    ),
     progress: null,
     failure: null,
     isBusy: false,

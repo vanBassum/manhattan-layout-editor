@@ -2781,6 +2781,7 @@
           "terminals",
           "trimmers",
           "temperature",
+          "hasChamber",
           "models",
           "missing",
           "freeNets",
@@ -2851,6 +2852,10 @@
             "type": "number",
             "description": "Of all parts, in °C.",
             "format": "double"
+          },
+          "hasChamber": {
+            "type": "boolean",
+            "description": "Whether a temperature chamber on the bench sets that. Without one it is 25 °C."
           },
           "models": {
             "type": "array",
@@ -3613,7 +3618,7 @@
           },
           "x": {
             "type": "string",
-            "description": "What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as \"VCE.Current / IB.Current\". A supply has Voltage, Current and Power, a meter has Voltage. Empty: not chosen yet."
+            "description": "What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as \"VCE.Current / IB.Current\". A supply has Voltage, Current and Power, a meter has Voltage, and the temperature chamber is \"Chamber.Temperature\". Empty: not chosen yet."
           },
           "y": {
             "type": "string",
@@ -3778,16 +3783,16 @@
           },
           "target": {
             "type": "string",
-            "description": "What it changes: a supply with what that keeps, such as \"IB.Current\" or \"VCE.Voltage\". Empty: not chosen yet."
+            "description": "What it changes: a supply with what that keeps, such as \"IB.Current\" or \"VCE.Voltage\", or \"Chamber.Temperature\" for the temperature chamber. Empty: not chosen yet."
           },
           "start": {
             "type": "number",
-            "description": "The first value, in V or A.",
+            "description": "The first value, in V, A or °C.",
             "format": "double"
           },
           "end": {
             "type": "number",
-            "description": "The last value, in V or A.",
+            "description": "The last value, in V, A or °C.",
             "format": "double"
           },
           "points": {
@@ -3816,12 +3821,16 @@
             "type": "string"
           },
           "celsius": {
-            "type": "number",
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "From -55 to 175. Null takes the chamber off the bench.",
             "format": "double"
           }
         },
         "additionalProperties": false,
-        "description": "Sets the temperature of all parts for measurements. It is 25 °C when nobody sets it."
+        "description": "Puts a temperature chamber on the bench, or changes how warm it is: that is the temperature of all parts for measurements. There is at most one. Without a chamber it is 25 °C."
       },
       "CircuitEditSetTransient": {
         "required": [
@@ -5351,7 +5360,7 @@
           },
           "x": {
             "type": "string",
-            "description": "What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as \"VCE.Current / IB.Current\". A supply has Voltage, Current and Power, a meter has Voltage. Empty: not chosen yet."
+            "description": "What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as \"VCE.Current / IB.Current\". A supply has Voltage, Current and Power, a meter has Voltage, and the temperature chamber is \"Chamber.Temperature\". Empty: not chosen yet."
           },
           "y": {
             "type": "string",
@@ -5516,16 +5525,16 @@
           },
           "target": {
             "type": "string",
-            "description": "What it changes: a supply with what that keeps, such as \"IB.Current\" or \"VCE.Voltage\". Empty: not chosen yet."
+            "description": "What it changes: a supply with what that keeps, such as \"IB.Current\" or \"VCE.Voltage\", or \"Chamber.Temperature\" for the temperature chamber. Empty: not chosen yet."
           },
           "start": {
             "type": "number",
-            "description": "The first value, in V or A.",
+            "description": "The first value, in V, A or °C.",
             "format": "double"
           },
           "end": {
             "type": "number",
-            "description": "The last value, in V or A.",
+            "description": "The last value, in V, A or °C.",
             "format": "double"
           },
           "points": {
@@ -5554,12 +5563,16 @@
             "type": "string"
           },
           "celsius": {
-            "type": "number",
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "From -55 to 175. Null takes the chamber off the bench.",
             "format": "double"
           }
         },
         "additionalProperties": false,
-        "description": "Sets the temperature of all parts for measurements. It is 25 °C when nobody sets it."
+        "description": "Puts a temperature chamber on the bench, or changes how warm it is: that is the temperature of all parts for measurements. There is at most one. Without a chamber it is 25 °C."
       },
       "DesignEditSetTransient": {
         "required": [

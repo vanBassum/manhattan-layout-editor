@@ -28,8 +28,8 @@ export function InstrumentFace({
   children,
 }: {
   readings: Reading[]
-  /** Where it is connected: a `Field` with a `TerminalPair`. */
-  terminals: ReactNode
+  /** Where it is connected: a `Field` with a `TerminalPair`. Left out for what is not connected. */
+  terminals?: ReactNode
   /** The settings: one `Field` each. */
   children?: ReactNode
 }) {
@@ -64,12 +64,14 @@ export function InstrumentFace({
       >
         {children}
       </div>
-      <div
-        data-terminals
-        className="mt-auto shrink-0 border-t px-3 py-1 [@container(max-height:94px)]:hidden"
-      >
-        {terminals}
-      </div>
+      {terminals && (
+        <div
+          data-terminals
+          className="mt-auto shrink-0 border-t px-3 py-1 [@container(max-height:94px)]:hidden"
+        >
+          {terminals}
+        </div>
+      )}
       {isCut && (
         <span
           role="img"
@@ -130,14 +132,16 @@ function useIsCut(face: RefObject<HTMLDivElement | null>) {
     const element = face.current!
     const check = () => {
       const settings = element.querySelector<HTMLElement>("[data-settings]")!
-      const terminals = element.querySelector<HTMLElement>("[data-terminals]")!
+      const terminals = element.querySelector<HTMLElement>("[data-terminals]")
       const isGone = (part: HTMLElement) =>
         part.childElementCount > 0 && part.offsetParent === null
       // A setting that did not fit wrapped to a column out of sight.
       const isWrapped = [...settings.children].some(
         (setting) => (setting as HTMLElement).offsetLeft >= settings.clientWidth
       )
-      setIsCut(isGone(settings) || isGone(terminals) || isWrapped)
+      setIsCut(
+        isGone(settings) || (terminals && isGone(terminals)) || isWrapped
+      )
     }
     check()
     const observer = new ResizeObserver(check)

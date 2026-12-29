@@ -11,6 +11,7 @@ export const instruments = [
   "Multimeter",
   "Plotter",
   "Sweeper",
+  "Temperature Chamber",
 ] as const
 
 export type Instrument = (typeof instruments)[number]

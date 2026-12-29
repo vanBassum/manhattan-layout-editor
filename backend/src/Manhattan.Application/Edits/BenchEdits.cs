@@ -103,7 +103,8 @@ public sealed record SetPlotter : CircuitEdit
     public required string Name { get; init; }
 
     [Description("What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as "
-        + "\"VCE.Current / IB.Current\". A supply has Voltage, Current and Power, a meter has Voltage. Empty: not chosen yet.")]
+        + "\"VCE.Current / IB.Current\". A supply has Voltage, Current and Power, a meter has Voltage, "
+        + "and the temperature chamber is \"Chamber.Temperature\". Empty: not chosen yet.")]
     public string X { get; init; } = "";
 
     [Description("The same for the vertical axis.")]
@@ -147,13 +148,14 @@ public sealed record SetSweeper : CircuitEdit
     [Description("How it is known on the bench, such as S1. Not the reference of a part or the name of another instrument.")]
     public required string Name { get; init; }
 
-    [Description("What it changes: a supply with what that keeps, such as \"IB.Current\" or \"VCE.Voltage\". Empty: not chosen yet.")]
+    [Description("What it changes: a supply with what that keeps, such as \"IB.Current\" or \"VCE.Voltage\", or \"Chamber.Temperature\" "
+        + "for the temperature chamber. Empty: not chosen yet.")]
     public string Target { get; init; } = "";
 
-    [Description("The first value, in V or A.")]
+    [Description("The first value, in V, A or °C.")]
     public required double Start { get; init; }
 
-    [Description("The last value, in V or A.")]
+    [Description("The last value, in V, A or °C.")]
     public required double End { get; init; }
 
     [Description("How many values, with the start and the end: 2 to 1000.")]
@@ -258,18 +260,20 @@ public sealed record SetTrimmer : CircuitEdit
     private static Setting Of(double? percent) => new(percent is { } value ? $"{InText(value)} %" : "not set");
 }
 
-[Description("Sets the temperature of all parts for measurements. It is 25 °C when nobody sets it.")]
+[Description("Puts a temperature chamber on the bench, or changes how warm it is: that is the temperature of all parts for "
+    + "measurements. There is at most one. Without a chamber it is 25 °C.")]
 public sealed record SetTemperature : CircuitEdit
 {
-    public required double Celsius { get; init; }
+    [Description("From -55 to 175. Null takes the chamber off the bench.")]
+    public required double? Celsius { get; init; }
 
     public override Design Apply(Design design) => design.SetTemperature(Celsius);
 
     internal override Setting Setting => Of(Celsius);
 
-    internal override Setting SettingIn(Design design) => Of(design.Bench.Temperature);
+    internal override Setting SettingIn(Design design) => Of(design.Bench.Chamber);
 
-    private static Setting Of(double celsius) => new($"{InText(celsius)} °C");
+    private static Setting Of(double? celsius) => new(celsius is { } value ? $"{InText(value)} °C" : "no temperature chamber");
 }
 
 [Description("Says how all transistors or diodes with a value behave, with a SPICE model, or takes that model away.")]

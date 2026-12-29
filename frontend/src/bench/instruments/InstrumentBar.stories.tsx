@@ -14,7 +14,7 @@ const meta: Meta<typeof InstrumentBar> = {
       </div>
     ),
   ],
-  args: { why: null, onAdd: fn() },
+  args: { whyNot: () => null, onAdd: fn() },
 }
 export default meta
 type Story = StoryObj<typeof InstrumentBar>
@@ -22,5 +22,14 @@ type Story = StoryObj<typeof InstrumentBar>
 export const Default: Story = {}
 /** Without two terminals there is nothing to connect an instrument to. */
 export const NoTerminals: Story = {
-  args: { why: "Put two terminals in the schematic first." },
+  args: { whyNot: () => "Put two terminals in the schematic first." },
+}
+/** There is a temperature chamber already, and one is all there can be. */
+export const HasChamber: Story = {
+  args: {
+    whyNot: (instrument) =>
+      instrument === "Temperature Chamber"
+        ? "There is a temperature chamber already."
+        : null,
+  },
 }

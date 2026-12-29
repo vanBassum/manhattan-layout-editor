@@ -46,6 +46,17 @@ public sealed class StoredDesignTests
             bench.Supplies.Values);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(25.0)]
+    [InlineData(-40.0)]
+    public void A_temperature_chamber_is_stored(double? celsius)
+    {
+        var read = StoredDesign.Read(StoredDesign.Write(Design.Empty.SetTemperature(celsius)));
+
+        Assert.Equal(celsius, read.Bench.Chamber);
+    }
+
     [Fact]
     public void A_sweeper_is_stored()
     {

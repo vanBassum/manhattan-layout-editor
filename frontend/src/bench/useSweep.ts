@@ -3,13 +3,12 @@ import { useEffect, useRef, useState } from "react"
 import { useApi } from "@/api/ApiContext"
 import type { Sample } from "@/bench/instruments/formula"
 import { sampleOf } from "@/bench/instruments/plotters"
-import { setSupply, type Supply } from "@/bench/instruments/supplies"
 import type { SweepProgress } from "@/bench/instruments/SweeperPanel"
 import {
   problemOf,
-  targetsOf,
   valuesOf,
   type Sweeper,
+  type Target,
 } from "@/bench/instruments/sweepers"
 import {
   measureOperatingPoint,
@@ -21,7 +20,7 @@ import { noDraft, withChange, type Change } from "@/drafts/draft"
 interface Bench {
   version: number | undefined
   changes: Change[]
-  supplies: Supply[]
+  targets: Target[]
   /** Gets what the instruments read at every step. */
   onSample: (sample: Sample) => void
 }
@@ -29,8 +28,8 @@ interface Bench {
 interface Running {
   /** Its name. */
   sweeper: string
-  /** The name of the source that it sets. */
-  supply: string
+  /** What it sets, such as "IB.Current". */
+  target: string
   progress: SweepProgress
   /** Null until the first step is measured. */
   measured: OperatingPoint | null
@@ -38,7 +37,7 @@ interface Running {
 
 /**
  * Runs a sweeper: one measurement for each value, one after the other. The value is only in what is measured: the
- * source keeps its own, so nothing has to be put back and there is nothing to undo. What else changes on the bench
+ * instrument keeps its own, so nothing has to be put back and there is nothing to undo. What else changes on the bench
  * meanwhile counts from the next step on.
  */
 export function useSweep(projectId: string, bench: Bench) {
@@ -61,12 +60,11 @@ export function useSweep(projectId: string, bench: Bench) {
   useEffect(() => () => controller.current?.abort(), [projectId])
 
   async function measure(sweeper: Sweeper, value: number, signal: AbortSignal) {
-    const { version, changes, supplies } = latest.current
-    const targets = targetsOf(supplies)
+    const { version, changes, targets } = latest.current
     const problem = problemOf(sweeper, targets)
     if (problem) throw new Error(problem)
-    const { supply } = targets.find(({ name }) => name === sweeper.target)!
-    const change = { edit: setSupply({ ...supply, value }), madeOn: version! }
+    const target = targets.find(({ name }) => name === sweeper.target)!
+    const change = { edit: target.set(value), madeOn: version! }
     const measured = await measureOperatingPoint(
       api,
       projectId,
@@ -74,14 +72,14 @@ export function useSweep(projectId: string, bench: Bench) {
       withChange({ ...noDraft, changes }, change).changes,
       signal
     )
-    const { status, readings, missing } = measured.measurement
+    const { status, readings, missing, temperature } = measured.measurement
     if (status !== "valid" || !readings) {
       throw new Error(
         missing.map(({ message }) => message).join(" ") ||
           (measured.measurement.problem ?? "Nothing could be measured.")
       )
     }
-    return { supply: supply.name, measured, sample: sampleOf(readings) }
+    return { measured, sample: sampleOf(readings, temperature) }
   }
 
   async function run(sweeper: Sweeper) {
@@ -92,20 +90,15 @@ export function useSweep(projectId: string, bench: Bench) {
     try {
       for (const [k, value] of values.entries()) {
         const progress = { step: k + 1, steps: values.length, value }
+        const step = { sweeper: sweeper.name, target: sweeper.target, progress }
         setRunning((before) => ({
-          sweeper: sweeper.name,
-          supply: before?.supply ?? "",
+          ...step,
           measured: before?.measured ?? null,
-          progress,
         }))
-        const { supply, measured, sample } = await measure(
-          sweeper,
-          value,
-          signal
-        )
+        const { measured, sample } = await measure(sweeper, value, signal)
         if (signal.aborted) return
         latest.current.onSample(sample)
-        setRunning({ sweeper: sweeper.name, supply, progress, measured })
+        setRunning({ ...step, measured })
       }
       setRunning(null)
     } catch (error) {
