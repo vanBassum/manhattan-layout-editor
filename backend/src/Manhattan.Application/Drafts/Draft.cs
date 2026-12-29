@@ -35,11 +35,11 @@ internal sealed record Draft(
                 start = before[madeOn] = (await projects.GetVersionAsync(project, madeOn, cancellationToken)).Design;
             }
 
-            var reviewed = ReviewOf(edit, start, saved.Design);
+            var (reviewed, changed) = ReviewOf(edit, start, saved.Design, design);
             review.Add(reviewed);
             if (reviewed.State == ChangeState.Unsaved)
             {
-                design = edit.Apply(design);
+                design = changed;
                 edits.Add(edit);
             }
         }
@@ -47,24 +47,26 @@ internal sealed record Draft(
         return new(project, saved, design, edits, review);
     }
 
-    private static ReviewedChange ReviewOf(CircuitEdit edit, Design start, Design saved)
+    /// <param name="design">What is saved with the changes before this one: one can make room for the next.</param>
+    /// <returns>How it stands, and the design with it when it can be saved.</returns>
+    private static (ReviewedChange Review, Design Changed) ReviewOf(CircuitEdit edit, Design start, Design saved, Design design)
     {
         try
         {
             var (wanted, now) = (edit.Setting, edit.SettingIn(saved));
             if (wanted == now)
             {
-                return new(ChangeState.Same, null, null);
+                return (new(ChangeState.Same, null, null), design);
             }
 
-            edit.Apply(saved);
+            var changed = edit.Apply(design);
             return edit.SettingIn(start) == now
-                ? new(ChangeState.Unsaved, null, null)
-                : new(ChangeState.Conflict, now?.Text ?? "", null);
+                ? (new(ChangeState.Unsaved, null, null), changed)
+                : (new(ChangeState.Conflict, now?.Text ?? "", null), design);
         }
         catch (DomainException problem)
         {
-            return new(ChangeState.Impossible, null, problem.Message);
+            return (new(ChangeState.Impossible, null, problem.Message), design);
         }
     }
 }

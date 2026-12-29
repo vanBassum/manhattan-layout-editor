@@ -126,6 +126,20 @@ public sealed class DraftTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task A_sweeper_that_was_saved_can_make_way_for_one_with_another_name()
+    {
+        var (api, project) = await StartAsync();
+        await using var _ = api;
+        object Sweeper(string name) => new { type = "set_sweeper", name, start = 0, end = 5, points = 11 };
+        await project.EditAsync(2, Sweeper("S1"));
+        var removed = new { type = "remove_sweeper", name = "S1" };
+
+        Assert.Equal(["unsaved", "unsaved"], await ReviewAsync(project, (removed, 3), (Sweeper("IC"), 3)));
+        await project.EditAsync(3, removed, Sweeper("IC"));
+        Assert.StartsWith("impossible", Assert.Single(await ReviewAsync(project, (Sweeper("S2"), 4))), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Only_changes_to_the_circuit_can_wait()
     {
         var (api, project) = await StartAsync();

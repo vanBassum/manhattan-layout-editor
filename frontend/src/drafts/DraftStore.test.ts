@@ -46,6 +46,24 @@ test("a save in one tab leaves what another one did meanwhile", async () => {
   })
 })
 
+test("a sweeper that was kept with a target can still be saved, without it", async () => {
+  const sweeper: Change = {
+    edit: { type: "set_sweeper", name: "S1", start: 0, end: 5, points: 11 },
+    madeOn: 1,
+  }
+  const old = { ...sweeper, edit: { ...sweeper.edit, target: "V1.Voltage" } }
+  const first = await loaded()
+  set(first, old)
+  set(first, { ...old, madeOn: 2 })
+  await first.settled()
+
+  const tab = await loaded()
+  expect(changesIn(tab)).toEqual([{ ...sweeper, madeOn: 2 }])
+  tab.update("p1", undone)
+  await tab.settled()
+  expect(changesIn(tab)).toEqual([sweeper])
+})
+
 test("undo takes back the last step, in whichever tab it was", async () => {
   const [one, two] = [await loaded(), await loaded()]
   set(one, value("R1", "22k"))

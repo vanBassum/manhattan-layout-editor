@@ -20,6 +20,23 @@ interface Moment {
 
 export const noDraft: Draft = { changes: [], past: [], future: [] }
 
+/** A draft as the backend takes it. A sweeper had a target once, and a draft can be older than that. */
+export function withoutSweepTargets(draft: Draft): Draft {
+  const cleaned = (changes: Change[]) =>
+    changes.map((change) => {
+      const edit = { ...change.edit }
+      if ("target" in edit) delete edit.target
+      return { ...change, edit }
+    })
+  const cleanedMoments = (moments: Moment[]) =>
+    moments.map((moment) => ({ ...moment, changes: cleaned(moment.changes) }))
+  return {
+    changes: cleaned(draft.changes),
+    past: cleanedMoments(draft.past),
+    future: cleanedMoments(draft.future),
+  }
+}
+
 /** How many steps can be undone. */
 const longestPast = 100
 
