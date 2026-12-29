@@ -262,6 +262,9 @@ export function BenchPage() {
       >
         <VersionMessages project={project} />
         {failure && <ErrorBar message={failure.message} />}
+        {!plots.isStored && (
+          <ErrorBar message="The browser has no room left to keep the points of the plotters. They are gone when the page loads again; clear them to make room." />
+        )}
         {problem && <ErrorBar message={problem} />}
         {hasRun && hasProblem && (
           <ErrorBar message={`Nothing is measured. ${problemText(problems)}`} />
@@ -276,6 +279,7 @@ export function BenchPage() {
     title: `${supply.name} · DC Source`,
     name: {
       value: supply.name,
+      taken,
       onRename:
         draft &&
         ((to) =>
@@ -308,6 +312,7 @@ export function BenchPage() {
     title: `${meter.name} · Multimeter`,
     name: {
       value: meter.name,
+      taken,
       onRename:
         draft &&
         ((to) =>
@@ -338,6 +343,7 @@ export function BenchPage() {
     title: `${plotter.name} · Plotter`,
     name: {
       value: plotter.name,
+      taken,
       onRename:
         draft &&
         ((to) =>
@@ -366,6 +372,7 @@ export function BenchPage() {
     title: `${sweeper.name} · Sweeper`,
     name: {
       value: sweeper.name,
+      taken,
       onRename:
         draft &&
         ((to) =>

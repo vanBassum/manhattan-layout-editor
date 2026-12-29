@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router"
-import { beforeEach, expect, test } from "vitest"
+import { beforeEach, expect, test, vi } from "vitest"
 
 import { App } from "@/App"
 import { AppProviders } from "@/AppProviders"
@@ -911,4 +911,50 @@ test("the wheel over a value changes it and measures again, also when the wheel 
   expect(
     screen.getByRole("button", { name: "Zoom to 100%" })
   ).toHaveTextContent("100%")
+})
+
+test("an instrument cannot be called as another one, whatever its kind", async () => {
+  await openBench()
+  await add("DC Source")
+  await add("Multimeter")
+  const source = await screen.findByRole("region", { name: "V1 · DC Source" })
+  await screen.findByRole("region", { name: "M1 · Multimeter" })
+  await user.click(
+    within(source).getByRole("button", { name: "Rename V1 · DC Source" })
+  )
+  const name = within(source).getByRole("textbox", {
+    name: "Name of V1 · DC Source",
+  })
+  await user.clear(name)
+  await user.type(name, "m1{Enter}")
+  expect(name).toBeInvalid()
+
+  await user.click(document.body)
+  expect(screen.getByRole("region", { name: "V1 · DC Source" })).toBeVisible()
+  expect(screen.getByRole("region", { name: "M1 · Multimeter" })).toBeVisible()
+})
+
+test("without room in the browser the plotters go on, and it says so", async () => {
+  await openBench()
+  await add("DC Source")
+  await add("Plotter")
+  const plotter = await screen.findByRole("region", { name: "P1 · Plotter" })
+  for (const axis of ["X", "Y"]) {
+    const field = within(plotter).getByRole("combobox", {
+      name: `${axis} of P1`,
+    })
+    await user.type(field, "V1.Voltage{Enter}")
+    await waitFor(() => expect(field).toHaveValue("V1.Voltage"))
+  }
+  const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError")
+  })
+
+  await user.click(screen.getByRole("button", { name: "Run" }))
+  await screen.findByText(/The browser has no room left/)
+  expect(
+    within(plotter).getByRole("status", { name: "Points of P1" })
+  ).toHaveTextContent("1 point")
+  full.mockRestore()
+  await user.click(screen.getByRole("button", { name: /Clear/ }))
 })

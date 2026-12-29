@@ -218,10 +218,7 @@ public sealed record RenameInstrument : CircuitEdit
     internal override Setting Setting => new($"called {NewName}");
 
     internal override Setting SettingIn(Design design) =>
-        new(design.Bench.Supplies.ContainsKey(Name) || design.Bench.Meters.ContainsKey(Name)
-            || design.Bench.Plotters.ContainsKey(Name) || design.Bench.Sweepers.ContainsKey(Name)
-            ? $"called {Name}"
-            : "not on the bench");
+        new(design.Bench.InstrumentNames.Contains(Name) ? $"called {Name}" : "not on the bench");
 }
 
 internal static class SweeperSetting

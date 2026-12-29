@@ -46,7 +46,7 @@ export const ContentZoomedOut: Story = { args: { contentScale: 0.5 } }
 export const Renamable: Story = {
   args: {
     title: "V1 · DC Source",
-    name: { value: "V1", onRename: fn() },
+    name: { value: "V1", taken: ["V1"], onRename: fn() },
     onRemove: fn(),
   },
 }

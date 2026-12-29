@@ -123,6 +123,16 @@ public sealed class SupplyTests
     }
 
     [Fact]
+    public void A_part_does_not_take_the_name_of_an_instrument()
+    {
+        var design = Transistor.SetSupply(Voltage);
+
+        Assert.Throws<DomainException>(() => design.AddPart(new("V1", "resistor") { Value = "1k" }));
+        Assert.Throws<DomainException>(() => design.AddPart(new("v1", "resistor") { Value = "1k" }));
+        Assert.Throws<DomainException>(() => design.RenamePart("Q1", "V1"));
+    }
+
+    [Fact]
     public void A_formula_follows_a_renamed_instrument_and_is_not_measured_as_a_number()
     {
         var design = Transistor.SetSupply(Voltage)

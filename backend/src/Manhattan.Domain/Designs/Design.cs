@@ -57,7 +57,8 @@ public sealed partial record Design
 
         foreach (var part in parts)
         {
-            design.RequireNewReference(part.Reference);
+            // Not held against the bench: a part and an instrument could have the same name once.
+            design.RequireFreeReference(part.Reference);
             if (design.Library.GetValueOrDefault(part.Definition.Id) != part.Definition)
             {
                 throw new DomainException($"The component of {part.Reference} is not in the library of the design.");

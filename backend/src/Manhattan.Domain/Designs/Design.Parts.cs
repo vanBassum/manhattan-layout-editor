@@ -18,7 +18,7 @@ public sealed partial record Design
     /// </summary>
     public Design AddPart(NewPart newPart)
     {
-        RequireNewReference(newPart.Reference);
+        RequireFreeName(newPart.Reference);
         var definition = FindDefinition(newPart.Definition);
         var position = newPart.Position ?? FreeSymbolSpot(definition.Symbol, newPart.Orientation);
         var part = new Part(newPart.Reference, definition, new(position, newPart.Orientation)) { Value = newPart.Value.Trim() };
@@ -66,7 +66,7 @@ public sealed partial record Design
         }
 
         var others = this with { Parts = Parts.Remove(reference) };
-        others.RequireNewReference(newReference);
+        others.RequireFreeName(newReference);
         return others.With(part.Rename(newReference)) with
         {
             Board = Board.RenamePart(reference, newReference),
@@ -137,14 +137,6 @@ public sealed partial record Design
     private ComponentDefinition FindDefinition(string id) =>
         Library.GetValueOrDefault(id) ?? BuiltInLibrary.Find(id)
         ?? throw new DomainException($"There is no component \"{id}\" in this design or in the built-in library.");
-
-    private void RequireNewReference(string reference)
-    {
-        if (Parts.Keys.FirstOrDefault(known => known.Equals(reference, StringComparison.OrdinalIgnoreCase)) is { } taken)
-        {
-            throw new DomainException($"There already is a part \"{taken}\".");
-        }
-    }
 
     /// <summary>The design with this part, on the board as well when its footprint needs no choice.</summary>
     private Design WithOnlyFootprint(Part part) =>

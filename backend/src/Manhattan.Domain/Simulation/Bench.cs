@@ -78,6 +78,9 @@ public sealed record Bench
     /// <summary>Which part of a measurement over the time its spectrum is of. Null when nobody set it.</summary>
     public SpectrumSetup? Spectrum { get; private init; }
 
+    /// <summary>Of every instrument with a name of its own.</summary>
+    public IEnumerable<string> InstrumentNames => [.. Supplies.Keys, .. Meters.Keys, .. Plotters.Keys, .. Sweepers.Keys];
+
     private Bench()
     {
     }

@@ -30,34 +30,12 @@ public sealed partial record Design
     /// <summary>Puts a supply on the bench, or changes the one with its name. It connects to nets by their labels.</summary>
     public Design SetSupply(Supply supply)
     {
-        if (Parts.ContainsKey(supply.Name))
+        if (!Bench.Supplies.ContainsKey(supply.Name))
         {
-            throw new DomainException($"{supply.Name} is a part of the schematic. Give the supply another name.");
+            RequireFreeName(supply.Name);
         }
 
-        if (Bench.Meters.ContainsKey(supply.Name))
-        {
-            throw new DomainException($"{supply.Name} is a meter on the bench. Give the supply another name.");
-        }
-
-        if (Bench.Plotters.ContainsKey(supply.Name))
-        {
-            throw new DomainException($"{supply.Name} is a plotter on the bench. Give the supply another name.");
-        }
-
-        if (Bench.Sweepers.ContainsKey(supply.Name))
-        {
-            throw new DomainException($"{supply.Name} is a sweeper on the bench. Give the supply another name.");
-        }
-
-        foreach (var net in new[] { supply.Positive, supply.Negative })
-        {
-            if (!Wiring.Labels.Any(label => label.Name == net))
-            {
-                throw new DomainException($"There is no terminal \"{net}\" to connect {supply.Name} to. Put a terminal on the net first.");
-            }
-        }
-
+        RequireTerminals(supply.Name, supply.Positive, supply.Negative);
         return this with { Bench = Bench.WithSupply(supply) };
     }
 
@@ -68,29 +46,25 @@ public sealed partial record Design
     /// <summary>Puts a meter on the bench, or changes the one with its name. It connects to nets by their labels.</summary>
     public Design SetMeter(Meter meter)
     {
-        if (Parts.ContainsKey(meter.Name) || Bench.Supplies.ContainsKey(meter.Name) || Bench.Plotters.ContainsKey(meter.Name)
-            || Bench.Sweepers.ContainsKey(meter.Name))
+        if (!Bench.Meters.ContainsKey(meter.Name))
         {
-            throw new DomainException($"{meter.Name} is already on the schematic or the bench. Give the meter another name.");
+            RequireFreeName(meter.Name);
         }
 
-        foreach (var net in new[] { meter.Positive, meter.Negative })
-        {
-            if (!Wiring.Labels.Any(label => label.Name == net))
-            {
-                throw new DomainException($"There is no terminal \"{net}\" to connect {meter.Name} to. Put a terminal on the net first.");
-            }
-        }
-
+        RequireTerminals(meter.Name, meter.Positive, meter.Negative);
         return this with { Bench = Bench.WithMeter(meter) };
     }
 
     /// <summary>Puts a plotter on the bench, or changes the one with its name.</summary>
-    public Design SetPlotter(Plotter plotter) =>
-        Parts.ContainsKey(plotter.Name) || Bench.Supplies.ContainsKey(plotter.Name) || Bench.Meters.ContainsKey(plotter.Name)
-            || Bench.Sweepers.ContainsKey(plotter.Name)
-            ? throw new DomainException($"{plotter.Name} is already on the schematic or the bench. Give the plotter another name.")
-            : this with { Bench = Bench.WithPlotter(plotter) };
+    public Design SetPlotter(Plotter plotter)
+    {
+        if (!Bench.Plotters.ContainsKey(plotter.Name))
+        {
+            RequireFreeName(plotter.Name);
+        }
+
+        return this with { Bench = Bench.WithPlotter(plotter) };
+    }
 
     public Design RemovePlotter(string name) => Bench.Plotters.ContainsKey(name)
         ? this with { Bench = Bench.WithoutPlotter(name) }
@@ -102,10 +76,9 @@ public sealed partial record Design
     /// </summary>
     public Design SetSweeper(Sweeper sweeper)
     {
-        if (Parts.ContainsKey(sweeper.Name) || Bench.Supplies.ContainsKey(sweeper.Name) || Bench.Meters.ContainsKey(sweeper.Name)
-            || Bench.Plotters.ContainsKey(sweeper.Name))
+        if (!Bench.Sweepers.ContainsKey(sweeper.Name))
         {
-            throw new DomainException($"{sweeper.Name} is already on the schematic or the bench. Give the sweeper another name.");
+            RequireFreeName(sweeper.Name);
         }
 
         if (!Bench.Sweepers.IsEmpty && !Bench.Sweepers.ContainsKey(sweeper.Name))
@@ -128,10 +101,10 @@ public sealed partial record Design
             return this;
         }
 
-        if (Parts.ContainsKey(newName) || Bench.Supplies.ContainsKey(newName) || Bench.Meters.ContainsKey(newName)
-            || Bench.Plotters.ContainsKey(newName) || Bench.Sweepers.ContainsKey(newName))
+        // The same name in other letters is still its own.
+        if (!newName.Equals(name, StringComparison.OrdinalIgnoreCase))
         {
-            throw new DomainException($"{newName} is already on the schematic or the bench. Choose another name.");
+            RequireFreeName(newName);
         }
 
         var renamed = Bench.Supplies.TryGetValue(name, out var supply)
@@ -232,6 +205,32 @@ public sealed partial record Design
         {
             Bench = Bench.WithTransient(Bench.Transient! with { Signals = signals.Replace(signal, signal with { Waveform = changed }) }),
         };
+    }
+
+    /// <summary>A name is of one thing: formulas, readings and people know it by that alone.</summary>
+    private void RequireFreeName(string name)
+    {
+        RequireFreeReference(name);
+        if (Bench.InstrumentNames.FirstOrDefault(known => known.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } instrument)
+        {
+            throw new DomainException($"There already is an instrument \"{instrument}\" on the bench.");
+        }
+    }
+
+    private void RequireFreeReference(string reference)
+    {
+        if (Parts.Keys.FirstOrDefault(known => known.Equals(reference, StringComparison.OrdinalIgnoreCase)) is { } part)
+        {
+            throw new DomainException($"There already is a part \"{part}\".");
+        }
+    }
+
+    private void RequireTerminals(string instrument, params string[] nets)
+    {
+        if (nets.FirstOrDefault(net => !Wiring.Labels.Any(label => label.Name == net)) is { } unknown)
+        {
+            throw new DomainException($"There is no terminal \"{unknown}\" to connect {instrument} to. Put a terminal on the net first.");
+        }
     }
 
     private bool IsTrimmer(string reference) =>

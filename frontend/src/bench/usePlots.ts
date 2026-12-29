@@ -28,7 +28,10 @@ export function usePlots(
   plotters: Plotter[],
   readings: PlotReading[]
 ) {
-  const [samples, change] = useStored(`bench.plots.${projectId}`, noPlots)
+  const [samples, change, isStored] = useStored(
+    `bench.plots.${projectId}`,
+    noPlots
+  )
 
   const record = useCallback(
     (now: Sample) =>
@@ -58,6 +61,8 @@ export function usePlots(
   }, [run, now, plotters, record])
 
   return {
+    /** False when the browser has no room for them: then they are gone when the page loads again. */
+    isStored,
     /** For what is not measured by a run, such as a step of a sweep. */
     record,
     samplesOf: (plotter: string) => samples[plotter] ?? noSamples,
