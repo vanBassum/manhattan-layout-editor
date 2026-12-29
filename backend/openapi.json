@@ -3797,12 +3797,23 @@
           },
           "points": {
             "type": "integer",
-            "description": "How many values, with the start and the end: 2 to 1000.",
+            "description": "How many values, with the start and the end: 2 to 1000. Does not count with a series.",
             "format": "int32"
           },
           "isLog": {
             "type": "boolean",
             "description": "Whether each value is the same factor from the one before, instead of the same amount. Start and end are then above 0."
+          },
+          "series": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Goes along the round numbers of this series between the start and the end, which are then above 0: oneTwoFive is 1, 2, 5, 10 and so on. Null: evenly, in the given points.",
+                "$ref": "#/components/schemas/SweepSeries"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -5539,12 +5550,23 @@
           },
           "points": {
             "type": "integer",
-            "description": "How many values, with the start and the end: 2 to 1000.",
+            "description": "How many values, with the start and the end: 2 to 1000. Does not count with a series.",
             "format": "int32"
           },
           "isLog": {
             "type": "boolean",
             "description": "Whether each value is the same factor from the one before, instead of the same amount. Start and end are then above 0."
+          },
+          "series": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Goes along the round numbers of this series between the start and the end, which are then above 0: oneTwoFive is 1, 2, 5, 10 and so on. Null: evenly, in the given points.",
+                "$ref": "#/components/schemas/SweepSeries"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -9193,6 +9215,16 @@
           },
           "isLog": {
             "type": "boolean"
+          },
+          "series": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SweepSeries"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -9465,6 +9497,15 @@
           }
         },
         "additionalProperties": false
+      },
+      "SweepSeries": {
+        "enum": [
+          "oneTwoFive",
+          "e6",
+          "e12",
+          "e24",
+          null
+        ]
       },
       "SweepSetup": {
         "required": [

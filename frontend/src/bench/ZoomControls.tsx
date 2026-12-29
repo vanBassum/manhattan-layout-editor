@@ -81,10 +81,10 @@ export function ZoomControls({
       <SelectMenu
         label="Scroll resolution"
         value={resolution}
-        options={scrollResolutions.map(({ id, name, hint }) => ({
+        options={scrollResolutions.map(({ id, name, series }) => ({
           value: id,
           name,
-          hint,
+          hint: series.name,
         }))}
         onChange={(next) => setResolution(() => next)}
         align="end"

@@ -6,6 +6,8 @@ import {
   setSupply,
   type Supply,
 } from "@/bench/instruments/supplies"
+import { oneStep } from "@/components/quantity"
+import { seriesOf, type SeriesId } from "@/components/series"
 import type { CircuitEdit } from "@/viewer/edits"
 
 export type Sweeper = Schemas["Sweeper"]
@@ -18,6 +20,7 @@ export const newSweeper = (taken: string[]): Sweeper => ({
   end: 1,
   points: 21,
   isLog: false,
+  series: null,
 })
 
 export const setSweeper = (sweeper: Sweeper): CircuitEdit => ({
@@ -30,9 +33,11 @@ export const removeSweeper = (name: string): CircuitEdit => ({
   name,
 })
 
+const maxPoints = 1000
+
 /** The backend takes no other number of points. */
 export const isPointCount = (count: number) =>
-  Number.isInteger(count) && count >= 2 && count <= 1000
+  Number.isInteger(count) && count >= 2 && count <= maxPoints
 
 /** A setting that a sweeper can change. */
 export interface Target {
@@ -85,18 +90,43 @@ export function onTarget(
 
 /** Why it cannot run. Null when it can. */
 export function problemOf(sweeper: Sweeper, targets: Target[]): string | null {
-  const { target, start, end, isLog } = sweeper
+  const { target, start, end, isLog, series } = sweeper
   if (target === "") return "Choose a target."
   if (!targets.some(({ name }) => name === target)) {
     return `There is no ${target} to set.`
   }
-  return isLog && (start <= 0 || end <= 0)
-    ? "Log needs a start and an end above 0."
-    : null
+  if ((isLog || series) && (start <= 0 || end <= 0)) {
+    return `${series ? seriesOf(series).name : "Log"} needs a start and an end above 0.`
+  }
+  if (!series) return null
+  const count = valuesOf(sweeper).length
+  return count === 0
+    ? `${seriesOf(series).name} has nothing between the start and the end.`
+    : count > maxPoints
+      ? `More than ${maxPoints} points.`
+      : null
+}
+
+/** The values of a series from the start to the end, up or down. The start and the end only when they are in it. */
+function alongSeries(id: SeriesId, start: number, end: number): number[] {
+  const { stops } = seriesOf(id)
+  const direction = end >= start ? 1 : -1
+  const isStop = oneStep(oneStep(start, -1, stops), 1, stops) === start
+  const values = []
+  for (
+    let value = isStop ? start : oneStep(start, direction, stops);
+    direction * (end - value) >= 0;
+    value = oneStep(value, direction, stops)
+  ) {
+    values.push(value)
+  }
+  return values
 }
 
 /** Every value it sets, from the start to the end. */
-export function valuesOf({ start, end, points, isLog }: Sweeper): number[] {
+export function valuesOf(sweeper: Sweeper): number[] {
+  const { start, end, points, isLog, series } = sweeper
+  if (series) return alongSeries(series, start, end)
   return Array.from({ length: points }, (_, k) => {
     const part = k / (points - 1)
     const value = isLog

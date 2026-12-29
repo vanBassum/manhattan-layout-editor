@@ -7,8 +7,10 @@ namespace Manhattan.Domain.Simulation;
 /// <param name="Name">How it is known on the bench, such as S1.</param>
 /// <param name="Target">What it changes, such as "IB.Current" for a supply that keeps a current. Empty when nobody chose.</param>
 /// <param name="Start">In the unit of the target, as is <paramref name="End"/>. Both are measured.</param>
-/// <param name="IsLog">Each value is the same factor from the one before, instead of the same amount.</param>
-public sealed record Sweeper(string Name, string Target, double Start, double End, int Points, bool IsLog)
+/// <param name="Points">Not for a series: that has as many as there are between the start and the end.</param>
+/// <param name="IsLog">Each value is the same factor from the one before, instead of the same amount. Not for a series.</param>
+/// <param name="Series">The round numbers that it goes along, from the start to the end. Null: evenly, in so many points.</param>
+public sealed record Sweeper(string Name, string Target, double Start, double End, int Points, bool IsLog, SweepSeries? Series = null)
 {
     private const int MaxTarget = 200;
     private const int MinPoints = 2;
@@ -42,4 +44,14 @@ public sealed record Sweeper(string Name, string Target, double Start, double En
         Enum.GetNames<SupplyKind>().FirstOrDefault(setting => Target == $"{name}.{setting}") is { } setting
             ? this with { Target = $"{newName}.{setting}" }
             : this;
+}
+
+/// <summary>Round numbers that are the same in every decade.</summary>
+public enum SweepSeries
+{
+    /// <summary>1, 2, 5, 10 and so on.</summary>
+    OneTwoFive,
+    E6,
+    E12,
+    E24,
 }

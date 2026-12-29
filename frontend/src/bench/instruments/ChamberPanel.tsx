@@ -38,7 +38,7 @@ export function ChamberPanel({
         },
       ]}
     >
-      <Field name="Temperature">
+      <Field name="Set to">
         <Overridden by={sweptBy && `Set by ${sweptBy}`}>
           <NumberField
             label="Temperature of the chamber"

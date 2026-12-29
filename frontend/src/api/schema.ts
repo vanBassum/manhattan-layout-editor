@@ -1027,11 +1027,12 @@ export interface components {
             end: number;
             /**
              * Format: int32
-             * @description How many values, with the start and the end: 2 to 1000.
+             * @description How many values, with the start and the end: 2 to 1000. Does not count with a series.
              */
             points: number;
             /** @description Whether each value is the same factor from the one before, instead of the same amount. Start and end are then above 0. */
             isLog?: boolean;
+            series?: null | components["schemas"]["SweepSeries"];
         };
         /** @description Puts a temperature chamber on the bench, or changes how warm it is: that is the temperature of all parts for measurements. There is at most one. Without a chamber it is 25 °C. */
         CircuitEditSetTemperature: {
@@ -1545,11 +1546,12 @@ export interface components {
             end: number;
             /**
              * Format: int32
-             * @description How many values, with the start and the end: 2 to 1000.
+             * @description How many values, with the start and the end: 2 to 1000. Does not count with a series.
              */
             points: number;
             /** @description Whether each value is the same factor from the one before, instead of the same amount. Start and end are then above 0. */
             isLog?: boolean;
+            series?: null | components["schemas"]["SweepSeries"];
         };
         /** @description Puts a temperature chamber on the bench, or changes how warm it is: that is the temperature of all parts for measurements. There is at most one. Without a chamber it is 25 °C. */
         DesignEditSetTemperature: {
@@ -2578,6 +2580,7 @@ export interface components {
             /** Format: int32 */
             points: number;
             isLog: boolean;
+            series?: null | components["schemas"]["SweepSeries"];
         };
         SweepExceedance: {
             part: string;
@@ -2640,6 +2643,8 @@ export interface components {
             limits: components["schemas"]["SweepLimits"];
             xAxis?: null | components["schemas"]["ChannelData"];
         };
+        /** @enum {unknown} */
+        SweepSeries: "oneTwoFive" | "e6" | "e12" | "e24" | null;
         SweepSetup: {
             bench: components["schemas"]["BenchView"];
             limits: components["schemas"]["LimitsView"];

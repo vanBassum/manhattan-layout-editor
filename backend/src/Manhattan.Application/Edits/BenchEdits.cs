@@ -158,13 +158,17 @@ public sealed record SetSweeper : CircuitEdit
     [Description("The last value, in V, A or °C.")]
     public required double End { get; init; }
 
-    [Description("How many values, with the start and the end: 2 to 1000.")]
+    [Description("How many values, with the start and the end: 2 to 1000. Does not count with a series.")]
     public required int Points { get; init; }
 
     [Description("Whether each value is the same factor from the one before, instead of the same amount. Start and end are then above 0.")]
     public bool IsLog { get; init; }
 
-    private Sweeper Sweeper => new(Name, Target, Start, End, Points, IsLog);
+    [Description("Goes along the round numbers of this series between the start and the end, which are then above 0: oneTwoFive is "
+        + "1, 2, 5, 10 and so on. Null: evenly, in the given points.")]
+    public SweepSeries? Series { get; init; }
+
+    private Sweeper Sweeper => new(Name, Target, Start, End, Points, IsLog, Series);
 
     public override Design Apply(Design design) => design.SetSweeper(Sweeper);
 
@@ -211,7 +215,7 @@ internal static class SweeperSetting
         ? "not on the bench"
         : string.Create(
             CultureInfo.InvariantCulture,
-            $"{(sweeper.Target.Length > 0 ? sweeper.Target : "nothing")} from {sweeper.Start} to {sweeper.End} in {sweeper.Points} points{(sweeper.IsLog ? ", logarithmic" : "")}"));
+            $"{(sweeper.Target.Length > 0 ? sweeper.Target : "nothing")} from {sweeper.Start} to {sweeper.End} {(sweeper.Series is { } series ? $"along {series}" : $"in {sweeper.Points} points{(sweeper.IsLog ? ", logarithmic" : "")}")}"));
 }
 
 internal static class PlotterSetting

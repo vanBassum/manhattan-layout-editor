@@ -532,6 +532,33 @@ test("with a series, every value of it gets points of its own, until Clear", asy
   expect(plotter.queryByRole("list", { name: "Series of P1" })).toBeNull()
 })
 
+test("along a series, the dropdown for it is in the place of the points", async () => {
+  const { sweeper } = await openSweep()
+  await user.click(sweeper.getByRole("button", { name: "Series" }))
+  expect(
+    await sweeper.findByText("1–2–5 needs a start and an end above 0.")
+  ).toBeVisible()
+  expect(sweeper.queryByRole("textbox", { name: "Points of S1" })).toBeNull()
+
+  const start = sweeper.getByRole("textbox", { name: "Start of S1" })
+  await user.clear(start)
+  await user.type(start, "2{Enter}")
+  await user.click(sweeper.getByRole("combobox", { name: /^Series of S1/ }))
+  await user.click(await screen.findByRole("option", { name: "E6" }))
+  // It does not touch what the wheel does.
+  expect(localStorage.getItem("manhattan.scrollResolution")).toBeNull()
+  await sweeper.findByText("3 points")
+  await user.click(sweeper.getByRole("button", { name: "Run S1" }))
+
+  await waitFor(() => expect(sweptVolts()).toEqual([2.2, 3.3, 4.7]))
+
+  // The points were kept for when they count again.
+  await user.click(sweeper.getByRole("button", { name: "Linear" }))
+  expect(
+    await sweeper.findByRole("textbox", { name: "Points of S1" })
+  ).toHaveValue("6")
+})
+
 test("while a sweep runs its source says so, and Stop ends it", async () => {
   const { sweeper } = await openSweep()
   backend.holdMeasurements()

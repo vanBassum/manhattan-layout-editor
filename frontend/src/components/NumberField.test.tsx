@@ -88,8 +88,8 @@ test("the wheel does not go where a value cannot be, and changes nothing that is
 })
 
 test.each(scrollResolutions)(
-  "with $name the wheel stops at every value of $hint, up and down again",
-  ({ id, stops }) => {
+  "with $name the wheel stops at every value of $series.name, up and down again",
+  ({ id, series: { stops } }) => {
     localStorage.setItem("manhattan.scrollResolution", JSON.stringify(id))
     const { field, onSet } = show(1, "V")
     const setTo = () => onSet.mock.calls.map(([value]) => value as number)

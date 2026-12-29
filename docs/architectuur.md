@@ -578,7 +578,9 @@ beoordeeld; er wordt niets vooruit ontworpen.
   Met `Series`, ook een meetwaarde of formule, krijgt elke waarde daarvan een eigen kleur en legenda. Wat in vijf
   cijfers gelijk is, is dezelfde reeks, want een gemeten waarde is nooit twee keer precies gelijk.
 - **Een Sweeper** ([`Sweeper`](../backend/src/Manhattan.Domain/Simulation/Sweeper.cs), in `Bench.Sweepers`) neemt een
-  instelling van een ander instrument (`IB.Current`, `Chamber.Temperature`) van Start naar End, lineair of logaritmisch; wijzigen gaat met `set_sweeper` en
+  instelling van een ander instrument (`IB.Current`, `Chamber.Temperature`) van Start naar End, lineair of logaritmisch in een aantal punten, of langs een
+  vaste reeks (1–2–5, E6, E12, E24), die zelf bepaalt hoeveel punten er tussen liggen. Die reeksen staan in
+  [`series.ts`](../frontend/src/components/series.ts), ook voor het scrollen; de keuzes staan los van elkaar. Wijzigen gaat met `set_sweeper` en
   `remove_sweeper`. De viewer voert hem uit ([`useSweep.ts`](../frontend/src/bench/useSweep.ts)): per stap één gewone
   meting van het werkpunt, waarna alle instrumenten die stap tonen en de plotters een punt krijgen. **De waarde staat
   alleen in wat er gemeten wordt**, niet in het concept: de bron houdt haar eigen waarde en er is niets ongedaan te

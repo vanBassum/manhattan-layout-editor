@@ -11,6 +11,7 @@ const sweeper: Sweeper = {
   end: 1e-3,
   points: 31,
   isLog: true,
+  series: null,
 }
 
 /** On the bench, 5 by 5 cells. */
@@ -59,6 +60,10 @@ type Story = StoryObj<typeof SweeperPanel>
 export const Ready: Story = {}
 export const Running: Story = {
   args: { progress: { step: 12, steps: 31, value: 12.6e-6 } },
+}
+/** Along round numbers: how many points that gives is at the bottom. */
+export const Series: Story = {
+  args: { sweeper: { ...sweeper, isLog: false, series: "e12" } },
 }
 /** Just put on the bench: nothing is chosen yet. */
 export const New: Story = {

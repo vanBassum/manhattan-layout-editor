@@ -10,6 +10,7 @@ import {
   withTargetRenamed,
   type Sweeper,
 } from "@/bench/instruments/sweepers"
+import { series } from "@/components/series"
 
 const supplies: Supply[] = [
   { name: "VCE", kind: "voltage", value: 1, positive: "C", negative: "E" },
@@ -23,6 +24,7 @@ const sweeper: Sweeper = {
   end: 1e-3,
   points: 4,
   isLog: true,
+  series: null,
 }
 
 test("the values go from the start to the end, by the same amount or the same factor", () => {
@@ -30,6 +32,30 @@ test("the values go from the start to the end, by the same amount or the same fa
   expect(
     valuesOf({ ...sweeper, start: 5, end: -1, points: 4, isLog: false })
   ).toEqual([5, 3, 1, -1])
+})
+
+test("a series gives its own values between the start and the end, up and down", () => {
+  const along = (series: Sweeper["series"], start: number, end: number) =>
+    valuesOf({ ...sweeper, series, start, end })
+
+  expect(along("oneTwoFive", 1e-6, 1e-5)).toEqual([1e-6, 2e-6, 5e-6, 1e-5])
+  // Of 3 and 30, neither is in it.
+  expect(along("oneTwoFive", 3, 30)).toEqual([5, 10, 20])
+  expect(along("e6", 10, 1)).toEqual([10, 6.8, 4.7, 3.3, 2.2, 1.5, 1])
+  for (const { id, stops } of series) {
+    expect(along(id, 1, 10)).toEqual([...stops, 10])
+    expect(problemOf({ ...sweeper, series: id }, targets)).toBeNull()
+  }
+})
+
+test("a series says why it cannot run", () => {
+  const e6 = { ...sweeper, series: "e6" as const }
+  expect(problemOf({ ...e6, start: 0 }, targets)).toBe(
+    "E6 needs a start and an end above 0."
+  )
+  expect(problemOf({ ...e6, start: 2.3, end: 3.2 }, targets)).toBe(
+    "E6 has nothing between the start and the end."
+  )
 })
 
 test("of a source, what it keeps can be swept, and the temperature when there is a chamber", () => {

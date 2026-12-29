@@ -5,12 +5,14 @@ import {
   isPointCount,
   onTarget,
   problemOf,
+  valuesOf,
   type Sweeper,
   type Target,
 } from "@/bench/instruments/sweepers"
 import { Field } from "@/components/Field"
 import { NumberField } from "@/components/NumberField"
 import { quantity } from "@/components/quantity"
+import { series as allSeries, type SeriesId } from "@/components/series"
 import { SelectMenu } from "@/components/SelectMenu"
 import { Button } from "@/components/ui/button"
 
@@ -51,7 +53,7 @@ export function SweeperPanel({
   onStop,
   onChange,
 }: Props) {
-  const { name, target, start, end, points, isLog } = sweeper
+  const { name, target, start, end, points, isLog, series } = sweeper
   const unit = targets.find((other) => other.name === target)?.unit ?? ""
   const problem = problemOf(sweeper, targets)
   const change =
@@ -90,29 +92,47 @@ export function SweeperPanel({
             onSet={change && ((end) => change({ end }))}
           />
         </Field>
-        <Field name="Points">
-          <NumberField
-            label={`Points of ${name}`}
-            value={points}
-            unit=""
-            isUnsaved={false}
-            accepts={isPointCount}
-            onSet={change && ((points) => change({ points }))}
-          />
-        </Field>
         <Field name="Spacing">
-          <Choice<"linear" | "log">
+          <Choice<"linear" | "log" | "series">
             label={`Spacing of ${name}`}
-            value={isLog ? "log" : "linear"}
+            value={series ? "series" : isLog ? "log" : "linear"}
             options={[
               { value: "linear", name: "Linear" },
               { value: "log", name: "Log" },
+              { value: "series", name: "Series" },
             ]}
             onChange={
-              change && ((spacing) => change({ isLog: spacing === "log" }))
+              change &&
+              ((spacing) =>
+                change({
+                  isLog: spacing === "log",
+                  series: spacing === "series" ? "oneTwoFive" : null,
+                }))
             }
           />
         </Field>
+        {/* A series has as many points as there are between the start and the end. */}
+        {series ? (
+          <Field name="Series">
+            <SelectMenu<SeriesId>
+              label={`Series of ${name}`}
+              value={series}
+              options={allSeries.map(({ id, name }) => ({ value: id, name }))}
+              onChange={change && ((series) => change({ series }))}
+            />
+          </Field>
+        ) : (
+          <Field name="Points">
+            <NumberField
+              label={`Points of ${name}`}
+              value={points}
+              unit=""
+              isUnsaved={false}
+              accepts={isPointCount}
+              onSet={change && ((points) => change({ points }))}
+            />
+          </Field>
+        )}
       </div>
       <div className="mt-auto flex shrink-0 items-center gap-2 border-t px-3 py-1.5">
         {progress ? (
@@ -148,7 +168,11 @@ export function SweeperPanel({
             text={
               problem ??
               failure ??
-              (isBusy ? "Another sweeper is running." : null)
+              (isBusy
+                ? "Another sweeper is running."
+                : series
+                  ? countText(valuesOf(sweeper).length)
+                  : null)
             }
           />
         )}
@@ -156,6 +180,9 @@ export function SweeperPanel({
     </div>
   )
 }
+
+const countText = (count: number) =>
+  `${count} ${count === 1 ? "point" : "points"}`
 
 function Remark({ text, isError }: { text: string | null; isError: boolean }) {
   return (
