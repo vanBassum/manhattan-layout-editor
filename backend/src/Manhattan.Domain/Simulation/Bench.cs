@@ -130,6 +130,8 @@ public sealed record Bench
         EnvironmentFormula = InstrumentFormula.WithInstrumentRenamed(EnvironmentFormula, name, newName),
         Plotters = Plotters.ToImmutableSortedDictionary(
             plotter => plotter.Key, plotter => plotter.Value.WithInstrumentRenamed(name, newName), NaturalOrder.Comparer),
+        Sweepers = Sweepers.ToImmutableSortedDictionary(
+            sweeper => sweeper.Key, sweeper => sweeper.Value.WithInstrumentRenamed(name, newName), NaturalOrder.Comparer),
     };
 
     /// <param name="percent">Null when it is not known.</param>

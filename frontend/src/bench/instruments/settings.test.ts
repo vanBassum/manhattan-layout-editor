@@ -7,6 +7,7 @@ import {
   isUsed,
   outcomeOf,
   settingsOf,
+  sweeperNow,
 } from "@/bench/instruments/settings"
 import type { Supply } from "@/bench/instruments/supplies"
 import { newSweeper } from "@/bench/instruments/sweepers"
@@ -30,7 +31,7 @@ test("a chain is worked out in the order that it needs, whatever the order on th
         current("B", 7, "C.Current + 1"),
         current("C", 3),
       ],
-      { celsius: 25, formula: "A.Current * 5" },
+      { celsius: 25, formula: "A.Current / 1 A * 5 °C" },
       []
     )
   )
@@ -70,6 +71,10 @@ test.each([
   ["B.Current /", "The formula is not finished."],
   ["B.Current / 0", "This has no value, as when it is divided by 0."],
   ["B.Current / 10", null],
+  ["5 V", "This is in V, and it has to be in A."],
+  ["B.Current * 1 kΩ", "This is in V, and it has to be in A."],
+  ["B.Current + 1 V", "A and V cannot be added."],
+  ["5 V / 10 kΩ", null],
 ])("the problem of %s", (formula, problem) => {
   const settings = settingsOf([current("A", 1), current("B", 1)], null, [])
   expect(outcomeOf(settings, "A.Current", formula).problem).toBe(problem)
@@ -90,7 +95,7 @@ test("what is measured has numbers only, and everything that names a sweeper fol
       current("I0", 7),
     ],
     null,
-    [{ ...newSweeper([]), start: 2 }]
+    [{ ...newSweeper([]), quantity: "current", start: 2 }]
   )
   const measured = (swept?: { name: string; value: number }) =>
     changesToMeasure([], 1, settings, swept).map(({ edit }) => edit)
@@ -104,6 +109,80 @@ test("what is measured has numbers only, and everything that names a sweeper fol
     { name: "IC", value: 0.05, formula: "" },
     { name: "IB", value: 0.005, formula: "" },
   ])
+})
+
+const voltage = (name: string, formula: string): Supply => ({
+  ...current(name, 5, formula),
+  kind: "voltage",
+})
+
+test("the start, the end and the points of a sweeper follow from formulas", () => {
+  const sweeper = {
+    ...newSweeper([]),
+    startFormula: "V1.Voltage / 10",
+    endFormula: "S1.Start + 2 V",
+    pointsFormula: "S1.End / 500 mV",
+  }
+  const evaluation = evaluate(settingsOf([voltage("V1", "")], null, [sweeper]))
+
+  expect(evaluation.problems).toEqual({})
+  expect(evaluation.values["S1.Value"]).toBe(0.5)
+  expect(sweeperNow(sweeper, evaluation)).toMatchObject({
+    start: 0.5,
+    end: 2.5,
+    points: 5,
+  })
+})
+
+test.each([
+  ["startFormula", "S1.Start", "5 mA", "This is in A, and it has to be in V."],
+  [
+    "pointsFormula",
+    "S1.Points",
+    "V1.Voltage",
+    "This is in V, and it has to be a number without a unit.",
+  ],
+  [
+    "pointsFormula",
+    "S1.Points",
+    "5 / 2",
+    "This gives 2.5, which S1.Points cannot be set to.",
+  ],
+])(
+  "a sweeper with %s refuses what %s cannot be",
+  (key, name, formula, problem) => {
+    const sweeper = { ...newSweeper([]), [key]: formula }
+    const evaluation = evaluate(
+      settingsOf([voltage("V1", "")], null, [sweeper])
+    )
+    expect(evaluation.problems[name]).toBe(problem)
+    expect(sweeperNow(sweeper, evaluation)).toBeNull()
+  }
+)
+
+test.each([
+  ["startFormula", "S1.Start"],
+  ["endFormula", "S1.End"],
+  ["pointsFormula", "S1.Points"],
+])("%s cannot follow from what the sweeper drives", (key, name) => {
+  const sweeper = { ...newSweeper([]), [key]: "V1.Voltage / 1 V" }
+  const { problems } = evaluate(
+    settingsOf([voltage("V1", "S1.Value")], null, [sweeper])
+  )
+  expect(problems[name]).toMatch(/goes round in a circle/)
+  expect(problems["V1.Voltage"]).toMatch(/goes round in a circle/)
+})
+
+test("along a series the points do not count, also with a formula that gives none", () => {
+  const sweeper = {
+    ...newSweeper([]),
+    start: 1,
+    series: "e6" as const,
+    pointsFormula: "X9.Voltage",
+  }
+  const evaluation = evaluate(settingsOf([], null, [sweeper]))
+  expect(evaluation.problems).toEqual({})
+  expect(sweeperNow(sweeper, evaluation)).toMatchObject({ start: 1, end: 5 })
 })
 
 test("what formulas name is known, also when one of them has no value", () => {
@@ -141,11 +220,18 @@ test("a formula is offered what is on the bench, except what follows from it", (
     "D.Current",
     "Environment.Temperature",
     "S1.Value",
+    "S1.Start",
+    "S1.End",
+    "S1.Points",
   ])
-  for (const { name, set } of settings) {
-    if (!set) continue
+  // Its value follows from its start.
+  expect(offeredTo("S1.Start")).not.toContain("S1.Value")
+  // By itself what is offered can be in another unit; as a plain number it always fits.
+  const unitOf = new Map(settings.map(({ name, unit }) => [name, unit]))
+  for (const { name } of settings) {
     for (const offered of offeredTo(name)) {
-      expect(outcomeOf(settings, name, offered).problem).toBeNull()
+      const formula = `${offered} / 1 ${unitOf.get(offered)} * 0 + 25`
+      expect(outcomeOf(settings, name, formula).problem).toBeNull()
     }
   }
   expect(formulasFor(settings, "A.Current").names[0]).toEqual({

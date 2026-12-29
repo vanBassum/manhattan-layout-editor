@@ -626,7 +626,11 @@ function edited(circuit: Circuit, edit: Schemas["CircuitEdit"]): Circuit {
     case "set_sweeper": {
       const { name, start, end, points, isLog = false } = edit
       const { series = null, quantity = "number" } = edit
-      const sweeper = { name, start, end, points, isLog, series, quantity }
+      const { startFormula = "", endFormula = "", pointsFormula = "" } = edit
+      const sweeper = {
+        ...{ name, start, end, points, isLog, series, quantity },
+        ...{ startFormula, endFormula, pointsFormula },
+      }
       const sweepers = { ...bench.sweepers, [name]: sweeper }
       return { values, bench: { ...bench, sweepers } }
     }

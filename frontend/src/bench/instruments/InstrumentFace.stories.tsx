@@ -2,8 +2,12 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { Gauge } from "lucide-react"
 import { fn } from "storybook/test"
 
-import { OptionInput, QuantityInput } from "@/bench/instruments/fields"
-import { InstrumentFace, Setting } from "@/bench/instruments/InstrumentFace"
+import { QuantityInput } from "@/bench/instruments/fields"
+import {
+  Choice,
+  InstrumentFace,
+  Setting,
+} from "@/bench/instruments/InstrumentFace"
 import { TerminalPair } from "@/bench/instruments/TerminalPair"
 import { Panel } from "@/bench/Panel"
 
@@ -42,7 +46,7 @@ const meta: Meta<typeof InstrumentFace> = {
     children: (
       <>
         <Setting name="Shape">
-          <OptionInput
+          <Choice
             label="Shape of X1"
             value="sine"
             options={[
@@ -58,6 +62,15 @@ const meta: Meta<typeof InstrumentFace> = {
             label="Voltage of X1"
             value={5}
             unit="V"
+            formula=""
+            formulas={{
+              names: [],
+              workOut: () => ({
+                value: null,
+                unit: "",
+                problem: "This is no number.",
+              }),
+            }}
             onSet={fn()}
           />
         </Setting>

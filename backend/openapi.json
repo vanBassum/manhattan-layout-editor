@@ -3738,7 +3738,7 @@
           },
           "formula": {
             "type": "string",
-            "description": "What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, in V, A and °C, such as \"IC.Current / 10\". A supply has only what it keeps, the environment is \"Environment.Temperature\" and a sweeper is \"S1.Value\". Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself."
+            "description": "What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, such as \"IC.Current / 10\" or \"V1.Voltage / 10 kΩ\". Its unit has to fit. A supply has only what it keeps, the environment is \"Environment.Temperature\" and a sweeper is \"S1.Value\". Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself."
           }
         },
         "additionalProperties": false,
@@ -3823,6 +3823,18 @@
                 "$ref": "#/components/schemas/SweepSeries"
               }
             ]
+          },
+          "startFormula": {
+            "type": "string",
+            "description": "What the start follows from, as for a supply. Empty: the given start."
+          },
+          "endFormula": {
+            "type": "string",
+            "description": "The same for the end."
+          },
+          "pointsFormula": {
+            "type": "string",
+            "description": "The same for the points."
           }
         },
         "additionalProperties": false,
@@ -3850,7 +3862,7 @@
           },
           "formula": {
             "type": "string",
-            "description": "What the temperature follows from, as for a supply, such as \"V1.Voltage * 10\"; the given temperature then does not count. Empty: the given temperature."
+            "description": "What the temperature follows from, as for a supply, such as \"S1.Value + 5 °C\"; the given temperature then does not count. Empty: the given temperature."
           }
         },
         "additionalProperties": false,
@@ -5499,7 +5511,7 @@
           },
           "formula": {
             "type": "string",
-            "description": "What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, in V, A and °C, such as \"IC.Current / 10\". A supply has only what it keeps, the environment is \"Environment.Temperature\" and a sweeper is \"S1.Value\". Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself."
+            "description": "What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, such as \"IC.Current / 10\" or \"V1.Voltage / 10 kΩ\". Its unit has to fit. A supply has only what it keeps, the environment is \"Environment.Temperature\" and a sweeper is \"S1.Value\". Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself."
           }
         },
         "additionalProperties": false,
@@ -5584,6 +5596,18 @@
                 "$ref": "#/components/schemas/SweepSeries"
               }
             ]
+          },
+          "startFormula": {
+            "type": "string",
+            "description": "What the start follows from, as for a supply. Empty: the given start."
+          },
+          "endFormula": {
+            "type": "string",
+            "description": "The same for the end."
+          },
+          "pointsFormula": {
+            "type": "string",
+            "description": "The same for the points."
           }
         },
         "additionalProperties": false,
@@ -5611,7 +5635,7 @@
           },
           "formula": {
             "type": "string",
-            "description": "What the temperature follows from, as for a supply, such as \"V1.Voltage * 10\"; the given temperature then does not count. Empty: the given temperature."
+            "description": "What the temperature follows from, as for a supply, such as \"S1.Value + 5 °C\"; the given temperature then does not count. Empty: the given temperature."
           }
         },
         "additionalProperties": false,
@@ -9249,6 +9273,18 @@
           },
           "quantity": {
             "$ref": "#/components/schemas/SweepQuantity"
+          },
+          "startFormula": {
+            "type": "string",
+            "default": ""
+          },
+          "endFormula": {
+            "type": "string",
+            "default": ""
+          },
+          "pointsFormula": {
+            "type": "string",
+            "default": ""
           }
         },
         "additionalProperties": false

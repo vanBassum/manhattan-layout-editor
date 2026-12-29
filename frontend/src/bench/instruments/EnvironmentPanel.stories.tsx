@@ -9,7 +9,7 @@ import { Panel } from "@/bench/Panel"
 /** With a source to name, and a formula that gives this. */
 const settled = (value: number) => ({
   names: suggestionsOf([{ name: "V1.Voltage", detail: "5 V" }]),
-  workOut: () => ({ value, problem: null }),
+  workOut: () => ({ value, unit: "°C", problem: null }),
 })
 
 /** The environment on the bench, at the size it comes there: 5 by 3 cells. */
@@ -53,18 +53,19 @@ export const Measured: Story = {
 /** The temperature follows from what a source is set to. */
 export const WithFormula: Story = {
   args: {
-    environment: { celsius: 25, formula: "V1.Voltage * 10" },
+    environment: { celsius: 25, formula: "V1.Voltage / 1 V * 10 °C" },
     formulas: settled(50),
   },
 }
 /** The formula gives a temperature that the environment does not reach. */
 export const FormulaOutOfRange: Story = {
   args: {
-    environment: { celsius: 25, formula: "V1.Voltage * 100" },
+    environment: { celsius: 25, formula: "V1.Voltage / 1 V * 100 °C" },
     formulas: {
       ...settled(0),
       workOut: () => ({
         value: null,
+        unit: "°C",
         problem:
           "This gives 500 °C, which Environment.Temperature cannot be set to.",
       }),

@@ -1,4 +1,5 @@
 import type { Schemas } from "@/api/client"
+import { withInstrumentRenamedIn } from "@/bench/instruments/formula"
 import { nextName } from "@/bench/instruments/supplies"
 import { oneStep } from "@/components/quantity"
 import { seriesOf, type SeriesId } from "@/components/series"
@@ -51,9 +52,24 @@ export const newSweeper = (taken: string[]): Sweeper => ({
   points: 21,
   isLog: false,
   series: null,
+  startFormula: "",
+  endFormula: "",
+  pointsFormula: "",
 })
 
-/** The sweeper with a value in another unit, and so with another range. */
+/** The same sweeper, when an instrument that its formulas name is called otherwise. */
+export const withFormulasRenamed = (
+  sweeper: Sweeper,
+  from: string,
+  to: string
+): Sweeper => ({
+  ...sweeper,
+  startFormula: withInstrumentRenamedIn(sweeper.startFormula, from, to),
+  endFormula: withInstrumentRenamedIn(sweeper.endFormula, from, to),
+  pointsFormula: withInstrumentRenamedIn(sweeper.pointsFormula, from, to),
+})
+
+/** The sweeper with a value in another unit, and so with another range: the old one means nothing there. */
 export const ofQuantity = (
   sweeper: Sweeper,
   quantity: SweepQuantity
@@ -61,6 +77,8 @@ export const ofQuantity = (
   ...sweeper,
   quantity,
   ...sweepQuantities.find(({ id }) => id === quantity)!.range,
+  startFormula: "",
+  endFormula: "",
 })
 
 export const setSweeper = (sweeper: Sweeper): CircuitEdit => ({

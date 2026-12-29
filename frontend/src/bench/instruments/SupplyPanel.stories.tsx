@@ -13,7 +13,7 @@ const formulas = {
     { name: "S1.Value", detail: "0 A" },
     { name: "Environment.Temperature", detail: "25 °C" },
   ]),
-  workOut: () => ({ value: 1e-4, problem: null }),
+  workOut: () => ({ value: 1e-4, unit: "A", problem: null }),
 }
 
 /** A DC source on the bench, at the size it comes there: 5 by 4 cells. Here on the terminals of a 2N3904. */
@@ -113,6 +113,7 @@ export const FormulaWithoutValue: Story = {
       ...formulas,
       workOut: () => ({
         value: null,
+        unit: "A",
         problem: 'There is no setting "IC.Current".',
       }),
     },

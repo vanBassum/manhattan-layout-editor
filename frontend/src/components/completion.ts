@@ -31,14 +31,15 @@ function matching(suggestions: Suggestion[], word: string): Suggestion[] {
   return [...found.filter(isStart), ...found.filter((each) => !isStart(each))]
 }
 
-/** For a field that is one of these, whole. */
-export const completeChoice = (
+/** For a field that is one name and no more, such as a terminal: all of them while it is what it was. */
+export const completeWhole = (
   text: string,
-  options: Suggestion[]
+  value: string,
+  names: Suggestion[]
 ): Completion => ({
   from: 0,
   to: text.length,
-  suggestions: matching(options, text),
+  suggestions: text === value ? names : matching(names, text),
 })
 
 /** For a formula: the name at the caret, or all of them where a value has to come. */
@@ -56,24 +57,39 @@ export function completeName(
   return { from, to: caret + after.length, suggestions: matching(names, word) }
 }
 
-/**
- * For a number that a space or a letter comes after: the unit, with the prefixes that are in use. A number alone is
- * finished, so that Tab goes on to the next field.
- */
-export function completeUnit(text: string, unit: string): Completion {
-  const typed = /^([-−]?[\d.,]+(?:e[-+]?\d+)?)(\s+|\s*(?=[a-zµ°]))(.*)$/i.exec(
-    text
-  )
-  if (!typed || unit === "") return noCompletion
-  const [, number, , letters] = typed
-  const word = letters.replace(/^u/, "µ")
-  const units = hasPrefix(unit)
+const withPrefixes = (unit: string) =>
+  hasPrefix(unit)
     ? ["", "m", "µ", "n", "k"].map((prefix) => prefix + unit)
     : [unit]
+
+/**
+ * For the number at the caret, once a space or a letter comes after it: the units, with the prefixes that are in use. A
+ * number that is all there is gets only the unit of the field. In a formula an operator can come after the space, so
+ * there it takes a letter. Ω is there for who types "o" or "ohm".
+ */
+export function completeUnit(
+  text: string,
+  caret: number,
+  unit: string,
+  unitsInFormula: string[]
+): Completion {
+  const typed =
+    /(?<![\w.,])([\d.,]+(?:e[-+]?\d+)?)(?:\s+|(?=[a-zµ°Ω]))([a-zµ°Ω]*)$/i.exec(
+      text.slice(0, caret)
+    )
+  if (!typed) return noCompletion
+  const [whole, number, letters] = typed
+  const isAlone = /^\s*[-−]?\s*$/.test(text.slice(0, typed.index))
+  if (caret < text.length || (letters === "" && (!isAlone || unit === ""))) {
+    return noCompletion
+  }
+  const word = letters.replace(/^u/, "µ").replace(/o(hm?)?$/i, "Ω")
+  const units = isAlone && unit !== "" ? [unit] : unitsInFormula
   return {
-    from: 0,
-    to: text.length,
+    from: caret - whole.length,
+    to: caret,
     suggestions: units
+      .flatMap(withPrefixes)
       .filter((each) => each.startsWith(word) && each !== letters)
       .map((each) => ({ text: `${number} ${each}` })),
   }

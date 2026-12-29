@@ -1,9 +1,9 @@
 import { expect, test } from "vitest"
 
 import {
-  completeChoice,
   completeName,
   completeUnit,
+  completeWhole,
   type Completion,
 } from "@/components/completion"
 
@@ -45,23 +45,39 @@ test("what begins with the word comes before what has it somewhere", () => {
   ])
 })
 
-test("a choice is completed whole", () => {
-  const options = [{ text: "Linear" }, { text: "Log" }]
-  expect(textsOf(completeChoice("lo", options))).toEqual(["Log"])
-  expect(textsOf(completeChoice("Log", options))).toEqual([])
+test("a field that is one name is completed whole, and shows all until it is changed", () => {
+  const terminals = [{ text: "GND" }, { text: "OUT" }]
+  const textsFor = (text: string) =>
+    textsOf(completeWhole(text, "GND", terminals))
+  expect(textsFor("GND")).toEqual(["GND", "OUT"])
+  expect(textsFor("ou")).toEqual(["OUT"])
+  expect(textsFor("OUT")).toEqual([])
 })
 
+const unitsFor = (text: string, unit: string) =>
+  textsOf(completeUnit(text, text.length, unit, ["V", "A", "Ω"]))
+
 test("a unit is offered after a space or a letter, and not for a number alone", () => {
-  expect(textsOf(completeUnit("5", "A"))).toEqual([])
-  expect(textsOf(completeUnit("5 ", "A"))).toEqual([
-    "5 A",
-    "5 mA",
-    "5 µA",
-    "5 nA",
-    "5 kA",
+  expect(unitsFor("5", "A")).toEqual([])
+  expect(unitsFor("5 ", "A")).toEqual(["5 A", "5 mA", "5 µA", "5 nA", "5 kA"])
+  expect(unitsFor("1.5u", "A")).toEqual(["1.5 µA"])
+  expect(unitsFor("20 ", "°C")).toEqual(["20 °C"])
+  expect(unitsFor("5 mA", "A")).toEqual([])
+  expect(unitsFor("5 ", "")).toEqual([])
+})
+
+test("in a formula a number can be in any unit, once a letter says so", () => {
+  expect(unitsFor("V1.Voltage / 10 ", "A")).toEqual([])
+  expect(unitsFor("V1.Voltage / 10 k", "A")).toEqual([
+    "10 kV",
+    "10 kA",
+    "10 kΩ",
   ])
-  expect(textsOf(completeUnit("1.5u", "A"))).toEqual(["1.5 µA"])
-  expect(textsOf(completeUnit("20 ", "°C"))).toEqual(["20 °C"])
-  expect(textsOf(completeUnit("5 mA", "A"))).toEqual([])
-  expect(textsOf(completeUnit("5 ", ""))).toEqual([])
+  // There is no Ω on a keyboard.
+  expect(unitsFor("V1.Voltage / 10ko", "A")).toEqual(["10 kΩ"])
+  expect(unitsFor("V1", "A")).toEqual([])
+  expect(completeUnit("2 * 5m", 6, "A", ["A"])).toMatchObject({
+    from: 4,
+    to: 6,
+  })
 })

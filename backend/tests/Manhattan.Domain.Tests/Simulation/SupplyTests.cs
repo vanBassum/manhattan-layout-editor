@@ -167,11 +167,12 @@ public sealed class SupplyTests
     public void A_formula_goes_on_naming_a_sweeper_that_is_renamed()
     {
         var design = Transistor.SetSupply(Voltage with { Formula = "S1.Value / 10" })
-            .SetSweeper(new("S1", 0, 5, Points: 11, IsLog: false));
+            .SetSweeper(new("S1", 0, 5, Points: 11, IsLog: false, EndFormula: "S1.Start + V2.Voltage", PointsFormula: "S1.End"));
 
         var renamed = design.RenameInstrument("S1", "IC");
 
-        Assert.Equal("IC", Assert.Single(renamed.Bench.Sweepers).Key);
+        var sweeper = Assert.Single(renamed.Bench.Sweepers).Value;
+        Assert.Equal(("IC", "IC.Start + V2.Voltage", "IC.End"), (sweeper.Name, sweeper.EndFormula, sweeper.PointsFormula));
         Assert.Equal("IC.Value / 10", renamed.Bench.Supplies["V1"].Formula);
     }
 

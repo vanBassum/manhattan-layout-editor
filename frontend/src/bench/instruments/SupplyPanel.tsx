@@ -1,8 +1,12 @@
 import { quantity } from "@/components/quantity"
 import { TerminalPair } from "@/bench/instruments/TerminalPair"
-import { OptionInput, QuantityInput } from "@/bench/instruments/fields"
+import { QuantityInput } from "@/bench/instruments/fields"
 import type { Formulas } from "@/bench/instruments/formulas"
-import { InstrumentFace, Setting } from "@/bench/instruments/InstrumentFace"
+import {
+  Choice,
+  InstrumentFace,
+  Setting,
+} from "@/bench/instruments/InstrumentFace"
 import {
   inMode,
   modeOf,
@@ -56,7 +60,7 @@ export function SupplyPanel({
       ]}
     >
       <Setting name="Mode">
-        <OptionInput<SupplyKind>
+        <Choice<SupplyKind>
           label={`Mode of ${supply.name}`}
           value={supply.kind}
           options={modes.map(({ kind, name }) => ({ value: kind, name }))}

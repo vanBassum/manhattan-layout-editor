@@ -44,8 +44,8 @@ public sealed record SetSupply : CircuitEdit
     [Description("The name of a terminal. A current goes out of the circuit here, into the supply.")]
     public required string Negative { get; init; }
 
-    [Description("What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, in V, A "
-        + "and °C, such as \"IC.Current / 10\". A supply has only what it keeps, the environment is \"Environment.Temperature\" and a sweeper is \"S1.Value\". "
+    [Description("What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, such as "
+        + "\"IC.Current / 10\" or \"V1.Voltage / 10 kΩ\". Its unit has to fit. A supply has only what it keeps, the environment is \"Environment.Temperature\" and a sweeper is \"S1.Value\". "
         + "Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself.")]
     public string Formula { get; init; } = "";
 
@@ -174,7 +174,16 @@ public sealed record SetSweeper : CircuitEdit
         + "1, 2, 5, 10 and so on. Null: evenly, in the given points.")]
     public SweepSeries? Series { get; init; }
 
-    private Sweeper Sweeper => new(Name, Start, End, Points, IsLog, Series, Quantity);
+    [Description("What the start follows from, as for a supply. Empty: the given start.")]
+    public string StartFormula { get; init; } = "";
+
+    [Description("The same for the end.")]
+    public string EndFormula { get; init; } = "";
+
+    [Description("The same for the points.")]
+    public string PointsFormula { get; init; } = "";
+
+    private Sweeper Sweeper => new(Name, Start, End, Points, IsLog, Series, Quantity, StartFormula, EndFormula, PointsFormula);
 
     public override Design Apply(Design design) => design.SetSweeper(Sweeper);
 
@@ -221,7 +230,10 @@ internal static class SweeperSetting
         ? "not on the bench"
         : string.Create(
             CultureInfo.InvariantCulture,
-            $"{sweeper.Quantity} from {sweeper.Start} to {sweeper.End} {(sweeper.Series is { } series ? $"along {series}" : $"in {sweeper.Points} points{(sweeper.IsLog ? ", logarithmic" : "")}")}"));
+            $"{sweeper.Quantity} from {Of(sweeper.StartFormula, sweeper.Start)} to {Of(sweeper.EndFormula, sweeper.End)} {(sweeper.Series is { } series ? $"along {series}" : $"in {Of(sweeper.PointsFormula, sweeper.Points)} points{(sweeper.IsLog ? ", logarithmic" : "")}")}"));
+
+    private static string Of(string formula, double number) =>
+        formula.Length > 0 ? formula : number.ToString(CultureInfo.InvariantCulture);
 }
 
 internal static class PlotterSetting
@@ -280,7 +292,7 @@ public sealed record SetTemperature : CircuitEdit
     [Description("From -55 to 175. Null takes the environment off the bench.")]
     public required double? Celsius { get; init; }
 
-    [Description("What the temperature follows from, as for a supply, such as \"V1.Voltage * 10\"; the given temperature then does "
+    [Description("What the temperature follows from, as for a supply, such as \"S1.Value + 5 °C\"; the given temperature then does "
         + "not count. Empty: the given temperature.")]
     public string Formula { get; init; } = "";
 

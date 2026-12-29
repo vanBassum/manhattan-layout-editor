@@ -1,18 +1,46 @@
 import { useRef } from "react"
 
 import type { Formulas } from "@/bench/instruments/formulas"
-import { completeName, completeUnit } from "@/components/completion"
+import { unitNames } from "@/bench/instruments/units"
+import {
+  completeName,
+  completeUnit,
+  completeWhole,
+  type Completion,
+  type Suggestion,
+} from "@/components/completion"
 import { numberTextOf } from "@/components/numberText"
 import { parseNumber, quantity } from "@/components/quantity"
 import { SmartInput } from "@/components/SmartInput"
 import { useNumberWheel } from "@/components/useNumberWheel"
 
-/** A number that an instrument is set to, or with formulas what it follows from. The wheel changes a number. */
+/** The unit of the number at the caret, those that bring the formula in the unit of the field first, or else a name. */
+function completeFormula(
+  text: string,
+  caret: number,
+  unit: string,
+  { names, workOut }: Formulas
+): Completion {
+  const { from, to, suggestions } = completeUnit(text, caret, unit, unitNames)
+  if (suggestions.length === 0) return completeName(text, caret, names)
+  const fits = (number: Suggestion) =>
+    workOut(text.slice(0, from) + number.text).unit === unit
+  return {
+    from,
+    to,
+    suggestions: [
+      ...suggestions.filter(fits),
+      ...suggestions.filter((number) => !fits(number)),
+    ],
+  }
+}
+
+/** A number that an instrument is set to, or the formula that it follows from. The wheel changes a number. */
 export function QuantityInput({
   label,
   value,
   unit,
-  formula = "",
+  formula,
   formulas,
   accepts = () => true,
   allowed,
@@ -24,9 +52,8 @@ export function QuantityInput({
   value: number
   unit: string
   /** Empty: it is the number itself. */
-  formula?: string
-  /** Left out when it can only be a number. */
-  formulas?: Formulas
+  formula: string
+  formulas: Formulas
   accepts?: (value: number) => boolean
   /** What it accepts, to go on after "It has to be", such as "from −55 to 175 °C". */
   allowed?: string
@@ -46,13 +73,11 @@ export function QuantityInput({
   function problemOf(text: string): string | null {
     if (text === "") return "Fill in a value."
     const typed = read(text)
-    if (typed === null) {
-      return formulas ? formulas.workOut(text).problem : "This is no number."
-    }
+    if (typed === null) return formulas.workOut(text).problem
     return accepts(typed) ? null : `It has to be ${allowed}.`
   }
   function resultOf(text: string): string | null {
-    if (!formulas || read(text) !== null) return null
+    if (read(text) !== null) return null
     const { value } = formulas.workOut(text)
     return value === null ? null : `= ${quantity(value, unit)}`
   }
@@ -62,12 +87,7 @@ export function QuantityInput({
         label={label}
         value={formula === "" ? number : formula}
         unitOf={(text) => (parseNumber(text) === null ? "" : shown)}
-        complete={(text, caret) => {
-          const units = completeUnit(text, unit)
-          return units.suggestions.length > 0 || !formulas
-            ? units
-            : completeName(text, caret, formulas.names)
-        }}
+        complete={(text, caret) => completeFormula(text, caret, unit, formulas)}
         problemOf={problemOf}
         resultOf={resultOf}
         isUnsaved={isUnsaved}
@@ -84,41 +104,39 @@ export function QuantityInput({
   )
 }
 
-/** One of a few, such as Voltage or Current, or a terminal of the schematic. */
-export function OptionInput<T extends string>({
+/** A terminal of the schematic, by its name, whatever the case it is typed in. */
+export function TerminalInput({
   label,
   value,
-  options,
-  onChange,
+  terminals,
+  onSet,
 }: {
   label: string
-  value: T
-  options: {
-    value: T
-    name: string
-    /** What choosing it does besides, such as "Swaps + and −". */
-    hint?: string
-  }[]
+  value: string
+  /** With what choosing one does besides, such as "Swaps + and −". */
+  terminals: Suggestion[]
   /** Null when it cannot be changed. */
-  onChange: ((value: T) => void) | null
+  onSet: ((terminal: string) => void) | null
 }) {
-  const named = (text: string) =>
-    options.find(({ name }) => name === text) ??
-    options.find(({ name }) => name.toLowerCase() === text.toLowerCase())
+  const named = (typed: string) =>
+    (
+      terminals.find(({ text }) => text === typed) ??
+      terminals.find(({ text }) => text.toLowerCase() === typed.toLowerCase())
+    )?.text
   return (
     <SmartInput
       label={label}
-      value={options.find((option) => option.value === value)?.name ?? value}
-      choices={options.map(({ name, hint }) => ({ text: name, detail: hint }))}
+      value={value}
+      complete={(text) => completeWhole(text, value, terminals)}
       problemOf={(text) =>
-        named(text) ? null : `There is no "${text}" to choose.`
+        named(text) ? null : `There is no terminal "${text}".`
       }
       onSet={
-        onChange &&
+        onSet &&
         ((text) => {
-          const { value: next } = named(text)!
+          const terminal = named(text)!
           // The same one in other letters is no change.
-          if (next !== value) onChange(next)
+          if (terminal !== value) onSet(terminal)
         })
       }
     />
@@ -129,7 +147,6 @@ export function OptionInput<T extends string>({
 export function ReadingInput({
   label,
   value,
-  unitOf,
   placeholder,
   formulas,
   onSet,
@@ -137,8 +154,6 @@ export function ReadingInput({
   label: string
   /** Empty when nothing is chosen. */
   value: string
-  /** The unit of what this gives. */
-  unitOf: (text: string) => string
   placeholder: string
   formulas: Formulas
   onSet: ((text: string) => void) | null
@@ -150,11 +165,13 @@ export function ReadingInput({
       label={label}
       value={value}
       placeholder={placeholder}
-      complete={(text, caret) => completeName(text, caret, formulas.names)}
+      complete={(text, caret) => completeFormula(text, caret, "", formulas)}
       problemOf={(text) => outcomeOf(text)?.problem ?? null}
       resultOf={(text) => {
-        const value = outcomeOf(text)?.value ?? null
-        return value === null ? null : `= ${quantity(value, unitOf(text))}`
+        const outcome = outcomeOf(text)
+        return outcome === null || outcome.value === null
+          ? null
+          : `= ${quantity(outcome.value, outcome.unit)}`
       }}
       onSet={onSet}
     />

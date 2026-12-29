@@ -10,7 +10,10 @@ namespace Manhattan.Domain.Simulation;
 /// <param name="Points">Not for a series: that has as many as there are between the start and the end.</param>
 /// <param name="IsLog">Each value is the same factor from the one before, instead of the same amount. Not for a series.</param>
 /// <param name="Series">The round numbers that it goes along, from the start to the end. Null: evenly, in so many points.</param>
-/// <param name="Quantity">What its value is. It only says how the value is written: a formula reckons with the number.</param>
+/// <param name="Quantity">What its value is, and so its unit.</param>
+/// <param name="StartFormula">What the start follows from, such as "V1.Voltage / 2". Empty: it is <paramref name="Start"/> itself.</param>
+/// <param name="EndFormula">The same for the end.</param>
+/// <param name="PointsFormula">The same for the number of points.</param>
 public sealed record Sweeper(
     string Name,
     double Start,
@@ -18,7 +21,10 @@ public sealed record Sweeper(
     int Points,
     bool IsLog,
     SweepSeries? Series = null,
-    SweepQuantity Quantity = SweepQuantity.Number)
+    SweepQuantity Quantity = SweepQuantity.Number,
+    string StartFormula = "",
+    string EndFormula = "",
+    string PointsFormula = "")
 {
     private const int MinPoints = 2;
     private const int MaxPoints = 1000;
@@ -40,7 +46,19 @@ public sealed record Sweeper(
         {
             throw new DomainException($"{Name} takes {MinPoints} to {MaxPoints} points, not {Points}.");
         }
+
+        InstrumentFormula.Check(StartFormula, $"The formula for the start of {Name}");
+        InstrumentFormula.Check(EndFormula, $"The formula for the end of {Name}");
+        InstrumentFormula.Check(PointsFormula, $"The formula for the points of {Name}");
     }
+
+    /// <summary>The same sweeper, when an instrument that its formulas name is called otherwise.</summary>
+    internal Sweeper WithInstrumentRenamed(string name, string newName) => this with
+    {
+        StartFormula = InstrumentFormula.WithInstrumentRenamed(StartFormula, name, newName),
+        EndFormula = InstrumentFormula.WithInstrumentRenamed(EndFormula, name, newName),
+        PointsFormula = InstrumentFormula.WithInstrumentRenamed(PointsFormula, name, newName),
+    };
 }
 
 public enum SweepQuantity

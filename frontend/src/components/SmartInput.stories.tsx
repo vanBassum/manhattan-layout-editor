@@ -2,7 +2,11 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { useState } from "react"
 import { expect } from "storybook/test"
 
-import { completeName, type Suggestion } from "@/components/completion"
+import {
+  completeName,
+  completeWhole,
+  type Suggestion,
+} from "@/components/completion"
 import { SmartInput } from "@/components/SmartInput"
 import { inPanel } from "@/stories/frames"
 
@@ -10,7 +14,8 @@ interface Args {
   label: string
   start: string
   placeholder: string
-  choices: Suggestion[] | undefined
+  /** When it is one of these names and no formula. */
+  terminals: Suggestion[] | undefined
   problem: string | null
   result: string | null
   isUnsaved: boolean
@@ -25,13 +30,24 @@ const names: Suggestion[] = [
 ]
 
 /** Keeps what was set, as the app does with a design. */
-function Stateful({ start, problem, result, isReadOnly, ...args }: Args) {
+function Stateful({
+  start,
+  terminals,
+  problem,
+  result,
+  isReadOnly,
+  ...args
+}: Args) {
   const [value, setValue] = useState(start)
   return (
     <SmartInput
       {...args}
       value={value}
-      complete={(text, caret) => completeName(text, caret, names)}
+      complete={(text, caret) =>
+        terminals
+          ? completeWhole(text, value, terminals)
+          : completeName(text, caret, names)
+      }
       problemOf={() => problem}
       resultOf={(text) => (text === "" ? null : result)}
       onSet={isReadOnly ? null : setValue}
@@ -39,7 +55,7 @@ function Stateful({ start, problem, result, isReadOnly, ...args }: Args) {
   )
 }
 
-/** Every field of an instrument. Type "v" for the names that fit; Tab takes the one in grey. */
+/** For formulas, numbers and names. Type "v" for the names that fit; Tab takes the one in grey. */
 const meta: Meta<Args> = {
   title: "Form controls/SmartInput",
   render: (args) => <Stateful key={args.start} {...args} />,
@@ -48,7 +64,7 @@ const meta: Meta<Args> = {
     label: "Current",
     start: "S1.Value / 10",
     placeholder: "",
-    choices: undefined,
+    terminals: undefined,
     problem: null,
     result: "= 3.16 µA",
     isUnsaved: false,
@@ -75,17 +91,22 @@ export const Suggesting: Story = {
   },
 }
 
-/** Always one of these: they show as soon as somebody is in the field. */
-export const Choice: Story = {
+/** A terminal: the arrow down shows them all. */
+export const Terminal: Story = {
   args: {
     label: "+ Terminal",
     start: "C",
-    choices: [
+    terminals: [
       { text: "B" },
       { text: "C" },
       { text: "E", detail: "Swaps + and −" },
     ],
     result: null,
+  },
+  play: async ({ canvas, userEvent }) => {
+    const field = canvas.getByRole("combobox")
+    await userEvent.type(field, "{ArrowDown}")
+    await expect(field).toHaveAttribute("aria-expanded", "true")
   },
 }
 

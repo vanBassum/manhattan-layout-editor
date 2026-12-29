@@ -1002,7 +1002,7 @@ export interface components {
             positive: string;
             /** @description The name of a terminal. A current goes out of the circuit here, into the supply. */
             negative: string;
-            /** @description What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, in V, A and °C, such as "IC.Current / 10". A supply has only what it keeps, the environment is "Environment.Temperature" and a sweeper is "S1.Value". Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself. */
+            /** @description What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, such as "IC.Current / 10" or "V1.Voltage / 10 kΩ". Its unit has to fit. A supply has only what it keeps, the environment is "Environment.Temperature" and a sweeper is "S1.Value". Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself. */
             formula?: string;
         };
         /** @description Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels, and what is along the horizontal axis with set_x_axis. */
@@ -1037,6 +1037,12 @@ export interface components {
             /** @description Whether each value is the same factor from the one before, instead of the same amount. Start and end are then above 0. */
             isLog?: boolean;
             series?: null | components["schemas"]["SweepSeries"];
+            /** @description What the start follows from, as for a supply. Empty: the given start. */
+            startFormula?: string;
+            /** @description The same for the end. */
+            endFormula?: string;
+            /** @description The same for the points. */
+            pointsFormula?: string;
         };
         /** @description Puts an environment on the bench, or changes how warm it is: that is the temperature of all parts for measurements. There is at most one. Without an environment it is 25 °C. */
         CircuitEditSetTemperature: {
@@ -1047,7 +1053,7 @@ export interface components {
              * @description From -55 to 175. Null takes the environment off the bench.
              */
             celsius: null | number;
-            /** @description What the temperature follows from, as for a supply, such as "V1.Voltage * 10"; the given temperature then does not count. Empty: the given temperature. */
+            /** @description What the temperature follows from, as for a supply, such as "S1.Value + 5 °C"; the given temperature then does not count. Empty: the given temperature. */
             formula?: string;
         };
         /** @description Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the sources, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: the direct voltages stay those of set_source. What to look at is set with set_transient_channels. */
@@ -1525,7 +1531,7 @@ export interface components {
             positive: string;
             /** @description The name of a terminal. A current goes out of the circuit here, into the supply. */
             negative: string;
-            /** @description What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, in V, A and °C, such as "IC.Current / 10". A supply has only what it keeps, the environment is "Environment.Temperature" and a sweeper is "S1.Value". Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself. */
+            /** @description What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, such as "IC.Current / 10" or "V1.Voltage / 10 kΩ". Its unit has to fit. A supply has only what it keeps, the environment is "Environment.Temperature" and a sweeper is "S1.Value". Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself. */
             formula?: string;
         };
         /** @description Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels, and what is along the horizontal axis with set_x_axis. */
@@ -1560,6 +1566,12 @@ export interface components {
             /** @description Whether each value is the same factor from the one before, instead of the same amount. Start and end are then above 0. */
             isLog?: boolean;
             series?: null | components["schemas"]["SweepSeries"];
+            /** @description What the start follows from, as for a supply. Empty: the given start. */
+            startFormula?: string;
+            /** @description The same for the end. */
+            endFormula?: string;
+            /** @description The same for the points. */
+            pointsFormula?: string;
         };
         /** @description Puts an environment on the bench, or changes how warm it is: that is the temperature of all parts for measurements. There is at most one. Without an environment it is 25 °C. */
         DesignEditSetTemperature: {
@@ -1570,7 +1582,7 @@ export interface components {
              * @description From -55 to 175. Null takes the environment off the bench.
              */
             celsius: null | number;
-            /** @description What the temperature follows from, as for a supply, such as "V1.Voltage * 10"; the given temperature then does not count. Empty: the given temperature. */
+            /** @description What the temperature follows from, as for a supply, such as "S1.Value + 5 °C"; the given temperature then does not count. Empty: the given temperature. */
             formula?: string;
         };
         /** @description Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the sources, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: the direct voltages stay those of set_source. What to look at is set with set_transient_channels. */
@@ -2593,6 +2605,12 @@ export interface components {
             isLog: boolean;
             series?: null | components["schemas"]["SweepSeries"];
             quantity?: components["schemas"]["SweepQuantity"];
+            /** @default  */
+            startFormula: string;
+            /** @default  */
+            endFormula: string;
+            /** @default  */
+            pointsFormula: string;
         };
         SweepExceedance: {
             part: string;

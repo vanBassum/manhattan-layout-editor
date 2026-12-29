@@ -44,6 +44,7 @@ import {
   removeSweeper,
   setSweeper,
   valueNameOf,
+  withFormulasRenamed,
   type Sweeper,
 } from "@/bench/instruments/sweepers"
 import { SweeperPanel } from "@/bench/instruments/SweeperPanel"
@@ -52,10 +53,12 @@ import {
   changesToMeasure,
   evaluate,
   formulasFor,
+  formulasForSweeper,
   isUsed,
   problemText,
   settingOfSupply,
   settingsOf,
+  sweeperNow,
   withSwept,
 } from "@/bench/instruments/settings"
 import type { Placement } from "@/bench/layout"
@@ -177,14 +180,13 @@ export function BenchPage() {
             now.readings,
             now.temperature,
             Object.fromEntries(
-              sweepers.map((sweeper) => [
-                valueNameOf(sweeper.name),
-                sweeper.start,
-              ])
+              sweepers
+                .map(({ name }) => valueNameOf(name))
+                .map((name) => [name, evaluation.values[name]])
             )
           )
         : null,
-    [now, sweepers]
+    [now, sweepers, evaluation]
   )
   const plots = usePlots(
     id,
@@ -369,7 +371,10 @@ export function BenchPage() {
         ((to) =>
           rename(sweeper.name, to, sweeperPanelOf, [
             removeSweeper(sweeper.name),
-            setSweeper({ ...sweeper, name: to }),
+            setSweeper({
+              ...withFormulasRenamed(sweeper, sweeper.name, to),
+              name: to,
+            }),
           ])),
     },
     icon: <SweeperIcon />,
@@ -382,6 +387,8 @@ export function BenchPage() {
     content: (
       <SweeperPanel
         sweeper={sweeper}
+        now={sweeperNow(sweeper, evaluation)}
+        formulas={formulasForSweeper(settingsNow, sweeper.name)}
         isUsed={isUsed(evaluation, valueNameOf(sweeper.name))}
         progress={
           sweep.running?.sweeper === sweeper.name
@@ -423,11 +430,10 @@ export function BenchPage() {
 
   /** Along the sweeper when a formula uses it; without one, once as it is set. */
   function runBench() {
-    const ready = sweepers.find(
-      (sweeper) =>
-        isUsed(evaluation, valueNameOf(sweeper.name)) &&
-        problemOf(sweeper) === null
-    )
+    const ready = sweepers
+      .filter(({ name }) => isUsed(evaluation, valueNameOf(name)))
+      .map((sweeper) => sweeperNow(sweeper, evaluation))
+      .find((sweeper) => sweeper !== null && problemOf(sweeper) === null)
     if (ready) {
       void sweep.run(ready).then(() => setHasSwept(true))
       return
@@ -469,6 +475,18 @@ export function BenchPage() {
         formula: withInstrumentRenamedIn(supply.formula, from, to),
       }))
       .filter(({ supply, formula }) => formula !== supply.formula)
+    const otherSweepers = sweepers
+      .filter(({ name }) => name !== from)
+      .map((sweeper) => ({
+        sweeper,
+        renamed: withFormulasRenamed(sweeper, from, to),
+      }))
+      .filter(
+        ({ sweeper, renamed }) =>
+          renamed.startFormula !== sweeper.startFormula ||
+          renamed.endFormula !== sweeper.endFormula ||
+          renamed.pointsFormula !== sweeper.pointsFormula
+      )
     const environmentFormula =
       environment && withInstrumentRenamedIn(environment.formula, from, to)
     draft?.set(
@@ -478,6 +496,7 @@ export function BenchPage() {
       ...(environment && environmentFormula !== environment.formula
         ? [setEnvironment(environment.celsius, environmentFormula!)]
         : []),
+      ...otherSweepers.map(({ renamed }) => setSweeper(renamed)),
       ...readers.map(({ renamed }) => setPlotter(renamed))
     )
   }

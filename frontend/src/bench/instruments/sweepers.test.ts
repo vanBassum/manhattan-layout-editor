@@ -18,6 +18,9 @@ const sweeper: Sweeper = {
   points: 4,
   isLog: true,
   series: null,
+  startFormula: "",
+  endFormula: "",
+  pointsFormula: "",
 }
 
 test("the values go from the start to the end, by the same amount or the same factor", () => {
@@ -54,8 +57,11 @@ test("a series says why it cannot run", () => {
 test("every quantity has a range of its own that can run at once", () => {
   expect(problemOf(newSweeper([]))).toBeNull()
   for (const { id, range } of sweepQuantities) {
-    const changed = ofQuantity(newSweeper([]), id)
-    expect(changed).toMatchObject({ quantity: id, ...range })
+    const changed = ofQuantity(
+      { ...newSweeper([]), startFormula: "V1.Voltage" },
+      id
+    )
+    expect(changed).toMatchObject({ quantity: id, ...range, startFormula: "" })
     expect(problemOf(changed)).toBeNull()
   }
 })

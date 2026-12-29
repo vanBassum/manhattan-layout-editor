@@ -9,7 +9,6 @@ import {
 import { flushSync } from "react-dom"
 
 import {
-  completeChoice,
   noCompletion,
   type Completion,
   type Suggestion,
@@ -30,9 +29,7 @@ interface Props {
   /** What is at the right in the field, for the text that is in it now. */
   unitOf?: (text: string) => string
   /** What can be put in the text at the caret. */
-  complete?: (text: string, caret: number) => Completion
-  /** In place of that, when the field is always one of these: they all show at once, and choosing one sets it. */
-  choices?: Suggestion[]
+  complete: (text: string, caret: number) => Completion
   /** Why this text cannot be the value. Null when it can. */
   problemOf: (text: string) => string | null
   /** What the text comes down to, such as "= 500 mV". Null when it says so itself. */
@@ -44,8 +41,11 @@ interface Props {
 
 /**
  * One line of text that helps while typing: the rest of the word in grey behind it, and below it a list of what fits
- * there. Tab takes it, the arrows go through the list and Escape closes it. A text that cannot be the value is
- * underlined in red; pointing at the field, or being in it, tells why, and what a formula gives.
+ * there. Tab takes it, the arrows go through the list and Escape closes it. Without typing, an arrow or Ctrl+Space asks
+ * for the list. A text that cannot be the value is underlined in red; pointing at the field, or being in it, tells why,
+ * and what a formula gives.
+ *
+ * It is for what is written: formulas, numbers and names. What is one of a few is a SelectMenu or a ToggleGroup.
  *
  * What was typed counts with Enter and when the field is left. Escape without a list gives the old value back.
  */
@@ -54,8 +54,7 @@ export function SmartInput({
   value,
   placeholder,
   unitOf = () => "",
-  complete = () => noCompletion,
-  choices,
+  complete,
   problemOf,
   resultOf = () => null,
   isUnsaved = false,
@@ -77,31 +76,19 @@ export function SmartInput({
   const { text } = typed
   const isTyped = text !== value
   const problem = problemOf(text.trim())
-  // Until something is typed there is nothing to choose by.
-  const { from, to, suggestions } = !isOpen
-    ? noCompletion
-    : !choices
-      ? complete(text, caret)
-      : isTyped
-        ? completeChoice(text, choices)
-        : { from: 0, to: text.length, suggestions: choices }
+  const { from, to, suggestions } = isOpen
+    ? complete(text, caret)
+    : noCompletion
   const isListed =
     isFocused && isOpen && onSet !== null && suggestions.length > 0
   const word = text.slice(from, caret)
-  const active = isListed ? (chosen ?? suggested()) : null
+  // The first that fits. None when nothing is typed that says what is meant.
+  const suggested = isTyped && word.trim() !== "" ? 0 : null
+  const active = isListed ? (chosen ?? suggested) : null
   const ghost =
-    active !== null && isTyped && caret === text.length
+    active !== null && caret === text.length
       ? restOf(suggestions[active].text, word)
       : ""
-
-  /** Where the list begins: at what it is now, or at the first that fits. Nowhere when nothing says what is meant. */
-  function suggested(): number | null {
-    if (choices && !isTyped) {
-      const now = choices.findIndex((choice) => choice.text === value)
-      return now < 0 ? null : now
-    }
-    return word.trim() === "" ? null : 0
-  }
 
   function change(next: string, caret: number) {
     setTyped({ text: next, of: value })
@@ -125,11 +112,6 @@ export function SmartInput({
       setIsOpen(false)
     })
   }
-  /** A formula can go on after it; a choice is made. */
-  function pick(suggestion: Suggestion) {
-    take(suggestion)
-    if (choices) input.current!.blur()
-  }
 
   function leave() {
     const now = text.trim()
@@ -146,7 +128,10 @@ export function SmartInput({
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     const { key } = event
-    if (key === "ArrowDown" || key === "ArrowUp") {
+    if (key === " " && event.ctrlKey) {
+      event.preventDefault()
+      open()
+    } else if (key === "ArrowDown" || key === "ArrowUp") {
       event.preventDefault()
       if (!isListed) return open()
       const step = key === "ArrowDown" ? 1 : -1
@@ -159,13 +144,12 @@ export function SmartInput({
       const { text: next } = suggestions[active]
       // What is there already needs no Tab, so that goes on to the next field.
       if (next === text.slice(from, to)) return
-      // A choice is made then, so with that too.
-      if (!choices) event.preventDefault()
+      event.preventDefault()
       take(suggestions[active])
     } else if (key === "Enter") {
       // A text that can be the value counts as it is, unless something else was gone to.
       if (active !== null && (chosen !== null || problem !== null)) {
-        pick(suggestions[active])
+        take(suggestions[active])
       } else if (problem === null) {
         input.current!.blur()
       }
@@ -207,16 +191,7 @@ export function SmartInput({
           onSelect={({ currentTarget }) =>
             setCaret(currentTarget.selectionStart ?? 0)
           }
-          onFocus={() => {
-            setIsFocused(true)
-            if (choices || value === "") open()
-          }}
-          onClick={({ currentTarget }) => {
-            if (choices && !isTyped) {
-              currentTarget.select()
-              open()
-            }
-          }}
+          onFocus={() => setIsFocused(true)}
           onBlur={leave}
           onKeyDown={onKeyDown}
           className="read-only:opacity-60 aria-invalid:border-input aria-invalid:underline aria-invalid:decoration-destructive aria-invalid:decoration-wavy aria-invalid:decoration-1 aria-invalid:underline-offset-1 aria-invalid:ring-0 aria-invalid:focus-visible:border-ring aria-invalid:focus-visible:ring-2 aria-invalid:focus-visible:ring-ring/30 dark:aria-invalid:border-input"
@@ -271,7 +246,7 @@ export function SmartInput({
                   id={`${listId}-${k}`}
                   suggestion={suggestion}
                   isActive={k === active}
-                  onPick={() => pick(suggestion)}
+                  onPick={() => take(suggestion)}
                 />
               </Fragment>
             ))}

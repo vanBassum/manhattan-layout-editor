@@ -1,5 +1,10 @@
-import { OptionInput, QuantityInput } from "@/bench/instruments/fields"
-import { InstrumentFace, Setting } from "@/bench/instruments/InstrumentFace"
+import { QuantityInput } from "@/bench/instruments/fields"
+import type { Formulas } from "@/bench/instruments/formulas"
+import {
+  Choice,
+  InstrumentFace,
+  Setting,
+} from "@/bench/instruments/InstrumentFace"
 import {
   isPointCount,
   maxPoints,
@@ -14,6 +19,7 @@ import {
 } from "@/bench/instruments/sweepers"
 
 import { quantity } from "@/components/quantity"
+import { SelectMenu } from "@/components/SelectMenu"
 import { series as allSeries, type SeriesId } from "@/components/series"
 
 /** Where a sweep is: the step that is measured now, from 1. */
@@ -25,6 +31,9 @@ export interface SweepProgress {
 
 interface Props {
   sweeper: Sweeper
+  /** With the numbers that its formulas give. Null when one of them has no value. */
+  now: Sweeper | null
+  formulas: { start: Formulas; end: Formulas; points: Formulas }
   /** Whether a formula of another instrument names its value. */
   isUsed: boolean
   /** Null when it does not run. */
@@ -41,6 +50,8 @@ interface Props {
  */
 export function SweeperPanel({
   sweeper,
+  now,
+  formulas,
   isUsed,
   progress,
   failure,
@@ -48,7 +59,8 @@ export function SweeperPanel({
 }: Props) {
   const { name, start, end, points, isLog, series } = sweeper
   const unit = unitOfSweeper(sweeper)
-  const problem = problemOf(sweeper)
+  // What is wrong with a formula is told at its field.
+  const problem = now && problemOf(now)
   const hint = isUsed
     ? null
     : `Use ${valueNameOf(sweeper.name)} in a field of another instrument.`
@@ -59,7 +71,7 @@ export function SweeperPanel({
   return (
     <InstrumentFace>
       <Setting name="Quantity">
-        <OptionInput<SweepQuantity>
+        <SelectMenu<SweepQuantity>
           label={`Quantity of ${name}`}
           value={sweeper.quantity ?? "number"}
           options={sweepQuantities.map(({ id, name }) => ({ value: id, name }))}
@@ -71,7 +83,11 @@ export function SweeperPanel({
           label={`Start of ${name}`}
           value={start}
           unit={unit}
-          onSet={change && ((start) => change({ start }))}
+          formula={sweeper.startFormula}
+          formulas={formulas.start}
+          onSet={
+            change && ((start, startFormula) => change({ start, startFormula }))
+          }
         />
       </Setting>
       <Setting name="End">
@@ -79,11 +95,13 @@ export function SweeperPanel({
           label={`End of ${name}`}
           value={end}
           unit={unit}
-          onSet={change && ((end) => change({ end }))}
+          formula={sweeper.endFormula}
+          formulas={formulas.end}
+          onSet={change && ((end, endFormula) => change({ end, endFormula }))}
         />
       </Setting>
       <Setting name="Spacing">
-        <OptionInput<"linear" | "log" | "series">
+        <Choice<"linear" | "log" | "series">
           label={`Spacing of ${name}`}
           value={series ? "series" : isLog ? "log" : "linear"}
           options={[
@@ -104,7 +122,7 @@ export function SweeperPanel({
       {/* A series has as many points as there are between the start and the end. */}
       {series ? (
         <Setting name="Series">
-          <OptionInput<SeriesId>
+          <SelectMenu<SeriesId>
             label={`Series of ${name}`}
             value={series}
             options={allSeries.map(({ id, name }) => ({ value: id, name }))}
@@ -117,9 +135,14 @@ export function SweeperPanel({
             label={`Points of ${name}`}
             value={points}
             unit=""
+            formula={sweeper.pointsFormula}
+            formulas={formulas.points}
             accepts={isPointCount}
             allowed={`a whole number from 2 to ${maxPoints}`}
-            onSet={change && ((points) => change({ points }))}
+            onSet={
+              change &&
+              ((points, pointsFormula) => change({ points, pointsFormula }))
+            }
           />
         </Setting>
       )}
@@ -137,7 +160,7 @@ export function SweeperPanel({
             problem ??
             failure ??
             hint ??
-            (series ? countText(valuesOf(sweeper).length) : null)
+            (series && now ? countText(valuesOf(now).length) : null)
           }
         />
       )}

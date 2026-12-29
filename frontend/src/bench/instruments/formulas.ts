@@ -4,6 +4,8 @@ import type { Suggestion } from "@/components/completion"
 export interface Outcome {
   /** Null with a problem, or as long as nothing is measured. */
   value: number | null
+  /** What it is in, such as "Ω". Empty for a plain number, and when it is no formula. */
+  unit: string
   /** Why it is no formula, or has no value. */
   problem: string | null
 }

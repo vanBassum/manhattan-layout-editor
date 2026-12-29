@@ -82,8 +82,12 @@ test("samples come along the axes in the order they were recorded", () => {
   })
   expect(data!.curves[0].x).toEqual([0.002, 0.001])
   expect(data!.curves[0].values[0]).toBeCloseTo(200)
-  // The unit of a formula is not known.
+  // Amperes by amperes.
   expect(data!.scales[0].unit).toBe("")
+  const power = { ...plotter, y: "VCE.Current * 5 V" }
+  expect(plotOf(power, samples, readings, colorOf).data!.scales[0].unit).toBe(
+    "W"
+  )
 })
 
 test("what has no place on the axes is counted, not hidden", () => {
@@ -105,6 +109,10 @@ test("a formula that cannot be read says why, and on which axis", () => {
   expect(
     plotOf({ ...plotter, y: "IC.Current" }, [], readings, colorOf).problems
   ).toEqual(['Y: There is no reading "IC.Current".'])
+  expect(
+    plotOf({ ...plotter, x: "VCE.Voltage + IB.Current" }, [], readings, colorOf)
+      .problems
+  ).toEqual(["X: V and A cannot be added."])
 })
 
 test("a renamed instrument is renamed in the formulas, and others are not", () => {

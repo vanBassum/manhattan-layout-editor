@@ -1,4 +1,4 @@
-import { OptionInput } from "@/bench/instruments/fields"
+import { TerminalInput } from "@/bench/instruments/fields"
 import { Setting } from "@/bench/instruments/InstrumentFace"
 
 interface Props {
@@ -28,15 +28,14 @@ export function TerminalPair({
       which === "positive" ? [positive, negative] : [negative, positive]
     return (
       <Setting name={`${sign} Terminal`}>
-        <OptionInput
+        <TerminalInput
           label={`${which === "positive" ? "Positive" : "Negative"} of ${name}`}
           value={value}
-          options={terminals.map((terminal) => ({
-            value: terminal,
-            name: terminal,
-            hint: terminal === other ? "Swaps + and −" : undefined,
+          terminals={terminals.map((terminal) => ({
+            text: terminal,
+            detail: terminal === other ? "Swaps + and −" : undefined,
           }))}
-          onChange={
+          onSet={
             onChange &&
             ((terminal) =>
               onChange(

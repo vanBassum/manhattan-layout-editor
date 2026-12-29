@@ -2,12 +2,14 @@ import type { Schemas } from "@/api/client"
 import { environmentTemperature } from "@/bench/instruments/environment"
 import { suggestionsOf, type Formulas } from "@/bench/instruments/formulas"
 import {
-  parseFormula,
+  parse,
   withInstrumentRenamedIn,
+  type Named,
   type Sample,
 } from "@/bench/instruments/formula"
 import type { Meter } from "@/bench/instruments/meters"
 import { nextName, type Supply } from "@/bench/instruments/supplies"
+import { nameOf } from "@/bench/instruments/units"
 import {
   unitOfSweeper,
   valueNameOf,
@@ -40,11 +42,7 @@ export const removePlotter = (name: string): CircuitEdit => ({
 })
 
 /** Something that an instrument reads, to put along an axis. */
-export interface PlotReading {
-  /** Such as "VCE.Current". */
-  name: string
-  unit: string
-}
+export type PlotReading = Named
 
 /** Everything that the instruments on the bench can read, also when nothing is measured. */
 export const plotReadingsOf = (
@@ -139,12 +137,11 @@ export function axesOf(
   pointOf: ((sample: Sample) => Point | null) | null
   problems: string[]
 } {
-  const names = readings.map(({ name }) => name)
   const problems: string[] = []
   const formulaOf = (axis: string, text: string) => {
     if (text === "") return null
     try {
-      return parseFormula(text, names)
+      return parse(text, readings, "reading").valueOf
     } catch (problem) {
       problems.push(`${axis}: ${(problem as Error).message}`)
       return null
@@ -179,21 +176,27 @@ export const plotFormulasOf = (
   ),
   workOut: (text) => {
     try {
-      const formula = parseFormula(
-        text,
-        readings.map(({ name }) => name)
-      )
-      const value = last ? formula(last) : NaN
-      return { value: Number.isFinite(value) ? value : null, problem: null }
+      const { valueOf, unit } = parse(text, readings, "reading")
+      const value = last ? valueOf(last) : NaN
+      return {
+        value: Number.isFinite(value) ? value : null,
+        unit: nameOf(unit),
+        problem: null,
+      }
     } catch (problem) {
-      return { value: null, problem: (problem as Error).message }
+      return { value: null, unit: "", problem: (problem as Error).message }
     }
   },
 })
 
-/** A formula has no unit of its own. */
-export const unitOf = (text: string, readings: PlotReading[]) =>
-  readings.find(({ name }) => name === text)?.unit ?? ""
+/** The unit of what a formula gives, such as Ω for volts by amperes. Empty when it has none, or is no formula. */
+function unitOf(text: string, readings: PlotReading[]): string {
+  try {
+    return nameOf(parse(text, readings, "reading").unit)
+  } catch {
+    return ""
+  }
+}
 
 /**
  * The samples along the axes of a plotter.

@@ -481,8 +481,8 @@ flowchart LR
 - **Een tekening en een meting horen bij een versie en wat daarop niet bewaard is.** Dat samen is de sleutel van de query, dus een antwoord dat te laat komt, raakt nooit op het scherm. Tot een nieuwe meting er is, staat er geen getal, ook geen oud.
 - **Een weergave die iets over een onderdeel of draad te zeggen heeft**, geeft `probes` mee. De tekening regelt dan zelf het aanwijzen, oplichten en de plaats van het kaartje. Klikken selecteert dan niet, maar laat het kaartje open staan, als een meetprobe. De browser onthoudt ze. Een kaartje bij een draad onthoudt een punt op die draad, want de volgorde van de stukken is bij elke meting anders.
 - **Elk gemeten getal gaat door [`quantity.ts`](../frontend/src/components/quantity.ts)**: drie cijfers die tellen, met het voorvoegsel dat past. Wie iets aanwijst of een cursor zet, leest er vijf (`preciseQuantity`). Wat je instelt houdt al zijn cijfers (`exactQuantity`), en een CSV ook. `Quantity.Text` doet in de backend hetzelfde voor het schema en voor meldingen.
-- **Elk veld op een instrument is een [`SmartInput`](../frontend/src/components/SmartInput.tsx)**: getal, formule, aansluitpunt of vaste keuze. Wat er voorgesteld en toegestaan wordt, komt van buiten ([`fields.tsx`](../frontend/src/bench/instruments/fields.tsx)); een formule krijgt alleen namen aangeboden die geen kring geven (`formulasFor`).
-- **Elke andere keuzelijst is een [`SelectMenu`](../frontend/src/components/SelectMenu.tsx)**, zodat je er altijd in kunt zoeken door te typen. Alleen een menu met acties, zoals Export, is een `DropdownMenu`.
+- **Wat je op een instrument typt, is een [`SmartInput`](../frontend/src/components/SmartInput.tsx)**: getal, formule of aansluitpunt. Wat er voorgesteld en toegestaan wordt, komt van buiten ([`fields.tsx`](../frontend/src/bench/instruments/fields.tsx)); een formule krijgt alleen namen aangeboden die geen kring geven (`formulasFor`). Een vaste keuze, zoals Mode of Quantity, is geen tekst: dat is een `Choice` (knoppen naast elkaar) of een `SelectMenu`.
+- **Elke keuzelijst is een [`SelectMenu`](../frontend/src/components/SelectMenu.tsx)**, zodat je er altijd in kunt zoeken door te typen. Alleen een menu met acties, zoals Export, is een `DropdownMenu`.
 
 - **Uitleg bij een instelling** is een `SectionHelp` van [`ContextHelp`](../frontend/src/components/ContextHelp.tsx): één of twee zinnen, met eventueel een figuur. `Field` en `PanelSection` zetten er een `i` achter.
 - **Een nieuwe weergave** is een regel in [`views.ts`](../frontend/src/shell/views.ts) en een route in `App.tsx`. Tabs en balk werken dan vanzelf.
@@ -586,8 +586,10 @@ beoordeeld; er wordt niets vooruit ontworpen.
   `remove_sweeper`. De viewer voert hem uit ([`useSweep.ts`](../frontend/src/bench/useSweep.ts)): per stap één gewone
   meting van het werkpunt, waarna alle instrumenten die stap tonen en de plotters een punt krijgen. **Hij weet niet wie
   hem gebruikt**: andere instrumenten noemen `S1.Value` in hun formule, zoveel als er willen (`S1.Value` voor IC,
-  `S1.Value / 10` voor IB). Loopt hij niet, dan is zijn waarde Start. `Quantity` zegt alleen met welke eenheid hij
-  getoond wordt. **De waarde staat alleen in wat er gemeten wordt**, niet in het concept, dus er is niets ongedaan te
+  `S1.Value / 10` voor IB). Loopt hij niet, dan is zijn waarde Start. `Quantity` is de
+  eenheid van zijn waarde. Start, End en Points kunnen zelf ook een formule zijn (`StartFormula` enzovoort), en heten in
+  een formule `S1.Start`, `S1.End` en `S1.Points`; wat hij aanstuurt, kunnen ze niet noemen, want dat is een kring.
+  Ze worden één keer uitgerekend, als hij begint (`sweeperNow`). **De waarde staat alleen in wat er gemeten wordt**, niet in het concept, dus er is niets ongedaan te
   maken. Er is er hooguit één (`Design.SetSweeper`): of twee samen of genest lopen, is nog niet beslist. Hij staat los van
   `Sweep` en `measure_sweep`, die in de backend een hele tabel meten.
 - **Een Environment** (`Bench.Environment`) bepaalt hoe warm de hele schakeling is, van −55 tot 175 °C. Zonder
@@ -596,12 +598,15 @@ beoordeeld; er wordt niets vooruit ontworpen.
   Plotter kennen hem als `Environment.Temperature`. Zelfopwarming en temperaturen per onderdeel zijn er niet.
 - **Een instelling is een getal of een formule** (`Supply.Formula`, `Bench.EnvironmentFormula`), zoals `IC.Current / 10` voor
   IB. Een formule noemt instelwaarden van andere instrumenten, geen meetwaarden: van een bron alleen wat hij vasthoudt,
-  `Environment.Temperature`, en van een Sweeper `S1.Value`. Ze rekent in V, A en °C. De backend bewaart de tekst en past haar aan bij hernoemen;
+  `Environment.Temperature`, en van een Sweeper `S1.Value`, `S1.Start`, `S1.End` en `S1.Points`. **Eenheden rekenen mee**
+  ([`units.ts`](../frontend/src/bench/instruments/units.ts), als machten van V, A en °C): `V1.Voltage / 10 kΩ` is een
+  stroom, V bij A optellen kan niet, en de uitkomst moet in de eenheid van het veld zijn. Een getal zonder eenheid past
+  overal. De backend bewaart de tekst en past haar aan bij hernoemen;
   [`settings.ts`](../frontend/src/bench/instruments/settings.ts) is de enige plek die ze uitrekent, met de parser van de
   Plotter: ketens in de goede volgorde, en een kring of een onbekende naam als fout bij het veld. **Voor elke meting
   wordt elke formule een getal** (`changesToMeasure`), in een run en bij elke stap van een sweep.
   Heeft er een geen waarde, dan wordt er niets gemeten. Ook de meettools van MCP rekenen geen formules uit: `Circuit`
-  noemt een formule dan als wat er ontbreekt, in plaats van met een oud getal te meten. De Sweeper zelf heeft geen formules.
+  noemt een formule dan als wat er ontbreekt, in plaats van met een oud getal te meten.
 - **Een instrument hernoemen** gaat met `rename_instrument` (via MCP in één bewerking). Op de werkbank klik je op
   de naam in de titelbalk; daar is het een `remove_…` en een `set_…` onder de nieuwe naam, want in een concept staat
   elke wijziging op zichzelf, en een hernoeming van iets wat nog niet bewaard is, zou dan niets doen. Het paneel houdt

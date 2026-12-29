@@ -134,7 +134,9 @@ const environmentText = ({
 
 const sweeperText = (sweeper: Schemas["CircuitEditSetSweeper"]) => {
   const unit = unitOfSweeper(sweeper)
-  return `from ${quantity(sweeper.start, unit)} to ${quantity(sweeper.end, unit)}`
+  const start = sweeper.startFormula || quantity(sweeper.start, unit)
+  const end = sweeper.endFormula || quantity(sweeper.end, unit)
+  return `from ${start} to ${end}`
 }
 
 /** What was done, as the history keeps it. */
