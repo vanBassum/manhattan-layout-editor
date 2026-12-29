@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useCallback, useEffect, useRef } from "react"
 
 import type { Sample } from "@/bench/instruments/formula"
 import {
@@ -30,6 +30,19 @@ export function usePlots(
 ) {
   const [samples, change] = useStored(`bench.plots.${projectId}`, noPlots)
 
+  const record = useCallback(
+    (now: Sample) =>
+      change((all) =>
+        plotters.reduce((all, plotter) => {
+          const old = all[plotter.name] ?? noSamples
+          return isNewPoint(plotter, readings, old.at(-1), now)
+            ? { ...all, [plotter.name]: [...old, now] }
+            : all
+        }, all)
+      ),
+    [plotters, readings, change]
+  )
+
   // What was looked at last, so that a cleared plot stays empty until something changes or runs again.
   const seen = useRef<string | null>(null)
   useEffect(() => {
@@ -37,17 +50,12 @@ export function usePlots(
     const what = JSON.stringify([run, now, plotters.map(({ x, y }) => [x, y])])
     if (what === seen.current) return
     seen.current = what
-    change((all) =>
-      plotters.reduce((all, plotter) => {
-        const old = all[plotter.name] ?? noSamples
-        return isNewPoint(plotter, readings, old.at(-1), now)
-          ? { ...all, [plotter.name]: [...old, now] }
-          : all
-      }, all)
-    )
-  }, [run, now, plotters, readings, change])
+    record(now)
+  }, [run, now, plotters, record])
 
   return {
+    /** For what is not measured by a run, such as a step of a sweep. */
+    record,
     samplesOf: (plotter: string) => samples[plotter] ?? noSamples,
     clear: (plotter: string) =>
       change((all) => ({ ...all, [plotter]: noSamples })),

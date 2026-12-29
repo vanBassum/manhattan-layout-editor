@@ -32,6 +32,15 @@ import {
   type Plotter,
 } from "@/bench/instruments/plotters"
 import { PlotterPanel } from "@/bench/instruments/PlotterPanel"
+import {
+  newSweeper,
+  removeSweeper,
+  setSweeper,
+  targetsOf,
+  withTargetRenamed,
+  type Sweeper,
+} from "@/bench/instruments/sweepers"
+import { SweeperPanel } from "@/bench/instruments/SweeperPanel"
 import type { Placement } from "@/bench/layout"
 import { RunButton } from "@/bench/RunButton"
 import { useStored } from "@/settings/useStored"
@@ -39,6 +48,7 @@ import type { CircuitEdit } from "@/viewer/edits"
 import { useBenchLayout } from "@/bench/useBenchLayout"
 import { useBenchSetup, useOperatingPoint } from "@/bench/useMeasurement"
 import { usePlots } from "@/bench/usePlots"
+import { useSweep } from "@/bench/useSweep"
 import { HeaderAction } from "@/shell/HeaderAction"
 import { SchematicIcon } from "@/shell/SchematicIcon"
 import { DrawingArea } from "@/viewer/DrawingArea"
@@ -55,10 +65,12 @@ const start: Placement[] = [{ id: "schematic", x: 0, y: 0, w: 14, h: 10 }]
 const instrumentSize = { w: 5, h: 4 }
 const meterSize = { w: 4, h: 3 }
 const plotterSize = { w: 8, h: 7 }
+const sweeperSize = { w: 5, h: 5 }
 
 const noSupplies: Supply[] = []
 const noMeters: Meter[] = []
 const noPlotters: Plotter[] = []
+const noSweepers: Sweeper[] = []
 
 /**
  * The project on its bench: the circuit, with the instruments that drive it beside it. Run measures it once, and so
@@ -79,6 +91,7 @@ export function BenchPage() {
   const supplies = setup?.supplies ?? noSupplies
   const meters = setup?.meters ?? noMeters
   const plotters = setup?.plotters ?? noPlotters
+  const sweepers = setup?.sweepers ?? noSweepers
   const terminals = setup?.terminals ?? []
   const newcomers = useMemo(
     () => [
@@ -88,8 +101,12 @@ export function BenchPage() {
         id: plotterPanelOf(name),
         ...plotterSize,
       })),
+      ...sweepers.map(({ name }) => ({
+        id: sweeperPanelOf(name),
+        ...sweeperSize,
+      })),
     ],
-    [supplies, meters, plotters]
+    [supplies, meters, plotters, sweepers]
   )
   const plotReadings = useMemo(
     () => plotReadingsOf(supplies, meters),
@@ -97,14 +114,25 @@ export function BenchPage() {
   )
   const bench = useBenchLayout(id, start, newcomers)
 
-  const measurement = hasRun ? measured.data?.measurement : undefined
+  const atRest = hasRun ? measured.data : undefined
   // Not while the last measurement is still shown for a setup that has changed since.
-  const readingsNow = measured.isPlaceholderData ? null : measurement?.readings
+  const readingsNow = measured.isPlaceholderData
+    ? null
+    : atRest?.measurement.readings
   const sample = useMemo(
     () => (readingsNow ? sampleOf(readingsNow) : null),
     [readingsNow]
   )
   const plots = usePlots(id, run, sample, plotters, plotReadings)
+  const sweep = useSweep(id, {
+    version,
+    changes,
+    supplies,
+    onSample: plots.record,
+  })
+  // While a sweeper runs, everything shows the step that it is at.
+  const result = sweep.running?.measured ?? atRest
+  const measurement = result?.measurement
   const problem =
     measurement && measurement.status !== "valid"
       ? measurement.missing.map(({ message }) => message).join(" ") ||
@@ -113,12 +141,12 @@ export function BenchPage() {
   const failure = error ?? setupError ?? (hasRun ? measured.error : null)
   // With its own bounds, so that the drawing does not move when the readings come.
   const shown =
-    design && hasRun && measured.data
+    design && result
       ? {
           ...design,
           drawing: {
             bounds: design.drawing.bounds,
-            items: measured.data.drawing.items,
+            items: result.drawing.items,
           },
         }
       : design
@@ -133,6 +161,7 @@ export function BenchPage() {
     ...supplies.map(({ name }) => name),
     ...meters.map(({ name }) => name),
     ...plotters.map(({ name }) => name),
+    ...sweepers.map(({ name }) => name),
     ...(design?.parts.map(({ reference }) => reference) ?? []),
   ]
 
@@ -187,6 +216,9 @@ export function BenchPage() {
           ) ?? null
         }
         isUnsaved={draft?.pendingOf(setSupply(supply)) !== undefined}
+        sweptBy={
+          sweep.running?.supply === supply.name ? sweep.running.sweeper : null
+        }
         onChange={change}
       />
     ),
@@ -249,6 +281,44 @@ export function BenchPage() {
     ),
   }))
 
+  const sweeperItems = sweepers.map((sweeper): BoardItem => ({
+    placement: placementOf(sweeperPanelOf(sweeper.name)),
+    title: `${sweeper.name} · Sweeper`,
+    name: {
+      value: sweeper.name,
+      onRename:
+        draft &&
+        ((to) =>
+          rename(sweeper.name, to, sweeperPanelOf, [
+            removeSweeper(sweeper.name),
+            setSweeper({ ...sweeper, name: to }),
+          ])),
+    },
+    icon: <SweeperIcon />,
+    onRemove: draft
+      ? () => {
+          if (sweep.running?.sweeper === sweeper.name) sweep.stop()
+          draft.set(version!, removeSweeper(sweeper.name))
+        }
+      : undefined,
+    content: (
+      <SweeperPanel
+        sweeper={sweeper}
+        targets={targetsOf(supplies)}
+        progress={
+          sweep.running?.sweeper === sweeper.name
+            ? sweep.running.progress
+            : null
+        }
+        failure={sweep.failureOf(sweeper.name)}
+        isBusy={sweep.running !== null}
+        onRun={() => sweep.run(sweeper)}
+        onStop={sweep.stop}
+        onChange={draft && ((next) => draft.set(version!, setSweeper(next)))}
+      />
+    ),
+  }))
+
   function runOnce() {
     setRun(run + 1)
     // The first run measures by itself.
@@ -256,8 +326,8 @@ export function BenchPage() {
   }
 
   /**
-   * Gives an instrument another name; its panel stays where it is, and plotters go on reading it. In a draft every
-   * change stands on its own, so it is the old one taken away and the same one under the new name.
+   * Gives an instrument another name; its panel stays where it is, plotters go on reading it and sweepers go on
+   * changing it. A sweep that runs stops, as it knows the old name. In a draft every change stands on its own, so it is the old one taken away and the same one under the new name.
    */
   function rename(
     from: string,
@@ -265,6 +335,7 @@ export function BenchPage() {
     idOf: (name: string) => string,
     edits: CircuitEdit[]
   ) {
+    sweep.stop()
     bench.rename(idOf(from), idOf(to))
     plots.rename(from, to)
     const readers = plotters
@@ -279,7 +350,14 @@ export function BenchPage() {
     draft?.set(
       version!,
       ...edits,
-      ...readers.map(({ renamed }) => setPlotter(renamed))
+      ...readers.map(({ renamed }) => setPlotter(renamed)),
+      ...sweepers
+        .map((sweeper) => ({
+          sweeper,
+          renamed: withTargetRenamed(sweeper, from, to),
+        }))
+        .filter(({ sweeper, renamed }) => renamed !== sweeper)
+        .map(({ renamed }) => setSweeper(renamed))
     )
   }
   const why = !draft
@@ -306,6 +384,11 @@ export function BenchPage() {
       plots.clear(plotter.name)
       draft?.set(version!, setPlotter(plotter))
     }
+    if (instrument === "Sweeper") {
+      const sweeper = newSweeper(taken)
+      if (at) bench.put(sweeperPanelOf(sweeper.name), { ...at, ...sweeperSize })
+      draft?.set(version!, setSweeper(sweeper))
+    }
     if (meter) draft?.set(version!, setMeter(meter))
     if (supply) draft?.set(version!, setSupply(supply))
   }
@@ -313,14 +396,20 @@ export function BenchPage() {
   return (
     <div className="flex h-full flex-col">
       <HeaderAction>
-        <RunButton onRun={runOnce} />
+        <RunButton isDisabled={sweep.running !== null} onRun={runOnce} />
       </HeaderAction>
       <div className="border-b bg-muted p-2">
         <InstrumentBar why={why} onAdd={(instrument) => add(instrument)} />
       </div>
       <div className="min-h-0 flex-1">
         <Board
-          items={[schematic, ...sources, ...multimeters, ...plotterItems]}
+          items={[
+            schematic,
+            ...sources,
+            ...multimeters,
+            ...plotterItems,
+            ...sweeperItems,
+          ]}
           maximizedId={bench.maximizedId}
           onPlace={bench.move}
           onToggleMaximized={bench.toggleMaximized}
@@ -341,6 +430,7 @@ export function BenchPage() {
 const DcSourceIcon = iconOf["DC Source"]
 const MultimeterIcon = iconOf.Multimeter
 const PlotterIcon = iconOf.Plotter
+const SweeperIcon = iconOf.Sweeper
 
 const isInstrument = (name: string): name is Instrument =>
   (instruments as readonly string[]).includes(name)
@@ -348,3 +438,4 @@ const isInstrument = (name: string): name is Instrument =>
 const panelOf = (supply: string) => `supply.${supply}`
 const meterPanelOf = (meter: string) => `meter.${meter}`
 const plotterPanelOf = (plotter: string) => `plotter.${plotter}`
+const sweeperPanelOf = (sweeper: string) => `sweeper.${sweeper}`

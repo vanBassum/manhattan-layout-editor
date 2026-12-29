@@ -13,6 +13,8 @@ interface Bench {
   meters: Record<string, Schemas["Meter"]>
   /** By name. */
   plotters: Record<string, Schemas["Plotter"]>
+  /** By name. */
+  sweepers: Record<string, Schemas["Sweeper"]>
   percent: number | null
   temperature: number
   sweep: Schemas["SweepData"] | null
@@ -101,6 +103,7 @@ export class FakeBackend {
         supplies: {},
         meters: {},
         plotters: {},
+        sweepers: {},
         percent: 80,
         temperature: 25,
         sweep: null,
@@ -609,6 +612,17 @@ function edited(circuit: Circuit, edit: Schemas["CircuitEdit"]): Circuit {
       delete plotters[edit.name]
       return { values, bench: { ...bench, plotters } }
     }
+    case "set_sweeper": {
+      const { name, target = "", start, end, points, isLog = false } = edit
+      const sweeper = { name, target, start, end, points, isLog }
+      const sweepers = { ...bench.sweepers, [name]: sweeper }
+      return { values, bench: { ...bench, sweepers } }
+    }
+    case "remove_sweeper": {
+      const sweepers = { ...bench.sweepers }
+      delete sweepers[edit.name]
+      return { values, bench: { ...bench, sweepers } }
+    }
     case "set_sweep":
       return { values, bench: { ...bench, sweep: edit.sweep } }
     case "set_channels":
@@ -669,6 +683,9 @@ function settingOf(
     case "set_plotter":
     case "remove_plotter":
       return JSON.stringify(bench.plotters[edit.name] ?? null)
+    case "set_sweeper":
+    case "remove_sweeper":
+      return JSON.stringify(bench.sweepers[edit.name] ?? null)
     case "rename_instrument":
       return edit.name in bench.supplies || edit.name in bench.meters
         ? `called ${edit.name}`
@@ -802,6 +819,7 @@ function measured(
       supplies: Object.values(bench.supplies),
       meters: Object.values(bench.meters),
       plotters: Object.values(bench.plotters),
+      sweepers: Object.values(bench.sweepers),
       // Here every net of the divider has a terminal.
       terminals: ["GND", "IN", "OUT"],
       trimmers: [{ reference: "RV1", value: "10k", percent: bench.percent }],

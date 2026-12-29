@@ -33,6 +33,10 @@ public sealed record Bench
     public ImmutableSortedDictionary<string, Plotter> Plotters { get; private init; } =
         ImmutableSortedDictionary.Create<string, Plotter>(NaturalOrder.Comparer);
 
+    /// <summary>The instruments that take a setting of another one through a range, by name.</summary>
+    public ImmutableSortedDictionary<string, Sweeper> Sweepers { get; private init; } =
+        ImmutableSortedDictionary.Create<string, Sweeper>(NaturalOrder.Comparer);
+
     /// <summary>How far the wiper of a trimmer is from its first pin, in percent, by reference.</summary>
     public ImmutableSortedDictionary<string, double> Trimmers { get; private init; } =
         ImmutableSortedDictionary.Create<string, double>(NaturalOrder.Comparer);
@@ -104,11 +108,21 @@ public sealed record Bench
 
     public Bench WithoutPlotter(string name) => this with { Plotters = Plotters.Remove(name) };
 
-    /// <summary>Keeps what the plotters read, when an instrument is called otherwise.</summary>
-    internal Bench WithInstrumentRenamedInPlotters(string name, string newName) => this with
+    public Bench WithSweeper(Sweeper sweeper)
+    {
+        sweeper.Check();
+        return this with { Sweepers = Sweepers.SetItem(sweeper.Name, sweeper) };
+    }
+
+    public Bench WithoutSweeper(string name) => this with { Sweepers = Sweepers.Remove(name) };
+
+    /// <summary>Keeps what the plotters read and the sweepers change, when an instrument is called otherwise.</summary>
+    internal Bench WithInstrumentRenamedInOthers(string name, string newName) => this with
     {
         Plotters = Plotters.ToImmutableSortedDictionary(
             plotter => plotter.Key, plotter => plotter.Value.WithInstrumentRenamed(name, newName), NaturalOrder.Comparer),
+        Sweepers = Sweepers.ToImmutableSortedDictionary(
+            sweeper => sweeper.Key, sweeper => sweeper.Value.WithInstrumentRenamed(name, newName), NaturalOrder.Comparer),
     };
 
     /// <param name="percent">Null when it is not known.</param>

@@ -1,0 +1,73 @@
+import { expect, test } from "vitest"
+
+import type { Supply } from "@/bench/instruments/supplies"
+import {
+  newSweeper,
+  onTarget,
+  problemOf,
+  targetsOf,
+  valuesOf,
+  withTargetRenamed,
+  type Sweeper,
+} from "@/bench/instruments/sweepers"
+
+const supplies: Supply[] = [
+  { name: "VCE", kind: "voltage", value: 1, positive: "C", negative: "E" },
+  { name: "IB", kind: "current", value: 1e-6, positive: "B", negative: "E" },
+]
+const targets = targetsOf(supplies)
+const sweeper: Sweeper = {
+  name: "S1",
+  target: "IB.Current",
+  start: 1e-6,
+  end: 1e-3,
+  points: 4,
+  isLog: true,
+}
+
+test("the values go from the start to the end, by the same amount or the same factor", () => {
+  expect(valuesOf(sweeper)).toEqual([1e-6, 1e-5, 1e-4, 1e-3])
+  expect(
+    valuesOf({ ...sweeper, start: 5, end: -1, points: 4, isLog: false })
+  ).toEqual([5, 3, 1, -1])
+})
+
+test("of a source, what it keeps can be swept", () => {
+  expect(targets.map(({ name, unit }) => [name, unit])).toEqual([
+    ["VCE.Voltage", "V"],
+    ["IB.Current", "A"],
+  ])
+})
+
+test("every target can be swept at once, and keeps the range in the same unit", () => {
+  for (const { name } of targets) {
+    expect(
+      problemOf(onTarget(newSweeper([]), name, targets), targets)
+    ).toBeNull()
+  }
+  const other = { ...supplies[1], name: "IC" }
+  const all = targetsOf([...supplies, other])
+  expect(onTarget(sweeper, "IC.Current", all)).toEqual({
+    ...sweeper,
+    target: "IC.Current",
+  })
+})
+
+test("it says why it cannot run", () => {
+  expect(problemOf(sweeper, targets)).toBeNull()
+  expect(problemOf({ ...sweeper, target: "" }, targets)).toBe(
+    "Choose a target."
+  )
+  // The source keeps a current now, or is gone.
+  expect(problemOf({ ...sweeper, target: "IB.Voltage" }, targets)).toBe(
+    "There is no IB.Voltage to set."
+  )
+  expect(problemOf({ ...sweeper, start: 0 }, targets)).toBe(
+    "Log needs a start and an end above 0."
+  )
+})
+
+test("it goes on changing a source that is renamed, and only that one", () => {
+  expect(withTargetRenamed(sweeper, "IB", "Base").target).toBe("Base.Current")
+  expect(withTargetRenamed(sweeper, "I", "Base")).toBe(sweeper)
+})

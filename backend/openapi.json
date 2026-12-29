@@ -2777,6 +2777,7 @@
           "supplies",
           "meters",
           "plotters",
+          "sweepers",
           "terminals",
           "trimmers",
           "temperature",
@@ -2824,6 +2825,13 @@
               "$ref": "#/components/schemas/Plotter"
             },
             "description": "The instruments that plot what the others read."
+          },
+          "sweepers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Sweeper"
+            },
+            "description": "The instruments that take a setting of a supply through a range."
           },
           "terminals": {
             "type": "array",
@@ -3232,6 +3240,12 @@
             "$ref": "#/components/schemas/CircuitEditRemovePlotter"
           },
           {
+            "$ref": "#/components/schemas/CircuitEditSetSweeper"
+          },
+          {
+            "$ref": "#/components/schemas/CircuitEditRemoveSweeper"
+          },
+          {
             "$ref": "#/components/schemas/CircuitEditRenameInstrument"
           },
           {
@@ -3285,6 +3299,8 @@
             "remove_meter": "#/components/schemas/CircuitEditRemoveMeter",
             "set_plotter": "#/components/schemas/CircuitEditSetPlotter",
             "remove_plotter": "#/components/schemas/CircuitEditRemovePlotter",
+            "set_sweeper": "#/components/schemas/CircuitEditSetSweeper",
+            "remove_sweeper": "#/components/schemas/CircuitEditRemoveSweeper",
             "rename_instrument": "#/components/schemas/CircuitEditRenameInstrument",
             "set_trimmer": "#/components/schemas/CircuitEditSetTrimmer",
             "set_temperature": "#/components/schemas/CircuitEditSetTemperature",
@@ -3359,6 +3375,25 @@
         "additionalProperties": false,
         "description": "Takes a supply off the bench."
       },
+      "CircuitEditRemoveSweeper": {
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "remove_sweeper"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Takes a sweeper off the bench."
+      },
       "CircuitEditRenameInstrument": {
         "required": [
           "name",
@@ -3382,7 +3417,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Gives a supply, a meter or a plotter on the bench another name. Plotters that read it go along."
+        "description": "Gives an instrument on the bench another name. Plotters that read it and sweepers that change it go along."
       },
       "CircuitEditSetAc": {
         "required": [
@@ -3717,6 +3752,52 @@
         },
         "additionalProperties": false,
         "description": "Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels, and what is along the horizontal axis with set_x_axis."
+      },
+      "CircuitEditSetSweeper": {
+        "required": [
+          "name",
+          "start",
+          "end",
+          "points",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_sweeper"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "How it is known on the bench, such as S1. Not the reference of a part or the name of another instrument."
+          },
+          "target": {
+            "type": "string",
+            "description": "What it changes: a supply with what that keeps, such as \"IB.Current\" or \"VCE.Voltage\". Empty: not chosen yet."
+          },
+          "start": {
+            "type": "number",
+            "description": "The first value, in V or A.",
+            "format": "double"
+          },
+          "end": {
+            "type": "number",
+            "description": "The last value, in V or A.",
+            "format": "double"
+          },
+          "points": {
+            "type": "integer",
+            "description": "How many values, with the start and the end: 2 to 1000.",
+            "format": "int32"
+          },
+          "isLog": {
+            "type": "boolean",
+            "description": "Whether each value is the same factor from the one before, instead of the same amount. Start and end are then above 0."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Puts a sweeper on the bench, or changes the one with this name: when somebody runs it in the viewer, it takes a setting of a supply from start to end, and the bench is measured at every step, for the plotters. The supply keeps its own value. To measure a range yourself, use measure_sweep."
       },
       "CircuitEditSetTemperature": {
         "required": [
@@ -4308,6 +4389,12 @@
             "$ref": "#/components/schemas/DesignEditRemovePlotter"
           },
           {
+            "$ref": "#/components/schemas/DesignEditSetSweeper"
+          },
+          {
+            "$ref": "#/components/schemas/DesignEditRemoveSweeper"
+          },
+          {
             "$ref": "#/components/schemas/DesignEditRenameInstrument"
           },
           {
@@ -4384,6 +4471,8 @@
             "remove_meter": "#/components/schemas/DesignEditRemoveMeter",
             "set_plotter": "#/components/schemas/DesignEditSetPlotter",
             "remove_plotter": "#/components/schemas/DesignEditRemovePlotter",
+            "set_sweeper": "#/components/schemas/DesignEditSetSweeper",
+            "remove_sweeper": "#/components/schemas/DesignEditRemoveSweeper",
             "rename_instrument": "#/components/schemas/DesignEditRenameInstrument",
             "set_trimmer": "#/components/schemas/DesignEditSetTrimmer",
             "set_temperature": "#/components/schemas/DesignEditSetTemperature",
@@ -4820,6 +4909,25 @@
         "additionalProperties": false,
         "description": "Takes a supply off the bench."
       },
+      "DesignEditRemoveSweeper": {
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "remove_sweeper"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Takes a sweeper off the bench."
+      },
       "DesignEditRemoveWires": {
         "required": [
           "wires",
@@ -4864,7 +4972,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Gives a supply, a meter or a plotter on the bench another name. Plotters that read it go along."
+        "description": "Gives an instrument on the bench another name. Plotters that read it and sweepers that change it go along."
       },
       "DesignEditRenamePart": {
         "required": [
@@ -5378,6 +5486,52 @@
         },
         "additionalProperties": false,
         "description": "Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels, and what is along the horizontal axis with set_x_axis."
+      },
+      "DesignEditSetSweeper": {
+        "required": [
+          "name",
+          "start",
+          "end",
+          "points",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "set_sweeper"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "How it is known on the bench, such as S1. Not the reference of a part or the name of another instrument."
+          },
+          "target": {
+            "type": "string",
+            "description": "What it changes: a supply with what that keeps, such as \"IB.Current\" or \"VCE.Voltage\". Empty: not chosen yet."
+          },
+          "start": {
+            "type": "number",
+            "description": "The first value, in V or A.",
+            "format": "double"
+          },
+          "end": {
+            "type": "number",
+            "description": "The last value, in V or A.",
+            "format": "double"
+          },
+          "points": {
+            "type": "integer",
+            "description": "How many values, with the start and the end: 2 to 1000.",
+            "format": "int32"
+          },
+          "isLog": {
+            "type": "boolean",
+            "description": "Whether each value is the same factor from the one before, instead of the same amount. Start and end are then above 0."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Puts a sweeper on the bench, or changes the one with this name: when somebody runs it in the viewer, it takes a setting of a supply from start to end, and the bench is measured at every step, for the plotters. The supply keeps its own value. To measure a range yourself, use measure_sweep."
       },
       "DesignEditSetTemperature": {
         "required": [
@@ -8982,6 +9136,41 @@
         },
         "additionalProperties": false,
         "description": "Does an analysis again and again while a parameter changes. It never changes the design."
+      },
+      "Sweeper": {
+        "required": [
+          "name",
+          "target",
+          "start",
+          "end",
+          "points",
+          "isLog"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "start": {
+            "type": "number",
+            "format": "double"
+          },
+          "end": {
+            "type": "number",
+            "format": "double"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isLog": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
       },
       "SweepExceedance": {
         "required": [

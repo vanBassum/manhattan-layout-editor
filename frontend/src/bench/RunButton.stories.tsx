@@ -7,9 +7,11 @@ import { RunButton } from "@/bench/RunButton"
 const meta: Meta<typeof RunButton> = {
   title: "Bench/RunButton",
   component: RunButton,
-  args: { onRun: fn() },
+  args: { isDisabled: false, onRun: fn() },
 }
 export default meta
 type Story = StoryObj<typeof RunButton>
 
 export const Default: Story = {}
+/** A sweeper is running. */
+export const Disabled: Story = { args: { isDisabled: true } }

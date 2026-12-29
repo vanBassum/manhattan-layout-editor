@@ -54,7 +54,7 @@ test("every notch of the wheel is a step, also before the value has come back", 
   fireEvent.wheel(field, { deltaY: -100 })
   fireEvent.wheel(field, { deltaY: 100 })
 
-  expect(onSet.mock.calls).toEqual([[1.8e-6], [1.9e-6], [1.8e-6]])
+  expect(onSet.mock.calls).toEqual([[2e-6], [5e-6], [2e-6]])
 })
 
 test("the wheel does not go where a value cannot be, and changes nothing that is only to read", () => {

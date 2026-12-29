@@ -45,6 +45,11 @@ public sealed partial record Design
             throw new DomainException($"{supply.Name} is a plotter on the bench. Give the supply another name.");
         }
 
+        if (Bench.Sweepers.ContainsKey(supply.Name))
+        {
+            throw new DomainException($"{supply.Name} is a sweeper on the bench. Give the supply another name.");
+        }
+
         foreach (var net in new[] { supply.Positive, supply.Negative })
         {
             if (!Wiring.Labels.Any(label => label.Name == net))
@@ -63,7 +68,8 @@ public sealed partial record Design
     /// <summary>Puts a meter on the bench, or changes the one with its name. It connects to nets by their labels.</summary>
     public Design SetMeter(Meter meter)
     {
-        if (Parts.ContainsKey(meter.Name) || Bench.Supplies.ContainsKey(meter.Name) || Bench.Plotters.ContainsKey(meter.Name))
+        if (Parts.ContainsKey(meter.Name) || Bench.Supplies.ContainsKey(meter.Name) || Bench.Plotters.ContainsKey(meter.Name)
+            || Bench.Sweepers.ContainsKey(meter.Name))
         {
             throw new DomainException($"{meter.Name} is already on the schematic or the bench. Give the meter another name.");
         }
@@ -82,12 +88,24 @@ public sealed partial record Design
     /// <summary>Puts a plotter on the bench, or changes the one with its name.</summary>
     public Design SetPlotter(Plotter plotter) =>
         Parts.ContainsKey(plotter.Name) || Bench.Supplies.ContainsKey(plotter.Name) || Bench.Meters.ContainsKey(plotter.Name)
+            || Bench.Sweepers.ContainsKey(plotter.Name)
             ? throw new DomainException($"{plotter.Name} is already on the schematic or the bench. Give the plotter another name.")
             : this with { Bench = Bench.WithPlotter(plotter) };
 
     public Design RemovePlotter(string name) => Bench.Plotters.ContainsKey(name)
         ? this with { Bench = Bench.WithoutPlotter(name) }
         : throw new DomainException($"There is no plotter {name} on the bench.");
+
+    /// <summary>Puts a sweeper on the bench, or changes the one with its name.</summary>
+    public Design SetSweeper(Sweeper sweeper) =>
+        Parts.ContainsKey(sweeper.Name) || Bench.Supplies.ContainsKey(sweeper.Name) || Bench.Meters.ContainsKey(sweeper.Name)
+            || Bench.Plotters.ContainsKey(sweeper.Name)
+            ? throw new DomainException($"{sweeper.Name} is already on the schematic or the bench. Give the sweeper another name.")
+            : this with { Bench = Bench.WithSweeper(sweeper) };
+
+    public Design RemoveSweeper(string name) => Bench.Sweepers.ContainsKey(name)
+        ? this with { Bench = Bench.WithoutSweeper(name) }
+        : throw new DomainException($"There is no sweeper {name} on the bench.");
 
     /// <summary>Gives an instrument on the bench another name, which nothing else on the schematic or the bench has.</summary>
     public Design RenameInstrument(string name, string newName)
@@ -97,7 +115,8 @@ public sealed partial record Design
             return this;
         }
 
-        if (Parts.ContainsKey(newName) || Bench.Supplies.ContainsKey(newName) || Bench.Meters.ContainsKey(newName) || Bench.Plotters.ContainsKey(newName))
+        if (Parts.ContainsKey(newName) || Bench.Supplies.ContainsKey(newName) || Bench.Meters.ContainsKey(newName)
+            || Bench.Plotters.ContainsKey(newName) || Bench.Sweepers.ContainsKey(newName))
         {
             throw new DomainException($"{newName} is already on the schematic or the bench. Choose another name.");
         }
@@ -108,8 +127,10 @@ public sealed partial record Design
                 ? Bench.WithoutMeter(name).WithMeter(meter with { Name = newName })
                 : Bench.Plotters.TryGetValue(name, out var plotter)
                     ? Bench.WithoutPlotter(name).WithPlotter(plotter with { Name = newName })
-                    : throw new DomainException($"There is no instrument {name} on the bench.");
-        return this with { Bench = renamed.WithInstrumentRenamedInPlotters(name, newName) };
+                    : Bench.Sweepers.TryGetValue(name, out var sweeper)
+                        ? Bench.WithoutSweeper(name).WithSweeper(sweeper with { Name = newName })
+                        : throw new DomainException($"There is no instrument {name} on the bench.");
+        return this with { Bench = renamed.WithInstrumentRenamedInOthers(name, newName) };
     }
 
     public Design RemoveMeter(string name) => Bench.Meters.ContainsKey(name)

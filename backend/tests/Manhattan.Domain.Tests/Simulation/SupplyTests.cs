@@ -123,6 +123,42 @@ public sealed class SupplyTests
     }
 
     [Fact]
+    public void A_sweeper_has_a_name_of_its_own_and_a_range()
+    {
+        var sweeper = new Sweeper("S1", "V1.Voltage", 0, 5, Points: 11, IsLog: false);
+        var design = Transistor.SetSupply(Voltage).SetMeter(new("M1", "B", "E"))
+            .SetPlotter(new("P1", "", "", IsLogX: false, IsLogY: false)).SetSweeper(sweeper);
+
+        Assert.Equal(sweeper, Assert.Single(design.Bench.Sweepers).Value);
+        foreach (var taken in new[] { "V1", "M1", "P1", "Q1" })
+        {
+            Assert.Throws<DomainException>(() => design.SetSweeper(sweeper with { Name = taken }));
+        }
+
+        Assert.Throws<DomainException>(() => design.SetSupply(Voltage with { Name = "S1" }));
+        Assert.Throws<DomainException>(() => design.SetMeter(new("S1", "B", "E")));
+        Assert.Throws<DomainException>(() => design.SetPlotter(new("S1", "", "", IsLogX: false, IsLogY: false)));
+        Assert.Throws<DomainException>(() => design.RenameInstrument("V1", "S1"));
+        Assert.Throws<DomainException>(() => design.SetSweeper(sweeper with { Points = 1 }));
+        Assert.Throws<DomainException>(() => design.SetSweeper(sweeper with { End = double.NaN }));
+        Assert.Empty(design.RemoveSweeper("S1").Bench.Sweepers);
+        Assert.Throws<DomainException>(() => design.RemoveSweeper("S2"));
+    }
+
+    [Fact]
+    public void A_sweeper_goes_on_changing_a_supply_that_is_renamed()
+    {
+        var design = Transistor.SetSupply(Voltage)
+            .SetSweeper(new("S1", "V1.Voltage", 0, 5, Points: 11, IsLog: false))
+            .SetSweeper(new("S2", "V11.Voltage", 0, 5, Points: 11, IsLog: false));
+
+        var renamed = design.RenameInstrument("V1", "VCE").RenameInstrument("S1", "Base");
+
+        Assert.Equal("VCE.Voltage", renamed.Bench.Sweepers["Base"].Target);
+        Assert.Equal("V11.Voltage", renamed.Bench.Sweepers["S2"].Target);
+    }
+
+    [Fact]
     public void A_plotter_has_a_name_of_its_own()
     {
         var plotter = new Plotter("P1", "V1.Current", "", IsLogX: true, IsLogY: false);

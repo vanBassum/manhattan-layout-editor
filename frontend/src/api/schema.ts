@@ -761,6 +761,8 @@ export interface components {
             meters: components["schemas"]["Meter"][];
             /** @description The instruments that plot what the others read. */
             plotters: components["schemas"]["Plotter"][];
+            /** @description The instruments that take a setting of a supply through a range. */
+            sweepers: components["schemas"]["Sweeper"][];
             /** @description What an instrument can be connected to: every terminal, and ground. */
             terminals: string[];
             /** @description All trimmers of the design. */
@@ -862,7 +864,7 @@ export interface components {
             /** @description Without its sign, to compare an NPN with a PNP. */
             isAbsolute?: boolean;
         };
-        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetSupply"] | components["schemas"]["CircuitEditRemoveSupply"] | components["schemas"]["CircuitEditSetMeter"] | components["schemas"]["CircuitEditRemoveMeter"] | components["schemas"]["CircuitEditSetPlotter"] | components["schemas"]["CircuitEditRemovePlotter"] | components["schemas"]["CircuitEditRenameInstrument"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetSweep"] | components["schemas"]["CircuitEditSetChannels"] | components["schemas"]["CircuitEditSetXAxis"] | components["schemas"]["CircuitEditSetAc"] | components["schemas"]["CircuitEditSetAcChannels"] | components["schemas"]["CircuitEditSetTransient"] | components["schemas"]["CircuitEditSetTransientChannels"] | components["schemas"]["CircuitEditSetSpectrum"] | components["schemas"]["CircuitEditSetLimits"] | components["schemas"]["CircuitEditUseLimits"];
+        CircuitEdit: components["schemas"]["CircuitEditSetValue"] | components["schemas"]["CircuitEditSetSource"] | components["schemas"]["CircuitEditSetSupply"] | components["schemas"]["CircuitEditRemoveSupply"] | components["schemas"]["CircuitEditSetMeter"] | components["schemas"]["CircuitEditRemoveMeter"] | components["schemas"]["CircuitEditSetPlotter"] | components["schemas"]["CircuitEditRemovePlotter"] | components["schemas"]["CircuitEditSetSweeper"] | components["schemas"]["CircuitEditRemoveSweeper"] | components["schemas"]["CircuitEditRenameInstrument"] | components["schemas"]["CircuitEditSetTrimmer"] | components["schemas"]["CircuitEditSetTemperature"] | components["schemas"]["CircuitEditSetModel"] | components["schemas"]["CircuitEditSetSweep"] | components["schemas"]["CircuitEditSetChannels"] | components["schemas"]["CircuitEditSetXAxis"] | components["schemas"]["CircuitEditSetAc"] | components["schemas"]["CircuitEditSetAcChannels"] | components["schemas"]["CircuitEditSetTransient"] | components["schemas"]["CircuitEditSetTransientChannels"] | components["schemas"]["CircuitEditSetSpectrum"] | components["schemas"]["CircuitEditSetLimits"] | components["schemas"]["CircuitEditUseLimits"];
         /** @description Takes a meter off the bench. */
         CircuitEditRemoveMeter: {
             /** @enum {string} */
@@ -881,7 +883,13 @@ export interface components {
             type: "remove_supply";
             name: string;
         };
-        /** @description Gives a supply, a meter or a plotter on the bench another name. Plotters that read it go along. */
+        /** @description Takes a sweeper off the bench. */
+        CircuitEditRemoveSweeper: {
+            /** @enum {string} */
+            type: "remove_sweeper";
+            name: string;
+        };
+        /** @description Gives an instrument on the bench another name. Plotters that read it and sweepers that change it go along. */
         CircuitEditRenameInstrument: {
             /** @enum {string} */
             type: "rename_instrument";
@@ -994,6 +1002,32 @@ export interface components {
             /** @enum {string} */
             type: "set_sweep";
             sweep: null | components["schemas"]["SweepData"];
+        };
+        /** @description Puts a sweeper on the bench, or changes the one with this name: when somebody runs it in the viewer, it takes a setting of a supply from start to end, and the bench is measured at every step, for the plotters. The supply keeps its own value. To measure a range yourself, use measure_sweep. */
+        CircuitEditSetSweeper: {
+            /** @enum {string} */
+            type: "set_sweeper";
+            /** @description How it is known on the bench, such as S1. Not the reference of a part or the name of another instrument. */
+            name: string;
+            /** @description What it changes: a supply with what that keeps, such as "IB.Current" or "VCE.Voltage". Empty: not chosen yet. */
+            target?: string;
+            /**
+             * Format: double
+             * @description The first value, in V or A.
+             */
+            start: number;
+            /**
+             * Format: double
+             * @description The last value, in V or A.
+             */
+            end: number;
+            /**
+             * Format: int32
+             * @description How many values, with the start and the end: 2 to 1000.
+             */
+            points: number;
+            /** @description Whether each value is the same factor from the one before, instead of the same amount. Start and end are then above 0. */
+            isLog?: boolean;
         };
         /** @description Sets the temperature of all parts for measurements. It is 25 °C when nobody sets it. */
         CircuitEditSetTemperature: {
@@ -1144,7 +1178,7 @@ export interface components {
              */
             hertz?: null | number;
         };
-        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditKeepOffBoard"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetSupply"] | components["schemas"]["DesignEditRemoveSupply"] | components["schemas"]["DesignEditSetMeter"] | components["schemas"]["DesignEditRemoveMeter"] | components["schemas"]["DesignEditSetPlotter"] | components["schemas"]["DesignEditRemovePlotter"] | components["schemas"]["DesignEditRenameInstrument"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"] | components["schemas"]["DesignEditSetXAxis"] | components["schemas"]["DesignEditSetAc"] | components["schemas"]["DesignEditSetAcChannels"] | components["schemas"]["DesignEditSetTransient"] | components["schemas"]["DesignEditSetTransientChannels"] | components["schemas"]["DesignEditSetSpectrum"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
+        DesignEdit: components["schemas"]["DesignEditAddPart"] | components["schemas"]["DesignEditRemoveParts"] | components["schemas"]["DesignEditRenamePart"] | components["schemas"]["DesignEditSetValue"] | components["schemas"]["DesignEditSetFootprint"] | components["schemas"]["DesignEditKeepOffBoard"] | components["schemas"]["DesignEditSetComponent"] | components["schemas"]["DesignEditDefineComponent"] | components["schemas"]["DesignEditMoveSymbols"] | components["schemas"]["DesignEditMoveText"] | components["schemas"]["DesignEditSetWires"] | components["schemas"]["DesignEditAddWires"] | components["schemas"]["DesignEditRemoveWires"] | components["schemas"]["DesignEditSetLabels"] | components["schemas"]["DesignEditAddLabels"] | components["schemas"]["DesignEditRemoveLabels"] | components["schemas"]["DesignEditSetNoConnects"] | components["schemas"]["DesignEditUpdateBoard"] | components["schemas"]["DesignEditMovePart"] | components["schemas"]["DesignEditBendLead"] | components["schemas"]["DesignEditStraightenLeads"] | components["schemas"]["DesignEditSetIsland"] | components["schemas"]["DesignEditMoveIsland"] | components["schemas"]["DesignEditSetIsolation"] | components["schemas"]["DesignEditSetSource"] | components["schemas"]["DesignEditSetSupply"] | components["schemas"]["DesignEditRemoveSupply"] | components["schemas"]["DesignEditSetMeter"] | components["schemas"]["DesignEditRemoveMeter"] | components["schemas"]["DesignEditSetPlotter"] | components["schemas"]["DesignEditRemovePlotter"] | components["schemas"]["DesignEditSetSweeper"] | components["schemas"]["DesignEditRemoveSweeper"] | components["schemas"]["DesignEditRenameInstrument"] | components["schemas"]["DesignEditSetTrimmer"] | components["schemas"]["DesignEditSetTemperature"] | components["schemas"]["DesignEditSetModel"] | components["schemas"]["DesignEditSetSweep"] | components["schemas"]["DesignEditSetChannels"] | components["schemas"]["DesignEditSetXAxis"] | components["schemas"]["DesignEditSetAc"] | components["schemas"]["DesignEditSetAcChannels"] | components["schemas"]["DesignEditSetTransient"] | components["schemas"]["DesignEditSetTransientChannels"] | components["schemas"]["DesignEditSetSpectrum"] | components["schemas"]["DesignEditSetLimits"] | components["schemas"]["DesignEditUseLimits"];
         /** @description Puts more net labels in the schematic. */
         DesignEditAddLabels: {
             /** @enum {string} */
@@ -1298,6 +1332,12 @@ export interface components {
             type: "remove_supply";
             name: string;
         };
+        /** @description Takes a sweeper off the bench. */
+        DesignEditRemoveSweeper: {
+            /** @enum {string} */
+            type: "remove_sweeper";
+            name: string;
+        };
         /** @description Removes wires. */
         DesignEditRemoveWires: {
             /** @enum {string} */
@@ -1305,7 +1345,7 @@ export interface components {
             /** @description The wires to remove, from end to end, exactly as get_schematic gives them. */
             wires: unknown[];
         };
-        /** @description Gives a supply, a meter or a plotter on the bench another name. Plotters that read it go along. */
+        /** @description Gives an instrument on the bench another name. Plotters that read it and sweepers that change it go along. */
         DesignEditRenameInstrument: {
             /** @enum {string} */
             type: "rename_instrument";
@@ -1475,6 +1515,32 @@ export interface components {
             /** @enum {string} */
             type: "set_sweep";
             sweep: null | components["schemas"]["SweepData"];
+        };
+        /** @description Puts a sweeper on the bench, or changes the one with this name: when somebody runs it in the viewer, it takes a setting of a supply from start to end, and the bench is measured at every step, for the plotters. The supply keeps its own value. To measure a range yourself, use measure_sweep. */
+        DesignEditSetSweeper: {
+            /** @enum {string} */
+            type: "set_sweeper";
+            /** @description How it is known on the bench, such as S1. Not the reference of a part or the name of another instrument. */
+            name: string;
+            /** @description What it changes: a supply with what that keeps, such as "IB.Current" or "VCE.Voltage". Empty: not chosen yet. */
+            target?: string;
+            /**
+             * Format: double
+             * @description The first value, in V or A.
+             */
+            start: number;
+            /**
+             * Format: double
+             * @description The last value, in V or A.
+             */
+            end: number;
+            /**
+             * Format: int32
+             * @description How many values, with the start and the end: 2 to 1000.
+             */
+            points: number;
+            /** @description Whether each value is the same factor from the one before, instead of the same amount. Start and end are then above 0. */
+            isLog?: boolean;
         };
         /** @description Sets the temperature of all parts for measurements. It is 25 °C when nobody sets it. */
         DesignEditSetTemperature: {
@@ -2487,6 +2553,17 @@ export interface components {
             traces?: null | components["schemas"]["SweepAxisData"];
             /** @description Whether the viewer shows the sweep. When it is off it only remembers how it was set. */
             isEnabled?: boolean;
+        };
+        Sweeper: {
+            name: string;
+            target: string;
+            /** Format: double */
+            start: number;
+            /** Format: double */
+            end: number;
+            /** Format: int32 */
+            points: number;
+            isLog: boolean;
         };
         SweepExceedance: {
             part: string;

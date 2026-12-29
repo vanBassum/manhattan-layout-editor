@@ -1,5 +1,6 @@
 import { Field } from "@/components/Field"
 import { NumberField } from "@/components/NumberField"
+import { Overridden } from "@/components/Overridden"
 import { quantity } from "@/components/quantity"
 import { TerminalPair } from "@/bench/instruments/TerminalPair"
 import { Choice, InstrumentFace } from "@/bench/instruments/InstrumentFace"
@@ -19,6 +20,8 @@ interface Props {
   /** What it measured; null when it does not run, or when nothing could be measured. */
   reading: SupplyReading | null
   isUnsaved: boolean
+  /** The sweeper that sets its value now, such as S1. */
+  sweptBy: string | null
   /** Null when it cannot be changed, such as on an older version. */
   onChange: ((supply: Supply) => void) | null
 }
@@ -32,6 +35,7 @@ export function SupplyPanel({
   terminals,
   reading,
   isUnsaved,
+  sweptBy,
   onChange,
 }: Props) {
   const mode = modeOf(supply.kind)
@@ -70,13 +74,15 @@ export function SupplyPanel({
         />
       </Field>
       <Field name={mode.name}>
-        <NumberField
-          label={`${mode.name} of ${supply.name}`}
-          value={supply.value}
-          unit={mode.unit}
-          isUnsaved={isUnsaved}
-          onSet={change && ((value) => change({ value }))}
-        />
+        <Overridden by={sweptBy && `Set by ${sweptBy}`}>
+          <NumberField
+            label={`${mode.name} of ${supply.name}`}
+            value={supply.value}
+            unit={mode.unit}
+            isUnsaved={isUnsaved}
+            onSet={change && ((value) => change({ value }))}
+          />
+        </Overridden>
       </Field>
     </InstrumentFace>
   )

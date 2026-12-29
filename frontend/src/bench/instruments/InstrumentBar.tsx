@@ -3,6 +3,7 @@ import {
   ChartScatter,
   Gauge,
   type LucideIcon,
+  TrendingUp,
 } from "lucide-react"
 
 import { instruments, type Instrument } from "@/bench/instruments/supplies"
@@ -15,6 +16,7 @@ export const iconOf: Record<Instrument, LucideIcon> = {
   "DC Source": BatteryMedium,
   Multimeter: Gauge,
   Plotter: ChartScatter,
+  Sweeper: TrendingUp,
 }
 
 interface Props {

@@ -22,6 +22,9 @@ export function targetOf(edit: CircuitEdit): string {
     case "set_plotter":
     case "remove_plotter":
       return `plotter ${edit.name}`
+    case "set_sweeper":
+    case "remove_sweeper":
+      return `sweeper ${edit.name}`
     case "rename_instrument":
       return `name of ${edit.name}`
     case "set_model":
@@ -60,7 +63,10 @@ export function partsOf(edit: CircuitEdit): [setting: string, text: string] {
     case "remove_supply":
     case "remove_meter":
     case "remove_plotter":
+    case "remove_sweeper":
       return [edit.name, "not on the bench"]
+    case "set_sweeper":
+      return [edit.name, sweeperText(edit)]
     case "set_plotter":
       return [edit.name, plotterText(edit)]
     case "set_meter":
@@ -119,6 +125,14 @@ const supplyText = (supply: Schemas["Supply"]) =>
 const plotterText = ({ x, y }: Schemas["CircuitEditSetPlotter"]) =>
   `${y || "nothing"} against ${x || "nothing"}`
 
+const sweeperText = (sweeper: Schemas["CircuitEditSetSweeper"]) => {
+  const { target, start, end } = sweeper
+  const unit = target?.endsWith(".Current") ? "A" : "V"
+  return target
+    ? `${target} from ${quantity(start, unit)} to ${quantity(end, unit)}`
+    : "nothing"
+}
+
 /** What was done, as the history keeps it. */
 export function summaryOf(edits: CircuitEdit[]): string {
   const all = sentence(edits.map(phraseOf).join(", "))
@@ -154,11 +168,14 @@ function phraseOf(edit: CircuitEdit): string {
     case "remove_supply":
     case "remove_meter":
     case "remove_plotter":
+    case "remove_sweeper":
       return `take ${edit.name} off the bench`
     case "set_meter":
       return `measure ${edit.name} from ${edit.negative} to ${edit.positive}`
     case "set_plotter":
       return `plot ${plotterText(edit)} on ${edit.name}`
+    case "set_sweeper":
+      return `sweep ${sweeperText(edit)} with ${edit.name}`
     case "rename_instrument":
       return `rename ${edit.name} to ${edit.newName}`
     case "set_model":

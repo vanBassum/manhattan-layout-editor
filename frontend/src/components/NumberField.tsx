@@ -34,7 +34,7 @@ const sameTurn = 500
 /**
  * Every number that can be set. The unit stays at the right, in the field, with the prefix that makes the number short:
  * 1 with kHz, 500 with mV. A number alone is in that unit; with a prefix or a unit it is what it says, so 20k, 20 kHz
- * and 500 mV can always be typed. The wheel over the field changes it too, in steps of its second digit.
+ * and 500 mV can always be typed. The wheel over the field changes it too, along 1, 2, 5 and 10.
  */
 export function NumberField({
   value,

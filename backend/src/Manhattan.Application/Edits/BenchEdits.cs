@@ -135,7 +135,51 @@ public sealed record RemovePlotter : CircuitEdit
     internal override Setting SettingIn(Design design) => PlotterSetting.Of(design.Bench.Plotters.GetValueOrDefault(Name));
 }
 
-[Description("Gives a supply, a meter or a plotter on the bench another name. Plotters that read it go along.")]
+[Description("Puts a sweeper on the bench, or changes the one with this name: when somebody runs it in the viewer, it takes a "
+    + "setting of a supply from start to end, and the bench is measured at every step, for the plotters. The supply keeps its "
+    + "own value. To measure a range yourself, use measure_sweep.")]
+public sealed record SetSweeper : CircuitEdit
+{
+    [Description("How it is known on the bench, such as S1. Not the reference of a part or the name of another instrument.")]
+    public required string Name { get; init; }
+
+    [Description("What it changes: a supply with what that keeps, such as \"IB.Current\" or \"VCE.Voltage\". Empty: not chosen yet.")]
+    public string Target { get; init; } = "";
+
+    [Description("The first value, in V or A.")]
+    public required double Start { get; init; }
+
+    [Description("The last value, in V or A.")]
+    public required double End { get; init; }
+
+    [Description("How many values, with the start and the end: 2 to 1000.")]
+    public required int Points { get; init; }
+
+    [Description("Whether each value is the same factor from the one before, instead of the same amount. Start and end are then above 0.")]
+    public bool IsLog { get; init; }
+
+    private Sweeper Sweeper => new(Name, Target, Start, End, Points, IsLog);
+
+    public override Design Apply(Design design) => design.SetSweeper(Sweeper);
+
+    internal override Setting Setting => SweeperSetting.Of(Sweeper);
+
+    internal override Setting SettingIn(Design design) => SweeperSetting.Of(design.Bench.Sweepers.GetValueOrDefault(Name));
+}
+
+[Description("Takes a sweeper off the bench.")]
+public sealed record RemoveSweeper : CircuitEdit
+{
+    public required string Name { get; init; }
+
+    public override Design Apply(Design design) => design.RemoveSweeper(Name);
+
+    internal override Setting Setting => SweeperSetting.Of(null);
+
+    internal override Setting SettingIn(Design design) => SweeperSetting.Of(design.Bench.Sweepers.GetValueOrDefault(Name));
+}
+
+[Description("Gives an instrument on the bench another name. Plotters that read it and sweepers that change it go along.")]
 public sealed record RenameInstrument : CircuitEdit
 {
     [Description("Its name now, such as V1.")]
@@ -149,9 +193,19 @@ public sealed record RenameInstrument : CircuitEdit
     internal override Setting Setting => new($"called {NewName}");
 
     internal override Setting SettingIn(Design design) =>
-        new(design.Bench.Supplies.ContainsKey(Name) || design.Bench.Meters.ContainsKey(Name) || design.Bench.Plotters.ContainsKey(Name)
+        new(design.Bench.Supplies.ContainsKey(Name) || design.Bench.Meters.ContainsKey(Name)
+            || design.Bench.Plotters.ContainsKey(Name) || design.Bench.Sweepers.ContainsKey(Name)
             ? $"called {Name}"
             : "not on the bench");
+}
+
+internal static class SweeperSetting
+{
+    public static Setting Of(Sweeper? sweeper) => new(sweeper is null
+        ? "not on the bench"
+        : string.Create(
+            CultureInfo.InvariantCulture,
+            $"{(sweeper.Target.Length > 0 ? sweeper.Target : "nothing")} from {sweeper.Start} to {sweeper.End} in {sweeper.Points} points{(sweeper.IsLog ? ", logarithmic" : "")}"));
 }
 
 internal static class PlotterSetting
