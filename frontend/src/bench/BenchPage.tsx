@@ -43,11 +43,19 @@ import {
   removeSweeper,
   setSweeper,
   targetOfSupply,
-  targetsOf,
   withTargetRenamed,
   type Sweeper,
 } from "@/bench/instruments/sweepers"
 import { SweeperPanel } from "@/bench/instruments/SweeperPanel"
+import { withInstrumentRenamedIn } from "@/bench/instruments/formula"
+import {
+  changesToMeasure,
+  evaluate,
+  problemOfFormula,
+  problemText,
+  settingsOf,
+  withSwept,
+} from "@/bench/instruments/settings"
 import type { Placement } from "@/bench/layout"
 import { RunButton } from "@/bench/RunButton"
 import { useStored } from "@/settings/useStored"
@@ -88,19 +96,29 @@ export function BenchPage() {
   const project = useProject()
   const { id, version, changes, select, draft } = project
   const { data: design, error } = useDesign(id, "schematic", version, changes)
-  const { data: setup, error: setupError } = useBenchSetup(id, version, changes)
+  const {
+    data: setup,
+    error: setupError,
+    isPlaceholderData: isOldSetup,
+  } = useBenchSetup(id, version, changes)
   // How many times it ran by hand. Zero as long as nothing was measured.
   const [run, setRun] = useState(0)
   const hasRun = run > 0
   // Off at first: the wheel is for what is on the panels, such as the schematic.
   const [wheelZooms, setWheelZooms] = useStored("bench.wheelZooms", false)
-  const measured = useOperatingPoint(id, version, changes, hasRun)
 
   const supplies = setup?.supplies ?? noSupplies
   const meters = setup?.meters ?? noMeters
   const plotters = setup?.plotters ?? noPlotters
   const sweepers = setup?.sweepers ?? noSweepers
-  const hasChamber = setup?.hasChamber ?? false
+  const chamber = useMemo(
+    () =>
+      setup?.hasChamber
+        ? { celsius: setup.temperature, formula: setup.chamberFormula }
+        : null,
+    [setup]
+  )
+  const hasChamber = chamber !== null
   const terminals = setup?.terminals ?? []
   const newcomers = useMemo(
     () => [
@@ -122,10 +140,29 @@ export function BenchPage() {
     () => plotReadingsOf(supplies, meters, hasChamber),
     [supplies, meters, hasChamber]
   )
-  const targets = targetsOf(supplies, hasChamber)
+  const settings = useMemo(
+    () => settingsOf(supplies, chamber),
+    [supplies, chamber]
+  )
   const bench = useBenchLayout(id, start, newcomers)
 
-  const atRest = hasRun ? measured.data : undefined
+  const { problems } = useMemo(() => evaluate(settings), [settings])
+  const hasProblem = Object.keys(problems).length > 0
+  // The settings of before say nothing about these changes: a formula would give its old value.
+  const isSettled = setup !== undefined && !isOldSetup
+  const canMeasure = isSettled && !hasProblem
+  const toMeasure = useMemo(
+    () =>
+      canMeasure ? changesToMeasure(changes, version!, settings) : changes,
+    [canMeasure, changes, version, settings]
+  )
+  const measured = useOperatingPoint(
+    id,
+    version,
+    toMeasure,
+    hasRun && canMeasure
+  )
+  const atRest = hasRun && !hasProblem ? measured.data : undefined
   // Not while the last measurement is still shown for a setup that has changed since.
   const now = measured.isPlaceholderData ? undefined : atRest?.measurement
   const sample = useMemo(
@@ -136,9 +173,18 @@ export function BenchPage() {
   const sweep = useSweep(id, {
     version,
     changes,
-    targets,
+    settings,
+    isSettled,
     onSample: plots.record,
   })
+  const { values: worked } = evaluate(
+    sweep.running
+      ? withSwept(settings, {
+          name: sweep.running.target,
+          value: sweep.running.progress.value,
+        })
+      : settings
+  )
   // While a sweeper runs, everything shows the step that it is at.
   const result = sweep.running?.measured ?? atRest
   const measurement = result?.measurement
@@ -195,6 +241,9 @@ export function BenchPage() {
         <VersionMessages project={project} />
         {failure && <ErrorBar message={failure.message} />}
         {problem && <ErrorBar message={problem} />}
+        {hasRun && hasProblem && (
+          <ErrorBar message={`Nothing is measured. ${problemText(problems)}`} />
+        )}
       </DrawingArea>
     ),
   }
@@ -227,6 +276,10 @@ export function BenchPage() {
           ) ?? null
         }
         isUnsaved={draft?.pendingOf(setSupply(supply)) !== undefined}
+        worked={worked[targetOfSupply(supply)] ?? null}
+        problemOf={(formula) =>
+          problemOfFormula(settings, targetOfSupply(supply), formula)
+        }
         sweptBy={sweeperOf(targetOfSupply(supply))}
         onChange={adjust && ((next) => adjust(setSupply(next)))}
       />
@@ -313,7 +366,7 @@ export function BenchPage() {
     content: (
       <SweeperPanel
         sweeper={sweeper}
-        targets={targets}
+        targets={settings}
         progress={
           sweep.running?.sweeper === sweeper.name
             ? sweep.running.progress
@@ -328,7 +381,7 @@ export function BenchPage() {
     ),
   }))
 
-  const chamberItems = !hasChamber
+  const chamberItems = !chamber
     ? []
     : [
         {
@@ -340,11 +393,18 @@ export function BenchPage() {
             : undefined,
           content: (
             <ChamberPanel
-              celsius={setup!.temperature}
+              chamber={chamber}
+              worked={worked[chamberTemperature.name] ?? null}
+              problemOf={(formula) =>
+                problemOfFormula(settings, chamberTemperature.name, formula)
+              }
               reading={measurement?.readings ? measurement.temperature : null}
               isUnsaved={draft?.pendingOf(setChamber(null)) !== undefined}
               sweptBy={sweeperOf(chamberTemperature.name)}
-              onChange={adjust && ((celsius) => adjust(setChamber(celsius)))}
+              onChange={
+                adjust &&
+                (({ celsius, formula }) => adjust(setChamber(celsius, formula)))
+              }
             />
           ),
         } satisfies BoardItem,
@@ -353,12 +413,12 @@ export function BenchPage() {
   function runOnce() {
     setRun(run + 1)
     // The first run measures by itself.
-    if (hasRun) void measured.refetch()
+    if (hasRun && canMeasure) void measured.refetch()
   }
 
   /**
-   * Gives an instrument another name; its panel stays where it is, plotters go on reading it and sweepers go on
-   * changing it. A sweep that runs stops, as it knows the old name. In a draft every change stands on its own, so it is the old one taken away and the same one under the new name.
+   * Gives an instrument another name; its panel stays where it is, plotters go on reading it, sweepers go on
+   * changing it and formulas go on naming it. A sweep that runs stops, as it knows the old name. In a draft every change stands on its own, so it is the old one taken away and the same one under the new name.
    */
   function rename(
     from: string,
@@ -380,9 +440,22 @@ export function BenchPage() {
           renamed.y !== plotter.y ||
           renamed.series !== plotter.series
       )
+    const others = supplies
+      .filter(({ name }) => name !== from)
+      .map((supply) => ({
+        supply,
+        formula: withInstrumentRenamedIn(supply.formula, from, to),
+      }))
+      .filter(({ supply, formula }) => formula !== supply.formula)
+    const chamberFormula =
+      chamber && withInstrumentRenamedIn(chamber.formula, from, to)
     draft?.set(
       version!,
       ...edits,
+      ...others.map(({ supply, formula }) => setSupply({ ...supply, formula })),
+      ...(chamber && chamberFormula !== chamber.formula
+        ? [setChamber(chamber.celsius, chamberFormula!)]
+        : []),
       ...readers.map(({ renamed }) => setPlotter(renamed)),
       ...sweepers
         .map((sweeper) => ({

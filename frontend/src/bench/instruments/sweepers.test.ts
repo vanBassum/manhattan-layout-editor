@@ -13,8 +13,22 @@ import {
 import { series } from "@/components/series"
 
 const supplies: Supply[] = [
-  { name: "VCE", kind: "voltage", value: 1, positive: "C", negative: "E" },
-  { name: "IB", kind: "current", value: 1e-6, positive: "B", negative: "E" },
+  {
+    name: "VCE",
+    kind: "voltage",
+    value: 1,
+    formula: "",
+    positive: "C",
+    negative: "E",
+  },
+  {
+    name: "IB",
+    kind: "current",
+    value: 1e-6,
+    formula: "",
+    positive: "B",
+    negative: "E",
+  },
 ]
 const targets = targetsOf(supplies, true)
 const sweeper: Sweeper = {

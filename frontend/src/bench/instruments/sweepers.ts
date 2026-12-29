@@ -60,9 +60,11 @@ export const targetsOf = (
   ...supplies.map((supply) => ({
     name: targetOfSupply(supply),
     unit: modeOf(supply.kind).unit,
-    set: (value: number) => setSupply({ ...supply, value }),
+    set: (value: number) => setSupply({ ...supply, value, formula: "" }),
   })),
-  ...(hasChamber ? [{ ...chamberTemperature, set: setChamber }] : []),
+  ...(hasChamber
+    ? [{ ...chamberTemperature, set: (value: number) => setChamber(value) }]
+    : []),
 ]
 
 /** The range to start with, as volts, amperes and degrees are nothing alike. */

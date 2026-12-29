@@ -18,6 +18,7 @@ interface Bench {
   percent: number | null
   /** How warm the temperature chamber is; null without one. */
   chamber: number | null
+  chamberFormula: string
   sweep: Schemas["SweepData"] | null
   channels: Schemas["ChannelData"][] | null
   x: Schemas["ChannelData"] | null
@@ -107,6 +108,7 @@ export class FakeBackend {
         sweepers: {},
         percent: 80,
         chamber: null,
+        chamberFormula: "",
         sweep: null,
         channels: null,
         x: null,
@@ -559,7 +561,14 @@ function edited(circuit: Circuit, edit: Schemas["CircuitEdit"]): Circuit {
     case "set_trimmer":
       return { values, bench: { ...bench, percent: edit.percent } }
     case "set_temperature":
-      return { values, bench: { ...bench, chamber: edit.celsius } }
+      return {
+        values,
+        bench: {
+          ...bench,
+          chamber: edit.celsius,
+          chamberFormula: edit.formula ?? "",
+        },
+      }
     case "set_source": {
       const sources = { ...bench.sources }
       delete sources[edit.net]
@@ -569,8 +578,8 @@ function edited(circuit: Circuit, edit: Schemas["CircuitEdit"]): Circuit {
       return { values, bench: { ...bench, sources } }
     }
     case "set_supply": {
-      const { name, kind, value, positive, negative } = edit
-      const supply = { name, kind, value, positive, negative }
+      const { name, kind, value, positive, negative, formula = "" } = edit
+      const supply = { name, kind, value, positive, negative, formula }
       return {
         values,
         bench: { ...bench, supplies: { ...bench.supplies, [name]: supply } },
@@ -672,7 +681,7 @@ function settingOf(
     case "set_trimmer":
       return bench.percent === null ? "not set" : `${bench.percent} %`
     case "set_temperature":
-      return `${bench.chamber} °C`
+      return `${bench.chamber} °C ${bench.chamberFormula}`
     case "set_source":
       return edit.net in bench.sources
         ? `${bench.sources[edit.net]} V`
@@ -729,6 +738,12 @@ function measured(
     "IN" in bench.sources
       ? []
       : [{ kind: "source", subject: "IN", message: "IN needs a source." }]
+  // As the real one: only the bench works formulas out.
+  for (const { name, formula } of Object.values(bench.supplies)) {
+    if (formula === "") continue
+    const message = `${name} is set to a formula.`
+    missing.push({ kind: "value", subject: name, message })
+  }
   const isValid = missing.length === 0 && problem === null
   const ohms = (reference: string) => 1000 * parseFloat(values[reference])
   const amps = bench.sources.IN / (ohms("R1") + ohms("R2"))
@@ -828,6 +843,7 @@ function measured(
       trimmers: [{ reference: "RV1", value: "10k", percent: bench.percent }],
       temperature: bench.chamber ?? 25,
       hasChamber: bench.chamber !== null,
+      chamberFormula: bench.chamberFormula,
       models: [],
       missing,
       freeNets: ["IN", "OUT"].filter((net) => !(net in bench.sources)),

@@ -1,6 +1,10 @@
 import type { Schemas } from "@/api/client"
 import { chamberTemperature } from "@/bench/instruments/chamber"
-import { parseFormula, type Sample } from "@/bench/instruments/formula"
+import {
+  parseFormula,
+  withInstrumentRenamedIn,
+  type Sample,
+} from "@/bench/instruments/formula"
 import type { Meter } from "@/bench/instruments/meters"
 import { nextName, type Supply } from "@/bench/instruments/supplies"
 import type { ChartData } from "@/chart/types"
@@ -77,16 +81,11 @@ export function withInstrumentRenamed(
   from: string,
   to: string
 ): Plotter {
-  const name = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-  const reading = new RegExp(
-    `(?<![\\w.])${name}(?=\\.(Voltage|Current|Power)\\b)`,
-    "g"
-  )
   return {
     ...plotter,
-    x: plotter.x.replace(reading, () => to),
-    y: plotter.y.replace(reading, () => to),
-    series: plotter.series.replace(reading, () => to),
+    x: withInstrumentRenamedIn(plotter.x, from, to),
+    y: withInstrumentRenamedIn(plotter.y, from, to),
+    series: withInstrumentRenamedIn(plotter.series, from, to),
   }
 }
 

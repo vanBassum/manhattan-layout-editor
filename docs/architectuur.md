@@ -589,6 +589,14 @@ beoordeeld; er wordt niets vooruit ontworpen.
   kamer is dat 25 °C (`Bench.Temperature`). `set_temperature` zet hem neer of verandert hem, en haalt hem met `null` weg:
   er is geen temperatuur los van de kamer. Er is er hooguit één, dus hij heeft geen eigen naam; de Sweeper en de
   Plotter kennen hem als `Chamber.Temperature`. Zelfopwarming en temperaturen per onderdeel zijn er niet.
+- **Een instelling is een getal of een formule** (`Supply.Formula`, `Bench.ChamberFormula`), zoals `IC.Current / 10` voor
+  IB. Een formule noemt instelwaarden van andere instrumenten, geen meetwaarden: van een bron alleen wat hij vasthoudt, en
+  `Chamber.Temperature`. Ze rekent in V, A en °C. De backend bewaart de tekst en past haar aan bij hernoemen;
+  [`settings.ts`](../frontend/src/bench/instruments/settings.ts) is de enige plek die ze uitrekent, met de parser van de
+  Plotter: ketens in de goede volgorde, en een kring of een onbekende naam als fout bij het veld. **Voor elke meting
+  wordt elke formule een getal** (`changesToMeasure`), in een run en bij elke stap van een sweep; de Sweeper weet er niets
+  van. Heeft er een geen waarde, dan wordt er niets gemeten. Ook de meettools van MCP rekenen geen formules uit: `Circuit`
+  noemt een formule dan als wat er ontbreekt, in plaats van met een oud getal te meten. De Sweeper zelf heeft geen formules.
 - **Een instrument hernoemen** gaat met `rename_instrument` (via MCP in één bewerking). Op de werkbank klik je op
   de naam in de titelbalk; daar is het een `remove_…` en een `set_…` onder de nieuwe naam, want in een concept staat
   elke wijziging op zichzelf, en een hernoeming van iets wat nog niet bewaard is, zou dan niets doen. Het paneel houdt

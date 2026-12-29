@@ -512,6 +512,98 @@ test("a sweeper takes a source through its range, and the plotters get every ste
   expect(backend.measurements).toHaveLength(6)
 })
 
+/** Types over what is in a field of the bench. */
+async function fill(name: string, text: string) {
+  const field = await screen.findByRole("textbox", { name })
+  await user.clear(field)
+  await user.type(field, `${text}{Enter}`)
+}
+
+/** What the sources were set to in every measurement, by name. */
+const measuredValues = () =>
+  backend.measurements.map(({ changes }) =>
+    Object.fromEntries(
+      changes.flatMap(({ edit }) =>
+        edit.type === "set_supply" ? [[edit.name, edit.value]] : []
+      )
+    )
+  )
+
+test("a source with a formula follows another one, in a run, a sweep and under another name", async () => {
+  const { sweeper } = await openSweep()
+  await add("DC Source")
+  const field = () => screen.findByRole("textbox", { name: "Voltage of V2" })
+
+  await fill("Voltage of V2", "V1.Voltage / 10")
+  await waitFor(() =>
+    expect(measuredValues().at(-1)).toEqual({ V1: 5, V2: 0.5 })
+  )
+  expect(await field()).toHaveValue("V1.Voltage / 10")
+  expect(await screen.findByText("= 500 mV")).toBeVisible()
+
+  // Never with the old value of what it follows from.
+  const before = backend.measurements.length
+  await fill("Voltage of V1", "3")
+  await waitFor(() =>
+    expect(measuredValues().slice(before)).toEqual([{ V1: 3, V2: 0.3 }])
+  )
+
+  const beforeSweep = backend.measurements.length
+  await user.click(sweeper.getByRole("button", { name: "Run S1" }))
+  await waitFor(() =>
+    expect(measuredValues().slice(beforeSweep)).toEqual(
+      [0, 1, 2, 3, 4, 5].map((volts) => ({ V1: volts, V2: volts / 10 }))
+    )
+  )
+  expect(await sweeper.findByRole("button", { name: "Run S1" })).toBeEnabled()
+
+  const source = await screen.findByRole("region", { name: "V1 · DC Source" })
+  await user.click(
+    within(source).getByRole("button", { name: "Rename V1 · DC Source" })
+  )
+  await fill("Name of V1 · DC Source", "VCE")
+  await waitFor(async () =>
+    expect(await field()).toHaveValue("VCE.Voltage / 10")
+  )
+
+  // A number takes the place of the formula.
+  await fill("Voltage of V2", "2 V")
+  await waitFor(() => expect(measuredValues().at(-1)?.V2).toBe(2))
+})
+
+test("what is wrong with a formula is at its field, while typing and when its source goes", async () => {
+  await openBench()
+  await add("DC Source")
+  await add("DC Source")
+  const field = await screen.findByRole("textbox", { name: "Voltage of V2" })
+
+  await user.clear(field)
+  await user.type(field, "V9.Voltage")
+  expect(field).toHaveAccessibleDescription('There is no setting "V9.Voltage".')
+  await user.clear(field)
+  await user.type(field, "V2.Voltage")
+  expect(field).toHaveAccessibleDescription(/goes round in a circle/)
+  expect(field).toBeInvalid()
+
+  await fill("Voltage of V2", "V1.Voltage * 2")
+  await screen.findByText("= 10 V")
+  expect(field).toBeValid()
+  const source = await screen.findByRole("region", { name: "V1 · DC Source" })
+  const volts = screen.getByRole("status", { name: "Voltage of V2" })
+  await waitFor(() => expect(volts).toHaveTextContent("10 V"))
+
+  const before = backend.measurements.length
+  await user.click(within(source).getByRole("button", { name: /^Remove/ }))
+  await waitFor(() =>
+    expect(field).toHaveAccessibleDescription(
+      'There is no setting "V1.Voltage".'
+    )
+  )
+  expect(volts).toHaveTextContent("—")
+  await user.click(screen.getByRole("button", { name: "Run" }))
+  expect(backend.measurements).toHaveLength(before)
+})
+
 test("with a series, every value of it gets points of its own, until Clear", async () => {
   const { plotter, sweeper } = await openSweep()
   const field = plotter.getByRole("textbox", { name: "Series of P1" })

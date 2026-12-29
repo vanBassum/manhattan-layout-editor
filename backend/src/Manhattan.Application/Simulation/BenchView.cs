@@ -18,6 +18,7 @@ public sealed record BenchView(
     [property: Description("All trimmers of the design.")] IReadOnlyList<BenchTrimmer> Trimmers,
     [property: Description("Of all parts, in °C.")] double Temperature,
     [property: Description("Whether a temperature chamber on the bench sets that. Without one it is 25 °C.")] bool HasChamber,
+    [property: Description("What the temperature of the chamber follows from; the temperature itself then does not count. Empty without a formula.")] string ChamberFormula,
     IReadOnlyList<BenchModel> Models,
     [property: Description("What has to be known or done before anything can be measured.")] IReadOnlyList<CircuitGap> Missing,
     [property: Description("The nets that have no source and can get one.")] IReadOnlyList<string> FreeNets,
@@ -52,6 +53,7 @@ public sealed record BenchView(
             ],
             bench.Temperature,
             bench.Chamber is not null,
+            bench.ChamberFormula,
             [
                 .. bench.Models.Select(model => new BenchModel(
                     model.Key,

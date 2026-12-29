@@ -13,6 +13,7 @@ test("a new source keeps a voltage, back to ground when it can, and else on any 
     name: "V1",
     kind: "voltage",
     value: 5,
+    formula: "",
     positive: "IN",
     negative: "GND",
   })

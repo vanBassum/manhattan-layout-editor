@@ -119,14 +119,17 @@ export function partsOf(edit: CircuitEdit): [setting: string, text: string] {
   }
 }
 
-const supplyText = (supply: Schemas["Supply"]) =>
-  `${quantity(supply.value, supply.kind === "voltage" ? "V" : "A")} from ${supply.negative} to ${supply.positive}`
+const supplyText = (supply: Schemas["CircuitEditSetSupply"]) =>
+  `${supply.formula || quantity(supply.value, supply.kind === "voltage" ? "V" : "A")} from ${supply.negative} to ${supply.positive}`
 
 const plotterText = ({ x, y, series }: Schemas["CircuitEditSetPlotter"]) =>
   `${y || "nothing"} against ${x || "nothing"}${series ? ` by ${series}` : ""}`
 
-const chamberText = ({ celsius }: Schemas["CircuitEditSetTemperature"]) =>
-  celsius === null ? "not on the bench" : `${celsius} °C`
+const chamberText = ({
+  celsius,
+  formula,
+}: Schemas["CircuitEditSetTemperature"]) =>
+  celsius === null ? "not on the bench" : formula || `${celsius} °C`
 
 const sweeperText = (sweeper: Schemas["CircuitEditSetSweeper"]) => {
   const { target, start, end } = sweeper

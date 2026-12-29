@@ -35,7 +35,7 @@ public sealed record SetSupply : CircuitEdit
 
     public required SupplyKind Kind { get; init; }
 
-    [Description("In V for a voltage, in A for a current.")]
+    [Description("In V for a voltage, in A for a current. Does not count with a formula.")]
     public required double Value { get; init; }
 
     [Description("The name of a terminal. A voltage is this much higher here; a current comes out of the supply here, into the circuit.")]
@@ -44,9 +44,16 @@ public sealed record SetSupply : CircuitEdit
     [Description("The name of a terminal. A current goes out of the circuit here, into the supply.")]
     public required string Negative { get; init; }
 
-    public override Design Apply(Design design) => design.SetSupply(new(Name, Kind, Value, Positive, Negative));
+    [Description("What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, in V, A "
+        + "and °C, such as \"IC.Current / 10\". A supply has only what it keeps, and the temperature chamber is \"Chamber.Temperature\". "
+        + "Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself.")]
+    public string Formula { get; init; } = "";
 
-    internal override Setting Setting => SupplySetting.Of(new(Name, Kind, Value, Positive, Negative));
+    private Supply Supply => new(Name, Kind, Value, Positive, Negative, Formula);
+
+    public override Design Apply(Design design) => design.SetSupply(Supply);
+
+    internal override Setting Setting => SupplySetting.Of(Supply);
 
     internal override Setting SettingIn(Design design) => SupplySetting.Of(design.Bench.Supplies.GetValueOrDefault(Name));
 }
@@ -189,7 +196,7 @@ public sealed record RemoveSweeper : CircuitEdit
     internal override Setting SettingIn(Design design) => SweeperSetting.Of(design.Bench.Sweepers.GetValueOrDefault(Name));
 }
 
-[Description("Gives an instrument on the bench another name. Plotters that read it and sweepers that change it go along.")]
+[Description("Gives an instrument on the bench another name. Plotters that read it, sweepers that change it and formulas that name it go along.")]
 public sealed record RenameInstrument : CircuitEdit
 {
     [Description("Its name now, such as V1.")]
@@ -239,10 +246,13 @@ internal static class SupplySetting
     public static Setting Of(Supply? supply) => new(supply switch
     {
         null => "not on the bench",
-        { Kind: SupplyKind.Voltage } => string.Create(
-            CultureInfo.InvariantCulture, $"{supply.Value} V, + on {supply.Positive}, − on {supply.Negative}"),
-        _ => string.Create(CultureInfo.InvariantCulture, $"{supply.Value} A from {supply.Negative} to {supply.Positive}"),
+        { Kind: SupplyKind.Voltage } => $"{ValueOf(supply, "V")}, + on {supply.Positive}, − on {supply.Negative}",
+        _ => $"{ValueOf(supply, "A")} from {supply.Negative} to {supply.Positive}",
     });
+
+    private static string ValueOf(Supply supply, string unit) => supply.Formula.Length > 0
+        ? $"{supply.Formula} (in {unit})"
+        : string.Create(CultureInfo.InvariantCulture, $"{supply.Value} {unit}");
 }
 
 [Description("Says how a trimmer is set for measurements.")]
@@ -271,13 +281,22 @@ public sealed record SetTemperature : CircuitEdit
     [Description("From -55 to 175. Null takes the chamber off the bench.")]
     public required double? Celsius { get; init; }
 
-    public override Design Apply(Design design) => design.SetTemperature(Celsius);
+    [Description("What the temperature follows from, as for a supply, such as \"V1.Voltage * 10\"; the given temperature then does "
+        + "not count. Empty: the given temperature.")]
+    public string Formula { get; init; } = "";
 
-    internal override Setting Setting => Of(Celsius);
+    public override Design Apply(Design design) => design.SetTemperature(Celsius, Formula);
 
-    internal override Setting SettingIn(Design design) => Of(design.Bench.Chamber);
+    internal override Setting Setting => Of(Celsius, Formula);
 
-    private static Setting Of(double? celsius) => new(celsius is { } value ? $"{InText(value)} °C" : "no temperature chamber");
+    internal override Setting SettingIn(Design design) => Of(design.Bench.Chamber, design.Bench.ChamberFormula);
+
+    private static Setting Of(double? celsius, string formula) => new(celsius switch
+    {
+        null => "no temperature chamber",
+        _ when formula.Length > 0 => $"{formula} (in °C)",
+        { } value => $"{InText(value)} °C",
+    });
 }
 
 [Description("Says how all transistors or diodes with a value behave, with a SPICE model, or takes that model away.")]

@@ -3,26 +3,32 @@ import {
   isChamberTemperature,
 } from "@/bench/instruments/chamber"
 import { InstrumentFace } from "@/bench/instruments/InstrumentFace"
+import type { Chamber } from "@/bench/instruments/settings"
 import { Field } from "@/components/Field"
 import { NumberField } from "@/components/NumberField"
 import { Overridden } from "@/components/Overridden"
 import { quantity } from "@/components/quantity"
 
 interface Props {
-  /** What it is set to, in °C. */
-  celsius: number
+  chamber: Chamber
+  /** What its formula gives; null when it has none, or when that has no value. */
+  worked: number | null
+  /** Why it cannot have this formula. Null when it can. */
+  problemOf: (formula: string) => string | null
   /** How warm the circuit was when it was measured; null when it was not. */
   reading: number | null
   isUnsaved: boolean
   /** The sweeper that sets it now, such as S1. */
   sweptBy: string | null
   /** Null when it cannot be changed, such as on an older version. */
-  onChange: ((celsius: number) => void) | null
+  onChange: ((chamber: Chamber) => void) | null
 }
 
 /** What is on the panel of the temperature chamber: how warm the whole circuit is. */
 export function ChamberPanel({
-  celsius,
+  chamber,
+  worked,
+  problemOf,
   reading,
   isUnsaved,
   sweptBy,
@@ -42,11 +48,19 @@ export function ChamberPanel({
         <Overridden by={sweptBy && `Set by ${sweptBy}`}>
           <NumberField
             label="Temperature of the chamber"
-            value={celsius}
+            value={chamber.formula === "" ? chamber.celsius : worked}
+            formula={{
+              text: chamber.formula,
+              problemOf,
+              onSet:
+                onChange && ((formula) => onChange({ ...chamber, formula })),
+            }}
             unit={unit}
             isUnsaved={isUnsaved}
             accepts={isChamberTemperature}
-            onSet={onChange}
+            onSet={
+              onChange && ((celsius) => onChange({ celsius, formula: "" }))
+            }
           />
         </Overridden>
       </Field>

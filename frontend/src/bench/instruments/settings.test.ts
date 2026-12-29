@@ -1,0 +1,104 @@
+import { expect, test } from "vitest"
+
+import {
+  changesToMeasure,
+  evaluate,
+  problemOfFormula,
+  settingsOf,
+} from "@/bench/instruments/settings"
+import type { Supply } from "@/bench/instruments/supplies"
+
+const current = (name: string, value: number, formula = ""): Supply => ({
+  name,
+  kind: "current",
+  value,
+  formula,
+  positive: "B",
+  negative: "E",
+})
+const numbers = (...supplies: Supply[]) => evaluate(settingsOf(supplies, null))
+
+test("a chain is worked out in the order that it needs, whatever the order on the bench", () => {
+  const { values, problems } = evaluate(
+    settingsOf(
+      [
+        current("A", 7, "B.Current * 2"),
+        current("B", 7, "C.Current + 1"),
+        current("C", 3),
+      ],
+      { celsius: 25, formula: "A.Current * 5" }
+    )
+  )
+
+  expect(problems).toEqual({})
+  expect(values).toEqual({
+    "A.Current": 8,
+    "B.Current": 4,
+    "C.Current": 3,
+    "Chamber.Temperature": 40,
+  })
+})
+
+test("a circle is told at every setting in it, and what uses it has no value", () => {
+  const { values, problems } = numbers(
+    current("X", 1, "A.Current"),
+    current("A", 1, "B.Current"),
+    current("B", 1, "A.Current"),
+    current("OK", 2)
+  )
+
+  const circle =
+    "This goes round in a circle: A.Current → B.Current → A.Current."
+  expect(problems).toEqual({
+    "A.Current": circle,
+    "B.Current": circle,
+    "X.Current": "A.Current has no value.",
+  })
+  expect(values).toEqual({ "OK.Current": 2 })
+})
+
+test.each([
+  ["A.Current", "This goes round in a circle: A.Current → A.Current."],
+  ["X9.Current", 'There is no setting "X9.Current".'],
+  // What it measures is not what it is set to.
+  ["B.Voltage", 'There is no setting "B.Voltage".'],
+  ["B.Current /", "The formula is not finished."],
+  ["B.Current / 0", "This has no value, as when it is divided by 0."],
+  ["B.Current / 10", null],
+])("the problem of %s", (formula, problem) => {
+  const settings = settingsOf([current("A", 1), current("B", 1)], null)
+  expect(problemOfFormula(settings, "A.Current", formula)).toBe(problem)
+})
+
+test("a chamber refuses a formula that gives a temperature it cannot have", () => {
+  const settings = settingsOf([], { celsius: 25, formula: "" })
+  expect(problemOfFormula(settings, "Chamber.Temperature", "100 * 4")).toBe(
+    "This gives 400 °C, which Chamber.Temperature cannot be set to."
+  )
+})
+
+test("what is measured has numbers only, and follows what a sweeper sets", () => {
+  const settings = settingsOf(
+    [current("IB", 1, "IC.Current / 10"), current("IC", 1e-3)],
+    null
+  )
+  const measured = (swept?: { name: string; value: number }) =>
+    changesToMeasure([], 1, settings, swept).map(({ edit }) => edit)
+
+  expect(measured()).toMatchObject([{ name: "IB", value: 1e-4, formula: "" }])
+  expect(measured({ name: "IC.Current", value: 0.05 })).toMatchObject([
+    { name: "IB", value: 0.005, formula: "" },
+    { name: "IC", value: 0.05, formula: "" },
+  ])
+  // A sweep of a setting with a formula counts instead of it.
+  expect(measured({ name: "IB.Current", value: 2 })).toMatchObject([
+    { name: "IB", value: 2, formula: "" },
+  ])
+})
+
+test("nothing is measured while a formula has no value", () => {
+  const settings = settingsOf([current("IB", 1, "IC.Current / 10")], null)
+  expect(() => changesToMeasure([], 1, settings)).toThrow(
+    'IB.Current: There is no setting "IC.Current".'
+  )
+})

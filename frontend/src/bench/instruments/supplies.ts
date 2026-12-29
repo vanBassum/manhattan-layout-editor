@@ -62,14 +62,17 @@ export function newSupply(taken: string[], terminals: string[]): Supply | null {
       name: nextName(taken),
       kind: "voltage",
       value: modeOf("voltage").value,
+      formula: "",
       ...ends,
     }
   )
 }
 
-/** The same source keeping the other thing: at what that starts at, as its old value means nothing there. */
+/** The same source keeping the other thing: at what that starts at, as its old value or formula means nothing there. */
 export const inMode = (supply: Supply, kind: SupplyKind): Supply =>
-  kind === supply.kind ? supply : { ...supply, kind, value: modeOf(kind).value }
+  kind === supply.kind
+    ? supply
+    : { ...supply, kind, value: modeOf(kind).value, formula: "" }
 
 export const setSupply = (supply: Supply): CircuitEdit => ({
   type: "set_supply",

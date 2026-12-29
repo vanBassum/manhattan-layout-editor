@@ -41,8 +41,11 @@ public sealed record Bench
     public ImmutableSortedDictionary<string, double> Trimmers { get; private init; } =
         ImmutableSortedDictionary.Create<string, double>(NaturalOrder.Comparer);
 
-    /// <summary>What the temperature chamber around the circuit is set to, in °C. Null without a chamber.</summary>
+    /// <summary>What the temperature chamber around the circuit is set to, in °C. Null without a chamber. Does not count with a formula.</summary>
     public double? Chamber { get; private init; }
+
+    /// <summary>What the temperature of the chamber follows from. Empty: it is <see cref="Chamber"/> itself.</summary>
+    public string ChamberFormula { get; private init; } = "";
 
     /// <summary>Of all parts, in °C.</summary>
     public double Temperature => Chamber ?? DefaultTemperature;
@@ -119,9 +122,12 @@ public sealed record Bench
 
     public Bench WithoutSweeper(string name) => this with { Sweepers = Sweepers.Remove(name) };
 
-    /// <summary>Keeps what the plotters read and the sweepers change, when an instrument is called otherwise.</summary>
+    /// <summary>Keeps what the plotters read, the sweepers change and the formulas name, when an instrument is called otherwise.</summary>
     internal Bench WithInstrumentRenamedInOthers(string name, string newName) => this with
     {
+        Supplies = Supplies.ToImmutableSortedDictionary(
+            supply => supply.Key, supply => supply.Value.WithInstrumentRenamed(name, newName), NaturalOrder.Comparer),
+        ChamberFormula = InstrumentFormula.WithInstrumentRenamed(ChamberFormula, name, newName),
         Plotters = Plotters.ToImmutableSortedDictionary(
             plotter => plotter.Key, plotter => plotter.Value.WithInstrumentRenamed(name, newName), NaturalOrder.Comparer),
         Sweepers = Sweepers.ToImmutableSortedDictionary(
@@ -137,12 +143,18 @@ public sealed record Bench
     };
 
     /// <param name="celsius">Null takes the temperature chamber away.</param>
-    public Bench WithChamber(double? celsius) => celsius switch
+    /// <param name="formula">What the temperature follows from. Empty: it is the given one.</param>
+    public Bench WithChamber(double? celsius, string formula = "")
     {
-        null or (>= MinTemperature and <= MaxTemperature) => this with { Chamber = celsius },
-        _ => throw new DomainException(
-            $"The temperature is from {Text(MinTemperature)} to {Text(MaxTemperature)} °C, not {Text(celsius.Value)} °C."),
-    };
+        InstrumentFormula.Check(formula, "The formula of the temperature chamber");
+        return celsius switch
+        {
+            null => this with { Chamber = null, ChamberFormula = "" },
+            >= MinTemperature and <= MaxTemperature => this with { Chamber = celsius, ChamberFormula = formula },
+            _ => throw new DomainException(
+                $"The temperature is from {Text(MinTemperature)} to {Text(MaxTemperature)} °C, not {Text(celsius.Value)} °C."),
+        };
+    }
 
     /// <param name="value">The value of the parts it is for.</param>
     /// <param name="model">Null takes the model away.</param>

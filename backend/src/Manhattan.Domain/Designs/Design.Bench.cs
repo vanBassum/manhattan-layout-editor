@@ -144,7 +144,8 @@ public sealed partial record Design
 
     /// <summary>Puts the circuit in a temperature chamber, or changes how warm that is.</summary>
     /// <param name="celsius">Null takes the chamber away.</param>
-    public Design SetTemperature(double? celsius) => this with { Bench = Bench.WithChamber(celsius) };
+    /// <param name="formula">What the temperature follows from. Empty: it is the given one.</param>
+    public Design SetTemperature(double? celsius, string formula = "") => this with { Bench = Bench.WithChamber(celsius, formula) };
 
     /// <summary>Says how all parts with a value behave.</summary>
     /// <param name="model">Null takes the model away.</param>

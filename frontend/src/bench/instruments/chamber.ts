@@ -10,8 +10,15 @@ export const roomTemperature = 25
 export const isChamberTemperature = (celsius: number) =>
   celsius >= -55 && celsius <= 175
 
-/** @param celsius Null takes the chamber off the bench. */
-export const setChamber = (celsius: number | null): CircuitEdit => ({
+/**
+ * @param celsius Null takes the chamber off the bench.
+ * @param formula What the temperature follows from, instead of the given one. Empty: the given one.
+ */
+export const setChamber = (
+  celsius: number | null,
+  formula = ""
+): CircuitEdit => ({
   type: "set_temperature",
   celsius,
+  formula,
 })

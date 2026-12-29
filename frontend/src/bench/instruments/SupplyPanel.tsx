@@ -20,6 +20,10 @@ interface Props {
   /** What it measured; null when it does not run, or when nothing could be measured. */
   reading: SupplyReading | null
   isUnsaved: boolean
+  /** What its formula gives; null when it has none, or when that has no value. */
+  worked: number | null
+  /** Why it cannot have this formula. Null when it can. */
+  problemOf: (formula: string) => string | null
   /** The sweeper that sets its value now, such as S1. */
   sweptBy: string | null
   /** Null when it cannot be changed, such as on an older version. */
@@ -35,6 +39,8 @@ export function SupplyPanel({
   terminals,
   reading,
   isUnsaved,
+  worked,
+  problemOf,
   sweptBy,
   onChange,
 }: Props) {
@@ -77,10 +83,15 @@ export function SupplyPanel({
         <Overridden by={sweptBy && `Set by ${sweptBy}`}>
           <NumberField
             label={`${mode.name} of ${supply.name}`}
-            value={supply.value}
+            value={supply.formula === "" ? supply.value : worked}
+            formula={{
+              text: supply.formula,
+              problemOf,
+              onSet: change && ((formula) => change({ formula })),
+            }}
             unit={mode.unit}
             isUnsaved={isUnsaved}
-            onSet={change && ((value) => change({ value }))}
+            onSet={change && ((value) => change({ value, formula: "" }))}
           />
         </Overridden>
       </Field>

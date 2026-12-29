@@ -18,8 +18,22 @@ const plotter: Plotter = {
 }
 const readings = plotReadingsOf(
   [
-    { name: "VCE", kind: "voltage", value: 1, positive: "C", negative: "E" },
-    { name: "IB", kind: "current", value: 1e-5, positive: "B", negative: "E" },
+    {
+      name: "VCE",
+      kind: "voltage",
+      value: 1,
+      formula: "",
+      positive: "C",
+      negative: "E",
+    },
+    {
+      name: "IB",
+      kind: "current",
+      value: 1e-5,
+      formula: "",
+      positive: "B",
+      negative: "E",
+    },
   ],
   [{ name: "M1", positive: "B", negative: "E" }],
   true

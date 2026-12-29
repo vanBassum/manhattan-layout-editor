@@ -31,12 +31,15 @@ const meta: Meta<typeof SupplyPanel> = {
       name: "V1",
       kind: "voltage",
       value: 5,
+      formula: "",
       positive: "C",
       negative: "E",
     },
     terminals: ["B", "C", "E"],
     reading: null,
     isUnsaved: false,
+    worked: null,
+    problemOf: () => null,
     sweptBy: null,
     onChange: fn(),
   },
@@ -69,6 +72,7 @@ export const CurrentRunning: Story = {
       name: "I1",
       kind: "current",
       value: 10e-6,
+      formula: "",
       positive: "B",
       negative: "E",
     },
@@ -79,6 +83,23 @@ export const CurrentRunning: Story = {
       amps: 10e-6,
       watts: 6.52e-6,
     },
+  },
+}
+const base = {
+  name: "IB",
+  kind: "current" as const,
+  value: 1e-3,
+  formula: "IC.Current / 10",
+  positive: "B",
+  negative: "E",
+}
+/** The current follows from what another source is set to; at the right what that gives. */
+export const WithFormula: Story = { args: { supply: base, worked: 1e-4 } }
+/** The source that the formula names is gone. */
+export const FormulaWithoutValue: Story = {
+  args: {
+    supply: base,
+    problemOf: () => 'There is no setting "IC.Current".',
   },
 }
 /** A sweeper sets the value; its own counts again afterwards. */

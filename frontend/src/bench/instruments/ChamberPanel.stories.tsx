@@ -27,7 +27,9 @@ const meta: Meta<typeof ChamberPanel> = {
     ),
   ],
   args: {
-    celsius: 25,
+    chamber: { celsius: 25, formula: "" },
+    worked: null,
+    problemOf: () => null,
     reading: null,
     isUnsaved: false,
     sweptBy: null,
@@ -39,7 +41,21 @@ type Story = StoryObj<typeof ChamberPanel>
 
 /** Nothing is measured yet. */
 export const New: Story = {}
-export const Measured: Story = { args: { celsius: 85, reading: 85 } }
+export const Measured: Story = {
+  args: { chamber: { celsius: 85, formula: "" }, reading: 85 },
+}
+/** The temperature follows from what a source is set to. */
+export const WithFormula: Story = {
+  args: { chamber: { celsius: 25, formula: "V1.Voltage * 10" }, worked: 50 },
+}
+/** The formula gives a temperature that the chamber does not reach. */
+export const FormulaOutOfRange: Story = {
+  args: {
+    chamber: { celsius: 25, formula: "V1.Voltage * 100" },
+    problemOf: () =>
+      "This gives 500 °C, which Chamber.Temperature cannot be set to.",
+  },
+}
 /** A sweeper sets it; its own temperature counts again afterwards. */
 export const Swept: Story = { args: { reading: 62.5, sweptBy: "S1" } }
 /** On an older version: it cannot be changed. */

@@ -103,6 +103,7 @@ public sealed class Circuit
         }
 
         Sources = sources.ToImmutable();
+        AddFormulas();
         AddShortedInductors();
 
         // What a forgotten wire or an unknown part does to the rest is no news.
@@ -133,6 +134,21 @@ public sealed class Circuit
         { } net when NetLabel.IsGround(net) => Ground,
         { } net => net,
     };
+
+    /// <summary>A setting with a formula has no number until the bench worked it out, and its old one says nothing.</summary>
+    private void AddFormulas()
+    {
+        var formulas = _bench.Supplies.Values.Select(supply => (Instrument: supply.Name, supply.Formula))
+            .Append((Instrument: "The temperature chamber", Formula: _bench.ChamberFormula))
+            .Where(setting => setting.Formula.Length > 0);
+        foreach (var (instrument, formula) in formulas)
+        {
+            _gaps.Add(new(
+                GapKind.Value,
+                instrument,
+                $"{instrument} is set to the formula \"{formula}\", which only the bench in the viewer works out. Measure there, or give it a number."));
+        }
+    }
 
     /// <summary>The supplies whose ends are both on a net with a part. Of the others it says what is missing.</summary>
     private IEnumerable<Supply> SuppliesOf(Bench bench)

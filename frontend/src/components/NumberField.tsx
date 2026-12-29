@@ -9,12 +9,24 @@ import {
   oneStep,
   parseNumber,
   parseQuantity,
+  quantity,
 } from "@/components/quantity"
+
+/** For a number that can follow from a formula as well. */
+export interface FormulaInput {
+  /** Empty while it is a number by itself. */
+  text: string
+  /** Why this formula has no value. Null when it has. */
+  problemOf: (text: string) => string | null
+  onSet: ((text: string) => void) | null
+}
 
 interface Props {
   label: string
   /** Null when there is none yet, or when it is chosen by itself: the placeholder then says what it is. */
   value: number | null
+  /** With it, what is no number is taken as a formula. The value is then what that gives. */
+  formula?: FormulaInput
   /** Such as "Hz", "V", "Vpk", "°" or "". */
   unit: string
   placeholder?: string
@@ -36,10 +48,11 @@ const sameTurn = 500
  * Every number that can be set. The unit stays at the right, in the field, with the prefix that makes the number short:
  * 1 with kHz, 500 with mV. A number alone is in that unit; with a prefix or a unit it is what it says, so 20k, 20 kHz
  * and 500 mV can always be typed. The wheel over the field changes it too, as fine as the scroll
- * resolution says.
+ * resolution says. In place of a number there can be a formula, whose value then stands at the right.
  */
 export function NumberField({
   value,
+  formula,
   unit,
   accepts = () => true,
   onSet,
@@ -54,11 +67,36 @@ export function NumberField({
       : (parseQuantity(text, unit) ?? parseQuantity(text, baseOf(unit).base))
   }
 
+  const hasFormula = formula !== undefined && formula.text !== ""
+  const problemOf = (text: string) =>
+    !formula || text === "" || read(text) !== null
+      ? null
+      : formula.problemOf(text)
+  const accepted = (text: string) => {
+    if (text === "") return onClear !== undefined
+    const typed = read(text)
+    return typed === null
+      ? formula !== undefined && problemOf(text) === null
+      : accepts(typed)
+  }
+  const set = (text: string) => {
+    if (text === "") return onClear?.()
+    const typed = read(text)
+    return typed === null ? formula?.onSet?.(text) : onSet?.(typed)
+  }
+  /** A number is in the unit that is shown; a formula reckons in the unit without a prefix. */
+  const unitOf = (text: string) => {
+    if (hasFormula && text === formula.text) {
+      return value === null ? "" : `= ${quantity(value, unit)}`
+    }
+    return formula && read(text) === null ? unit : shown
+  }
+
   const element = useRef<HTMLDivElement>(null)
   const [resolution] = useScrollResolution()
   const turn = useRef({ pixels: 0, to: 0, at: -Infinity })
   useWheel(element, (_, turned) => {
-    if (!onSet || value === null) return
+    if (!onSet || value === null || hasFormula) return
     const now = performance.now()
     const { pixels, to, at } = turn.current
     const isSameTurn = now - at < sameTurn
@@ -77,14 +115,11 @@ export function NumberField({
     <div ref={element} data-takes-wheel>
       <ValueField
         {...props}
-        unit={shown}
-        value={number}
-        accepts={(text) =>
-          text === "" ? onClear !== undefined : isAccepted(read(text), accepts)
-        }
-        onSet={
-          onSet && ((text) => (text === "" ? onClear?.() : onSet(read(text)!)))
-        }
+        unit={unitOf}
+        value={hasFormula ? formula.text : number}
+        accepts={accepted}
+        problemOf={problemOf}
+        onSet={onSet && set}
         onClear={onClear}
       />
     </div>
@@ -105,11 +140,6 @@ function nextOf(
   }
   return null
 }
-
-const isAccepted = (
-  value: number | null,
-  accepts: (value: number) => boolean
-) => value !== null && accepts(value)
 
 /** A peak value is written as its unit with pk after it: the prefix comes before both, as in mVpk. */
 function baseOf(unit: string) {

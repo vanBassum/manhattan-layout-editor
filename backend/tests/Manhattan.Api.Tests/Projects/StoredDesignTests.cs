@@ -58,6 +58,19 @@ public sealed class StoredDesignTests
     }
 
     [Fact]
+    public void The_formulas_of_a_supply_and_a_temperature_chamber_are_stored()
+    {
+        var resistor = new NewPart("R1", "resistor") { Value = "1k", Nets = new Dictionary<string, string> { ["1"] = "A", ["2"] = "B" } };
+        var supply = new Supply("V2", SupplyKind.Voltage, 1, "A", "B", Formula: "V1.Voltage / 10");
+        var design = Design.Empty.AddPart(resistor).SetSupply(supply).SetTemperature(25, "V1.Voltage * 5");
+
+        var read = StoredDesign.Read(StoredDesign.Write(design)).Bench;
+
+        Assert.Equal(supply, read.Supplies["V2"]);
+        Assert.Equal("V1.Voltage * 5", read.ChamberFormula);
+    }
+
+    [Fact]
     public void A_sweeper_is_stored()
     {
         var sweeper = new Sweeper("S1", "IB.Current", 1e-6, 1e-3, Points: 31, IsLog: true, SweepSeries.E12);

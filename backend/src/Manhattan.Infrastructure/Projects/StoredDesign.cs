@@ -237,6 +237,7 @@ internal sealed record StoredIsland(string Net, ImmutableArray<Rect> Rects, bool
 /// <param name="Plotters">Null without plotters.</param>
 /// <param name="Sweepers">Null without sweepers.</param>
 /// <param name="HasChamber">Only for a temperature chamber that is as warm as it is without one: any other temperature is of a chamber.</param>
+/// <param name="ChamberFormula">Null without a formula.</param>
 internal sealed record StoredBench(
     IReadOnlyDictionary<string, double> Sources,
     IReadOnlyDictionary<string, double> Trimmers,
@@ -250,11 +251,12 @@ internal sealed record StoredBench(
     ImmutableArray<Channel>? TransientChannels = null,
     SpectrumSetup? Spectrum = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Channel? X = null,
-    ImmutableArray<Supply>? Supplies = null,
+    ImmutableArray<StoredSupply>? Supplies = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<Meter>? Meters = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<Plotter>? Plotters = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<Sweeper>? Sweepers = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? HasChamber = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? HasChamber = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ChamberFormula = null)
 {
     public static StoredBench From(Bench bench) => new(
         bench.Sources,
@@ -269,18 +271,19 @@ internal sealed record StoredBench(
         bench.TransientChannels,
         bench.Spectrum,
         bench.X,
-        [.. bench.Supplies.Values],
+        [.. bench.Supplies.Values.Select(StoredSupply.From)],
         bench.Meters.IsEmpty ? null : [.. bench.Meters.Values],
         bench.Plotters.IsEmpty ? null : [.. bench.Plotters.Values],
         bench.Sweepers.IsEmpty ? null : [.. bench.Sweepers.Values],
-        bench.Chamber == Bench.DefaultTemperature ? true : null);
+        bench.Chamber == Bench.DefaultTemperature ? true : null,
+        bench.ChamberFormula.Length > 0 ? bench.ChamberFormula : null);
 
     public Bench ToBench()
     {
         var isInChamber = HasChamber is true || Temperature != Bench.DefaultTemperature;
-        var bench = Bench.Empty.WithChamber(isInChamber ? Temperature : null);
+        var bench = Bench.Empty.WithChamber(isInChamber ? Temperature : null, ChamberFormula ?? "");
         bench = Sources.Aggregate(bench, (bench, source) => bench.WithSource(source.Key, source.Value));
-        bench = (Supplies ?? []).Aggregate(bench, (bench, supply) => bench.WithSupply(supply));
+        bench = (Supplies ?? []).Aggregate(bench, (bench, supply) => bench.WithSupply(supply.ToSupply()));
         bench = (Meters ?? []).Aggregate(bench, (bench, meter) => bench.WithMeter(meter));
         bench = (Plotters ?? []).Aggregate(bench, (bench, plotter) => bench.WithPlotter(plotter));
         bench = (Sweepers ?? []).Aggregate(bench, (bench, sweeper) => bench.WithSweeper(sweeper));
@@ -364,6 +367,21 @@ internal sealed record StoredFrequencies(double Lowest, double Highest, int Poin
     public static StoredFrequencies From(FrequencyRange range) => new(range.From, range.To, range.Points, range.IsLogarithmic);
 
     public FrequencyRange ToRange() => new(Lowest, Highest, Points, IsLogarithmic);
+}
+
+/// <param name="Formula">Null without a formula.</param>
+internal sealed record StoredSupply(
+    string Name,
+    SupplyKind Kind,
+    double Value,
+    string Positive,
+    string Negative,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Formula = null)
+{
+    public static StoredSupply From(Supply supply) => new(
+        supply.Name, supply.Kind, supply.Value, supply.Positive, supply.Negative, supply.Formula.Length > 0 ? supply.Formula : null);
+
+    public Supply ToSupply() => new(Name, Kind, Value, Positive, Negative, Formula ?? "");
 }
 
 internal sealed record StoredModel(

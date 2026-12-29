@@ -123,6 +123,24 @@ public sealed class SupplyTests
     }
 
     [Fact]
+    public void A_formula_follows_a_renamed_instrument_and_is_not_measured_as_a_number()
+    {
+        var design = Transistor.SetSupply(Voltage)
+            .SetSupply(new("V2", SupplyKind.Voltage, 1, "B", "E", Formula: "V1.Voltage / 10"))
+            .SetTemperature(25, "V1.Voltage * 5");
+
+        var renamed = design.RenameInstrument("V1", "VCE").Bench;
+
+        Assert.Equal("VCE.Voltage / 10", renamed.Supplies["V2"].Formula);
+        Assert.Equal("VCE.Voltage * 5", renamed.ChamberFormula);
+        Assert.Collection(
+            Gaps(design),
+            gap => Assert.Contains("V1.Voltage / 10", gap, StringComparison.Ordinal),
+            gap => Assert.Contains("V1.Voltage * 5", gap, StringComparison.Ordinal));
+        Assert.Throws<DomainException>(() => design.SetTemperature(25, new string('1', 201)));
+    }
+
+    [Fact]
     public void A_sweeper_has_a_name_of_its_own_and_a_range()
     {
         var sweeper = new Sweeper("S1", "V1.Voltage", 0, 5, Points: 11, IsLog: false);

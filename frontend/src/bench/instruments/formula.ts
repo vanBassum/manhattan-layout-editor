@@ -4,12 +4,22 @@ export type Sample = Record<string, number>
 /** The value of a formula. Not finite when it has none, as with a reading that was not there, or a division by 0. */
 export type Formula = (sample: Sample) => number
 
+/** A formula of readings, as {@link parse} reads it. */
+export const parseFormula = (text: string, readings: string[]): Formula =>
+  parse(text, readings, "reading").valueOf
+
 /**
- * Reads a formula of readings, numbers, + - * / and brackets. Throws an error for who typed it when it is none.
- * @param readings The names of all readings there are. The longest that fits counts, so a name can have any character.
+ * Reads a formula of names, numbers, + - * / and brackets. Throws an error for who typed it when it is none.
+ * @param known All names there are. The longest that fits counts, so a name can have any character.
+ * @param kind What the names are of, for who typed another one.
  */
-export function parseFormula(text: string, readings: string[]): Formula {
-  const names = [...readings].sort((a, b) => b.length - a.length)
+export function parse(
+  text: string,
+  known: string[],
+  kind: "reading" | "setting"
+): { valueOf: Formula; uses: Set<string> } {
+  const names = [...known].sort((a, b) => b.length - a.length)
+  const uses = new Set<string>()
   let rest = text.trimStart()
 
   function take(length: number): string {
@@ -59,6 +69,7 @@ export function parseFormula(text: string, readings: string[]): Formula {
     )
     if (name !== undefined) {
       take(name.length)
+      uses.add(name)
       return (sample) => sample[name] ?? NaN
     }
     const number = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?(?![\w.])/i.exec(rest)
@@ -67,11 +78,24 @@ export function parseFormula(text: string, readings: string[]): Formula {
       return () => value
     }
     throw new Error(
-      `There is no reading "${/^[^\s+*/()-]+|^./.exec(rest)![0]}".`
+      `There is no ${kind} "${/^[^\s+*/()-]+|^./.exec(rest)![0]}".`
     )
   }
 
   const formula = sum()
   if (rest !== "") throw new Error(`"${rest}" does not belong there.`)
-  return formula
+  return { valueOf: formula, uses }
+}
+
+/** The same formula, when an instrument that it names is called otherwise. */
+export function withInstrumentRenamedIn(
+  formula: string,
+  from: string,
+  to: string
+): string {
+  const name = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  return formula.replace(
+    new RegExp(`(?<![\\w.])${name}(?=\\.(Voltage|Current|Power)\\b)`, "g"),
+    () => to
+  )
 }

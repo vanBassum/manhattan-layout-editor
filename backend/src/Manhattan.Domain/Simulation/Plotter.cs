@@ -1,5 +1,3 @@
-using System.Text.RegularExpressions;
-
 namespace Manhattan.Domain.Simulation;
 
 /// <summary>
@@ -12,7 +10,6 @@ namespace Manhattan.Domain.Simulation;
 /// <param name="Series">The same: every value of it has points of its own, in a colour of its own. Empty: all points are alike.</param>
 public sealed record Plotter(string Name, string X, string Y, bool IsLogX, bool IsLogY, string Series = "")
 {
-    private const int MaxFormula = 200;
 
     internal void Check()
     {
@@ -21,22 +18,15 @@ public sealed record Plotter(string Name, string X, string Y, bool IsLogX, bool 
             throw new DomainException("A plotter needs a name, such as P1, without spaces around it.");
         }
 
-        if (X.Length > MaxFormula || Y.Length > MaxFormula)
-        {
-            throw new DomainException($"What is along an axis of {Name} has at most {MaxFormula} characters.");
-        }
-
-        if (Series.Length > MaxFormula)
-        {
-            throw new DomainException($"What the series of {Name} are by has at most {MaxFormula} characters.");
-        }
+        InstrumentFormula.Check(X, $"What is along an axis of {Name}");
+        InstrumentFormula.Check(Y, $"What is along an axis of {Name}");
+        InstrumentFormula.Check(Series, $"What the series of {Name} are by");
     }
 
     /// <summary>The same plotter, when an instrument that it reads is called otherwise.</summary>
     internal Plotter WithInstrumentRenamed(string name, string newName)
     {
-        var reading = new Regex($@"(?<![\w.]){Regex.Escape(name)}(?=\.(Voltage|Current|Power)\b)");
-        string Renamed(string formula) => reading.Replace(formula, _ => newName);
+        string Renamed(string formula) => InstrumentFormula.WithInstrumentRenamed(formula, name, newName);
         return this with { X = Renamed(X), Y = Renamed(Y), Series = Renamed(Series) };
     }
 }

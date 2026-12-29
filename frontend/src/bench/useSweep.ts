@@ -4,23 +4,21 @@ import { useApi } from "@/api/ApiContext"
 import type { Sample } from "@/bench/instruments/formula"
 import { sampleOf } from "@/bench/instruments/plotters"
 import type { SweepProgress } from "@/bench/instruments/SweeperPanel"
-import {
-  problemOf,
-  valuesOf,
-  type Sweeper,
-  type Target,
-} from "@/bench/instruments/sweepers"
+import { changesToMeasure, type Setting } from "@/bench/instruments/settings"
+import { problemOf, valuesOf, type Sweeper } from "@/bench/instruments/sweepers"
 import {
   measureOperatingPoint,
   type OperatingPoint,
 } from "@/bench/useMeasurement"
-import { noDraft, withChange, type Change } from "@/drafts/draft"
+import type { Change } from "@/drafts/draft"
 
 /** What is measured, as it is at this moment. */
 interface Bench {
   version: number | undefined
   changes: Change[]
-  targets: Target[]
+  settings: Setting[]
+  /** Whether the settings are those of these changes, and not yet the ones before. */
+  isSettled: boolean
   /** Gets what the instruments read at every step. */
   onSample: (sample: Sample) => void
 }
@@ -50,7 +48,7 @@ export function useSweep(projectId: string, bench: Bench) {
 
   const latest = useRef(bench)
   useEffect(() => {
-    latest.current = bench
+    if (bench.isSettled) latest.current = bench
   })
   const controller = useRef<AbortController | null>(null)
   const stop = () => {
@@ -60,16 +58,17 @@ export function useSweep(projectId: string, bench: Bench) {
   useEffect(() => () => controller.current?.abort(), [projectId])
 
   async function measure(sweeper: Sweeper, value: number, signal: AbortSignal) {
-    const { version, changes, targets } = latest.current
-    const problem = problemOf(sweeper, targets)
+    const { version, changes, settings } = latest.current
+    const problem = problemOf(sweeper, settings)
     if (problem) throw new Error(problem)
-    const target = targets.find(({ name }) => name === sweeper.target)!
-    const change = { edit: target.set(value), madeOn: version! }
     const measured = await measureOperatingPoint(
       api,
       projectId,
       version!,
-      withChange({ ...noDraft, changes }, change).changes,
+      changesToMeasure(changes, version!, settings, {
+        name: sweeper.target,
+        value,
+      }),
       signal
     )
     const { status, readings, missing, temperature } = measured.measurement

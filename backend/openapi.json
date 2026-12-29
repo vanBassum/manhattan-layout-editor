@@ -2782,6 +2782,7 @@
           "trimmers",
           "temperature",
           "hasChamber",
+          "chamberFormula",
           "models",
           "missing",
           "freeNets",
@@ -2856,6 +2857,10 @@
           "hasChamber": {
             "type": "boolean",
             "description": "Whether a temperature chamber on the bench sets that. Without one it is 25 °C."
+          },
+          "chamberFormula": {
+            "type": "string",
+            "description": "What the temperature of the chamber follows from; the temperature itself then does not count. Empty without a formula."
           },
           "models": {
             "type": "array",
@@ -3422,7 +3427,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Gives an instrument on the bench another name. Plotters that read it and sweepers that change it go along."
+        "description": "Gives an instrument on the bench another name. Plotters that read it, sweepers that change it and formulas that name it go along."
       },
       "CircuitEditSetAc": {
         "required": [
@@ -3720,7 +3725,7 @@
           },
           "value": {
             "type": "number",
-            "description": "In V for a voltage, in A for a current.",
+            "description": "In V for a voltage, in A for a current. Does not count with a formula.",
             "format": "double"
           },
           "positive": {
@@ -3730,6 +3735,10 @@
           "negative": {
             "type": "string",
             "description": "The name of a terminal. A current goes out of the circuit here, into the supply."
+          },
+          "formula": {
+            "type": "string",
+            "description": "What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, in V, A and °C, such as \"IC.Current / 10\". A supply has only what it keeps, and the temperature chamber is \"Chamber.Temperature\". Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself."
           }
         },
         "additionalProperties": false,
@@ -3838,6 +3847,10 @@
             ],
             "description": "From -55 to 175. Null takes the chamber off the bench.",
             "format": "double"
+          },
+          "formula": {
+            "type": "string",
+            "description": "What the temperature follows from, as for a supply, such as \"V1.Voltage * 10\"; the given temperature then does not count. Empty: the given temperature."
           }
         },
         "additionalProperties": false,
@@ -4996,7 +5009,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Gives an instrument on the bench another name. Plotters that read it and sweepers that change it go along."
+        "description": "Gives an instrument on the bench another name. Plotters that read it, sweepers that change it and formulas that name it go along."
       },
       "DesignEditRenamePart": {
         "required": [
@@ -5473,7 +5486,7 @@
           },
           "value": {
             "type": "number",
-            "description": "In V for a voltage, in A for a current.",
+            "description": "In V for a voltage, in A for a current. Does not count with a formula.",
             "format": "double"
           },
           "positive": {
@@ -5483,6 +5496,10 @@
           "negative": {
             "type": "string",
             "description": "The name of a terminal. A current goes out of the circuit here, into the supply."
+          },
+          "formula": {
+            "type": "string",
+            "description": "What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, in V, A and °C, such as \"IC.Current / 10\". A supply has only what it keeps, and the temperature chamber is \"Chamber.Temperature\". Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself."
           }
         },
         "additionalProperties": false,
@@ -5591,6 +5608,10 @@
             ],
             "description": "From -55 to 175. Null takes the chamber off the bench.",
             "format": "double"
+          },
+          "formula": {
+            "type": "string",
+            "description": "What the temperature follows from, as for a supply, such as \"V1.Voltage * 10\"; the given temperature then does not count. Empty: the given temperature."
           }
         },
         "additionalProperties": false,
@@ -8994,6 +9015,10 @@
           },
           "negative": {
             "type": "string"
+          },
+          "formula": {
+            "type": "string",
+            "default": ""
           }
         },
         "additionalProperties": false

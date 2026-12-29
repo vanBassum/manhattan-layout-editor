@@ -1,5 +1,5 @@
 import { X } from "lucide-react"
-import { useState, type KeyboardEvent } from "react"
+import { useId, useState, type KeyboardEvent } from "react"
 
 import { IconButton } from "@/components/IconButton"
 import { Input } from "@/components/ui/input"
@@ -7,13 +7,16 @@ import { Input } from "@/components/ui/input"
 interface Props {
   label: string
   value: string
-  unit?: string
+  /** What is at the right in the field, for the text that is in it now. */
+  unit?: string | ((text: string) => string)
   /** What counts as long as nothing is filled in. */
   placeholder?: string
   /** Whether the value is not saved yet. */
   isUnsaved: boolean
   /** Whether this can be a value. */
   accepts?: (text: string) => boolean
+  /** What is wrong with the text, also when it was not typed just now. It stands under the field. */
+  problemOf?: (text: string) => string | null
   /** Null when it cannot be changed. */
   onSet: ((value: string) => void) | null
   /** Gives the value back to what is chosen by itself, which the placeholder says. Only while there is a value. */
@@ -28,6 +31,7 @@ export function ValueField({
   placeholder,
   isUnsaved,
   accepts = () => true,
+  problemOf = () => null,
   onSet,
   onClear,
 }: Props) {
@@ -40,6 +44,8 @@ export function ValueField({
   const text = typed.text.trim()
   const isChanged = text !== value
   const isAccepted = !isChanged || accepts(text)
+  const problem = problemOf(text)
+  const problemId = useId()
 
   function leave() {
     if (isChanged && isAccepted) {
@@ -57,8 +63,13 @@ export function ValueField({
 
   const canClear = onClear !== undefined && value !== ""
   // Without a value, the placeholder says it all.
-  const shownUnit = typed.text === "" ? "" : (unit ?? "")
-  return (
+  const shownUnit =
+    typed.text === ""
+      ? ""
+      : typeof unit === "function"
+        ? unit(text)
+        : (unit ?? "")
+  const field = (
     <div className="relative">
       <Input
         aria-label={label}
@@ -68,7 +79,8 @@ export function ValueField({
         onChange={(event) => setTyped({ text: event.target.value, of: value })}
         onKeyDown={onKeyDown}
         onBlur={leave}
-        aria-invalid={!isAccepted}
+        aria-invalid={!isAccepted || problem !== null}
+        aria-describedby={problem === null ? undefined : problemId}
         title={isUnsaved ? "Not saved" : undefined}
         className="read-only:opacity-60"
         style={{
@@ -93,6 +105,21 @@ export function ValueField({
           </IconButton>
         )}
       </div>
+    </div>
+  )
+  return (
+    <div>
+      {field}
+      {problem !== null && (
+        <p
+          id={problemId}
+          role="alert"
+          title={problem}
+          className="mt-0.5 line-clamp-2 text-xs text-destructive"
+        >
+          {problem}
+        </p>
+      )}
     </div>
   )
 }

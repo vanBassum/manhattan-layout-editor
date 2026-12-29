@@ -774,6 +774,8 @@ export interface components {
             temperature: number;
             /** @description Whether a temperature chamber on the bench sets that. Without one it is 25 °C. */
             hasChamber: boolean;
+            /** @description What the temperature of the chamber follows from; the temperature itself then does not count. Empty without a formula. */
+            chamberFormula: string;
             models: components["schemas"]["BenchModel"][];
             /** @description What has to be known or done before anything can be measured. */
             missing: components["schemas"]["CircuitGap"][];
@@ -891,7 +893,7 @@ export interface components {
             type: "remove_sweeper";
             name: string;
         };
-        /** @description Gives an instrument on the bench another name. Plotters that read it and sweepers that change it go along. */
+        /** @description Gives an instrument on the bench another name. Plotters that read it, sweepers that change it and formulas that name it go along. */
         CircuitEditRenameInstrument: {
             /** @enum {string} */
             type: "rename_instrument";
@@ -993,13 +995,15 @@ export interface components {
             kind: components["schemas"]["SupplyKind"];
             /**
              * Format: double
-             * @description In V for a voltage, in A for a current.
+             * @description In V for a voltage, in A for a current. Does not count with a formula.
              */
             value: number;
             /** @description The name of a terminal. A voltage is this much higher here; a current comes out of the supply here, into the circuit. */
             positive: string;
             /** @description The name of a terminal. A current goes out of the circuit here, into the supply. */
             negative: string;
+            /** @description What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, in V, A and °C, such as "IC.Current / 10". A supply has only what it keeps, and the temperature chamber is "Chamber.Temperature". Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself. */
+            formula?: string;
         };
         /** @description Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels, and what is along the horizontal axis with set_x_axis. */
         CircuitEditSetSweep: {
@@ -1043,6 +1047,8 @@ export interface components {
              * @description From -55 to 175. Null takes the chamber off the bench.
              */
             celsius: null | number;
+            /** @description What the temperature follows from, as for a supply, such as "V1.Voltage * 10"; the given temperature then does not count. Empty: the given temperature. */
+            formula?: string;
         };
         /** @description Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the sources, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: the direct voltages stay those of set_source. What to look at is set with set_transient_channels. */
         CircuitEditSetTransient: {
@@ -1353,7 +1359,7 @@ export interface components {
             /** @description The wires to remove, from end to end, exactly as get_schematic gives them. */
             wires: unknown[];
         };
-        /** @description Gives an instrument on the bench another name. Plotters that read it and sweepers that change it go along. */
+        /** @description Gives an instrument on the bench another name. Plotters that read it, sweepers that change it and formulas that name it go along. */
         DesignEditRenameInstrument: {
             /** @enum {string} */
             type: "rename_instrument";
@@ -1512,13 +1518,15 @@ export interface components {
             kind: components["schemas"]["SupplyKind"];
             /**
              * Format: double
-             * @description In V for a voltage, in A for a current.
+             * @description In V for a voltage, in A for a current. Does not count with a formula.
              */
             value: number;
             /** @description The name of a terminal. A voltage is this much higher here; a current comes out of the supply here, into the circuit. */
             positive: string;
             /** @description The name of a terminal. A current goes out of the circuit here, into the supply. */
             negative: string;
+            /** @description What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, in V, A and °C, such as "IC.Current / 10". A supply has only what it keeps, and the temperature chamber is "Chamber.Temperature". Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself. */
+            formula?: string;
         };
         /** @description Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels, and what is along the horizontal axis with set_x_axis. */
         DesignEditSetSweep: {
@@ -1562,6 +1570,8 @@ export interface components {
              * @description From -55 to 175. Null takes the chamber off the bench.
              */
             celsius: null | number;
+            /** @description What the temperature follows from, as for a supply, such as "V1.Voltage * 10"; the given temperature then does not count. Empty: the given temperature. */
+            formula?: string;
         };
         /** @description Says how the circuit is measured over the time, for measure_transient and the viewer: the signals on the sources, how long and how closely they are followed, and a parameter for traces. It changes nothing about the circuit: the direct voltages stay those of set_source. What to look at is set with set_transient_channels. */
         DesignEditSetTransient: {
@@ -2504,6 +2514,8 @@ export interface components {
             value: number;
             positive: string;
             negative: string;
+            /** @default  */
+            formula: string;
         };
         /** @enum {unknown} */
         SupplyKind: "voltage" | "current";
