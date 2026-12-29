@@ -958,7 +958,7 @@ export interface components {
             type: "set_plotter";
             /** @description How it is known on the bench, such as P1. Not the reference of a part or the name of another instrument. */
             name: string;
-            /** @description What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as "VCE.Current / IB.Current". A supply has Voltage, Current and Power, a meter has Voltage, the environment is "Environment.Temperature" and a sweeper is "S1.Value". Empty: not chosen yet. */
+            /** @description What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as "VCE.Current / IB.Current". A supply has Voltage, Current and Power, a meter has Voltage, others are "Environment.Temperature" and "S1.Value". Empty: not chosen yet. */
             x?: string;
             /** @description The same for the vertical axis. */
             y?: string;
@@ -1002,7 +1002,7 @@ export interface components {
             positive: string;
             /** @description The name of a terminal. A current goes out of the circuit here, into the supply. */
             negative: string;
-            /** @description What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, such as "IC.Current / 10" or "V1.Voltage / 10 kΩ". Its unit has to fit. A supply has only what it keeps, the environment is "Environment.Temperature" and a sweeper is "S1.Value". Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself. */
+            /** @description What the value follows from: a formula with settings of other instruments, numbers, + - * / and brackets, such as "IC.Current / 10" or "V1.Voltage / 10 kΩ". Its unit has to fit. A supply has only what it keeps; others are "Environment.Temperature" and "S1.Value". Only the viewer works it out; the measure tools need a number. Empty: the value itself. */
             formula?: string;
         };
         /** @description Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels, and what is along the horizontal axis with set_x_axis. */
@@ -1017,31 +1017,31 @@ export interface components {
             type: "set_sweeper";
             /** @description How it is known on the bench, such as S1. Not the reference of a part or the name of another instrument. */
             name: string;
-            /** @description What its value is, which gives the unit that it is shown in: V, A, °C or none. */
+            /** @description What its value is, and so its unit. */
             quantity?: components["schemas"]["SweepQuantity"];
             /**
              * Format: double
-             * @description The first value, in V, A, °C or as a number. It is also its value while it does not run.
+             * @description The first value, in V, A, °C or as a number, and its value while it does not run.
              */
             start: number;
             /**
              * Format: double
-             * @description The last value, in V, A or °C.
+             * @description The last value.
              */
             end: number;
             /**
              * Format: int32
-             * @description How many values, with the start and the end: 2 to 1000. Does not count with a series.
+             * @description How many values: 2 to 1000. Does not count with a series.
              */
             points: number;
-            /** @description Whether each value is the same factor from the one before, instead of the same amount. Start and end are then above 0. */
+            /** @description Whether the values are logarithmic. Start and end are then above 0. */
             isLog?: boolean;
             series?: null | components["schemas"]["SweepSeries"];
-            /** @description What the start follows from, as for a supply. Empty: the given start. */
+            /** @description As the formula of a supply. */
             startFormula?: string;
-            /** @description The same for the end. */
+            /** @description As the formula of a supply. */
             endFormula?: string;
-            /** @description The same for the points. */
+            /** @description As the formula of a supply. */
             pointsFormula?: string;
         };
         /** @description Puts an environment on the bench, or changes how warm it is: that is the temperature of all parts for measurements. There is at most one. Without an environment it is 25 °C. */
@@ -1487,7 +1487,7 @@ export interface components {
             type: "set_plotter";
             /** @description How it is known on the bench, such as P1. Not the reference of a part or the name of another instrument. */
             name: string;
-            /** @description What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as "VCE.Current / IB.Current". A supply has Voltage, Current and Power, a meter has Voltage, the environment is "Environment.Temperature" and a sweeper is "S1.Value". Empty: not chosen yet. */
+            /** @description What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as "VCE.Current / IB.Current". A supply has Voltage, Current and Power, a meter has Voltage, others are "Environment.Temperature" and "S1.Value". Empty: not chosen yet. */
             x?: string;
             /** @description The same for the vertical axis. */
             y?: string;
@@ -1531,7 +1531,7 @@ export interface components {
             positive: string;
             /** @description The name of a terminal. A current goes out of the circuit here, into the supply. */
             negative: string;
-            /** @description What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, such as "IC.Current / 10" or "V1.Voltage / 10 kΩ". Its unit has to fit. A supply has only what it keeps, the environment is "Environment.Temperature" and a sweeper is "S1.Value". Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself. */
+            /** @description What the value follows from: a formula with settings of other instruments, numbers, + - * / and brackets, such as "IC.Current / 10" or "V1.Voltage / 10 kΩ". Its unit has to fit. A supply has only what it keeps; others are "Environment.Temperature" and "S1.Value". Only the viewer works it out; the measure tools need a number. Empty: the value itself. */
             formula?: string;
         };
         /** @description Says how the parameters change in a sweep, for measure_sweep and the viewer. It changes nothing about the circuit. What to look at is set with set_channels, and what is along the horizontal axis with set_x_axis. */
@@ -1546,31 +1546,31 @@ export interface components {
             type: "set_sweeper";
             /** @description How it is known on the bench, such as S1. Not the reference of a part or the name of another instrument. */
             name: string;
-            /** @description What its value is, which gives the unit that it is shown in: V, A, °C or none. */
+            /** @description What its value is, and so its unit. */
             quantity?: components["schemas"]["SweepQuantity"];
             /**
              * Format: double
-             * @description The first value, in V, A, °C or as a number. It is also its value while it does not run.
+             * @description The first value, in V, A, °C or as a number, and its value while it does not run.
              */
             start: number;
             /**
              * Format: double
-             * @description The last value, in V, A or °C.
+             * @description The last value.
              */
             end: number;
             /**
              * Format: int32
-             * @description How many values, with the start and the end: 2 to 1000. Does not count with a series.
+             * @description How many values: 2 to 1000. Does not count with a series.
              */
             points: number;
-            /** @description Whether each value is the same factor from the one before, instead of the same amount. Start and end are then above 0. */
+            /** @description Whether the values are logarithmic. Start and end are then above 0. */
             isLog?: boolean;
             series?: null | components["schemas"]["SweepSeries"];
-            /** @description What the start follows from, as for a supply. Empty: the given start. */
+            /** @description As the formula of a supply. */
             startFormula?: string;
-            /** @description The same for the end. */
+            /** @description As the formula of a supply. */
             endFormula?: string;
-            /** @description The same for the points. */
+            /** @description As the formula of a supply. */
             pointsFormula?: string;
         };
         /** @description Puts an environment on the bench, or changes how warm it is: that is the temperature of all parts for measurements. There is at most one. Without an environment it is 25 °C. */

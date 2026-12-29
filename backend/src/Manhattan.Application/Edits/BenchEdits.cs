@@ -44,9 +44,9 @@ public sealed record SetSupply : CircuitEdit
     [Description("The name of a terminal. A current goes out of the circuit here, into the supply.")]
     public required string Negative { get; init; }
 
-    [Description("What the value follows from: a formula with what other instruments are set to, numbers, + - * / and brackets, such as "
-        + "\"IC.Current / 10\" or \"V1.Voltage / 10 kΩ\". Its unit has to fit. A supply has only what it keeps, the environment is \"Environment.Temperature\" and a sweeper is \"S1.Value\". "
-        + "Only the bench in the viewer works it out; the measure tools need a number. Empty: the value itself.")]
+    [Description("What the value follows from: a formula with settings of other instruments, numbers, + - * / and brackets, such as "
+        + "\"IC.Current / 10\" or \"V1.Voltage / 10 kΩ\". Its unit has to fit. A supply has only what it keeps; others are "
+        + "\"Environment.Temperature\" and \"S1.Value\". Only the viewer works it out; the measure tools need a number. Empty: the value itself.")]
     public string Formula { get; init; } = "";
 
     private Supply Supply => new(Name, Kind, Value, Positive, Negative, Formula);
@@ -111,7 +111,7 @@ public sealed record SetPlotter : CircuitEdit
 
     [Description("What is along the horizontal axis: a reading, or a formula with readings, numbers, + - * / and brackets, such as "
         + "\"VCE.Current / IB.Current\". A supply has Voltage, Current and Power, a meter has Voltage, "
-        + "the environment is \"Environment.Temperature\" and a sweeper is \"S1.Value\". Empty: not chosen yet.")]
+        + "others are \"Environment.Temperature\" and \"S1.Value\". Empty: not chosen yet.")]
     public string X { get; init; } = "";
 
     [Description("The same for the vertical axis.")]
@@ -155,32 +155,32 @@ public sealed record SetSweeper : CircuitEdit
     [Description("How it is known on the bench, such as S1. Not the reference of a part or the name of another instrument.")]
     public required string Name { get; init; }
 
-    [Description("What its value is, which gives the unit that it is shown in: V, A, °C or none.")]
+    [Description("What its value is, and so its unit.")]
     public SweepQuantity Quantity { get; init; } = SweepQuantity.Number;
 
-    [Description("The first value, in V, A, °C or as a number. It is also its value while it does not run.")]
+    [Description("The first value, in V, A, °C or as a number, and its value while it does not run.")]
     public required double Start { get; init; }
 
-    [Description("The last value, in V, A or °C.")]
+    [Description("The last value.")]
     public required double End { get; init; }
 
-    [Description("How many values, with the start and the end: 2 to 1000. Does not count with a series.")]
+    [Description("How many values: 2 to 1000. Does not count with a series.")]
     public required int Points { get; init; }
 
-    [Description("Whether each value is the same factor from the one before, instead of the same amount. Start and end are then above 0.")]
+    [Description("Whether the values are logarithmic. Start and end are then above 0.")]
     public bool IsLog { get; init; }
 
-    [Description("Goes along the round numbers of this series between the start and the end, which are then above 0: oneTwoFive is "
-        + "1, 2, 5, 10 and so on. Null: evenly, in the given points.")]
+    [Description("Goes along this series from start to end, both above 0: oneTwoFive is 1, 2, 5, 10 and so on. "
+        + "Null: evenly, in the given points.")]
     public SweepSeries? Series { get; init; }
 
-    [Description("What the start follows from, as for a supply. Empty: the given start.")]
+    [Description("As the formula of a supply.")]
     public string StartFormula { get; init; } = "";
 
-    [Description("The same for the end.")]
+    [Description("As the formula of a supply.")]
     public string EndFormula { get; init; } = "";
 
-    [Description("The same for the points.")]
+    [Description("As the formula of a supply.")]
     public string PointsFormula { get; init; } = "";
 
     private Sweeper Sweeper => new(Name, Start, End, Points, IsLog, Series, Quantity, StartFormula, EndFormula, PointsFormula);
