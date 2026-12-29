@@ -54,7 +54,7 @@ flowchart LR
   parts["Parts<br/>onderdelen, elk met zijn plek<br/>in het schema en op de print"]
   library["Library<br/>eigen kopie van elke<br/>gebruikte component"]
   wiring["Wiring<br/>draden en labels"]
-  bench["Bench<br/>bronnen, trimmerstanden,<br/>temperatuur, modellen"]
+  bench["Bench<br/>instrumenten, trimmerstanden,<br/>modellen"]
   limits["LimitSets<br/>wat onderdelen<br/>aankunnen"]
   board["Board<br/>koper per net, snijbreedte,<br/>netlijst van de print"]
   design --> parts
@@ -179,26 +179,26 @@ flowchart LR
 | Oude versie terugzetten | Nieuwe versie met die inhoud, dus ook weer ongedaan te maken           |
 | Project verwijderen     | Het gaat in de prullenbak, met alle versies                            |
 
-In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 12 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Manhattan is nog volop in ontwikkeling en er zijn geen projecten die bewaard moeten blijven: een formaat mag gewoon veranderen, zonder migratie. De oude formaten die nu nog leesbaar zijn, blijven dat zolang het niets kost. Bij het lezen controleert het domein of het geheel klopt.
+In de database is een ontwerp één JSON-document per versie, met een formaatnummer, nu 13 ([`StoredDesign`](../backend/src/Manhattan.Infrastructure/Projects/StoredDesign.cs)). Manhattan is nog volop in ontwikkeling en er zijn geen projecten die bewaard moeten blijven: een formaat mag gewoon veranderen, zonder migratie. De oude formaten die nu nog leesbaar zijn, blijven dat zolang het niets kost. Bij het lezen controleert het domein of het geheel klopt.
 
 ## De MCP-server
 
 Staat op `/api/mcp`. De tools staan in [Mcp](../backend/src/Manhattan.Api/Mcp) en bevatten geen logica: ze zoeken het project op en roepen Application aan.
 
-| Doel         | Tools                                                                                                             |
-| ------------ | ----------------------------------------------------------------------------------------------------------------- |
-| Projecten    | `list_projects`, `create_project`, `duplicate_project`, `rename_project`, `delete_project`, `undelete_project`    |
-| Lezen        | `get_schematic`, `get_board`, `get_bench`, `get_limits`, `screenshot`, `list_components`, `get_component`         |
-| Wijzigen     | `edit_design`, met alle soorten bewerkingen                                                                       |
-| Meten        | `measure_operating_point`, `measure_sweep`, `measure_frequency_response`, `measure_transient`, `measure_spectrum` |
-| Geschiedenis | `undo`, `redo`, `list_versions`, `restore_version`                                                                |
+| Doel         | Tools                                                                                                                     |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Projecten    | `list_projects`, `create_project`, `duplicate_project`, `rename_project`, `delete_project`, `undelete_project`            |
+| Lezen        | `get_schematic`, `get_board`, `get_bench`, `get_limits`, `screenshot`, `list_components`, `get_component`                 |
+| Wijzigen     | `edit_design`, met alle soorten bewerkingen                                                                               |
+| Meten        | `measure_operating_point`, `measure_sweep`, `plot`, `measure_frequency_response`, `measure_transient`, `measure_spectrum` |
+| Geschiedenis | `undo`, `redo`, `list_versions`, `restore_version`                                                                        |
 
 - **Een project** is zijn naam of zijn id. Een naam die twee keer voorkomt, geeft een fout met de id's.
 - **Lezen** kan van elke versie, als gegevens en als plaatje. De coördinaten langs de rand van het plaatje zijn die uit de gegevens.
 - **Elk antwoord op een wijziging** geeft de nieuwe versie en alle problemen die er nog zijn.
 - **Beschrijvingen** staan als `[Description]` bij de velden zelf. `ToolSchema` schrijft verwijzingen uit, want niet elke client volgt die.
 - **Fouten** zijn voor de AI geschreven: wat er mis is, waar, en wat wel kan. `InputProblem` vertaalt invoer die niet te lezen is. Een onverwachte fout komt alleen in het log.
-- **De lijst met tools gaat mee bij elke vraag aan het model**, dus elke kilobyte telt elke keer. Tijdelijke bewerkingen (`temporary`) staan daarom alleen bij naam in het schema; hun velden staan één keer, bij `edit_design` (`ToolSchema.WithShortEdits`). Een test bewaakt de omvang.
+- **De lijst met tools gaat mee bij elke vraag aan het model**, dus elke kilobyte telt elke keer. Tijdelijke bewerkingen (`temporary`) staan daarom alleen bij naam in het schema; hun velden staan één keer, bij `edit_design` (`ToolSchema.WithShortEdits`). Een sweep staat zo alleen bij `measure_sweep` voluit (`WithShortSweeps`). Een test bewaakt de omvang.
 - **Een antwoord heeft niet meer getallen dan een model kan lezen**: over de tijd en over de frequentie hoogstens circa 200 punten, met de uitersten van elk stuk (`TransientSummary`). Met `from` en `to` komt een deel in detail.
 - **Welke versie draait**, staat in `serverInfo.version` en in `/api/health`: de eerste 12 tekens van de commit ([`Revision`](../backend/src/Manhattan.Api/Revision.cs)). Een client die zijn tools bewaart, ziet zo dat er iets veranderd kan zijn.
 - **`screenshot` met `at`** toont een punt van een sweep, een frequentie of een moment in het schema, opnieuw gemeten zoals de viewer dat doet (`AcAnalysis.DrawAsync`, `TransientAnalysis.DrawAsync`). Met `temporary` ziet de AI wat een wijziging zou doen, zonder iets te bewaren.
@@ -248,17 +248,17 @@ flowchart LR
 - **De pijlen op de draden volgen uit de stromen van de pinnen.** [`WireCurrents`](../backend/src/Manhattan.Domain/Simulation/WireCurrents.cs) telt per draadstuk op wat er doorheen moet. Waar dat niet vastligt, zoals in een lus van draden, komt geen pijl. Hij rekent met complexe getallen; een gelijkstroom is er een zonder imaginair deel.
 - **Elke meetwaarde heeft een vaste naam**, zoals `Ic(Q2)`, `I(R12)` of `VOUT` ([`MeasuredThing`](../backend/src/Manhattan.Application/Simulation/MeasuredThing.cs)). De details in de viewer gebruiken die vorm, dus ze weten niets van soorten onderdelen.
 - **Elk antwoord wordt op één plek beoordeeld**: [`Measurement`](../backend/src/Manhattan.Application/Simulation/Measurement.cs). Alle instrumenten gebruiken die.
-- **Een nieuwe analyse** is een klasse naast [`OperatingPoint`](../backend/src/Manhattan.Application/Simulation/OperatingPoint.cs), met een endpoint en een MCP-tool.
+- **Een nieuwe analyse** is een klasse naast [`OperatingPoint`](../backend/src/Manhattan.Application/Simulation/OperatingPoint.cs), met een MCP-tool, en een endpoint als de viewer hem toont.
 
 ### Analyse, sweep en weergave
 
 Dit zijn drie losse dingen. Het waarom staat in [het voorstel](voorstel-analyse-en-sweep.md).
 
-|          | Zegt                                                                       | Waar                           |
-| -------- | -------------------------------------------------------------------------- | ------------------------------ |
-| Analyse  | Wat we berekenen                                                           | `OperatingPoint`               |
-| Sweep    | Wat er verandert terwijl we dat herhalen; kan bij elke analyse, en kan uit | `Sweep`, `SweepRunner`         |
-| Weergave | Hoe we het bekijken: Schematic of Graph, en met welke kanalen              | De viewer, en `Bench.Channels` |
+|          | Zegt                                                                       | Waar                        |
+| -------- | -------------------------------------------------------------------------- | --------------------------- |
+| Analyse  | Wat we berekenen                                                           | `OperatingPoint`            |
+| Sweep    | Wat er verandert terwijl we dat herhalen; kan bij elke analyse, en kan uit | `Sweep`, `SweepRunner`      |
+| Weergave | Hoe we het bekijken: het schema, of een grafiek langs een meetwaarde       | De viewer, en `plot` in MCP |
 
 ```mermaid
 flowchart LR
@@ -269,18 +269,16 @@ flowchart LR
 ```
 
 - **[`SweepRunner`](../backend/src/Manhattan.Application/Simulation/SweepRunner.cs) kent de analyse niet.** Hij loopt de punten langs, meldt de voortgang en vult de tabel. [`IPointAnalysis`](../backend/src/Manhattan.Application/Simulation/IPointAnalysis.cs) geeft één waarde per meetwaarde. Een analyse met een eigen as, zoals frequentie, past daar nog niet in.
-- **De sweep zegt alleen wat er gemeten wordt; de grafiek kiest zelf wat langs x staat.** [`Bench.X`](../backend/src/Manhattan.Domain/Simulation/Bench.cs) is een meetwaarde, zoals `Ic(Q1)`, met `set_x_axis`. Null is de parameter, dus oudere projecten veranderen niet. Een resultaat heeft alle meetwaarden als kolom en `inputs` hangt er niet van af, dus een andere x kiezen meet niets opnieuw.
+- **Er zijn twee manieren om een sweep te vragen, met dezelfde uitvoering.** Zonder `sweep` loopt de Sweeper van de werkbank (`Sweep.Of(bench)`); met `sweep` geeft de AI zelf de assen, voor deze ene meting. In het ontwerp staat geen sweep, geen kanalen en geen x-as meer.
+- **De sweep zegt alleen wat er gemeten wordt.** Een resultaat heeft alle meetwaarden als kolom, ook die van de instrumenten bij naam (`V1.Current`). `plot` kiest met `along` wat langs x staat.
 - **Langs een meetwaarde heeft elke trace haar eigen x, in de volgorde van de sweep.** Er wordt niet gesorteerd: dat zou de curve iets anders laten zeggen. Een punt zonder x is een gat. De viewer ([`curves.ts`](https://github.com/vanBassum/manhattan-layout-editor/blob/simulation-ui-v1/frontend/src/viewer/simulation/sweep/curves.ts)) en `Plots` doen dit elk voor hun eigen tekening; de regel is in beide getest. uPlot tekent daarvoor in mode 2: elke curve heeft eigen x.
-- **Een as van een sweep gaat met een stap, een aantal punten, logaritmisch of met de waarden zelf** ([`SweepAxis`](../backend/src/Manhattan.Domain/Simulation/Sweep.cs)). Logaritmisch is elke waarde dezelfde factor groter, los van hoe de grafiek is getekend. Waarden zelf worden van laag naar hoog gemeten, elk één keer. Dit staat sinds opslagformaat 11 in een project.
-- **Eén punt van een sweep bekijken** is dat punt opnieuw meten (`SweepPoint`). Het verzoek noemt de `inputs` van het resultaat. Zijn die niet meer gelijk, dan wordt het geweigerd. Een test bewaakt dat alle waarden exact die van de sweep zijn. De meetopstelling verandert er niet van.
-
-- **Een as gaat met een stap of met een aantal punten** ([`SweepAxis`](../backend/src/Manhattan.Domain/Simulation/Sweep.cs)). Met `Points` zitten From en To er allebei in, en liggen de waarden even ver uit elkaar: 0 tot 100 in 3 punten is 0, 50 en 100. Die waarden zijn op 12 cijfers afgerond, zodat een punt na een `double` nog precies hetzelfde is. `Step` blijft bewaard om naar terug te gaan. Dit staat sinds opslagformaat 10 in een project; eerdere gaan met hun stap.
-- **[`Sweep`](../backend/src/Manhattan.Domain/Simulation/Sweep.cs) hoort bij de meetopstelling** en verandert met `set_sweep`; de kanalen met `set_channels`. Undo, Save en conflicten werken dus vanzelf. Uitzetten bewaart hoe hij stond.
+- **Een as van een sweep gaat met een stap, een aantal punten, logaritmisch of met de waarden zelf** ([`SweepAxis`](../backend/src/Manhattan.Domain/Simulation/Sweep.cs)). Logaritmisch is elke waarde dezelfde factor groter, los van hoe de grafiek is getekend. Waarden zelf worden van laag naar hoog gemeten, elk één keer.
+- **Een as gaat met een stap of met een aantal punten** ([`SweepAxis`](../backend/src/Manhattan.Domain/Simulation/Sweep.cs)). Met `Points` zitten From en To er allebei in, en liggen de waarden even ver uit elkaar: 0 tot 100 in 3 punten is 0, 50 en 100. Die waarden zijn op 12 cijfers afgerond, zodat een punt na een `double` nog precies hetzelfde is.
 - **Een punt is het ontwerp met een andere waarde**, gezet met dezelfde methodes als een gewone wijziging. Wat niet mag, wordt vooraf geweigerd. Het ontwerp zelf verandert nooit.
 - **Een punt zonder betrouwbaar antwoord is `null`** in elke kolom, met de reden in `failed`. De grafiek heeft daar een gat.
 - **Het antwoord is een stream**: eerst hoever hij is, en bij de laatste melding het resultaat. Verbreken stopt de meting. Na 60 seconden stopt hij zelf, ook als ngspice hangt, met de groepen die af zijn.
 - **`inputs` is een code van alles waar het resultaat van afhangt.** Verschilt die van de huidige opstelling, dan is het resultaat oud: vervaagd en niet af te lezen. Zolang de backend nog niet gezegd heeft of het klopt, is het ook niet af te lezen.
-- **Elke meetwaarde heeft één naam per resultaat.** Heten een net met een bron en een onderdeel hetzelfde, dan zijn er twee stromen `I(V1)`, en wordt de sweep vooraf geweigerd.
+- **Elke meetwaarde heeft één naam per resultaat.** Een instrument kan daarom niet heten als een onderdeel of een ander instrument.
 - **Een nieuw soort element** moet in `Netlist` en `PinCurrents` staan. Ontbreekt het daar, dan is dat een fout, want stil weglaten zou een geldige meting van een andere schakeling geven.
 
 ### Kleine signalen (AC)
@@ -448,7 +446,7 @@ flowchart LR
 
 ## Afspraken
 
-- **Eén plek per regel.** Een regel over het ontwerp staat alleen in Domain. HTTP en MCP roepen dezelfde klasse in Application aan. De frontend rekent niets na.
+- **Eén plek per regel.** Een regel over het ontwerp staat alleen in Domain. HTTP en MCP roepen dezelfde klasse in Application aan. De frontend beslist niets: alleen formules en het bereik van een Sweeper rekent hij ook uit, om tijdens het typen meteen iets te kunnen zeggen.
 - **Fouten met een tekst voor de gebruiker** zijn `DomainException` (400), `NotFoundException` (404) en `VersionConflictException` (409). MCP geeft dezelfde tekst als fout van de tool; de frontend toont hem ongewijzigd.
 - **Wie doet wat in Application:** `ProjectCatalog` gaat over projecten als geheel, `ProjectEditor` wijzigt ontwerpen, `DesignReader` geeft ze terug om te bekijken, `DraftReader` ook met wat niet bewaard is.
 - **Afhankelijkheden** komen binnen via de constructor, uit de standaardcontainer van .NET. Elke laag registreert zichzelf: `AddApplication`, `AddInfrastructure`.
@@ -456,20 +454,20 @@ flowchart LR
 
 ## Frontend
 
-| Map                                                | Inhoud                                                                                                                                                                    |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [src/api](../frontend/src/api)                     | De client en de live updates. `schema.ts` is gegenereerd, nooit met de hand wijzigen.                                                                                     |
-| [src/access](../frontend/src/access)               | Inloggen, uitloggen en AI-assistenten toelaten                                                                                                                            |
-| [src/projects](../frontend/src/projects)           | Het venster met alle projecten: openen, kopiëren en een nieuw project                                                                                                     |
-| [src/shell](../frontend/src/shell)                 | Wat om elke pagina heen staat: de balk bovenin met de naam van het project, de tabs van de werkbank en Save, en links de weergaven, instellingen en account               |
-| [src/settings](../frontend/src/settings)           | De instellingenpagina, en wat deze browser onthoudt                                                                                                                       |
-| [src/drafts](../frontend/src/drafts)               | Wat niet bewaard is: de opslag in de browser, undo, Save en kiezen bij een conflict                                                                                       |
-| [src/viewer](../frontend/src/viewer)               | Eén project: ophalen, selecteren en wijzigen. `useProject` en `ProjectFrame` zijn wat alle weergaven delen; `ProjectPage` is het schema of de print.                      |
-| [src/bench](../frontend/src/bench)                 | De werkbank: het raster met panelen (`Board`, `Panel`, `layout.ts`), waar ze staan (`useBenchLayout`), Run en de instrumenten (`instruments/`).                           |
-| [src/viewer/canvas](../frontend/src/viewer/canvas) | De tekening met raster en linialen, zoomen, schuiven en aanklikken                                                                                                        |
-| [src/viewer/panel](../frontend/src/viewer/panel)   | De panelen naast de tekening: onderdelen links, eigenschappen, controles en geschiedenis rechts                                                                           |
-| [src/chart](../frontend/src/chart)                 | De grafiek: assen, zoomen, aflezen en cursors. Ze weet niet waar de curves over gaan. Bewaard voor een instrument dat haar nodig heeft; nu gebruikt niets in de app haar. |
-| [src/components](../frontend/src/components)       | De bouwstenen voor de hele applicatie, met die van shadcn/ui in `ui`. Welke er zijn en wanneer je welke gebruikt, staat in [ui-bibliotheek.md](ui-bibliotheek.md).        |
+| Map                                                | Inhoud                                                                                                                                                                                     |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [src/api](../frontend/src/api)                     | De client en de live updates. `schema.ts` is gegenereerd, nooit met de hand wijzigen.                                                                                                      |
+| [src/access](../frontend/src/access)               | Inloggen, uitloggen en AI-assistenten toelaten                                                                                                                                             |
+| [src/projects](../frontend/src/projects)           | Het venster met alle projecten: openen, kopiëren en een nieuw project                                                                                                                      |
+| [src/shell](../frontend/src/shell)                 | Wat om elke pagina heen staat: de balk bovenin met de naam van het project, de tabs van de werkbank en Save, en links de weergaven, instellingen en account                                |
+| [src/settings](../frontend/src/settings)           | De instellingenpagina, en wat deze browser onthoudt                                                                                                                                        |
+| [src/drafts](../frontend/src/drafts)               | Wat niet bewaard is: de opslag in de browser, undo, Save, kiezen bij een conflict, en hoe een wijziging heet (`edits.ts`)                                                                  |
+| [src/viewer](../frontend/src/viewer)               | Eén project: ophalen en selecteren. `useProject` en `ProjectFrame` zijn wat alle weergaven delen; `ProjectPage` is het schema of de print.                                                 |
+| [src/bench](../frontend/src/bench)                 | De werkbank: het raster met panelen (`Board`, `Panel`, `layout.ts`), waar ze staan (`useBenchLayout`), Run (`useRun`) en de instrumenten (`instruments/`).                                 |
+| [src/viewer/canvas](../frontend/src/viewer/canvas) | De tekening met raster en linialen, zoomen, schuiven en aanklikken                                                                                                                         |
+| [src/viewer/panel](../frontend/src/viewer/panel)   | De panelen naast de tekening: onderdelen links, eigenschappen, controles en geschiedenis rechts                                                                                            |
+| [src/chart](../frontend/src/chart)                 | De grafiek: assen, zoomen, aflezen en cursors. Ze weet niet waar de curves over gaan. De Plotter gebruikt `Chart`; `ChartPanel` met alles eromheen is bewaard voor een volgend instrument. |
+| [src/components](../frontend/src/components)       | De bouwstenen voor de hele applicatie, met die van shadcn/ui in `ui`. Welke er zijn en wanneer je welke gebruikt, staat in [ui-bibliotheek.md](ui-bibliotheek.md).                         |
 
 - **Gegevens** komen via hooks. De hooks krijgen de client via `ApiProvider`. Servergegevens staan alleen in TanStack Query, niet in eigen state.
 - **Een versie verandert nooit**, dus de viewer haalt elke versie één keer op. Alleen de lijst met versies wordt ververst; die zegt welke de huidige is.
@@ -479,7 +477,6 @@ flowchart LR
 - **De browser onthoudt** via `useStored` (localStorage) hoe je kijkt: het laatste project, thema, breedte van de panelen en lagen. De selectie per project, zoom en positie ook per weergave. Het staat niet in de backend, want het zegt niets over het ontwerp.
 - **De positie is een punt van de tekening** dat in het midden ligt, met de schaal. Zo klopt ze ook in een venster van een andere grootte. Zolang je niet zelf zoomt of schuift, blijft alles in beeld.
 - **Een tekening en een meting horen bij een versie en wat daarop niet bewaard is.** Dat samen is de sleutel van de query, dus een antwoord dat te laat komt, raakt nooit op het scherm. Tot een nieuwe meting er is, staat er geen getal, ook geen oud.
-- **Een weergave die iets over een onderdeel of draad te zeggen heeft**, geeft `probes` mee. De tekening regelt dan zelf het aanwijzen, oplichten en de plaats van het kaartje. Klikken selecteert dan niet, maar laat het kaartje open staan, als een meetprobe. De browser onthoudt ze. Een kaartje bij een draad onthoudt een punt op die draad, want de volgorde van de stukken is bij elke meting anders.
 - **Elk gemeten getal gaat door [`quantity.ts`](../frontend/src/components/quantity.ts)**: drie cijfers die tellen, met het voorvoegsel dat past. Wie iets aanwijst of een cursor zet, leest er vijf (`preciseQuantity`). Wat je instelt houdt al zijn cijfers (`exactQuantity`), en een CSV ook. `Quantity.Text` doet in de backend hetzelfde voor het schema en voor meldingen.
 - **Wat je op een instrument typt, is een [`SmartInput`](../frontend/src/components/SmartInput.tsx)**: getal, formule of aansluitpunt. Wat er voorgesteld en toegestaan wordt, komt van buiten ([`fields.tsx`](../frontend/src/bench/instruments/fields.tsx)); een formule krijgt alleen namen aangeboden die geen kring geven (`formulasFor`). Een vaste keuze, zoals Mode of Quantity, is geen tekst: dat is een `Choice` (knoppen naast elkaar) of een `SelectMenu`.
 - **Elke keuzelijst is een [`SelectMenu`](../frontend/src/components/SelectMenu.tsx)**, zodat je er altijd in kunt zoeken door te typen. Alleen een menu met acties, zoals Export, is een `DropdownMenu`.
@@ -552,6 +549,11 @@ beoordeeld; er wordt niets vooruit ontworpen.
   draden in het schema; meer instrumenten mogen op hetzelfde punt. Een aansluitpunt heeft geen elektrische
   eigenschappen. Twee aansluitpunten met dezelfde naam worden geweigerd (`SetLabels`); een ontwerp dat ze al had,
   blijft te wijzigen.
+- **Een soort instrument staat op één plek**: [`kinds.tsx`](../frontend/src/bench/instruments/kinds.tsx) heeft per soort
+  de naam, het icoon, de maat, hoe je er een maakt, weghaalt en hernoemt, en wat er op het paneel staat. De balk, het
+  raster en `BenchPage` kennen geen soorten. Een nieuw instrument is een bestand met zijn gegevens, een paneel en een
+  item in die lijst; heeft het een instelling voor formules of iets te plotten, dan ook een regel in `settingsOf` of
+  `plotReadingsOf`. Het is een gewone lijst, geen systeem voor plug-ins.
 - **Bronnen op de werkbank** ([`Supply`](../backend/src/Manhattan.Domain/Simulation/Supply.cs), in `Bench.Supplies`,
   sinds opslagformaat 12): een DC Source tussen twee aansluitpunten, met een naam als V1 die geen onderdeel van het
   schema heeft. Hij houdt een spanning of een stroom vast (`Kind`); het andere volgt uit de schakeling. Op de werkbank
@@ -561,7 +563,7 @@ beoordeeld; er wordt niets vooruit ontworpen.
   zijn. Zonder onderdeel aan GND meet [`Circuit`](../backend/src/Manhattan.Domain/Simulation/Circuit.cs) vanaf de
   negatieve kant van de eerste spanningsbron (`Reference`, knoop 0 voor ngspice), en anders vanaf die van de eerste
   stroombron. Ze tellen mee in de stroombalans, en het werkpunt geeft per bron spanning, stroom en vermogen
-  (`SupplyReading`). Ze worden alleen in rust gemeten: AC en Transient weigeren ze nog. Wijzigen gaat met
+  (`SupplyReading`). Het zijn de enige bronnen: losse bronnen op een net zijn er niet meer. AC en Transient meten er dus ook mee, en een signaal zet je op een bron bij naam. Wijzigen gaat met
   `set_supply` en `remove_supply`, als concept tot Save, net als een waarde.
 - **Een multimeter** ([`Meter`](../backend/src/Manhattan.Domain/Simulation/Meter.cs), in `Bench.Meters`) meet de
   gelijkspanning van − naar + tussen twee aansluitpunten, zonder stroom te nemen: `V(M1)`, of `null` als een kant op
@@ -570,9 +572,8 @@ beoordeeld; er wordt niets vooruit ontworpen.
 - **Een Plotter** ([`Plotter`](../backend/src/Manhattan.Domain/Simulation/Plotter.cs), in `Bench.Plotters`) zet
   meetwaarden van andere instrumenten tegen elkaar uit. X en Y zijn elk een formule als tekst, zoals
   `VCE.Current / IB.Current`, en elk lineair of logaritmisch; wijzigen gaat met `set_plotter` en `remove_plotter`.
-  Een bron heeft `Voltage`, `Current` en `Power`, een multimeter `Voltage`. Alleen de viewer rekent formules uit
-  ([`formula.ts`](../frontend/src/bench/instruments/formula.ts)); de backend bewaart de tekst en past haar aan als een
-  instrument anders gaat heten. **De meetpunten horen niet bij het ontwerp**: de browser onthoudt ze
+  Een bron heeft `Voltage`, `Current` en `Power`, een multimeter `Voltage`. De formule
+  wordt per meetpunt uitgerekend: in de viewer voor de grafiek, en in `plot` voor de AI. **De meetpunten horen niet bij het ontwerp**: de browser onthoudt ze
   (`bench.plots.<project>`, [`usePlots.ts`](../frontend/src/bench/usePlots.ts)). Na een run komt er een
   punt bij als X of Y een andere waarde heeft; Clear, naast Run, wist alle grafieken. Een plotter heeft dus
   geen eigen knop om op te nemen, net als een multimeter. Een punt bewaart alle meetwaarden, dus andere assen tonen ook wat er al was. Er staan
@@ -583,34 +584,40 @@ beoordeeld; er wordt niets vooruit ontworpen.
   waarden: `S1.Value` loopt van Start naar End, lineair of logaritmisch in een aantal punten, of langs een
   vaste reeks (1–2–5, E6, E12, E24), die zelf bepaalt hoeveel punten er tussen liggen. Die reeksen staan in
   [`series.ts`](../frontend/src/components/series.ts), ook voor het scrollen; de keuzes staan los van elkaar. Wijzigen gaat met `set_sweeper` en
-  `remove_sweeper`. De viewer voert hem uit ([`useSweep.ts`](../frontend/src/bench/useSweep.ts)): per stap één gewone
-  meting van het werkpunt, waarna alle instrumenten die stap tonen en de plotters een punt krijgen. **Hij weet niet wie
+  `remove_sweeper`. De backend voert hem uit
+  ([`BenchRun`](../backend/src/Manhattan.Application/Simulation/BenchRun.cs), met `SweepRunner`): de viewer stuurt één verzoek
+  ([`useSweep.ts`](../frontend/src/bench/useSweep.ts)) en krijgt per 200 stappen wat de instrumenten lezen, als stream. Stop
+  verbreekt die. Wat er tijdens een sweep verandert, telt vanaf de volgende run. **Hij weet niet wie
   hem gebruikt**: andere instrumenten noemen `S1.Value` in hun formule, zoveel als er willen (`S1.Value` voor IC,
   `S1.Value / 10` voor IB). Loopt hij niet, dan is zijn waarde Start. `Quantity` is de
   eenheid van zijn waarde. Start, End en Points kunnen zelf ook een formule zijn (`StartFormula` enzovoort), en heten in
   een formule `S1.Start`, `S1.End` en `S1.Points`; wat hij aanstuurt, kunnen ze niet noemen, want dat is een kring.
-  Ze worden één keer uitgerekend, als hij begint (`sweeperNow`). **De waarde staat alleen in wat er gemeten wordt**, niet in het concept, dus er is niets ongedaan te
-  maken. Er is er hooguit één (`Design.SetSweeper`): of twee samen of genest lopen, is nog niet beslist. Hij staat los van
-  `Sweep` en `measure_sweep`, die in de backend een hele tabel meten.
+  Ze worden één keer uitgerekend, als hij begint. **De waarde staat alleen in wat er gemeten wordt**, niet in het concept, dus er is niets ongedaan te
+  maken. Er is er hooguit één (`Design.SetSweeper`): of twee samen of genest lopen, is nog niet beslist. Zonder eigen assen meet
+  `measure_sweep` precies deze sweep.
 - **Een Environment** (`Bench.Environment`) bepaalt hoe warm de hele schakeling is, van −55 tot 175 °C. Zonder
-  Environment is dat 25 °C (`Bench.Temperature`). `set_temperature` zet hem neer of verandert hem, en haalt hem met `null` weg:
+  Environment is dat 25 °C (`Bench.Temperature`). `set_environment` zet hem neer of verandert hem, en haalt hem met `null` weg:
   er is geen temperatuur los daarvan. Er is er hooguit één, dus hij heeft geen eigen naam; formules en de
   Plotter kennen hem als `Environment.Temperature`. Zelfopwarming en temperaturen per onderdeel zijn er niet.
-- **Een instelling is een getal of een formule** (`Supply.Formula`, `Bench.EnvironmentFormula`), zoals `IC.Current / 10` voor
+- **Een instelling is een getal of een formule** (`Supply.Formula`, `BenchEnvironment.Formula`), zoals `IC.Current / 10` voor
   IB. Een formule noemt instelwaarden van andere instrumenten, geen meetwaarden: van een bron alleen wat hij vasthoudt,
   `Environment.Temperature`, en van een Sweeper `S1.Value`, `S1.Start`, `S1.End` en `S1.Points`. **Eenheden rekenen mee**
   ([`units.ts`](../frontend/src/bench/instruments/units.ts), als machten van V, A en °C): `V1.Voltage / 10 kΩ` is een
   stroom, V bij A optellen kan niet, en de uitkomst moet in de eenheid van het veld zijn. Een getal zonder eenheid past
-  overal. De backend bewaart de tekst en past haar aan bij hernoemen;
-  [`settings.ts`](../frontend/src/bench/instruments/settings.ts) is de enige plek die ze uitrekent, met de parser van de
-  Plotter: ketens in de goede volgorde, en een kring of een onbekende naam als fout bij het veld. **Voor elke meting
-  wordt elke formule een getal** (`changesToMeasure`), in een run en bij elke stap van een sweep.
-  Heeft er een geen waarde, dan wordt er niets gemeten. Ook de meettools van MCP rekenen geen formules uit: `Circuit`
-  noemt een formule dan als wat er ontbreekt, in plaats van met een oud getal te meten.
+  overal.
+- **De backend rekent formules uit en is de baas** ([`BenchValues`](../backend/src/Manhattan.Domain/Simulation/BenchValues.cs),
+  met de parser [`InstrumentFormula`](../backend/src/Manhattan.Domain/Simulation/InstrumentFormula.cs)): ketens in de goede
+  volgorde, en een kring of een onbekende naam als reden waarom er niets gemeten wordt. De viewer stuurt formules zoals ze
+  zijn, en MCP meet er precies zo mee. De viewer rekent ze ook uit
+  ([`settings.ts`](../frontend/src/bench/instruments/settings.ts),
+  [`formula.ts`](../frontend/src/bench/instruments/formula.ts)), maar alleen om tijdens het typen meteen te zeggen wat iets
+  wordt of wat er fout is. **Beide worden getest met dezelfde voorbeelden**,
+  [`shared/formula-examples.json`](../shared/formula-examples.json), met formules, eenheden, meldingen en bereiken van een
+  Sweeper. Wie een regel verandert, begint daar.
 - **Een instrument hernoemen** gaat met `rename_instrument` (via MCP in één bewerking). Op de werkbank klik je op
   de naam in de titelbalk; daar is het een `remove_…` en een `set_…` onder de nieuwe naam, want in een concept staat
   elke wijziging op zichzelf, en een hernoeming van iets wat nog niet bewaard is, zou dan niets doen. Het paneel houdt
-  zijn plek. Hij wordt alleen bewaard als er een is, dus het opslagformaat bleef 12.
+  zijn plek.
 - **Run in de balk meet de werkbank**: noemt een formule een Sweeper die kan lopen, dan neemt Run die door zijn bereik,
   en is de knop zolang Stop. Daarna tonen de instrumenten weer wat Start geeft, zonder punt in de
   plotters. Anders is het één berekening van het werkpunt, met wat nog niet bewaard is. Clear ernaast wist de
