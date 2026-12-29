@@ -1,19 +1,19 @@
 import {
   environmentTemperature,
   isEnvironmentTemperature,
+  temperatureRange,
 } from "@/bench/instruments/environment"
+import { QuantityInput } from "@/bench/instruments/fields"
+import type { Formulas } from "@/bench/instruments/formulas"
 import { InstrumentFace, Setting } from "@/bench/instruments/InstrumentFace"
 import type { Environment } from "@/bench/instruments/settings"
-import { NumberField } from "@/components/NumberField"
 
 import { quantity } from "@/components/quantity"
 
 interface Props {
   environment: Environment
-  /** What its formula gives; null when it has none, or when that has no value. */
-  worked: number | null
-  /** Why it cannot have this formula. Null when it can. */
-  problemOf: (formula: string) => string | null
+  /** For the temperature. */
+  formulas: Formulas
   /** How warm the circuit was when it was measured; null when it was not. */
   reading: number | null
   isUnsaved: boolean
@@ -25,8 +25,7 @@ interface Props {
 /** What is on the panel of the environment: how warm the whole circuit is. */
 export function EnvironmentPanel({
   environment,
-  worked,
-  problemOf,
+  formulas,
   reading,
   isUnsaved,
 
@@ -43,19 +42,18 @@ export function EnvironmentPanel({
       ]}
     >
       <Setting name="Temperature">
-        <NumberField
+        <QuantityInput
           label="Temperature of the environment"
-          value={environment.formula === "" ? environment.celsius : worked}
-          formula={{
-            text: environment.formula,
-            problemOf,
-            onSet:
-              onChange && ((formula) => onChange({ ...environment, formula })),
-          }}
+          value={environment.celsius}
           unit={unit}
-          isUnsaved={isUnsaved}
+          formula={environment.formula}
+          formulas={formulas}
           accepts={isEnvironmentTemperature}
-          onSet={onChange && ((celsius) => onChange({ celsius, formula: "" }))}
+          allowed={temperatureRange}
+          isUnsaved={isUnsaved}
+          onSet={
+            onChange && ((celsius, formula) => onChange({ celsius, formula }))
+          }
         />
       </Setting>
     </InstrumentFace>

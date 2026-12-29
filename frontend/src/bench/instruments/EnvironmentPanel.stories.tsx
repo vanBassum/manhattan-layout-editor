@@ -3,7 +3,14 @@ import { Thermometer } from "lucide-react"
 import { fn } from "storybook/test"
 
 import { EnvironmentPanel } from "@/bench/instruments/EnvironmentPanel"
+import { suggestionsOf } from "@/bench/instruments/formulas"
 import { Panel } from "@/bench/Panel"
+
+/** With a source to name, and a formula that gives this. */
+const settled = (value: number) => ({
+  names: suggestionsOf([{ name: "V1.Voltage", detail: "5 V" }]),
+  workOut: () => ({ value, problem: null }),
+})
 
 /** The environment on the bench, at the size it comes there: 5 by 3 cells. */
 const meta: Meta<typeof EnvironmentPanel> = {
@@ -28,8 +35,7 @@ const meta: Meta<typeof EnvironmentPanel> = {
   ],
   args: {
     environment: { celsius: 25, formula: "" },
-    worked: null,
-    problemOf: () => null,
+    formulas: settled(25),
     reading: null,
     isUnsaved: false,
 
@@ -48,15 +54,21 @@ export const Measured: Story = {
 export const WithFormula: Story = {
   args: {
     environment: { celsius: 25, formula: "V1.Voltage * 10" },
-    worked: 50,
+    formulas: settled(50),
   },
 }
 /** The formula gives a temperature that the environment does not reach. */
 export const FormulaOutOfRange: Story = {
   args: {
     environment: { celsius: 25, formula: "V1.Voltage * 100" },
-    problemOf: () =>
-      "This gives 500 °C, which Environment.Temperature cannot be set to.",
+    formulas: {
+      ...settled(0),
+      workOut: () => ({
+        value: null,
+        problem:
+          "This gives 500 °C, which Environment.Temperature cannot be set to.",
+      }),
+    },
   },
 }
 

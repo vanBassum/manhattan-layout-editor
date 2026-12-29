@@ -1,5 +1,5 @@
+import { OptionInput } from "@/bench/instruments/fields"
 import { Setting } from "@/bench/instruments/InstrumentFace"
-import { SelectMenu } from "@/components/SelectMenu"
 
 interface Props {
   /** The instrument the ends are of, such as V1. */
@@ -28,7 +28,7 @@ export function TerminalPair({
       which === "positive" ? [positive, negative] : [negative, positive]
     return (
       <Setting name={`${sign} Terminal`}>
-        <SelectMenu
+        <OptionInput
           label={`${which === "positive" ? "Positive" : "Negative"} of ${name}`}
           value={value}
           options={terminals.map((terminal) => ({

@@ -3,7 +3,9 @@ import { expect, test } from "vitest"
 import {
   changesToMeasure,
   evaluate,
-  problemOfFormula,
+  formulasFor,
+  isUsed,
+  outcomeOf,
   settingsOf,
 } from "@/bench/instruments/settings"
 import type { Supply } from "@/bench/instruments/supplies"
@@ -70,14 +72,14 @@ test.each([
   ["B.Current / 10", null],
 ])("the problem of %s", (formula, problem) => {
   const settings = settingsOf([current("A", 1), current("B", 1)], null, [])
-  expect(problemOfFormula(settings, "A.Current", formula)).toBe(problem)
+  expect(outcomeOf(settings, "A.Current", formula).problem).toBe(problem)
 })
 
 test("an environment refuses a formula that gives a temperature it cannot have", () => {
   const settings = settingsOf([], { celsius: 25, formula: "" }, [])
-  expect(problemOfFormula(settings, "Environment.Temperature", "100 * 4")).toBe(
-    "This gives 400 °C, which Environment.Temperature cannot be set to."
-  )
+  expect(
+    outcomeOf(settings, "Environment.Temperature", "100 * 4").problem
+  ).toBe("This gives 400 °C, which Environment.Temperature cannot be set to.")
 })
 
 test("what is measured has numbers only, and everything that names a sweeper follows it", () => {
@@ -105,12 +107,13 @@ test("what is measured has numbers only, and everything that names a sweeper fol
 })
 
 test("what formulas name is known, also when one of them has no value", () => {
-  const { used } = numbers(
+  const evaluation = numbers(
     current("A", 1, "B.Current / 0"),
     current("B", 1),
     current("C", 1)
   )
-  expect([...used]).toEqual(["B.Current"])
+  expect(isUsed(evaluation, "B.Current")).toBe(true)
+  expect(isUsed(evaluation, "C.Current")).toBe(false)
 })
 
 test("nothing is measured while a formula has no value", () => {
@@ -118,4 +121,37 @@ test("nothing is measured while a formula has no value", () => {
   expect(() => changesToMeasure([], 1, settings)).toThrow(
     'IB.Current: There is no setting "IC.Current".'
   )
+})
+
+test("a formula is offered what is on the bench, except what follows from it", () => {
+  const settings = settingsOf(
+    [
+      current("A", 1),
+      current("B", 1, "A.Current * 2"),
+      current("C", 1, "B.Current"),
+      current("D", 0.004),
+    ],
+    { celsius: 25, formula: "" },
+    [newSweeper([])]
+  )
+  const offeredTo = (name: string) =>
+    formulasFor(settings, name).names.map(({ text }) => text)
+
+  expect(offeredTo("A.Current")).toEqual([
+    "D.Current",
+    "Environment.Temperature",
+    "S1.Value",
+  ])
+  for (const { name, set } of settings) {
+    if (!set) continue
+    for (const offered of offeredTo(name)) {
+      expect(outcomeOf(settings, name, offered).problem).toBeNull()
+    }
+  }
+  expect(formulasFor(settings, "A.Current").names[0]).toEqual({
+    text: "D.Current",
+    group: "D",
+    name: "Current",
+    detail: "4 mA",
+  })
 })

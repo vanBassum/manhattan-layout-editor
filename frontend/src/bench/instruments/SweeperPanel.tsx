@@ -1,10 +1,8 @@
-import {
-  Choice,
-  InstrumentFace,
-  Setting,
-} from "@/bench/instruments/InstrumentFace"
+import { OptionInput, QuantityInput } from "@/bench/instruments/fields"
+import { InstrumentFace, Setting } from "@/bench/instruments/InstrumentFace"
 import {
   isPointCount,
+  maxPoints,
   ofQuantity,
   problemOf,
   sweepQuantities,
@@ -15,10 +13,8 @@ import {
   type SweepQuantity,
 } from "@/bench/instruments/sweepers"
 
-import { NumberField } from "@/components/NumberField"
 import { quantity } from "@/components/quantity"
 import { series as allSeries, type SeriesId } from "@/components/series"
-import { SelectMenu } from "@/components/SelectMenu"
 
 /** Where a sweep is: the step that is measured now, from 1. */
 export interface SweepProgress {
@@ -63,7 +59,7 @@ export function SweeperPanel({
   return (
     <InstrumentFace>
       <Setting name="Quantity">
-        <SelectMenu<SweepQuantity>
+        <OptionInput<SweepQuantity>
           label={`Quantity of ${name}`}
           value={sweeper.quantity ?? "number"}
           options={sweepQuantities.map(({ id, name }) => ({ value: id, name }))}
@@ -71,25 +67,23 @@ export function SweeperPanel({
         />
       </Setting>
       <Setting name="Start">
-        <NumberField
+        <QuantityInput
           label={`Start of ${name}`}
           value={start}
           unit={unit}
-          isUnsaved={false}
           onSet={change && ((start) => change({ start }))}
         />
       </Setting>
       <Setting name="End">
-        <NumberField
+        <QuantityInput
           label={`End of ${name}`}
           value={end}
           unit={unit}
-          isUnsaved={false}
           onSet={change && ((end) => change({ end }))}
         />
       </Setting>
       <Setting name="Spacing">
-        <Choice<"linear" | "log" | "series">
+        <OptionInput<"linear" | "log" | "series">
           label={`Spacing of ${name}`}
           value={series ? "series" : isLog ? "log" : "linear"}
           options={[
@@ -110,7 +104,7 @@ export function SweeperPanel({
       {/* A series has as many points as there are between the start and the end. */}
       {series ? (
         <Setting name="Series">
-          <SelectMenu<SeriesId>
+          <OptionInput<SeriesId>
             label={`Series of ${name}`}
             value={series}
             options={allSeries.map(({ id, name }) => ({ value: id, name }))}
@@ -119,12 +113,12 @@ export function SweeperPanel({
         </Setting>
       ) : (
         <Setting name="Points">
-          <NumberField
+          <QuantityInput
             label={`Points of ${name}`}
             value={points}
             unit=""
-            isUnsaved={false}
             accepts={isPointCount}
+            allowed={`a whole number from 2 to ${maxPoints}`}
             onSet={change && ((points) => change({ points }))}
           />
         </Setting>

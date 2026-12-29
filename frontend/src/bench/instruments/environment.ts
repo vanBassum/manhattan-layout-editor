@@ -9,6 +9,9 @@ export const environmentTemperature = {
 /** What an environment starts at: the temperature that there is without one. */
 export const roomTemperature = 25
 
+/** What {@link isEnvironmentTemperature} is, for who types another one. */
+export const temperatureRange = "from −55 to 175 °C"
+
 /** The backend takes no other temperature. */
 export const isEnvironmentTemperature = (celsius: number) =>
   celsius >= -55 && celsius <= 175

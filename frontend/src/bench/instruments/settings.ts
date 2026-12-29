@@ -3,6 +3,11 @@ import {
   isEnvironmentTemperature,
   setEnvironment,
 } from "@/bench/instruments/environment"
+import {
+  suggestionsOf,
+  type Formulas,
+  type Outcome,
+} from "@/bench/instruments/formulas"
 import { parse, type Sample } from "@/bench/instruments/formula"
 import { modeOf, setSupply, type Supply } from "@/bench/instruments/supplies"
 import {
@@ -92,8 +97,8 @@ export interface Evaluation {
   values: Sample
   /** Why a setting has no value, by its name. */
   problems: Record<string, string>
-  /** The names of the settings that a formula names. */
-  used: Set<string>
+  /** What the formula of a setting names, by the name of the setting. */
+  uses: Record<string, Set<string>>
 }
 
 /** The number of every setting. What a formula names is worked out before it, however long the chain is. */
@@ -102,7 +107,7 @@ export function evaluate(settings: Setting[]): Evaluation {
   const byName = new Map(settings.map((setting) => [setting.name, setting]))
   const values: Sample = {}
   const problems: Record<string, string> = {}
-  const allUsed = new Set<string>()
+  const allUses: Record<string, Set<string>> = {}
 
   /** @param path The settings that wait for this one, from the first on. */
   function workOut(setting: Setting, path: string[]) {
@@ -114,9 +119,9 @@ export function evaluate(settings: Setting[]): Evaluation {
     }
     try {
       const { valueOf, uses } = parse(formula, names, "setting")
+      allUses[name] = uses
       const here = [...path, name]
       for (const used of uses) {
-        allUsed.add(used)
         if (here.includes(used)) {
           const circle = here.slice(here.indexOf(used))
           for (const each of circle) {
@@ -146,20 +151,56 @@ export function evaluate(settings: Setting[]): Evaluation {
   }
 
   for (const setting of settings) workOut(setting, [])
-  return { values, problems, used: allUsed }
+  return { values, problems, uses: allUses }
 }
 
-/** Why a setting cannot have this formula. Null when it can. */
-export const problemOfFormula = (
+/** Whether a formula names this setting. */
+export const isUsed = ({ uses }: Evaluation, name: string) =>
+  Object.values(uses).some((used) => used.has(name))
+
+/** What a setting would be with this formula. */
+export function outcomeOf(
   settings: Setting[],
   name: string,
   formula: string
-): string | null =>
-  evaluate(
+): Outcome {
+  const { values, problems } = evaluate(
     settings.map((setting) =>
       setting.name === name ? { ...setting, formula } : setting
     )
-  ).problems[name] ?? null
+  )
+  return { value: values[name] ?? null, problem: problems[name] ?? null }
+}
+
+/** What the formula of a setting can name: not itself, nor what follows from it, as that goes round in a circle. */
+function namesFor(settings: Setting[], name: string, { uses }: Evaluation) {
+  const following = new Set([name])
+  const isFollowing = (other: Setting) =>
+    [...(uses[other.name] ?? [])].some((used) => following.has(used))
+  // Until a round finds no more: what follows can be before what it follows from.
+  let before
+  do {
+    before = following.size
+    for (const other of settings) {
+      if (isFollowing(other)) following.add(other.name)
+    }
+  } while (following.size > before)
+  return settings.filter((other) => !following.has(other.name))
+}
+
+/** What the field of a setting has to know of the others. */
+export function formulasFor(settings: Setting[], name: string): Formulas {
+  const now = evaluate(settings)
+  return {
+    names: suggestionsOf(
+      namesFor(settings, name, now).map(({ name, unit }) => ({
+        name,
+        detail: name in now.values ? quantity(now.values[name], unit) : unit,
+      }))
+    ),
+    workOut: (formula) => outcomeOf(settings, name, formula),
+  }
+}
 
 export const problemText = (problems: Record<string, string>) =>
   Object.entries(problems)

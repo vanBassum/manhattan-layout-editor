@@ -51,7 +51,8 @@ import { withInstrumentRenamedIn } from "@/bench/instruments/formula"
 import {
   changesToMeasure,
   evaluate,
-  problemOfFormula,
+  formulasFor,
+  isUsed,
   problemText,
   settingOfSupply,
   settingsOf,
@@ -149,7 +150,8 @@ export function BenchPage() {
   )
   const bench = useBenchLayout(id, start, newcomers)
 
-  const { problems, used } = useMemo(() => evaluate(settings), [settings])
+  const evaluation = useMemo(() => evaluate(settings), [settings])
+  const { problems } = evaluation
   const hasProblem = Object.keys(problems).length > 0
   // The settings of before say nothing about these changes: a formula would give its old value.
   const isSettled = setup !== undefined && !isOldSetup
@@ -198,14 +200,12 @@ export function BenchPage() {
     isSettled,
     onSample: plots.record,
   })
-  const { values: worked } = evaluate(
-    sweep.running
-      ? withSwept(settings, {
-          name: valueNameOf(sweep.running.sweeper),
-          value: sweep.running.progress.value,
-        })
-      : settings
-  )
+  const settingsNow = sweep.running
+    ? withSwept(settings, {
+        name: valueNameOf(sweep.running.sweeper),
+        value: sweep.running.progress.value,
+      })
+    : settings
   // While a sweeper runs, everything shows the step that it is at.
   const result = sweep.running?.measured ?? atRest
   const measurement = result?.measurement
@@ -296,10 +296,7 @@ export function BenchPage() {
           ) ?? null
         }
         isUnsaved={draft?.pendingOf(setSupply(supply)) !== undefined}
-        worked={worked[settingOfSupply(supply)] ?? null}
-        problemOf={(formula) =>
-          problemOfFormula(settings, settingOfSupply(supply), formula)
-        }
+        formulas={formulasFor(settingsNow, settingOfSupply(supply))}
         onChange={adjust && ((next) => adjust(setSupply(next)))}
       />
     ),
@@ -385,7 +382,7 @@ export function BenchPage() {
     content: (
       <SweeperPanel
         sweeper={sweeper}
-        isUsed={used.has(valueNameOf(sweeper.name))}
+        isUsed={isUsed(evaluation, valueNameOf(sweeper.name))}
         progress={
           sweep.running?.sweeper === sweeper.name
             ? sweep.running.progress
@@ -410,10 +407,7 @@ export function BenchPage() {
           content: (
             <EnvironmentPanel
               environment={environment}
-              worked={worked[environmentTemperature.name] ?? null}
-              problemOf={(formula) =>
-                problemOfFormula(settings, environmentTemperature.name, formula)
-              }
+              formulas={formulasFor(settingsNow, environmentTemperature.name)}
               reading={measurement?.readings ? measurement.temperature : null}
               isUnsaved={draft?.pendingOf(setEnvironment(null)) !== undefined}
 
@@ -431,7 +425,8 @@ export function BenchPage() {
   function runBench() {
     const ready = sweepers.find(
       (sweeper) =>
-        used.has(valueNameOf(sweeper.name)) && problemOf(sweeper) === null
+        isUsed(evaluation, valueNameOf(sweeper.name)) &&
+        problemOf(sweeper) === null
     )
     if (ready) {
       void sweep.run(ready).then(() => setHasSwept(true))

@@ -1,5 +1,6 @@
 import type { Schemas } from "@/api/client"
 import { environmentTemperature } from "@/bench/instruments/environment"
+import { suggestionsOf, type Formulas } from "@/bench/instruments/formulas"
 import {
   parseFormula,
   withInstrumentRenamedIn,
@@ -165,8 +166,33 @@ export function axesOf(
   }
 }
 
+/** What a plotter field has to know: every reading, and what a formula gave when it was last measured. */
+export const plotFormulasOf = (
+  readings: PlotReading[],
+  last: Sample | undefined
+): Formulas => ({
+  names: suggestionsOf(
+    readings.map(({ name, unit }) => ({
+      name,
+      detail: last && name in last ? quantity(last[name], unit) : unit,
+    }))
+  ),
+  workOut: (text) => {
+    try {
+      const formula = parseFormula(
+        text,
+        readings.map(({ name }) => name)
+      )
+      const value = last ? formula(last) : NaN
+      return { value: Number.isFinite(value) ? value : null, problem: null }
+    } catch (problem) {
+      return { value: null, problem: (problem as Error).message }
+    }
+  },
+})
+
 /** A formula has no unit of its own. */
-const unitOf = (text: string, readings: PlotReading[]) =>
+export const unitOf = (text: string, readings: PlotReading[]) =>
   readings.find(({ name }) => name === text)?.unit ?? ""
 
 /**

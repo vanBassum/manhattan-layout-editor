@@ -87,7 +87,7 @@ test("after a run, every change is measured again, keeping a voltage or a curren
   await waitFor(() => expect(amps).toHaveTextContent("455 µA"))
   expect(volts).toHaveTextContent("5 V")
 
-  const voltage = within(panel).getByRole("textbox", { name: "Voltage of V1" })
+  const voltage = within(panel).getByRole("combobox", { name: "Voltage of V1" })
   await user.clear(voltage)
   await user.type(voltage, "11{Enter}")
   await waitFor(() => expect(amps).toHaveTextContent("1 mA"))
@@ -98,8 +98,8 @@ test("after a run, every change is measured again, keeping a voltage or a curren
   })
 
   // Keeping 2 mA, it takes 22 V over the same 11 kΩ.
-  await user.click(within(panel).getByRole("button", { name: "Current" }))
-  const current = await within(panel).findByRole("textbox", {
+  await choose("Mode of V1", "Current")
+  const current = await within(panel).findByRole("combobox", {
     name: "Current of V1",
   })
   await user.clear(current)
@@ -114,7 +114,7 @@ test("adjusting a source measures, also before the first run", async () => {
   const panel = await screen.findByRole("region", { name: "V1 · DC Source" })
   expect(backend.measurements).toHaveLength(0)
 
-  const voltage = within(panel).getByRole("textbox", { name: "Voltage of V1" })
+  const voltage = within(panel).getByRole("combobox", { name: "Voltage of V1" })
   await user.clear(voltage)
   await user.type(voltage, "11{Enter}")
 
@@ -144,8 +144,8 @@ test("a source can be connected to any two terminals, and its ends swapped", asy
   const panel = await screen.findByRole("region", { name: "V1 · DC Source" })
   const end = (name: string) =>
     within(panel).getByRole("combobox", { name: new RegExp(`^${name} of V1`) })
-  expect(end("Positive")).toHaveTextContent("IN")
-  expect(end("Negative")).toHaveTextContent("GND")
+  expect(end("Positive")).toHaveValue("IN")
+  expect(end("Negative")).toHaveValue("GND")
 
   await user.click(end("Negative"))
   // A press in the list is not a drag of the bench, though the list belongs to a panel on it.
@@ -160,15 +160,15 @@ test("a source can be connected to any two terminals, and its ends swapped", asy
   fireEvent.pointerUp(bench)
   expect(place()).toBe(before)
   await user.click(out)
-  await waitFor(() => expect(end("Negative")).toHaveTextContent("OUT"))
+  await waitFor(() => expect(end("Negative")).toHaveValue("OUT"))
 
   // The terminal of the other end swaps them, and the list says so.
   await user.click(end("Negative"))
   const swap = await screen.findByRole("option", { name: /^IN/ })
   expect(swap).toHaveTextContent("Swaps + and −")
   await user.click(swap)
-  await waitFor(() => expect(end("Negative")).toHaveTextContent("IN"))
-  expect(end("Positive")).toHaveTextContent("OUT")
+  await waitFor(() => expect(end("Negative")).toHaveValue("IN"))
+  expect(end("Positive")).toHaveValue("OUT")
 })
 
 test("an instrument can be taken off the bench again", async () => {
@@ -196,10 +196,7 @@ test("a multimeter shows the voltage between its terminals after a run", async (
   // On IN against ground: the 11 V on the input of the divider.
   await waitFor(() => expect(reading).toHaveTextContent("11 V"))
 
-  await user.click(
-    within(meter).getByRole("combobox", { name: /^Positive of M1/ })
-  )
-  await user.click(await screen.findByRole("option", { name: "OUT" }))
+  await choose("Positive of M1", "OUT")
   await waitFor(() => expect(reading).toHaveTextContent(/^1 V$/))
   expect(backend.measurements.at(-1)?.changes.at(-1)?.edit).toMatchObject({
     type: "set_meter",
@@ -292,7 +289,7 @@ test("after a run, a plotter adds a point when X or Y changes", async () => {
   const points = inPlotter.getByRole("status", { name: "Points of P1" })
   const source = await screen.findByRole("region", { name: "V1 · DC Source" })
   const setVoltage = async (text: string) => {
-    const voltage = within(source).getByRole("textbox", {
+    const voltage = within(source).getByRole("combobox", {
       name: "Voltage of V1",
     })
     await user.clear(voltage)
@@ -300,17 +297,15 @@ test("after a run, a plotter adds a point when X or Y changes", async () => {
   }
 
   // From the list, and as a formula.
-  await user.click(
-    inPlotter.getByRole("combobox", { name: "Reading for X of P1" })
-  )
-  await user.click(await screen.findByRole("option", { name: "V1.Voltage" }))
+  await choose("X of P1", /^V1.Voltage/)
+  await user.keyboard("{Enter}")
   await waitFor(() =>
-    expect(inPlotter.getByRole("textbox", { name: "X of P1" })).toHaveValue(
+    expect(inPlotter.getByRole("combobox", { name: "X of P1" })).toHaveValue(
       "V1.Voltage"
     )
   )
   await user.type(
-    inPlotter.getByRole("textbox", { name: "Y of P1" }),
+    inPlotter.getByRole("combobox", { name: "Y of P1" }),
     "V1.Voltage / V1.Current{Enter}"
   )
 
@@ -326,18 +321,10 @@ test("after a run, a plotter adds a point when X or Y changes", async () => {
 
   // Other axes are of the same points, each spread as it is chosen.
   const spacing = (axis: string) =>
-    within(inPlotter.getByRole("group", { name: `Spacing of ${axis} of P1` }))
-  await user.click(spacing("X").getByRole("button", { name: "Log" }))
-  await waitFor(() =>
-    expect(spacing("X").getByRole("button", { name: "Log" })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    )
-  )
-  expect(spacing("Y").getByRole("button", { name: "Linear" })).toHaveAttribute(
-    "aria-pressed",
-    "true"
-  )
+    inPlotter.getByRole("combobox", { name: `Spacing of ${axis} of P1` })
+  await choose("Spacing of X of P1", "Log")
+  await waitFor(() => expect(spacing("X")).toHaveValue("Log"))
+  expect(spacing("Y")).toHaveValue("Linear")
   expect(points).toHaveTextContent("2 points")
 
   // What is not along X or Y gives no point.
@@ -365,12 +352,7 @@ test("after a run, a plotter adds a point when X or Y changes", async () => {
 
   // Without another run, it stays empty until something changes.
   await user.click(screen.getByRole("button", { name: "Clear" }))
-  await user.click(
-    within(again.getByRole("group", { name: "Spacing of Y of P1" })).getByRole(
-      "button",
-      { name: "Log" }
-    )
-  )
+  await choose("Spacing of Y of P1", "Log")
   expect(pointsNow()).toHaveTextContent("0 points")
   await setVoltage("44")
   await waitFor(() => expect(pointsNow()).toHaveTextContent(/^1 point$/))
@@ -389,7 +371,7 @@ async function openSweep() {
     ["X", "V1.Voltage"],
     ["Y", "V1.Current"],
   ]) {
-    const field = plotter.getByRole("textbox", { name: `${axis} of P1` })
+    const field = plotter.getByRole("combobox", { name: `${axis} of P1` })
     await user.type(field, `${reading}{Enter}`)
     await waitFor(() => expect(field).toHaveValue(reading))
   }
@@ -402,7 +384,7 @@ async function openSweep() {
   await fill("Points of S1", "6")
   await fill("Voltage of V1", "S1.Value")
   // At rest it is at the start.
-  await screen.findByText("= 0 V")
+  await told("Voltage of V1", "= 0 V")
   await waitFor(() => expect(backend.measurements).toHaveLength(1))
   await waitFor(() => expect(sweptVolts()).toEqual([0]))
   await user.click(screen.getByRole("button", { name: "Clear" }))
@@ -424,7 +406,9 @@ test("the environment sets how warm the circuit is, for the sweeper and a series
     await screen.findByRole("region", { name: "Environment" })
   )
   const field = () =>
-    environment.getByRole("textbox", { name: "Temperature of the environment" })
+    environment.getByRole("combobox", {
+      name: "Temperature of the environment",
+    })
   expect(field()).toHaveValue("25")
 
   // Adjusting it measures, as with a source.
@@ -445,24 +429,19 @@ test("the environment sets how warm the circuit is, for the sweeper and a series
   expect(field()).toHaveValue("85")
   await user.click(screen.getByRole("button", { name: "Clear" }))
 
-  await user.click(sweeper.getByRole("combobox", { name: /^Quantity of S1/ }))
-  await user.click(await screen.findByRole("option", { name: "Temperature" }))
+  await choose("Quantity of S1", "Temperature")
   await waitFor(() =>
-    expect(sweeper.getByRole("textbox", { name: "End of S1" })).toHaveValue(
+    expect(sweeper.getByRole("combobox", { name: "End of S1" })).toHaveValue(
       "100"
     )
   )
   await fill("Temperature of the environment", "S1.Value")
   await fill("Voltage of V1", "5")
-  await screen.findByText("= 0 °C")
+  await told("Temperature of the environment", "= 0 °C")
   await user.click(screen.getByRole("button", { name: "Clear" }))
 
-  await user.click(
-    plotter.getByRole("combobox", { name: "Reading for Series of P1" })
-  )
-  await user.click(
-    await screen.findByRole("option", { name: "Environment.Temperature" })
-  )
+  await choose("Series of P1", /^Environment.Temperature/)
+  await user.keyboard("{Enter}")
   await user.click(screen.getByRole("button", { name: "Run" }))
 
   await waitFor(() =>
@@ -495,7 +474,9 @@ test("the scroll resolution is chosen on the bench, for every number, and rememb
   await openBench()
   await add("DC Source")
   const source = await screen.findByRole("region", { name: "V1 · DC Source" })
-  const voltage = within(source).getByRole("textbox", { name: "Voltage of V1" })
+  const voltage = within(source).getByRole("combobox", {
+    name: "Voltage of V1",
+  })
 
   await user.click(screen.getByRole("combobox", { name: "Scroll resolution" }))
   await user.click(await screen.findByRole("option", { name: /Fine.*E12/ }))
@@ -516,7 +497,7 @@ test("a source follows a sweeper through its range, and the plotters get every s
   expect(
     plotter.getByRole("status", { name: "Points of P1" })
   ).toHaveTextContent("6 points")
-  expect(screen.getByRole("textbox", { name: "Voltage of V1" })).toHaveValue(
+  expect(screen.getByRole("combobox", { name: "Voltage of V1" })).toHaveValue(
     "S1.Value"
   )
   // It shows what the start gives again, which is no point of the plot.
@@ -534,7 +515,7 @@ test("two sources follow the same sweeper, each by its own formula, and so does 
   await fill("Voltage of V2", "S1.Value / 10")
   await fill("X of P1", "S1.Value")
   await waitFor(() =>
-    expect(plotter.getByRole("textbox", { name: "X of P1" })).toHaveValue(
+    expect(plotter.getByRole("combobox", { name: "X of P1" })).toHaveValue(
       "S1.Value"
     )
   )
@@ -558,10 +539,27 @@ test("two sources follow the same sweeper, each by its own formula, and so does 
 
 /** Types over what is in a field of the bench. */
 async function fill(name: string, text: string) {
-  const field = await screen.findByRole("textbox", { name })
+  const field = await screen.findByRole(
+    name.startsWith("Name of") ? "textbox" : "combobox",
+    { name }
+  )
   await user.clear(field)
   await user.type(field, `${text}{Enter}`)
 }
+
+/** Takes something from the list of a field, without typing. */
+async function choose(name: string, option: string | RegExp) {
+  await user.click(await screen.findByRole("combobox", { name }))
+  await user.click(await screen.findByRole("option", { name: option }))
+}
+
+/** Waits until a field says this about what is in it. */
+const told = (name: string, text: string) =>
+  waitFor(() =>
+    expect(screen.getByRole("combobox", { name })).toHaveAccessibleDescription(
+      text
+    )
+  )
 
 /** What the sources were set to in every measurement, by name. */
 const measuredValues = () =>
@@ -577,14 +575,14 @@ test("a source with a formula follows another one, in a run and under another na
   await openBench()
   await add("DC Source")
   await add("DC Source")
-  const field = () => screen.findByRole("textbox", { name: "Voltage of V2" })
+  const field = () => screen.findByRole("combobox", { name: "Voltage of V2" })
 
   await fill("Voltage of V2", "V1.Voltage / 10")
   await waitFor(() =>
     expect(measuredValues().at(-1)).toEqual({ V1: 5, V2: 0.5 })
   )
   expect(await field()).toHaveValue("V1.Voltage / 10")
-  expect(await screen.findByText("= 500 mV")).toBeVisible()
+  await told("Voltage of V2", "= 500 mV")
 
   // Never with the old value of what it follows from.
   const before = backend.measurements.length
@@ -613,7 +611,7 @@ test("a formula goes on naming a sweeper that is renamed", async () => {
   await fill("Name of S1 · Sweeper", "VC")
 
   await waitFor(() =>
-    expect(screen.getByRole("textbox", { name: "Voltage of V1" })).toHaveValue(
+    expect(screen.getByRole("combobox", { name: "Voltage of V1" })).toHaveValue(
       "VC.Value"
     )
   )
@@ -621,11 +619,36 @@ test("a formula goes on naming a sweeper that is renamed", async () => {
   await waitFor(() => expect(sweptVolts()).toEqual([0, 1, 2, 3, 4, 5]))
 })
 
+test("a formula is typed with the names on the bench, which Tab completes", async () => {
+  await openBench()
+  await add("DC Source")
+  await add("DC Source")
+  const field = await screen.findByRole("combobox", { name: "Voltage of V2" })
+
+  await user.clear(field)
+  // Its own value would go round in a circle.
+  expect(
+    (await screen.findAllByRole("option")).map((option) =>
+      option.getAttribute("aria-label")
+    )
+  ).toEqual(["V1.Voltage, 5 V"])
+  await user.type(field, "2 * v1")
+  await user.tab()
+  expect(field).toHaveValue("2 * V1.Voltage")
+  expect(field).toHaveFocus()
+  await user.tab()
+
+  await waitFor(() =>
+    expect(measuredValues().at(-1)).toEqual({ V1: 5, V2: 10 })
+  )
+  await told("Voltage of V2", "= 10 V")
+})
+
 test("what is wrong with a formula is at its field, while typing and when its source goes", async () => {
   await openBench()
   await add("DC Source")
   await add("DC Source")
-  const field = await screen.findByRole("textbox", { name: "Voltage of V2" })
+  const field = await screen.findByRole("combobox", { name: "Voltage of V2" })
 
   await user.clear(field)
   await user.type(field, "V9.Voltage")
@@ -636,7 +659,7 @@ test("what is wrong with a formula is at its field, while typing and when its so
   expect(field).toBeInvalid()
 
   await fill("Voltage of V2", "V1.Voltage * 2")
-  await screen.findByText("= 10 V")
+  await told("Voltage of V2", "= 10 V")
   expect(field).toBeValid()
   const source = await screen.findByRole("region", { name: "V1 · DC Source" })
   const volts = screen.getByRole("status", { name: "Voltage of V2" })
@@ -656,7 +679,7 @@ test("what is wrong with a formula is at its field, while typing and when its so
 
 test("with a series, every value of it gets points of its own, until Clear", async () => {
   const { plotter } = await openSweep()
-  const field = plotter.getByRole("textbox", { name: "Series of P1" })
+  const field = plotter.getByRole("combobox", { name: "Series of P1" })
   await user.type(field, "V1.Voltage{Enter}")
   await waitFor(() => expect(field).toHaveValue("V1.Voltage"))
   const legend = () =>
@@ -676,30 +699,29 @@ test("with a series, every value of it gets points of its own, until Clear", asy
 
 test("along a series, the dropdown for it is in the place of the points", async () => {
   const { sweeper } = await openSweep()
-  await user.click(sweeper.getByRole("button", { name: "Series" }))
+  await choose("Spacing of S1", "Series")
   expect(
     await sweeper.findByText("1–2–5 needs a start and an end above 0.")
   ).toBeVisible()
-  expect(sweeper.queryByRole("textbox", { name: "Points of S1" })).toBeNull()
+  expect(sweeper.queryByRole("combobox", { name: "Points of S1" })).toBeNull()
 
-  const start = sweeper.getByRole("textbox", { name: "Start of S1" })
+  const start = sweeper.getByRole("combobox", { name: "Start of S1" })
   await user.clear(start)
   await user.type(start, "2{Enter}")
-  await user.click(sweeper.getByRole("combobox", { name: /^Series of S1/ }))
-  await user.click(await screen.findByRole("option", { name: "E6" }))
+  await choose("Series of S1", "E6")
   // It does not touch what the wheel does.
   expect(localStorage.getItem("manhattan.scrollResolution")).toBeNull()
   await sweeper.findByText("3 points")
-  await screen.findByText("= 2 V")
+  await told("Voltage of V1", "= 2 V")
   await user.click(screen.getByRole("button", { name: "Clear" }))
   await user.click(screen.getByRole("button", { name: "Run" }))
 
   await waitFor(() => expect(sweptVolts()).toEqual([2.2, 3.3, 4.7]))
 
   // The points were kept for when they count again.
-  await user.click(sweeper.getByRole("button", { name: "Linear" }))
+  await choose("Spacing of S1", "Linear")
   expect(
-    await sweeper.findByRole("textbox", { name: "Points of S1" })
+    await sweeper.findByRole("combobox", { name: "Points of S1" })
   ).toHaveValue("6")
 })
 
@@ -711,7 +733,7 @@ test("while a sweep runs its source shows each value, and Stop ends it", async (
   await waitFor(() => expect(backend.measurements).toHaveLength(1))
   backend.takeHeld()()
 
-  expect(await screen.findByText("= 1 V")).toBeVisible()
+  await told("Voltage of V1", "= 1 V")
   expect(
     sweeper.getByRole("status", { name: "Progress of S1" })
   ).toHaveTextContent("1 V · 2/6")
@@ -720,7 +742,7 @@ test("while a sweep runs its source shows each value, and Stop ends it", async (
   await user.click(screen.getByRole("button", { name: "Stop" }))
   backend.takeHeld()()
 
-  expect(await screen.findByText("= 0 V")).toBeVisible()
+  await told("Voltage of V1", "= 0 V")
   expect(screen.getByRole("button", { name: "Run" })).toBeEnabled()
   expect(sweptVolts()).toEqual([0])
 })
@@ -751,7 +773,7 @@ test("a plotter keeps its points and goes on reading a source that is renamed", 
   await add("Plotter")
   const plotter = await screen.findByRole("region", { name: "P1 · Plotter" })
   const fieldOf = (axis: string) =>
-    within(plotter).getByRole("textbox", { name: `${axis} of P1` })
+    within(plotter).getByRole("combobox", { name: `${axis} of P1` })
   await user.type(fieldOf("X"), "V1.Voltage{Enter}")
   await waitFor(() => expect(fieldOf("X")).toHaveValue("V1.Voltage"))
   await user.type(fieldOf("Y"), "V1.Current{Enter}")
@@ -783,7 +805,9 @@ test("the wheel over a value changes it and measures again, also when the wheel 
   await openBench()
   await add("DC Source")
   const source = await screen.findByRole("region", { name: "V1 · DC Source" })
-  const voltage = within(source).getByRole("textbox", { name: "Voltage of V1" })
+  const voltage = within(source).getByRole("combobox", {
+    name: "Voltage of V1",
+  })
   await user.click(screen.getByRole("button", { name: "Run" }))
   await user.click(
     screen.getByRole("button", { name: "Zoom the bench with the wheel" })

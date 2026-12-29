@@ -73,7 +73,7 @@ export const removeSweeper = (name: string): CircuitEdit => ({
   name,
 })
 
-const maxPoints = 1000
+export const maxPoints = 1000
 
 /** The backend takes no other number of points. */
 export const isPointCount = (count: number) =>

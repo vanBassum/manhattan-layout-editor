@@ -2,8 +2,19 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { BatteryMedium } from "lucide-react"
 import { fn } from "storybook/test"
 
+import { suggestionsOf } from "@/bench/instruments/formulas"
 import { SupplyPanel } from "@/bench/instruments/SupplyPanel"
 import { Panel } from "@/bench/Panel"
+
+/** With what a formula can name, and what it gives. */
+const formulas = {
+  names: suggestionsOf([
+    { name: "IC.Current", detail: "1 mA" },
+    { name: "S1.Value", detail: "0 A" },
+    { name: "Environment.Temperature", detail: "25 °C" },
+  ]),
+  workOut: () => ({ value: 1e-4, problem: null }),
+}
 
 /** A DC source on the bench, at the size it comes there: 5 by 4 cells. Here on the terminals of a 2N3904. */
 const meta: Meta<typeof SupplyPanel> = {
@@ -38,8 +49,7 @@ const meta: Meta<typeof SupplyPanel> = {
     terminals: ["B", "C", "E"],
     reading: null,
     isUnsaved: false,
-    worked: null,
-    problemOf: () => null,
+    formulas,
 
     onChange: fn(),
   },
@@ -93,13 +103,19 @@ const base = {
   positive: "B",
   negative: "E",
 }
-/** The current follows from what another source is set to; at the right what that gives. */
-export const WithFormula: Story = { args: { supply: base, worked: 1e-4 } }
+/** The current follows from what another source is set to; pointing at it says what that gives. */
+export const WithFormula: Story = { args: { supply: base } }
 /** The source that the formula names is gone. */
 export const FormulaWithoutValue: Story = {
   args: {
     supply: base,
-    problemOf: () => 'There is no setting "IC.Current".',
+    formulas: {
+      ...formulas,
+      workOut: () => ({
+        value: null,
+        problem: 'There is no setting "IC.Current".',
+      }),
+    },
   },
 }
 

@@ -1,12 +1,8 @@
-import { NumberField } from "@/components/NumberField"
-
 import { quantity } from "@/components/quantity"
 import { TerminalPair } from "@/bench/instruments/TerminalPair"
-import {
-  Choice,
-  InstrumentFace,
-  Setting,
-} from "@/bench/instruments/InstrumentFace"
+import { OptionInput, QuantityInput } from "@/bench/instruments/fields"
+import type { Formulas } from "@/bench/instruments/formulas"
+import { InstrumentFace, Setting } from "@/bench/instruments/InstrumentFace"
 import {
   inMode,
   modeOf,
@@ -23,10 +19,8 @@ interface Props {
   /** What it measured; null when it does not run, or when nothing could be measured. */
   reading: SupplyReading | null
   isUnsaved: boolean
-  /** What its formula gives; null when it has none, or when that has no value. */
-  worked: number | null
-  /** Why it cannot have this formula. Null when it can. */
-  problemOf: (formula: string) => string | null
+  /** For what it keeps. */
+  formulas: Formulas
 
   /** Null when it cannot be changed, such as on an older version. */
   onChange: ((supply: Supply) => void) | null
@@ -41,8 +35,7 @@ export function SupplyPanel({
   terminals,
   reading,
   isUnsaved,
-  worked,
-  problemOf,
+  formulas,
 
   onChange,
 }: Props) {
@@ -63,7 +56,7 @@ export function SupplyPanel({
       ]}
     >
       <Setting name="Mode">
-        <Choice<SupplyKind>
+        <OptionInput<SupplyKind>
           label={`Mode of ${supply.name}`}
           value={supply.kind}
           options={modes.map(({ kind, name }) => ({ value: kind, name }))}
@@ -71,17 +64,14 @@ export function SupplyPanel({
         />
       </Setting>
       <Setting name={mode.name}>
-        <NumberField
+        <QuantityInput
           label={`${mode.name} of ${supply.name}`}
-          value={supply.formula === "" ? supply.value : worked}
-          formula={{
-            text: supply.formula,
-            problemOf,
-            onSet: change && ((formula) => change({ formula })),
-          }}
+          value={supply.value}
           unit={mode.unit}
+          formula={supply.formula}
+          formulas={formulas}
           isUnsaved={isUnsaved}
-          onSet={change && ((value) => change({ value, formula: "" }))}
+          onSet={change && ((value, formula) => change({ value, formula }))}
         />
       </Setting>
       <TerminalPair

@@ -1,15 +1,15 @@
 import { cn } from "cn"
-import { List, Scan } from "lucide-react"
-import { useMemo, useState, type ReactNode } from "react"
+import { Scan } from "lucide-react"
+import { useMemo, useState } from "react"
 
 import type { Sample } from "@/bench/instruments/formula"
+import { OptionInput, ReadingInput } from "@/bench/instruments/fields"
+import type { Formulas } from "@/bench/instruments/formulas"
+import { Setting, settingsArea } from "@/bench/instruments/InstrumentFace"
 import {
-  Choice,
-  Setting,
-  settingsArea,
-} from "@/bench/instruments/InstrumentFace"
-import {
+  plotFormulasOf,
   plotOf,
+  unitOf,
   type Plotter,
   type PlotReading,
 } from "@/bench/instruments/plotters"
@@ -19,9 +19,6 @@ import { rangeOf } from "@/chart/range"
 import { sightOf } from "@/chart/sight"
 import type { ChartStyle, ChartView } from "@/chart/types"
 import { IconButton } from "@/components/IconButton"
-import { SelectMenu } from "@/components/SelectMenu"
-import { Button } from "@/components/ui/button"
-import { ValueField } from "@/components/ValueField"
 import { useIsDark } from "@/settings/useIsDark"
 
 interface Props {
@@ -47,6 +44,7 @@ export function PlotterPanel({ plotter, readings, samples, onChange }: Props) {
     () => plotOf(plotter, samples, readings, (k) => manyColorOf(k, isDark)),
     [plotter, samples, readings, isDark]
   )
+  const formulas = plotFormulasOf(readings, samples.at(-1))
   const style: ChartStyle = {
     isLogX,
     logScales: isLogY ? ["y"] : [],
@@ -144,6 +142,7 @@ export function PlotterPanel({ plotter, readings, samples, onChange }: Props) {
           formula={x}
           isLog={isLogX}
           readings={readings}
+          formulas={formulas}
           onChange={
             onChange && ((x, isLogX) => onChange({ ...plotter, x, isLogX }))
           }
@@ -154,30 +153,34 @@ export function PlotterPanel({ plotter, readings, samples, onChange }: Props) {
           formula={y}
           isLog={isLogY}
           readings={readings}
+          formulas={formulas}
           onChange={
             onChange && ((y, isLogY) => onChange({ ...plotter, y, isLogY }))
           }
         />
-        <FormulaRow
-          name="Series"
-          of={plotter.name}
-          formula={plotter.series}
-          placeholder="None"
-          readings={readings}
-          onChange={onChange && ((series) => onChange({ ...plotter, series }))}
-        />
+        <Setting name="Series">
+          <ReadingInput
+            label={`Series of ${plotter.name}`}
+            value={plotter.series}
+            placeholder="None"
+            unitOf={(text) => unitOf(text, readings)}
+            formulas={formulas}
+            onSet={onChange && ((series) => onChange({ ...plotter, series }))}
+          />
+        </Setting>
       </div>
     </div>
   )
 }
 
-/** What is along one axis: a reading from the list, or a formula that is typed; and how it is spread. */
+/** What is along one axis, and how it is spread. */
 function AxisField({
   name,
   of,
   formula,
   isLog,
   readings,
+  formulas,
   onChange,
 }: {
   name: string
@@ -186,83 +189,35 @@ function AxisField({
   formula: string
   isLog: boolean
   readings: PlotReading[]
+  formulas: Formulas
   onChange: ((formula: string, isLog: boolean) => void) | null
-}) {
-  return (
-    <FormulaRow
-      name={name}
-      of={of}
-      formula={formula}
-      placeholder="Such as VCE.Current / IB.Current"
-      readings={readings}
-      onChange={onChange && ((formula) => onChange(formula, isLog))}
-    >
-      <Choice<"linear" | "log">
-        label={`Spacing of ${name} of ${of}`}
-        value={isLog ? "log" : "linear"}
-        options={[
-          { value: "linear", name: "Linear" },
-          { value: "log", name: "Log" },
-        ]}
-        onChange={
-          onChange && ((spacing) => onChange(formula, spacing === "log"))
-        }
-      />
-    </FormulaRow>
-  )
-}
-
-/** A reading from the list, or a formula that is typed; and at the end what else there is to choose. */
-function FormulaRow({
-  name,
-  of,
-  formula,
-  placeholder,
-  readings,
-  onChange,
-  children,
-}: {
-  name: string
-  /** The name of the plotter. */
-  of: string
-  formula: string
-  placeholder: string
-  readings: PlotReading[]
-  onChange: ((formula: string) => void) | null
-  children?: ReactNode
 }) {
   return (
     <Setting
       name={name}
       after={
-        <>
-          <SelectMenu
-            label={`Reading for ${name} of ${of}`}
-            value={null}
-            options={readings.map(({ name }) => ({ value: name, name }))}
-            onChange={onChange}
-            align="end"
-            trigger={
-              <Button
-                variant="ghost"
-                size="icon"
-                title="Choose a reading"
-                disabled={!onChange}
-              >
-                <List />
-              </Button>
+        <div className="w-20 shrink-0">
+          <OptionInput<"linear" | "log">
+            label={`Spacing of ${name} of ${of}`}
+            value={isLog ? "log" : "linear"}
+            options={[
+              { value: "linear", name: "Linear" },
+              { value: "log", name: "Log" },
+            ]}
+            onChange={
+              onChange && ((spacing) => onChange(formula, spacing === "log"))
             }
           />
-          <div className="w-28 shrink-0">{children}</div>
-        </>
+        </div>
       }
     >
-      <ValueField
+      <ReadingInput
         label={`${name} of ${of}`}
         value={formula}
-        placeholder={placeholder}
-        isUnsaved={false}
-        onSet={onChange}
+        placeholder="Such as VCE.Current / IB.Current"
+        unitOf={(text) => unitOf(text, readings)}
+        formulas={formulas}
+        onSet={onChange && ((formula) => onChange(formula, isLog))}
       />
     </Setting>
   )

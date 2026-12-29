@@ -7,6 +7,7 @@ import type { SweepProgress } from "@/bench/instruments/SweeperPanel"
 import {
   changesToMeasure,
   evaluate,
+  isUsed,
   type Setting,
   type Swept,
 } from "@/bench/instruments/settings"
@@ -66,7 +67,7 @@ export function useSweep(projectId: string, bench: Bench) {
 
   async function measure(swept: Swept, signal: AbortSignal) {
     const { version, changes, settings } = latest.current
-    if (!evaluate(settings).used.has(swept.name)) {
+    if (!isUsed(evaluate(settings), swept.name)) {
       throw new Error(`Nothing uses ${swept.name} any more.`)
     }
     const measured = await measureOperatingPoint(
