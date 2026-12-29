@@ -1,4 +1,4 @@
-import type { ScreenBox, ScreenPoint } from "@/components/cardPlace"
+import type { ScreenPoint } from "@/components/cardPlace"
 import type { Size } from "@/components/useElementSize"
 
 /** Where a drawing is on the screen: a point p of it is at p × scale + (x, y), in pixels. */
@@ -7,17 +7,6 @@ export interface Viewport {
   y: number
   scale: number
 }
-
-/** Where an area [x, y, width, height] of the drawing is. */
-export const onScreen = (
-  { x, y, scale }: Viewport,
-  [left, top, width, height]: number[]
-): ScreenBox => ({
-  left: x + left * scale,
-  top: y + top * scale,
-  right: x + (left + width) * scale,
-  bottom: y + (top + height) * scale,
-})
 
 const minScale = 1
 const maxScale = 400

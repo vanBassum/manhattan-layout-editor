@@ -3,7 +3,6 @@ import { memo } from "react"
 
 import type { Schemas } from "@/api/client"
 import { colorOf } from "@/viewer/canvas/inks"
-import type { DesignPart } from "@/viewer/design"
 import { isSolid, viewOfLayer, type LayerViews } from "@/viewer/layers"
 
 type Item = Schemas["DrawnItem"]
@@ -15,10 +14,6 @@ interface Props {
   part: string | null
   /** Everything that is not on this net, or of the part, steps back. */
   net: string | null
-  /** This part lights up with the voltages on its pins, and the rest fades. Then the net above does not count. */
-  hovered?: DesignPart | null
-  /** The stretches of wire that light up. */
-  litWires?: number[]
   /** Readings are never larger than this, in units of the drawing. What has no room at that size is left out. */
   maxReadingSize?: number
 }
@@ -29,8 +24,6 @@ export const DrawingLayer = memo(function DrawingLayer({
   layers,
   part,
   net,
-  hovered = null,
-  litWires = none,
   maxReadingSize = Infinity,
 }: Props) {
   return items.map((item, index) => {
@@ -41,26 +34,14 @@ export const DrawingLayer = memo(function DrawingLayer({
       return null
     }
     const isSelected = part !== null && item.part === part
-    const isLit =
-      (hovered !== null && item.part === hovered.reference) ||
-      (item.stretch !== null && litWires.includes(item.stretch))
-    const isItsVoltage =
-      item.layer === "voltages" &&
-      hovered?.pins.some((pin) => pin.net === item.net)
-    const faded = hovered
-      ? isLit || isItsVoltage
-        ? 1
-        : fadedAtHover
-      : net !== null && item.net !== net && !isSelected
-        ? dimmed
-        : 1
+    const isElsewhere = net !== null && item.net !== net && !isSelected
     return (
       <DrawnItem
         key={index}
         item={item}
         textSize={textSize}
-        isMarked={isSelected || isLit}
-        opacity={layer.opacity * faded}
+        isMarked={isSelected}
+        opacity={layer.opacity * (isElsewhere ? dimmed : 1)}
         isClickable={
           (item.part !== null || item.net !== null) && isSolid(layer)
         }
@@ -68,8 +49,6 @@ export const DrawingLayer = memo(function DrawingLayer({
     )
   })
 })
-
-const none: number[] = []
 
 /** Null when there is no room for it. */
 function sizeOf(
@@ -84,8 +63,6 @@ function sizeOf(
 }
 
 const dimmed = 0.18
-/** The mouse comes by often, so that is less of a change. */
-const fadedAtHover = 0.6
 
 const DrawnItem = memo(function DrawnItem({
   item,
@@ -105,7 +82,6 @@ const DrawnItem = memo(function DrawnItem({
     <g
       data-part={item.part ?? undefined}
       data-net={item.net ?? undefined}
-      data-wire={item.stretch ?? undefined}
       className={cn(isClickable ? "cursor-pointer" : "pointer-events-none")}
       opacity={opacity < 1 ? opacity : undefined}
     >
@@ -117,7 +93,7 @@ const DrawnItem = memo(function DrawnItem({
   )
 })
 
-/** What is selected or pointed at stands out on a board too, where that is a hairline. */
+/** What is selected stands out on a board too, where that is a hairline. */
 const selectedWidth = 0.15
 
 function Shape({

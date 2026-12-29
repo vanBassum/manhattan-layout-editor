@@ -1,5 +1,4 @@
 import { Maximize, ZoomIn, ZoomOut } from "lucide-react"
-import type { ReactNode } from "react"
 
 import {
   Toolbar as Bar,
@@ -17,15 +16,12 @@ interface Props {
   view: View | null
   undo: Step
   redo: Step
-  /** Before the others. */
-  lead?: ReactNode
 }
 
-export function Toolbar({ name, view, undo, redo, lead }: Props) {
+export function Toolbar({ name, view, undo, redo }: Props) {
   return (
     <Bar
       label="View"
-      lead={lead}
       end={
         <>
           <GridMenu name={name} />

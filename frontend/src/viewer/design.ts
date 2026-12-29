@@ -5,9 +5,6 @@ export type Side = "schematic" | "board"
 /** What can be drawn of a design. A simulation is the schematic with what was measured in it. */
 export type DrawingName = Side | "simulation"
 
-/** A stretch of wire without a branch, with what was measured of it. */
-export type WireStretch = Schemas["MeasuredStretch"]
-
 /** One version of a design from one side, in the same form for both. Points are [x, y] in the units of the drawing. */
 export interface Design {
   status: Schemas["DesignStatus"]

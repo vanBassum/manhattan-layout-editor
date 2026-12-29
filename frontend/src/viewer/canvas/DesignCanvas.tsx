@@ -19,13 +19,7 @@ interface Props {
   layers: LayerViews
   linesPerMajor: number
   selected: Selected | null
-  /** The part that is looked at, with everything it is connected to. */
-  hovered: DesignPart | null
-  /** The stretches of wire that light up, by their place in the list. */
-  litWires: number[]
   onSelect: (selection: Selection | null) => void
-  /** In place of selecting something. */
-  onPick?: (target: Element) => void
 }
 
 /** Larger is not easier to read, and leaves less room for the others. */
@@ -46,15 +40,12 @@ export function DesignCanvas({
   layers,
   linesPerMajor,
   selected,
-  hovered,
-  litWires,
   onSelect,
-  onPick,
 }: Props) {
   const gestures = useGestures(
     svg,
     (update) => view?.move(update),
-    (target) => (onPick ? onPick(target) : onSelect(selectionAt(target)))
+    (target) => onSelect(selectionAt(target))
   )
   const grid = viewOfLayer(layers, "grid")
   const bodyText = isSolid(viewOfLayer(layers, "components"))
@@ -90,8 +81,6 @@ export function DesignCanvas({
             layers={layers}
             part={selected?.part?.reference ?? null}
             net={selected?.net ?? null}
-            hovered={hovered}
-            litWires={litWires}
             maxReadingSize={maxReadingPixels / view.view.scale}
           />
           <PinLayer

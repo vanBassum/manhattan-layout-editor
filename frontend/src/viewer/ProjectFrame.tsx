@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 
 import type { Design, DrawingName } from "@/viewer/design"
-import { DrawingArea, type Probes } from "@/viewer/DrawingArea"
+import { DrawingArea } from "@/viewer/DrawingArea"
 import { ErrorBar } from "@/viewer/ErrorBar"
 import { ProjectLayout, VersionMessages } from "@/viewer/ProjectLayout"
 import type { Selected } from "@/viewer/selection"
@@ -13,14 +13,6 @@ interface Props {
   design: Design | undefined
   designError: Error | null
   selected: Selected | null
-  /** Cards about what is pointed at. */
-  probes?: Probes
-  /** Buttons before the others in the toolbar. */
-  lead?: ReactNode
-  /** More messages about the drawing. */
-  messages?: ReactNode
-  /** Below the drawing. */
-  foot?: ReactNode
   left?: ReactNode
   right: ReactNode
 }
@@ -32,10 +24,6 @@ export function ProjectFrame({
   design,
   designError,
   selected,
-  probes,
-  lead,
-  messages,
-  foot,
   left,
   right,
 }: Props) {
@@ -49,12 +37,8 @@ export function ProjectFrame({
         onSelect={project.select}
         undo={project.undo}
         redo={project.redo}
-        probes={probes}
-        lead={lead}
-        foot={foot}
       >
         <VersionMessages project={project} />
-        {messages}
         {designError && <ErrorBar message={designError.message} />}
       </DrawingArea>
     </ProjectLayout>
